@@ -429,7 +429,7 @@ export interface FixInput extends AutostartInput {
   fixSettled?: (key: SubjectKey, headSha: string) => boolean
   /** docketship#4679: how the newest Fix thread on this head sha stands. An exhausted head that already had a Fix reads it: `own` keeps that thread's note. Absent: no such head is exhausted. */
   fixNewest?: (key: SubjectKey, headSha: string) => 'settled' | 'lost' | 'own'
-  /** The Fix launched on this head sha ended `WAITING ON james` or `WAITING ON merge` naming a merge hold. Absent: no wait is read, so none is relaunched. */
+  /** The Fix launched on this head sha ended `WAITING ON <owner>` or `WAITING ON merge` naming a merge hold. Absent: no wait is read, so none is relaunched. */
   fixWaitedOnMergeHold?: (key: SubjectKey, headSha: string) => boolean
   /** docketship#4324: the Fix launched on this head sha ended `WAITING ON checks` on a background task of its own. On an idle row nothing wakes it, so the head earns one relaunch. Absent: no wait is read, so none is relaunched. */
   fixWaitedOnChecks?: (key: SubjectKey, headSha: string) => boolean
@@ -555,7 +555,7 @@ const fixSentAt = (automation: readonly AutomationRecord[], key: SubjectKey, hea
  * - settled with no push ({@link FixInput.fixSettled}), on an idle row. A head that conflicts with its base waits for the base-move retry, and a checks-only head the hub can rerun CI for gets that rerun first ({@link FixInput.rerunsChecks});
  * - cancelled with no docketship Stop on that run, on an idle row, which is how `settle-cancelled` leaves it (docketship#3260, {@link FixInput.fixCancelledRun});
  * - ended `WAITING ON checks` (docketship#4324) on an idle row: the Fix's own wake is gone, so no one reruns it ({@link FixInput.fixWaitedOnChecks});
- * - ended `WAITING ON james` or `WAITING ON merge` naming a merge hold. A head red on checks relaunches while the hold still applies (docketship#3866: the owner cannot merge a red PR), on an idle row
+ * - ended `WAITING ON <owner>` or `WAITING ON merge` naming a merge hold. A head red on checks relaunches while the hold still applies (docketship#3866: the owner cannot merge a red PR), on an idle row
  *   or one busy on the merge ask. Any other head relaunches on an idle row, once the repo's current `merge_hold` lists no longer hold the PR. No readable policy: no relaunch.
  * - a head that conflicts with its base, on a row busy on a merge-hold ask or after a Fix that ended on one: a hold stops the merge, not a rebase, so it needs no policy (docketship#4323).
  *   {@link heldConflictFixOwed} is its cap: one conflict-only Fix per head sha, whatever other relaunch the sha has had. Every other ending shares the one relaunch.
@@ -753,6 +753,15 @@ const FIX_DEFER_MS = 30 * 60_000
 const DEFER_NOTE = 'waiting on an overlapping auto-merge'
 /** docketship#3781: the note of a red PR row whose head-branch worktree a live thread holds with uncommitted edits. The head sha stays unspent, so the next tick picks the row once the edits are committed or the thread settles. */
 export const WORKTREE_HELD_NOTE = "a live thread holds this PR's worktree with uncommitted edits"
+
+/**
+ * docketship#2: how long a PR must have been open before the Fix pick may launch on it. An author thread that opens a PR from a checkout whose branch differs from the head ref (a thread on `prod`) binds to
+ * no row until it links the PR, and the dirty-worktree probe matches `t.branch === pr.headRef`, so for those first minutes neither guard sees it. A PR 44 s old got a second author thread beside the first.
+ * The value is not measured: the hub journal holds no link time, so the delay between PR open and first link is an open item of the issue.
+ */
+export const FIX_NEW_PR_WAIT_MS = 10 * 60_000
+/** docketship#2: the note of a red PR row held back because the PR opened less than FIX_NEW_PR_WAIT_MS ago. The head sha stays unspent, so the next tick after the wait picks the row. */
+const NEW_PR_NOTE = 'this PR opened minutes ago; its author thread may not have linked it yet'
 
 /** The red reasons a Fix launches on. docketship#888: a conflict launches a Fix too, one per head sha like a red check; the Fix thread rebases onto the base branch. */
 const FIXABLE_REDS: ReadonlySet<string> = new Set(['checks', 'stale-status', 'conflict', 'queue-ejected', 'batch-failed'])
@@ -998,6 +1007,11 @@ function scanFixes(input: FixInput, retryOf?: FixRetryOf): FixScan {
       }
       if (input.worktreeHeld?.(pr) === true) {
         skipped.set(row.key, WORKTREE_HELD_NOTE)
+        continue
+      }
+      // docketship#2: a brand-new PR waits for its author thread to link it, which makes a live thread visible to the guards above.
+      if (nowMs - Date.parse(pr.createdAt) < FIX_NEW_PR_WAIT_MS) {
+        skipped.set(row.key, NEW_PR_NOTE)
         continue
       }
       // docketship#1606: a Fix that rebases onto the develop tip it sees is overtaken when a sibling sharing those files merges mid-run; wait for that merge, for at most FIX_DEFER_MS.
