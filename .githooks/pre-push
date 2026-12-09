@@ -18,7 +18,11 @@ fi
 if ! git rev-parse --verify --quiet "$base" >/dev/null; then
   base=origin/main
   if ! git rev-parse --verify --quiet "$base" >/dev/null; then
-    git fetch --quiet origin main
+    git fetch --quiet origin main 2>/dev/null || true
+  fi
+  if ! git rev-parse --verify --quiet "$base" >/dev/null; then
+    echo "pre-push: git fetch origin develop failed, and origin/main is not available either; there is no base to check the push against." >&2
+    exit 1
   fi
 fi
 
