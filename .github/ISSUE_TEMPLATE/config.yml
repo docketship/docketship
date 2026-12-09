@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation & Setup Guide
+    url: https://github.com/docketship/docketship#readme
+    about: Read the README, architecture overview, and configuration docs.
+  - name: Security Policy
+    url: https://github.com/docketship/docketship/blob/develop/SECURITY.md
+    about: Report a security vulnerability privately.
