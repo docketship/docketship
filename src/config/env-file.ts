@@ -34,7 +34,7 @@ function readEnvFile(path: string): Record<string, string> {
 
 /** #3300: the line a CLI prints when it sends the shared `DOCKETSHIP_HUB_TOKEN`. The shared token stops working one minor version after named API tokens ship. */
 export const SHARED_TOKEN_DEPRECATION =
-  'DOCKETSHIP_HUB_TOKEN is deprecated: create a named API token on the hub\'s Settings page and set DOCKETSHIP_API_TOKEN in ~/.config/docketship/env (the shared token stops working one minor version after named tokens ship)'
+  'DOCKETSHIP_HUB_TOKEN is deprecated: run `docketship setup` on the hub machine (or `docketship join <code>` on another) to mint a named API token into DOCKETSHIP_API_TOKEN in ~/.config/docketship/env (the shared token stops working one minor version after named tokens ship)'
 
 /** Which variable supplied the token: a named API token, or the shared hub token that is going away. */
 type HubTokenSource = 'api-token' | 'shared-token'

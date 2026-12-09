@@ -69,9 +69,10 @@ async function join(m: Machine, cliPath: string, store: FixedInstallStore = fixe
       return { ok: true, token: 't3', sessionId: 's' }
     },
     revokeT3Session: async () => ({ ok: true }),
+    machineName: () => 'mac-mini',
     redeem: async () => {
       events.push('redeem')
-      return { ok: true, hubToken: 'hub-token' }
+      return { ok: true, apiToken: 'api-token' }
     },
     writeEnv: () => {
       events.push('write-env')

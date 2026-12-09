@@ -7,7 +7,16 @@ const done = thread({ runs: [run('completed')], messages: [message('m1', 'Merged
 
 describe('quietEnoughToArchive', () => {
   it('lists the settle rules whose work is finished', () => {
-    expect([...ARCHIVE_SETTLE_RULES].sort()).toEqual(['settle-on-done', 'settle-row', 'settle-superseded'])
+    expect([...ARCHIVE_SETTLE_RULES].sort()).toEqual(['settle-closed', 'settle-on-done', 'settle-row', 'settle-superseded'])
+  })
+
+  it('accepts settle-closed for a docketship-launched thread even when its old ending asked or errored, and refuses open input or non-docketship threads', () => {
+    const waiting = thread({ runs: [run('completed')], messages: [message('m1', 'WAITING ON OWNER: review the PR')] })
+    const errored = thread({ runs: [{ ...run('failed'), error: 'API outage' }], messages: [] })
+    expect(quietEnoughToArchive({ rule: 'settle-closed', thread: waiting, parked: null, launchedByDocketship: true })).toBe(true)
+    expect(quietEnoughToArchive({ rule: 'settle-closed', thread: errored, parked: null, launchedByDocketship: true })).toBe(true)
+    expect(quietEnoughToArchive({ rule: 'settle-closed', thread: { ...waiting, openUserInput: 'Which?' }, parked: null, launchedByDocketship: true })).toBe(false)
+    expect(quietEnoughToArchive({ rule: 'settle-closed', thread: waiting, parked: false, launchedByDocketship: false })).toBe(false)
   })
 
   it('accepts a finished thread with no question and a story that is not parked', () => {

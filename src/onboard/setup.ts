@@ -126,6 +126,8 @@ export interface SetupDeps {
   sleep(ms: number): Promise<void>
   /** A file's text, or undefined when it cannot be read. */
   readText(path: string): string | undefined
+  /** docketship#3: `POST <hubUrl>/api/api-tokens` with the hub bearer token: a named `write` API token for this machine's CLI and agent; `token` is its text, shown once. */
+  mintApiToken(hubUrl: string, hubToken: string): Promise<Outcome<{ token: string }>>
   /** `POST <hubUrl>/account/password` with the hub bearer token. */
   setOwnerPassword(hubUrl: string, hubToken: string, password: string): Promise<Outcome<unknown>>
   /** Asks a yes/no question; false when there is no terminal to ask on. */
@@ -407,13 +409,15 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
   const needT3Token = !hubOnly && missing(env.DOCKETSHIP_TOKEN)
   const needConfig = !deps.configPresent()
   const needPassword = env[PASSWORD_SET_KEY] !== '1'
+  // docketship#3: the named token is this machine's CLI and agent credential; the shared hub token stays the hub's own startup config.
+  const needApiToken = missing(env.DOCKETSHIP_API_TOKEN)
 
   const hubStale = services.hub ? deps.hubServiceStale(hubSpec) : []
   const installHub = !services.hub || urlChanged || hubStale.length > 0 || cleanup
   const installAgent = !hubOnly && (!services.agent || urlChanged || deps.agentServiceStale(agentSpec) || cleanup)
   // docketship#5197: the first --hub-only run marks the config; a plain run that installs the agent on a marked machine clears the mark.
   const markTo = hubOnly ? (marked ? undefined : true) : marked ? false : undefined
-  if (!needT3Token && !needConfig && !needPassword && Object.keys(entries).length === 0 && !installHub && !installAgent && markTo === undefined && (fixed === undefined || fixedPresent)) {
+  if (!needT3Token && !needConfig && !needPassword && !needApiToken && Object.keys(entries).length === 0 && !installHub && !installAgent && markTo === undefined && (fixed === undefined || fixedPresent)) {
     deps.out(`docketship is already installed on this machine${hubOnly ? ' hub-only: the hub service is in place' : ': the hub and agent services are in place'} and the env file holds the tokens. Nothing changed.`)
     deps.out(`Setup page: ${setupUrl(lanUrl ?? hubUrl)}`)
     if (hubOnly) for (const line of joinSteps(lanUrl ?? hubUrl)) deps.out(line)
@@ -470,17 +474,27 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
     deps.out(tailscaleOptionalLine(lanUrl))
   }
 
-  if ((installHub || needPassword) && !(await waitForHub(deps, hubUrl))) {
+  if ((installHub || needPassword || needApiToken) && !(await waitForHub(deps, hubUrl))) {
     deps.err(`The hub did not answer at ${hubUrl}${HUB_HEALTH_PATH} within ${HUB_WAIT_MS / 1000} s.`)
     await printHubLog(deps)
-    if (needPassword) {
-      deps.err('The services are installed. Run the same command again once the hub answers, and setup sets the password then.')
+    if (needPassword || needApiToken) {
+      deps.err(`The services are installed. Run the same command again once the hub answers, and setup ${needPassword ? 'sets the password' : 'mints the API token'} then.`)
     } else {
       deps.err('The services are installed, so a second setup changes nothing. Once the hub answers, run what this run skipped:')
       if (publish) deps.err(`  ${serveLine}`)
       deps.err('  docketship skills install')
     }
     return 1
+  }
+  // docketship#3: the token is written the moment the hub issues it, so a failed password step later keeps it.
+  if (needApiToken) {
+    const minted = await deps.mintApiToken(hubUrl, entries.DOCKETSHIP_HUB_TOKEN ?? env.DOCKETSHIP_HUB_TOKEN ?? '')
+    if (!minted.ok) {
+      deps.err(`The named API token was not minted: ${minted.message}`)
+      deps.err('The services are installed. Run the same command again once the hub accepts the request, and setup mints it then.')
+      return 1
+    }
+    deps.writeEnv({ DOCKETSHIP_API_TOKEN: minted.token })
   }
   let password: string | undefined
   if (needPassword) {

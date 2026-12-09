@@ -158,9 +158,14 @@ export interface ThreadsPort {
   command(threadId: string, verb: ThreadVerb, text?: string, modelSelection?: ModelSelection, candidates?: readonly RetireCandidate[], pr?: StopWakesPr, rule?: string): Promise<ReplyResult>
 }
 
+/** docketship#3: the lookup of the hub's named API tokens, as `ApiTokens.lookup` answers it. */
+type NamedTokenLookup = (presented: string) => Promise<{ id: string; scope: 'read' | 'write' } | undefined>
+
 export interface AgentLink extends ThreadsPort {
-  /** Accepts agent WebSocket connections on `/agent-link` of `server`, for clients that present `token`. */
-  attach(server: Server, token: string): void
+  /** Accepts agent WebSocket connections on `/agent-link` of `server`, for clients that present `token`. docketship#3: a `write` named API token that `namedTokens` looks up opens the link too; a `read` token does not. */
+  attach(server: Server, token: string, namedTokens?: NamedTokenLookup): void
+  /** docketship#3: terminates every socket opened with the named API token `id`, so revoking the token in Settings disconnects its machine. Other machines keep their connections. Returns how many sockets ended. */
+  revokeApiToken(id: string): number
   /** docketship#3154: a new agent token that belongs to one machine; the first machine to connect with it owns it. */
   mintMachineToken(): Promise<string>
   /**
@@ -323,6 +328,8 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
   // docketship#3154: the sockets opened with each per-machine token, by token id, so a revoke ends them even before their hello names the machine.
   const tokenOfSocket = new WeakMap<WebSocket, string>()
   const socketsOfToken = new Map<string, Set<WebSocket>>()
+  // docketship#3: the sockets opened with each named API token, by the token's id. A named token binds no machine, so a revoke ends exactly these sockets.
+  const socketsOfApiToken = new Map<string, Set<WebSocket>>()
   const now = options.now ?? ((): number => Date.now())
   const commandClock = options.commandClock ?? nodeClock
   const forgetAfterMs = options.forgetAfterMs ?? DEFAULT_FORGET_AFTER_MS
@@ -761,14 +768,17 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
     return found[0]
   }
 
-  /** The shared token passes with no record; a per-machine token passes with its record's id; anything else is refused. */
-  async function authenticate(header: string | undefined, token: string): Promise<{ tokenId?: string } | undefined> {
+  /** The shared token passes with no record; a per-machine token passes with its record's id; a `write` named API token passes with its id (docketship#3); anything else is refused. */
+  async function authenticate(header: string | undefined, token: string, namedTokens: NamedTokenLookup | undefined): Promise<{ tokenId?: string; apiTokenId?: string } | undefined> {
     if (hasToken(header, token)) return {}
-    const record = await machineTokens.lookup(header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : '')
-    return record === undefined ? undefined : { tokenId: record.id }
+    const bearer = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : ''
+    const record = await machineTokens.lookup(bearer)
+    if (record !== undefined) return { tokenId: record.id }
+    const named = bearer === '' ? undefined : await namedTokens?.(bearer)
+    return named?.scope === 'write' ? { apiTokenId: named.id } : undefined
   }
 
-  function onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, token: string): void {
+  function onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, token: string, namedTokens: NamedTokenLookup | undefined): void {
     const url = new URL(req.url ?? '/', 'http://hub')
     const refuse = (status: string): void => {
       socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
@@ -785,7 +795,7 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
       refuse('503 Service Unavailable')
       return
     }
-    authenticate(req.headers.authorization, token).then(
+    authenticate(req.headers.authorization, token, namedTokens).then(
       (accepted) => {
         if (socket.destroyed) return
         if (closed) {
@@ -807,6 +817,16 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
             ws.once('close', () => {
               sockets.delete(ws)
               if (sockets.size === 0 && socketsOfToken.get(id) === sockets) socketsOfToken.delete(id)
+            })
+          }
+          if (accepted.apiTokenId !== undefined) {
+            const id = accepted.apiTokenId
+            const sockets = socketsOfApiToken.get(id) ?? new Set<WebSocket>()
+            sockets.add(ws)
+            socketsOfApiToken.set(id, sockets)
+            ws.once('close', () => {
+              sockets.delete(ws)
+              if (sockets.size === 0 && socketsOfApiToken.get(id) === sockets) socketsOfApiToken.delete(id)
             })
           }
           onConnection(ws)
@@ -923,8 +943,8 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
   }
 
   return {
-    attach(server, token) {
-      server.on('upgrade', (req, socket, head) => onUpgrade(req, socket, head, token))
+    attach(server, token, namedTokens) {
+      server.on('upgrade', (req, socket, head) => onUpgrade(req, socket, head, token, namedTokens))
       if (stopHeartbeat === undefined) {
         const timer = setInterval(beat, heartbeat.intervalMs)
         timer.unref()
@@ -933,6 +953,12 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
       stopSweep ??= (options.startLoop ?? createLoopStarter())(() => sweep().catch((error: unknown) => log(`agent link: sweep failed: ${error instanceof Error ? error.message : String(error)}`)), SWEEP_EVERY_MS)
     },
     mintMachineToken: () => machineTokens.mint(),
+    revokeApiToken(id) {
+      const sockets = [...(socketsOfApiToken.get(id) ?? [])]
+      for (const socket of sockets) socket.terminate()
+      if (sockets.length > 0) log(`agent link: API token ${id.slice(0, 8)} revoked: ${sockets.length} socket(s) ended`)
+      return sockets.length
+    },
     async acceptsMachineToken(presented) {
       return (await machineTokens.lookup(presented)) !== undefined
     },

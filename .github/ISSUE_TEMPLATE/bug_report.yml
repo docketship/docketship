@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a bug in docketship
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, including what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Commands, repo policy snippets, or minimal steps to reproduce (please redact any tokens, emails, or private paths).
+  - type: input
+    id: version
+    attributes:
+      label: Docketship version & environment
+      placeholder: "e.g. docketship 0.1.3, Node 24, macOS"
+    validations:
+      required: true

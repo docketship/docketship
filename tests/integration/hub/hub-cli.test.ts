@@ -1,6 +1,7 @@
 // `docketship hub sandbox|get|call`, run as a child process of the real tsup build against a sandbox hub.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createConnection } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -8,6 +9,8 @@ import { builtCliPath } from '../../helpers/built-cli.js'
 
 const repo = join(import.meta.dirname, '..', '..', '..')
 let cli = ''
+// docketship#3: the children read `~/.config/docketship/env`, where a machine's own `DOCKETSHIP_API_TOKEN` outranks the sandbox's `DOCKETSHIP_HUB_TOKEN`; an empty HOME keeps the run independent of the machine.
+const home = mkdtempSync(join(tmpdir(), 'hub-cli-home-'))
 
 /** The real build, shared with every other test and run on the same sources. */
 beforeAll(() => {
@@ -17,6 +20,7 @@ beforeAll(() => {
 const children = new Set<ChildProcess>()
 const sandboxes: Array<{ pid: number; stateDir: string }> = []
 afterAll(() => {
+  rmSync(home, { recursive: true, force: true })
   for (const child of children) if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) process.kill(child.pid, 'SIGKILL')
   // A sandbox that was killed (or orphaned) leaves its state directory; the reported path says which one is ours.
   for (const { pid, stateDir } of sandboxes) {
@@ -41,7 +45,7 @@ interface Running {
 }
 
 function start(args: string[], env: Record<string, string> = {}): Running {
-  const child = spawn(process.execPath, [cli, ...args], { cwd: repo, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [cli, ...args], { cwd: repo, env: { PATH: process.env.PATH ?? '', HOME: home, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   children.add(child)
   let stdout = ''
   let stderr = ''

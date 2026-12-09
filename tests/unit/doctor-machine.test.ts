@@ -78,6 +78,11 @@ describe('docketship doctor machine checks (#3307)', () => {
     expect(text).toContain('https://hub.example.test/')
   })
 
+  it('docketship#3: the agent-link line names the named API token as well as the shared token', async () => {
+    expect((await doctor(probes())).text).toContain('ok agent-link DOCKETSHIP_API_TOKEN or DOCKETSHIP_HUB_TOKEN is set')
+    expect((await doctor(probes({ hubToken: 'unset' }))).text).toContain('skip agent-link: neither DOCKETSHIP_API_TOKEN nor DOCKETSHIP_HUB_TOKEN is set')
+  })
+
   it('names the fix on each failing line and never prints the store URL', async () => {
     const { code, text } = await doctor(
       probes({

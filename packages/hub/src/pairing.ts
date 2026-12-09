@@ -93,9 +93,10 @@ const readText = (req: IncomingMessage): Promise<string | null> =>
 
 /**
  * `POST /pair/redeem {code}`: the one route a machine with no token reaches, so it sits before the `/api` bearer check. The code is the credential.
- * It answers `{hubToken}` once per code, a token `mintToken` made for this redemption alone (docketship#3154), or `{error, reason}` with the refusal's status.
+ * It answers once per code with what `mint` made for this redemption alone, or `{error, reason}` with the refusal's status.
+ * docketship#3: a body with a `machineName` gets `{apiToken}`, a named `write` API token called after that machine. A body without one (an older `join`) gets `{hubToken}`, a per-machine agent token (docketship#3154).
  */
-export const pairRedeemMiddleware = (pairing: Pairing, mintToken: () => Promise<string>, allowCommands: boolean) =>
+export const pairRedeemMiddleware = (pairing: Pairing, mint: (machineName: string | undefined) => Promise<{ hubToken: string } | { apiToken: string }>, allowCommands: boolean) =>
   async (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void): Promise<void> => {
     try {
       if (req.method !== 'POST') return send(res, 405, { error: 'POST {"code": "<pairing code>"} here' })
@@ -109,8 +110,9 @@ export const pairRedeemMiddleware = (pairing: Pairing, mintToken: () => Promise<
         }
       })()
       const code = typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : ''
+      const machineName = typeof body === 'object' && body !== null && 'machineName' in body && typeof body.machineName === 'string' ? body.machineName.trim().slice(0, 80) : ''
       const result = pairing.redeem(code)
-      if (result.ok) return send(res, 200, { hubToken: await mintToken() })
+      if (result.ok) return send(res, 200, await mint(machineName === '' ? undefined : machineName))
       send(res, STATUS[result.reason], { error: result.message, reason: result.reason })
     } catch (error) {
       next(error)

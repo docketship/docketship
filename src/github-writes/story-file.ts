@@ -2,6 +2,7 @@
 // cleanup thread repairs it. Every filer (the `story file` command, the hub's flag, heal, touchpoint and walkthrough filers, the review follow-up, the daily
 // verify) calls `fileStory`, so the two steps run at the moment the issue is created instead of living in thread prose.
 import { z } from 'zod'
+import { findOutboundLeaks, type OutboundLeakOptions } from '../core/outbound-leak.js'
 import type { GhRunOptions, GitHubPort } from '../ports/index.js'
 import { findIssueUrl } from './issue-ref.js'
 import { findRelated } from '../cli/commands/story-related-cli.js'
@@ -13,6 +14,8 @@ interface FileStoryInput {
   title: string
   body: string
   labels?: readonly string[]
+  /** Optional outbound leak check policy; secrets are always blocked, and when `isPublic` is true private paths/hosts/denylist terms are blocked too. */
+  publicGuard?: OutboundLeakOptions
 }
 
 interface FiledStory {
@@ -102,6 +105,8 @@ function relatedSection(lookup: string): string {
 export async function fileStory(gh: Gh, input: FileStoryInput, now: Date, opts?: GhRunOptions): Promise<FiledStory> {
   if (!Number.isInteger(input.parent) || input.parent <= 0) throw new StoryFileError(`a story files under an epic: --parent needs the epic's issue number, got ${String(input.parent)}`)
   if (!DONE_WHEN.test(input.body)) throw new StoryFileError('a story body needs a "## Done when" section; nothing was created')
+  const leaks = findOutboundLeaks(`${input.title}\n${input.body}`, input.publicGuard)
+  if (leaks.length > 0) throw new StoryFileError(`outbound leak check blocked filing (${leaks.join(', ')}); remove credentials or private references and retry; nothing was created`)
   const held = await subIssuesHeld(gh, input.repo, input.parent, opts)
   if (held >= MAX_SUB_ISSUES) throw new StoryFileError(`epic #${input.parent} already holds ${held} sub-issues, the most GitHub links under one parent; nothing was created. File under another open epic`)
   if (input.labels?.includes(RED_CHECK_LABEL) === true) {

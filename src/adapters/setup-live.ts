@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
-import { homedir, networkInterfaces, userInfo } from 'node:os'
+import { homedir, hostname, networkInterfaces, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG_DIR } from '../config/config.js'
 import { withEnvFile } from '../config/env-file.js'
@@ -158,6 +158,18 @@ export function realSetupDeps(out: (line: string) => void, err: (line: string) =
         return readFileSync(path, 'utf8')
       } catch {
         return undefined
+      }
+    },
+    // docketship#3: the token is named after this machine, as `join` names its token, so Settings lists which machine holds it.
+    mintApiToken: async (hubUrl, hubToken) => {
+      try {
+        const res = await fetch(`${hubUrl}/api/api-tokens`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hubToken}` }, body: JSON.stringify({ name: hostname(), scope: 'write' }), signal: AbortSignal.timeout(10_000) })
+        if (!res.ok) return { ok: false, message: `the hub answered HTTP ${res.status}` }
+        const body: unknown = await res.json().catch(() => null)
+        const token = typeof body === 'object' && body !== null && 'token' in body ? body.token : undefined
+        return typeof token === 'string' && token !== '' ? { ok: true, token } : { ok: false, message: 'the hub answered no token' }
+      } catch (error) {
+        return { ok: false, message: errorMessage(error) }
       }
     },
     setOwnerPassword: async (hubUrl, hubToken, password) => {
