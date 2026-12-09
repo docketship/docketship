@@ -8,7 +8,7 @@ import { activeRun, classifyEnding } from './work.js'
  * Left out: `settle-hand` (the owner started that thread by hand and did not ask for it to leave the list; 2026-11-06), `settle-blocked` (waits on a blocker), `settle-untyped` and `settle-stalled` (no typed ending, so unknown), `settle-guard` (a budget or
  * stop cap hit), `settle-undelivered` (the story went back to ready) and `settle-cancelled` (the owner cancelled; the work is unfinished).
  */
-export const ARCHIVE_SETTLE_RULES: ReadonlySet<string> = new Set(['settle-on-done', 'settle-superseded', 'settle-row'])
+export const ARCHIVE_SETTLE_RULES: ReadonlySet<string> = new Set(['settle-on-done', 'settle-superseded', 'settle-row', 'settle-closed'])
 
 /** The endings that put nothing in front of the owner. */
 const QUIET_ENDINGS: ReadonlySet<string> = new Set(['claims-done', 'silent', 'missing'])
@@ -49,7 +49,10 @@ const ASKING_ENDINGS: ReadonlySet<string> = new Set(['question', 'waiting-on', '
  */
 export function quietEnoughToArchive(input: QuietInput, quietThreads?: QuietThreads): boolean {
   if (!ARCHIVE_SETTLE_RULES.has(input.rule) || input.thread === undefined) return false
-  if (input.parked !== false || input.launchedByDocketship !== true) return false
+  if (input.launchedByDocketship !== true) return false
+  // settle-closed already proved every linked issue and PR is closed/merged and no owner activity holds the thread.
+  if (input.rule === 'settle-closed') return input.thread.openUserInput === null
+  if (input.parked !== false) return false
   return threadQuietToArchive(input.thread, quietThreads)
 }
 

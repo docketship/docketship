@@ -169,7 +169,7 @@ export function sweepCandidates(input: SweepInput): SweepCandidate[] {
         const lower = key.toLowerCase()
         if (open.has(lower) || snoozed.has(lower) || named.has(lower)) return true
         const row = input.rowOf(key)
-        return row !== undefined && carries(row, thread.threadId)
+        return row !== undefined && row.state.facts.kind !== 'closed' && carries(row, thread.threadId)
       })
       return held ? null : names
     }
