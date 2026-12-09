@@ -2,6 +2,9 @@
 // its epic with a `## Related` section written before the URL prints. With no `--parent`, a full epic, a body with no `## Done when`, or (#4517) `--label mechanical/red-check`
 // and an open red-check story already naming a test file the body names, it exits non-zero and creates nothing. A failure after the issue exists exits non-zero and still prints its URL.
 import { readFileSync } from 'node:fs'
+import { readLocalLeakDenylist } from '../../adapters/leak-denylist-live.js'
+import type { OutboundLeakOptions } from '../../core/outbound-leak.js'
+import { ownRepo } from '../../core/own-repo.js'
 import { appWriteGhAsync } from '../../github-app/app-write-gh.js'
 import { ports, type GitHubPort } from '../../ports/index.js'
 import { ghPort } from '../../producer/issue-graph/fetch.js'
@@ -13,6 +16,8 @@ interface StoryFileIo {
   writeGh?: (repo: string) => Promise<Pick<GitHubPort, 'run'> | null>
   now: Date
   readFile(path: string): string
+  /** Resolves whether outbound public-repo leak rules and local denylist apply to `repo`. */
+  publicGuard?: (repo: string) => Promise<OutboundLeakOptions>
   out(text: string): void
   err(text: string): void
 }
@@ -53,7 +58,8 @@ export async function runStoryFile(argv: string[], io: StoryFileIo): Promise<num
     return 1
   }
   try {
-    const filed = await fileStory(gh, { repo, parent: epic === null ? NaN : Number(epic[1]), title, body: io.readFile(bodyFile), labels }, io.now)
+    const publicGuard = io.publicGuard === undefined ? undefined : await io.publicGuard(repo)
+    const filed = await fileStory(gh, { repo, parent: epic === null ? NaN : Number(epic[1]), title, body: io.readFile(bodyFile), labels, ...(publicGuard === undefined ? {} : { publicGuard }) }, io.now)
     io.out(`${filed.url}\n`)
     return 0
   } catch (error) {
@@ -64,8 +70,19 @@ export async function runStoryFile(argv: string[], io: StoryFileIo): Promise<num
   }
 }
 
+async function resolvePublicGuard(repo: string): Promise<OutboundLeakOptions> {
+  const denylist = readLocalLeakDenylist()
+  try {
+    const { stdout } = await ghPort.run(['api', `repos/${repo}`, '--jq', '.private'])
+    const isPublic = stdout.trim() === 'false'
+    return { isPublic, denylist }
+  } catch {
+    return { isPublic: repo.toLowerCase() === ownRepo().toLowerCase(), denylist }
+  }
+}
+
 /** The `story file` subcommand. docketship#5371: it files as the App (`appWriteGhAsync`). */
 export function storyFileMain(argv: string[], envFile?: string): Promise<number> {
   const err = (text: string): void => void process.stderr.write(text)
-  return runStoryFile(argv, { gh: ghPort, writeGh: (repo) => appWriteGhAsync(repo, ghPort, err, envFile), now: new Date(ports().clock.now()), readFile: (path) => readFileSync(path, 'utf8'), out: (t) => process.stdout.write(t), err })
+  return runStoryFile(argv, { gh: ghPort, writeGh: (repo) => appWriteGhAsync(repo, ghPort, err, envFile), publicGuard: resolvePublicGuard, now: new Date(ports().clock.now()), readFile: (path) => readFileSync(path, 'utf8'), out: (t) => process.stdout.write(t), err })
 }
