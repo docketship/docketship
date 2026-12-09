@@ -33,7 +33,8 @@ function rig(over: Partial<JoinDeps> = {}): Rig {
     existingEnv: () => ({}),
     mintT3Token: async () => { calls.push('mint'); return { ok: true, token: 't3-session', sessionId: 'sess-1' } },
     revokeT3Session: async (sessionId) => { calls.push(`revoke ${sessionId}`); return { ok: true } },
-    redeem: async (hubUrl, code) => { calls.push(`redeem ${hubUrl} ${code}`); return { ok: true, hubToken: 'hub-secret' } },
+    machineName: () => 'mac-mini',
+    redeem: async (hubUrl, code, machineName) => { calls.push(`redeem ${hubUrl} ${code} as ${machineName}`); return { ok: true, apiToken: 'hub-secret' } },
     writeEnv: (entries) => { calls.push('write'); written.push(entries) },
     writeConfig: () => { calls.push('config'); return { path: '/home/sam/.config/docketship/config.json', written: true } },
     installAgent: async (hubUrl) => { calls.push(`install ${hubUrl}`); return { ok: true, detail: 'enabled docketship-agent.service' } },
@@ -50,8 +51,8 @@ describe('joinMachine', () => {
   it('mints the T3 token, redeems the code at the hub in the code, writes the env file and config.json and installs the agent, in that order', async () => {
     const r = rig()
     expect(await joinMachine(CODE, r.deps)).toBe(0)
-    expect(r.calls).toEqual(['mint', `redeem ${HUB} ${CODE}`, 'write', 'config', `install ${HUB}`])
-    expect(r.written).toEqual([{ DOCKETSHIP_HUB_URL: HUB, DOCKETSHIP_HUB_TOKEN: 'hub-secret', DOCKETSHIP_TOKEN: 't3-session' }])
+    expect(r.calls).toEqual(['mint', `redeem ${HUB} ${CODE} as mac-mini`, 'write', 'config', `install ${HUB}`])
+    expect(r.written).toEqual([{ DOCKETSHIP_HUB_URL: HUB, DOCKETSHIP_API_TOKEN: 'hub-secret', DOCKETSHIP_TOKEN: 't3-session' }])
     expect(r.out.join('\n')).toContain(HUB)
     expect(r.out.join('\n')).toContain('(This machine section)')
     expect(r.out.join('\n')).not.toContain('Machines step')
@@ -71,7 +72,7 @@ describe('joinMachine', () => {
     const r = rig({ existingEnv: () => ({ DOCKETSHIP_TOKEN: 'already' }) })
     expect(await joinMachine(CODE, r.deps)).toBe(0)
     expect(r.calls).not.toContain('mint')
-    expect(r.written).toEqual([{ DOCKETSHIP_HUB_URL: HUB, DOCKETSHIP_HUB_TOKEN: 'hub-secret' }])
+    expect(r.written).toEqual([{ DOCKETSHIP_HUB_URL: HUB, DOCKETSHIP_API_TOKEN: 'hub-secret' }])
   })
 
   it('exits 1 on a refused code, prints the hub\'s message and writes and installs nothing', async () => {
@@ -210,16 +211,22 @@ describe('parseIssuedSession', () => {
     expect(JSON.stringify(parsed)).not.toContain('secret-tok-9')
   })
 
+  it('docketship#3: a hub that answers the older hubToken still joins, and the token goes to DOCKETSHIP_HUB_TOKEN', async () => {
+    const r = rig({ redeem: (hubUrl, code, machineName) => redeemPairing(hubUrl, code, machineName, async () => new Response(JSON.stringify({ hubToken: 'old-hub-secret' }), { status: 200 })) })
+    expect(await joinMachine(CODE, r.deps)).toBe(0)
+    expect(r.written).toEqual([{ DOCKETSHIP_HUB_URL: HUB, DOCKETSHIP_HUB_TOKEN: 'old-hub-secret', DOCKETSHIP_TOKEN: 't3-session' }])
+  })
+
   it('#3305: against a fake hub redeems the code and writes the agent plist under $HOME/Library/LaunchAgents', async () => {
     const requests: Array<{ url: string; body: unknown }> = []
     const fakeHub: typeof fetch = async (url, init) => {
       requests.push({ url: String(url), body: JSON.parse(String(init?.body)) })
-      return new Response(JSON.stringify({ hubToken: 'hub-secret' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify({ apiToken: 'hub-secret' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
     const files: Array<{ path: string; content: string }> = []
     const r = rig({
       platform: 'darwin',
-      redeem: (hubUrl, code) => redeemPairing(hubUrl, code, fakeHub),
+      redeem: (hubUrl, code, machineName) => redeemPairing(hubUrl, code, machineName, fakeHub),
       installAgent: async (hubUrl) => {
         const plan = planAgentService('darwin', { nodePath: '/usr/local/bin/node', cliPath: '/usr/local/lib/node_modules/docketship/dist/cli.js', hubUrl, home: '/home/u', uid: 501 })
         if (!plan.ok) return plan
@@ -228,7 +235,7 @@ describe('parseIssuedSession', () => {
       },
     })
     expect(await joinMachine(CODE, r.deps)).toBe(0)
-    expect(requests).toEqual([{ url: `${HUB}/pair/redeem`, body: { code: CODE } }])
+    expect(requests).toEqual([{ url: `${HUB}/pair/redeem`, body: { code: CODE, machineName: 'mac-mini' } }])
     expect(files.map((file) => file.path)).toEqual(['/home/u/Library/LaunchAgents/com.docketship.docketship-agent.plist'])
     expect(files[0]?.content).toContain('<string>agent</string>')
     expect(files[0]?.content).toContain('/home/u/Library/Logs/docketship/agent.stdout.log')

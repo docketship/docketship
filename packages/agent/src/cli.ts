@@ -1,6 +1,7 @@
 // #2061: `docketship agent run --hub <url>`. This machine's agent: it reads T3 and reports the threads to a hub over the agent link, and runs the hub's
 // commands on T3. Everything outside the package is injected; the CLI entry (cli-main.ts) supplies the real T3 reader and client.
 import type { SessionHarness } from '../../../src/harness/index.js'
+import { SHARED_TOKEN_DEPRECATION } from '../../../src/config/env-file.js'
 import { createAgent, type LedgerReport, type SocketFactory } from './agent.js'
 import type { T3Commands } from './commands.js'
 import { watchLoopDelay } from './loop-delay.js'
@@ -123,7 +124,7 @@ export async function agentCli(argv: readonly string[], deps: AgentCliDeps): Pro
     return USAGE_ERROR
   }
   if (parsed.help) {
-    deps.out(`usage: ${AGENT_USAGE}\nReports this machine's T3 threads to the hub and runs its commands. --harness (or DOCKETSHIP_HARNESS) picks the session harness: t3 (default) or claude-code. Needs DOCKETSHIP_HUB_TOKEN (the hub's bearer), and with the t3 harness DOCKETSHIP_TOKEN (T3's); the claude-code harness runs without T3.`)
+    deps.out(`usage: ${AGENT_USAGE}\nReports this machine's T3 threads to the hub and runs its commands. --harness (or DOCKETSHIP_HARNESS) picks the session harness: t3 (default) or claude-code. Needs DOCKETSHIP_API_TOKEN (a named write token on the hub; the deprecated DOCKETSHIP_HUB_TOKEN works as a fallback), and with the t3 harness DOCKETSHIP_TOKEN (T3's); the claude-code harness runs without T3.`)
     return 0
   }
   const harness = parsed.harness ?? deps.env.DOCKETSHIP_HARNESS ?? 't3'
@@ -136,11 +137,15 @@ export async function agentCli(argv: readonly string[], deps: AgentCliDeps): Pro
     deps.err(`no hub url: pass --hub or set DOCKETSHIP_HUB_URL\nusage: ${AGENT_USAGE}`)
     return USAGE_ERROR
   }
-  const token = deps.env.DOCKETSHIP_HUB_TOKEN
+  // docketship#3: a named API token (`DOCKETSHIP_API_TOKEN`) is the agent's credential; the shared `DOCKETSHIP_HUB_TOKEN` is the fallback and prints its deprecation line.
+  const named = deps.env.DOCKETSHIP_API_TOKEN
+  const shared = deps.env.DOCKETSHIP_HUB_TOKEN
+  const token = named !== undefined && named !== '' ? named : shared
   if (token === undefined || token === '') {
-    deps.err('no token: set DOCKETSHIP_HUB_TOKEN')
+    deps.err('no token: set DOCKETSHIP_API_TOKEN (docketship setup or join writes one), or the deprecated DOCKETSHIP_HUB_TOKEN')
     return USAGE_ERROR
   }
+  if (token === shared && token !== named) deps.err(SHARED_TOKEN_DEPRECATION)
   const hubUrl = agentLinkUrl(hub)
   if (hubUrl === undefined) {
     deps.err(`the hub url ${hub} is not an http, https, ws or wss URL`)

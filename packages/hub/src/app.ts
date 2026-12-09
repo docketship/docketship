@@ -393,7 +393,11 @@ export const createHubApp = (options: HubOptions) => {
   app.use(THEME_REPORT_PATH, themeReportMiddleware(machineFacts, options.allowCommands !== false, options.t3Origins))
   // docketship#2346: a machine joining the hub holds no token yet; the one-time pairing code in the body is its credential, and the answer is a token that belongs to that machine alone (#3154).
   const pairing = createPairing(options.pairing)
-  app.use(PAIR_REDEEM_PATH, pairRedeemMiddleware(pairing, () => link.mintMachineToken(), options.allowCommands !== false))
+  app.use(PAIR_REDEEM_PATH, pairRedeemMiddleware(
+      pairing,
+      async (machineName) => (machineName === undefined ? { hubToken: await link.mintMachineToken() } : { apiToken: (await apiTokens.create(machineName, 'write')).token }),
+      options.allowCommands !== false,
+    ))
 
   // #2113: CORS comes before the bearer check, because a browser's preflight carries no token. An origin outside `corsOrigins` gets no CORS header.
   const corsOrigins = new Set(options.corsOrigins ?? [])
@@ -590,7 +594,7 @@ export const createHubApp = (options: HubOptions) => {
     setup: [
       async (context: HookContext, next: () => Promise<void>) => {
         if (!(context.server instanceof Server)) throw new Error('The agent link needs the HTTP server from app.listen')
-        link.attach(context.server, options.token)
+        link.attach(context.server, options.token, (presented) => apiTokens.lookup(presented))
         await next()
       },
     ],
@@ -728,7 +732,7 @@ export const createHubApp = (options: HubOptions) => {
     machine: new MachineService(machineFacts),
     machines: new MachinesService(link, options.machineProbeTimeoutMs === undefined ? {} : { probeTimeoutMs: options.machineProbeTimeoutMs }),
     sessions: new SessionsService(sessions),
-    'api-tokens': new ApiTokensService(apiTokens),
+    'api-tokens': new ApiTokensService(apiTokens, (id) => link.revokeApiToken(id)),
     lessons: new LessonsService(options.lessons, pageNow, lessonPolicy, lessonVerbs),
     setup: new SetupService(machineFacts),
     seen: new SeenService(rowWrites, options.rows?.viewer),

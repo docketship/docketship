@@ -7,6 +7,7 @@ import { planAgentService, renderLaunchdPlist as renderAgentPlist } from '../../
 import { HUB_NODE_FLAGS, hubServiceAllowsCommands, hubServiceDrift, planHubService, renderLaunchdPlist as renderHubPlist, renderSystemdUnit as renderHubUnit } from '../../src/onboard/hub-service.js'
 import type { FixedInstallStore } from '../../src/onboard/fixed-install.js'
 import type { Probe } from '../../src/onboard/preflight.js'
+import { hubSettings } from '../../src/config/env-file.js'
 import { lanAddressOf, setupMachine, userNameOf, type SetupDeps } from '../../src/onboard/setup.js'
 
 interface Rig {
@@ -20,6 +21,8 @@ interface Rig {
   /** The `tailscale serve` lines the run executed. */
   serves: string[]
   passwords: Array<{ hubUrl: string; token: string; password: string }>
+  /** docketship#3: each call of `mintApiToken`, with the hub bearer it was given. */
+  apiMints: Array<{ hubUrl: string; hubToken: string }>
   opened: string[]
   skillsRuns: number
   /** Every service file the run's installHub and installAgent wrote, by path. */
@@ -76,6 +79,7 @@ function rig(over: Partial<SetupDeps> = {}, broken: string[] = []): Rig {
   const origins: Array<string | undefined> = []
   const serves: string[] = []
   const passwords: Array<{ hubUrl: string; token: string; password: string }> = []
+  const apiMints: Array<{ hubUrl: string; hubToken: string }> = []
   const opened: string[] = []
   const state = { skillsRuns: 0 }
   const files = new Map<string, string>()
@@ -114,6 +118,7 @@ function rig(over: Partial<SetupDeps> = {}, broken: string[] = []): Rig {
     readText: () => undefined,
     installHub: async (spec) => { calls.push(`install-hub ${spec.port}`); record(deps.planHub(spec)); return { ok: true, detail: 'loaded the launchd job com.docketship.docketship-hub' } },
     installAgent: async (spec) => { calls.push(`install-agent ${spec.hubUrl}`); record(deps.planAgent(spec)); return { ok: true, detail: 'loaded the launchd job com.docketship.docketship-agent' } },
+    mintApiToken: async (hubUrl, hubToken) => { calls.push('mint-api'); apiMints.push({ hubUrl, hubToken }); return { ok: true, token: 'minted-api-token' } },
     setOwnerPassword: async (hubUrl, token, password) => { passwords.push({ hubUrl, token, password }); return { ok: true } },
     confirm: async () => false,
     openUrl: (url) => { opened.push(url) },
@@ -134,6 +139,7 @@ function rig(over: Partial<SetupDeps> = {}, broken: string[] = []): Rig {
     origins,
     serves,
     passwords,
+    apiMints,
     opened,
     files,
     get skillsRuns() {
@@ -146,7 +152,7 @@ describe('setupMachine', () => {
   it('mints the T3 token, writes the env file, installs the hub then the agent, and prints the setup page URL', async () => {
     const r = rig()
     expect(await setupMachine([], r.deps)).toBe(0)
-    expect(r.calls).toEqual(['mint', 'write', 'config', 'install-hub 8977', 'install-agent http://127.0.0.1:8977', 'write'])
+    expect(r.calls).toEqual(['mint', 'write', 'config', 'install-hub 8977', 'install-agent http://127.0.0.1:8977', 'mint-api', 'write', 'write'])
     expect(r.written).toEqual([
       {
         DOCKETSHIP_TOKEN: 't3-session',
@@ -154,9 +160,41 @@ describe('setupMachine', () => {
         DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977',
         DOCKETSHIP_STATE_URL: 'sqlite:/home/u/.local/state/docketship/hub-state.sqlite',
       },
+      { DOCKETSHIP_API_TOKEN: 'minted-api-token' },
       { DOCKETSHIP_PASSWORD_SET: '1' },
     ])
     expect(r.out.join('\n')).toContain('http://127.0.0.1:8977/v2/setup')
+  })
+
+  // docketship#3: setup mints the named write token itself, once the hub answers, with the hub's own bearer.
+  it('docketship#3: mints a named API token with the fresh hub token and writes it, so the CLI reads the named token and prints no deprecation line', async () => {
+    const r = rig()
+    expect(await setupMachine([], r.deps)).toBe(0)
+    expect(r.apiMints).toEqual([{ hubUrl: 'http://127.0.0.1:8977', hubToken: 'generated-hub-token' }])
+    const env = Object.assign({}, ...r.written) as Record<string, string>
+    expect(hubSettings({}, '/nonexistent/env')).toBeNull()
+    expect(hubSettings(env, '/nonexistent/env')).toMatchObject({ url: 'http://127.0.0.1:8977', token: 'minted-api-token', source: 'api-token' })
+    expect(r.out.join('\n') + r.err.join('\n')).not.toContain('minted-api-token')
+  })
+
+  it('docketship#3: a machine that holds only the shared token gets a named token on the next run, with no service touched', async () => {
+    const r = rig({
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'shared', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      servicesInstalled: () => ({ hub: true, agent: true }),
+      configPresent: () => true,
+    })
+    expect(await setupMachine([], r.deps)).toBe(0)
+    expect(r.calls).toEqual(['mint-api', 'write'])
+    expect(r.apiMints).toEqual([{ hubUrl: 'http://127.0.0.1:8977', hubToken: 'shared' }])
+    expect(r.written).toEqual([{ DOCKETSHIP_API_TOKEN: 'minted-api-token' }])
+  })
+
+  it('docketship#3: stops with the reason and keeps the env file free of a token when the hub refuses the mint', async () => {
+    const r = rig({ mintApiToken: async () => ({ ok: false, message: 'the hub answered HTTP 403' }) })
+    expect(await setupMachine([], r.deps)).toBe(1)
+    expect(r.err.join('\n')).toContain('the hub answered HTTP 403')
+    expect(r.written.some((entries) => 'DOCKETSHIP_API_TOKEN' in entries)).toBe(false)
+    expect(r.passwords).toEqual([])
   })
 
   it('#3305: sets the owner password through the hub with the fresh hub token and prints it once, with the owner login', async () => {
@@ -235,7 +273,7 @@ describe('setupMachine', () => {
 
   it('#3669: a second run on a machine whose hub service file lacks --allow-commands rewrites the hub service, restarts the hub and says so', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       hubServiceStale: () => ['--allow-commands'],
       configPresent: () => true,
@@ -249,7 +287,7 @@ describe('setupMachine', () => {
 
   it('#3669: a second run whose hub service file holds --allow-commands changes nothing', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       hubServiceStale: () => [],
       configPresent: () => true,
@@ -273,7 +311,7 @@ describe('setupMachine', () => {
 
   it('run a second time changes nothing and reports the existing install', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       configPresent: () => true,
     })
@@ -287,7 +325,7 @@ describe('setupMachine', () => {
 
   it('writes the machine config the hub needs when it is missing, and nothing else', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       configPresent: () => false,
     })
@@ -297,7 +335,7 @@ describe('setupMachine', () => {
 
   it('on a partial install keeps the tokens the env file holds and installs only the missing service', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'kept-t3', DOCKETSHIP_HUB_TOKEN: 'kept-hub', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'kept-t3', DOCKETSHIP_HUB_TOKEN: 'kept-hub', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: false }),
       configPresent: () => true,
     })
@@ -308,7 +346,7 @@ describe('setupMachine', () => {
 
   it('reads the port back from an env file that already names the hub', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:9100', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:9100', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       configPresent: () => true,
     })
@@ -338,7 +376,7 @@ describe('setupMachine', () => {
   })
 
   it('refuses a machine whose agent already reports to another machine\'s hub', async () => {
-    const r = rig({ existingEnv: () => ({ DOCKETSHIP_HUB_URL: 'https://hub.example.com', DOCKETSHIP_HUB_TOKEN: 'x' }) })
+    const r = rig({ existingEnv: () => ({ DOCKETSHIP_HUB_URL: 'https://hub.example.com', DOCKETSHIP_HUB_TOKEN: 'x', DOCKETSHIP_API_TOKEN: 'named-api-token' }) })
     expect(await setupMachine([], r.deps)).toBe(1)
     expect(r.calls).toEqual([])
     expect(r.err.join('\n')).toContain('https://hub.example.com')
@@ -557,7 +595,7 @@ describe('the hub service', () => {
 })
 
 describe('the GitHub App next step (docketship#3663, #5156)', () => {
-  const installed = { DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }
+  const installed = { DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }
 
   it('prints the hub URL and names docketship github-app register as optional, for events within seconds, after an install with no githubApp block', async () => {
     const r = rig({ githubAppConfigured: () => false })
@@ -646,7 +684,7 @@ describe('setup names the v2 setup page (docketship#5215)', () => {
 
   it('the "already installed" run names /v2/setup', async () => {
     const r = rig({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 't', DOCKETSHIP_HUB_TOKEN: 'h', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 't', DOCKETSHIP_HUB_TOKEN: 'h', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       configPresent: () => true,
     })
@@ -875,7 +913,7 @@ describe('setup on Linux (#5177)', () => {
 
   it('rewrites the agent unit on a second run when its PATH changed', async () => {
     const r = linux({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       agentServiceStale: () => true,
       configPresent: () => true,
@@ -886,7 +924,7 @@ describe('setup on Linux (#5177)', () => {
 
   it('names the PATH change when a second run rewrites the hub unit for it', async () => {
     const r = linux({
-      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
       servicesInstalled: () => ({ hub: true, agent: true }),
       hubServiceStale: () => ['PATH'],
       configPresent: () => true,
@@ -922,7 +960,7 @@ describe('Linux setup helpers (#5177)', () => {
 
 /** A machine whose hub and agent are installed and whose password is set, on port 8977. */
 const SET_UP = {
-  existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+  existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
   servicesInstalled: () => ({ hub: true, agent: true }),
   configPresent: () => true,
 }
@@ -957,7 +995,7 @@ describe('setup checks the hub port (docketship#5198)', () => {
   })
 
   it('does not take the env file\'s hub URL as proof: with no hub service file and a listener that is not a docketship hub it exits 1', async () => {
-    const r = rig({ ...busy, existingEnv: () => ({ DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_HUB_TOKEN: 'x' }) })
+    const r = rig({ ...busy, existingEnv: () => ({ DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_HUB_TOKEN: 'x', DOCKETSHIP_API_TOKEN: 'named-api-token' }) })
     expect(await setupMachine(['--yes'], r.deps)).toBe(1)
     wroteNothing(r)
   })

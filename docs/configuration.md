@@ -326,7 +326,7 @@ Each variable is read from the process environment first and from `~/.config/doc
 |---|---|---|
 | `DOCKETSHIP_HUB_URL` | none | The hub's address. The agent and every command line tool that talks to the hub need it. `docketship setup` writes it. |
 | `DOCKETSHIP_HUB_TOKEN` | none | The hub's shared bearer token. The hub refuses to start without it, and each agent sends it. Deprecated: it stops working one minor version after named API tokens ship. |
-| `DOCKETSHIP_API_TOKEN` | none | A named API token created on the hub's Settings page. Command line tools prefer it over `DOCKETSHIP_HUB_TOKEN`. |
+| `DOCKETSHIP_API_TOKEN` | none | A named `write` API token. `docketship setup` mints one for the hub machine and `docketship join` mints one named after the joining machine; Settings also creates them. The CLIs and `docketship agent run` prefer it over `DOCKETSHIP_HUB_TOKEN`, and revoking it in Settings cuts that machine off. |
 | `DOCKETSHIP_TOKEN` | none | The T3 Code session token this Mac's agent uses to talk to T3. `docketship setup` mints one. |
 | `DOCKETSHIP_AGENT_VERSION` | `dev` | The version string the agent reports to the hub. |
 | `DOCKETSHIP_PASSWORD_SET` | none | Setup writes `1` after it sets the owner password, so a second run does not ask again. |

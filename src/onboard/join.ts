@@ -17,8 +17,13 @@ export interface JoinDeps {
   mintT3Token(): Promise<Outcome<{ token: string; sessionId: string }>>
   /** `t3 auth session revoke <sessionId>`: ends a session this run minted. */
   revokeT3Session(sessionId: string): Promise<Outcome<unknown>>
-  /** `POST <hubUrl>/pair/redeem`: an agent token that belongs to this machine alone, or the hub's refusal message. */
-  redeem(hubUrl: string, code: string): Promise<Outcome<{ hubToken: string }>>
+  /** docketship#3: this machine's name, which the hub gives the named API token it mints for it (the OS hostname). */
+  machineName(): string
+  /**
+   * `POST <hubUrl>/pair/redeem`: a named `write` API token called `machineName` (`apiToken`), or the hub's refusal message.
+   * A hub older than docketship#3 answers a per-machine agent token as `hubToken` instead.
+   */
+  redeem(hubUrl: string, code: string, machineName: string): Promise<Outcome<{ apiToken: string } | { hubToken: string }>>
   /** Merges the entries into the env file. */
   writeEnv(entries: Record<string, string>): void
   /** docketship#5222: writes `MINIMAL_CONFIG` to this machine's `config.json` when no file is there; a file already there is left byte for byte. */
@@ -74,7 +79,7 @@ export async function joinMachine(code: string, deps: JoinDeps): Promise<number>
     entries.DOCKETSHIP_TOKEN = minted.token
     mintedSessionId = minted.sessionId
   }
-  const redeemed = await deps.redeem(hubUrl, code)
+  const redeemed = await deps.redeem(hubUrl, code, deps.machineName())
   if (!redeemed.ok) {
     deps.err(redeemed.message)
     if (mintedSessionId !== undefined) {
@@ -86,7 +91,8 @@ export async function joinMachine(code: string, deps: JoinDeps): Promise<number>
     }
     return 1
   }
-  deps.writeEnv({ DOCKETSHIP_HUB_URL: hubUrl, DOCKETSHIP_HUB_TOKEN: redeemed.hubToken, ...entries })
+  // docketship#3: the named token is the credential of the CLI and the agent; only a hub that predates it hands out the deprecated hubToken.
+  deps.writeEnv({ DOCKETSHIP_HUB_URL: hubUrl, ...('apiToken' in redeemed ? { DOCKETSHIP_API_TOKEN: redeemed.apiToken } : { DOCKETSHIP_HUB_TOKEN: redeemed.hubToken }), ...entries })
   // docketship#5222: the agent reads config.json at start, so the service starts after it exists.
   const config = deps.writeConfig()
   if (config.written) deps.out(`Wrote a starting config to ${config.path}.`)

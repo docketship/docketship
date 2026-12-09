@@ -48,7 +48,8 @@ function fakes(over: Partial<JoinDeps> = {}): { deps: JoinDeps; written: Array<R
     existingEnv: () => ({}),
     mintT3Token: async () => ({ ok: true, token: 't3-session', sessionId: 'sess-1' }),
     revokeT3Session: async (sessionId) => { revoked.push(sessionId); return { ok: true } },
-    redeem: (hubUrl, code) => redeemPairing(hubUrl, code),
+    machineName: () => 'mac-mini',
+    redeem: (hubUrl, code, machineName) => redeemPairing(hubUrl, code, machineName),
     writeEnv: (entries) => { written.push(entries) },
     writeConfig: () => ({ path: '/unused/config.json', written: false }),
     installAgent: async (hubUrl) => { installed.push(hubUrl); return { ok: true, detail: 'enabled' } },
@@ -67,10 +68,24 @@ describe('join against a hub', () => {
     const code = await issue(base)
     const f = fakes()
     expect(await joinMachine(code, f.deps)).toBe(0)
-    expect(f.written).toEqual([{ DOCKETSHIP_HUB_URL: base, DOCKETSHIP_HUB_TOKEN: expect.any(String), DOCKETSHIP_TOKEN: 't3-session' }])
-    expect(f.written[0]?.DOCKETSHIP_HUB_TOKEN).not.toBe(TOKEN)
+    expect(f.written).toEqual([{ DOCKETSHIP_HUB_URL: base, DOCKETSHIP_API_TOKEN: expect.any(String), DOCKETSHIP_TOKEN: 't3-session' }])
+    expect(f.written[0]?.DOCKETSHIP_API_TOKEN).not.toBe(TOKEN)
     expect(f.installed).toEqual([base])
     expect(f.revoked).toEqual([])
+  })
+
+  // docketship#3: the written token is a named write token called after the machine; revoking it in Settings ends that machine's CLI access.
+  it('writes a named write token called after the machine, and revoking it rejects the CLI of that machine', async () => {
+    const base = await startHub()
+    const f = fakes()
+    expect(await joinMachine(await issue(base), f.deps)).toBe(0)
+    const token = f.written[0]?.DOCKETSHIP_API_TOKEN ?? ''
+    const listed = (await (await fetch(`${base}/api/api-tokens`, { headers: auth })).json()) as { tokens: Array<{ id: string; name: string; scope: string }> }
+    expect(listed.tokens).toMatchObject([{ name: 'mac-mini', scope: 'write' }])
+    const cli = (): Promise<Response> => fetch(`${base}/api/system`, { headers: { Authorization: `Bearer ${token}` } })
+    expect((await cli()).status).toBe(200)
+    expect((await fetch(`${base}/api/api-tokens/${listed.tokens[0]?.id}:revoke`, { method: 'POST', headers: auth, body: '{}' })).status).toBe(200)
+    expect((await cli()).status).toBe(401)
   })
 
   it('refuses a code the second time, installs nothing, and says how to get a new code', async () => {

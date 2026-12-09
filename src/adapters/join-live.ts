@@ -1,6 +1,6 @@
 // docketship#2346: the real effects behind `docketship join`: the hub call, the `t3` CLI, the env file, and the agent service files and commands. The orchestrator (`src/onboard/join.ts`) takes them as `JoinDeps`.
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DEFAULT_CONFIG_DIR, MINIMAL_CONFIG } from '../config/config.js'
 import { withEnvFile } from '../config/env-file.js'
@@ -19,16 +19,18 @@ const ENV_FILE = join(DEFAULT_CONFIG_DIR, 'env')
 const REDEEM_TIMEOUT_MS = 15_000
 const T3_TIMEOUT_MS = 30_000
 
-/** `POST <hubUrl>/pair/redeem {code}`: the hub's token, or the message to show: the hub's own refusal text, or why the hub did not answer. */
-export async function redeemPairing(hubUrl: string, code: string, fetchFn: typeof fetch = fetch): Promise<Awaited<ReturnType<JoinDeps['redeem']>>> {
+/** `POST <hubUrl>/pair/redeem {code, machineName}`: the hub's named API token (docketship#3; an older hub answers `hubToken`), or the message to show: the hub's own refusal text, or why the hub did not answer. */
+export async function redeemPairing(hubUrl: string, code: string, machineName: string, fetchFn: typeof fetch = fetch): Promise<Awaited<ReturnType<JoinDeps['redeem']>>> {
   let res: Response
   try {
-    res = await fetchFn(`${hubUrl}/pair/redeem`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }), signal: AbortSignal.timeout(REDEEM_TIMEOUT_MS) })
+    res = await fetchFn(`${hubUrl}/pair/redeem`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, machineName }), signal: AbortSignal.timeout(REDEEM_TIMEOUT_MS) })
   } catch (error) {
     return { ok: false, message: `Could not reach the hub at ${hubUrl}: ${errorMessage(error)}. This machine must be able to open that URL (a LAN address, a tailnet name or public HTTPS).` }
   }
   const body: unknown = await res.json().catch(() => null)
   const field = (name: string): unknown => (typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined)
+  const apiToken = field('apiToken')
+  if (res.ok && typeof apiToken === 'string' && apiToken !== '') return { ok: true, apiToken }
   const token = field('hubToken')
   if (res.ok && typeof token === 'string' && token !== '') return { ok: true, hubToken: token }
   const error = field('error')
@@ -117,7 +119,8 @@ export function realJoinDeps(out: (line: string) => void, err: (line: string) =>
         return { ok: false, message: errorMessage(error) }
       }
     },
-    redeem: (hubUrl, code) => redeemPairing(hubUrl, code),
+    machineName: () => hostname(),
+    redeem: (hubUrl, code, machineName) => redeemPairing(hubUrl, code, machineName),
     writeEnv: (entries) => mergeEnvFile(ENV_FILE, entries),
     writeConfig: () => writeConfigIfAbsent(join(DEFAULT_CONFIG_DIR, 'config.json')),
     installAgent: async (hubUrl, serviceCli) => {
