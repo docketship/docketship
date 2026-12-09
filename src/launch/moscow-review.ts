@@ -1,4 +1,4 @@
-// docketship#4303: a red PR whose failing checks are process checks that include `moscow-review` gets a MoSCoW review thread, once per head sha.
+// docketship#4303: a red PR whose failing checks are process checks that include `moscow-review` gets a MoSCoW review thread, once per head sha and at most MOSCOW_REVIEW_MAX_ROUNDS times per PR.
 // Pure: no I/O.
 import { failsMoscowReview, processWaitOf } from '../core/process-checks.js'
 import type { AutomationRecord, LaunchRecord, PrSnapshot, RepoPolicy, Row, SubjectKey, ThreadFacts } from '../core/model.js'
@@ -13,6 +13,9 @@ export const MOSCOW_STATUS_RULE = 'moscow-status'
 
 /** The commit status context the hub writes, the one flux's `moscow-review` check reports under. */
 export const MOSCOW_STATUS_CONTEXT = 'moscow-review'
+
+/** docketship#2: the most hub review threads one PR gets, over all its head shas. Review round 4 and later belong to a person: every Should fixed adds code a later pass finds the next edge in. */
+export const MOSCOW_REVIEW_MAX_ROUNDS = 3
 
 /** A red PR head that needs a MoSCoW review thread. */
 interface MoscowReviewPick {
@@ -55,6 +58,8 @@ export function pickMoscowReviews(input: {
     if (pr === undefined || policy === undefined || policy.autostart === null || pr.headSha === null || pr.isDraft) continue
     if (processWaitOf(pr, row.state.facts.why, policy.fixSkipChecks) === null || !failsMoscowReview(pr)) continue
     if (spent.get(row.key)?.has(pr.headSha) === true) continue
+    // docketship#2: a push earns a new sha its own review, so the per-sha record above caps nothing per PR; this does.
+    if ((spent.get(row.key)?.size ?? 0) >= MOSCOW_REVIEW_MAX_ROUNDS) continue
     const repoKey = row.repo.toLowerCase()
     const room = repoSlots.get(repoKey) ?? policy.autostart.max - runningThreadCount(input.rows.filter((r) => r.repo.toLowerCase() === repoKey))
     if (room <= 0) continue
