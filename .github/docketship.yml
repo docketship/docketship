@@ -1,0 +1,19 @@
+# docketship's own repo policy (layer `repo-file`, src/policy/repo-file.ts).
+# merge_window 0: a story PR whose checks pass and that is mergeable merges at once.
+merge_window: '0'
+autostart:
+  max: 10
+  labels: []
+trusted_authors:
+  - jamesvillarrubia
+  - docketship
+
+promotion_branch: main
+
+merge_batch:
+  max: 4
+checks:
+  batch:
+    - batch/typecheck
+    - batch/lint
+    - batch/test

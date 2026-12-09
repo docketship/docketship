@@ -2,7 +2,7 @@
 // (reqts/lessons.md § MISTAKES.md entries import as lessons). The hub is a temp store; the CLI reads the file through an injected `readFile`, so no test touches `~/.claude`.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Server } from 'node:http'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHubApp } from '../../../packages/hub/src/index.ts'
 import { lessonCli, type HubCliDeps } from '../../../packages/hub/src/cli.ts'
@@ -92,8 +92,9 @@ describe('docketship lesson backfill --dry-run', () => {
     expect(result.out).toContain('2026-11-12: an entry whose rule is too long (prevention too long)')
   })
 
-  it('counts every dated heading of the repo MISTAKES.md as an entry', async () => {
-    const real = readFileSync(join(import.meta.dirname, '../../../MISTAKES.md'), 'utf8')
+  const mistakesPath = join(import.meta.dirname, '../../../MISTAKES.md')
+  it.skipIf(!existsSync(mistakesPath))('counts every dated heading of the repo MISTAKES.md as an entry', async () => {
+    const real = readFileSync(mistakesPath, 'utf8')
     const headings = real.split('\n').filter((line) => line.startsWith('## ')).length
     const result = await runner({ 'M.md': real }, undefined)(['backfill', '--from', 'M.md', '--dry-run'])
     expect(result.code).toBe(0)

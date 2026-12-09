@@ -1,0 +1,33 @@
+# Publishes `docketship` to npm using npm Trusted Publishing (GitHub Actions OIDC) with Sigstore provenance.
+# Run manually from Actions after bumping package.json's version and refreshing packages/hub/openapi.yaml.
+name: npm Publish
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install --global npm@11
+      # `prepack` runs `pnpm build`. GitHub-hosted ubuntu-latest attaches verified Sigstore provenance automatically.
+      - run: npm publish --access public --tag latest --provenance

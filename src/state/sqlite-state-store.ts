@@ -158,8 +158,14 @@ export function createSqliteStateStore(opts: SqliteStateStoreOptions): StateStor
       }
       return out
     },
+    // The id comes back as a blob: Node 22's `node:sqlite` cuts a TEXT column at its first NUL byte, and a rowlog-automation-last id is `<subject>\0<kind>`.
     getAllRecords: async (set) =>
-      Object.fromEntries((stmt('SELECT id, json FROM records WHERE set_name = ?').all(set) as Array<{ id: string; json: string }>).map((row) => [row.id, received(row.json)])),
+      Object.fromEntries(
+        (stmt('SELECT CAST(id AS BLOB) AS id, json FROM records WHERE set_name = ?').all(set) as Array<{ id: Uint8Array; json: string }>).map((row) => [
+          new TextDecoder().decode(row.id),
+          received(row.json)
+        ])
+      ),
     append: async (log, entry, maxLen) => {
       const seq = atomic(() => {
         const next = lastSeq(log) + 1

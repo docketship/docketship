@@ -211,7 +211,7 @@ pnpm check         # typecheck + lint (I/O, module boundaries, knip) + affected 
 - **Good places to jump in:**
   - Additional coding-agent harnesses behind `src/harness/` (hardening `claude-code`, adding Codex / OpenCode / ACP adapters)
   - Additional issue trackers behind the tracker port (a Linear read spike is already at `src/adapters/linear-tracker.ts`)
-  - Linux / Windows onboarding polish and portable workflow configs (`reqts/portable-loop.md`)
+  - Linux / Windows onboarding polish and portable loop configs
   - `/v2` UI workflows, mobile `Needs you` triage, and `done-check` runners
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR flow and [the maintainer runbook](docs/contributing/maintainer-runbook.md) for running from source.

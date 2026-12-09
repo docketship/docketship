@@ -1,12 +1,13 @@
 // docketship#3339: a thread id is `dk.<base64url(subject key)>.<uuid>`, and T3 keeps the id for good. After a repo rename, a configured alias maps the old slug in a decoded subject to the new one,
 // so a thread launched before the rename still binds to its story's row.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { aliasSubject, parseRepoAliases, setRepoAliases } from '../../src/core/repo-alias.ts'
 import { subjectOf as coreSubjectOf } from '../../src/core/work.ts'
 import { subjectOf as launchSubjectOf, threadIdFor } from '../../src/launch/ids.ts'
 
 const UUID = '0b6a2c1e-4f3d-4c6a-9d1e-2a3b4c5d6e7f'
 
+beforeEach(() => setRepoAliases([]))
 afterEach(() => setRepoAliases([]))
 
 describe('repo aliases', () => {

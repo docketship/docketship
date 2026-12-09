@@ -18,8 +18,7 @@ describe('docketship/docketship .github/docketship.yml trusted_authors', () => {
     expect(trusted).toContain('docketship')
   })
 
-  it('keeps the CI runner app and at least one other login it already listed', () => {
-    expect(trusted).toContain('blacksmith-sh')
-    expect(trusted.length).toBeGreaterThanOrEqual(3)
+  it('keeps at least one maintainer login alongside the docketship App', () => {
+    expect(trusted.length).toBeGreaterThanOrEqual(2)
   })
 })

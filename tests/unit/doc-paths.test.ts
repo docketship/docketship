@@ -39,9 +39,11 @@ function backtickPaths(text: string, token: RegExp = pathToken): string[] {
 
 describe('backticked repo paths in README.md, reqts/*.md and docs/architecture/**/*.md (#1427, #2886)', () => {
   it('each one exists', () => {
+    const publicOnly = !existsSync(join(root, 'docs/analysis'))
+    const isPrivateHistoryPath = (p: string): boolean => publicOnly && (/^(?:docs\/(?:analysis|plans|goals)\/|reqts\/)/.test(p) || p === 'docs/architecture/openapi/hub.yaml')
     const missing = docs.flatMap((doc) =>
       backtickPaths(readFileSync(join(root, doc), 'utf8'), doc.startsWith('docs/architecture/') ? architecturePathToken : pathToken)
-        .filter((path) => !existsSync(join(root, path.replace(/\/$/, ''))))
+        .filter((path) => !isPrivateHistoryPath(path) && !existsSync(join(root, path.replace(/\/$/, ''))))
         .map((path) => `${doc}: ${path}`),
     )
     expect(missing).toEqual([])

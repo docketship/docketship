@@ -1,0 +1,7 @@
+# The reqts files a public export carries (#3296). Every other reqts file stays in the private repo.
+# Each file listed here is scrubbed: it names no private host, person or repo, and passes scripts/leak-scan.ts.
+reqts/design-principles.md
+reqts/ports-and-adapters.md
+reqts/state-table.md
+reqts/test-result-cache.md
+reqts/test-tmp-sweep.md

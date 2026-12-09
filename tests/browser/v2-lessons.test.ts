@@ -2,7 +2,7 @@
 // The page is the vite build of `src/page/main.tsx` in real Chromium; every request is a route stub. Both the mockup and the page are drawn with the fallback fonts (Google Fonts is aborted), so the diff
 // measures layout and color and needs no network. The header is docketship#5089's, which differs from the mockup's by design, so each comparison starts at the status line.
 // `V2_SHOTS=<dir>` also writes the three images of each variant. Like tests/browser/home.test.ts, a machine without Chromium skips it.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const ORIGIN = 'https://lessons.test'
 
 const runnable = await chromiumInstalled()
+const hasMockups = existsSync(join(root, 'reqts/mockups/v2-subpages'))
 
 let browser: Browser
 let pageJs = ''
@@ -102,7 +103,7 @@ const LIVE: PageLesson[] = [
 ]
 
 describe.skipIf(!runnable)('/v2/lessons against the approved mockup (docketship#5082)', () => {
-  it.each(VARIANTS)('$name differs in under 1% of the pixels below the header, with the panel box within 1px', async ({ name, mockup, width, theme }) => {
+  it.skipIf(!hasMockups).each(VARIANTS)('$name differs in under 1% of the pixels below the header, with the panel box within 1px', async ({ name, mockup, width, theme }) => {
     const drawn = await open(`/mockup/${mockup}`, width, theme)
     const built = await open('/v2/lessons', width, theme)
     try {
