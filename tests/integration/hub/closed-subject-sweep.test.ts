@@ -167,10 +167,36 @@ describe('closed-subject sweep (docketship#5286)', () => {
     expect(r.settled).toHaveLength(25)
   })
 
-  it('leaves a thread a row carries to the row rules', async () => {
+  it('leaves a thread an open row carries to the row rules', async () => {
     const r = rig({ issues: [issue()], prs: [pr()] })
     await r.runner.pass()
     expect(r.settled.filter((s) => s.rule === 'settle-closed')).toEqual([])
+  })
+
+  it('settles a thread still carried by a closed story row in the snapshot', async () => {
+    const r = rig({
+      issues: [issue({ state: 'closed' })],
+      threads: [asked({ runs: [{ ...run('failed'), error: 'Claude sent nothing for 10 minutes.' }] })],
+    })
+    expect((await r.runner.pass()).settled).toEqual([{ rule: 'settle-closed', threadId: THREAD }])
+  })
+
+  it('archives an already-settled settle-closed thread during archive reconcile even if its old ending was waiting-on', async () => {
+    const settledRecord: AutomationRecord = {
+      commandId: 'hub:sc-1',
+      threadId: THREAD,
+      rule: 'settle-closed',
+      key: null,
+      value: null,
+      at: iso(0),
+      status: 'sent',
+    } as AutomationRecord
+    const r = rig({
+      threads: [asked({ settledAt: iso(0), archivedAt: null })],
+      records: [settledRecord],
+    })
+    const pass = await r.runner.pass()
+    expect(pass.archived).toEqual([THREAD])
   })
 })
 

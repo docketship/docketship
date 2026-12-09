@@ -462,8 +462,9 @@ export function createSettleRunner(options: SettleRunnerOptions) {
       if (ask !== undefined && (ask.attempts >= MAX_ARCHIVE_ASKS || nowMs - ask.at < ARCHIVE_RETRY_MS)) continue
       const launched = launchedByDocketship(thread.threadId)
       // docketship#4926: `quietEnoughToArchive` is false for a thread docketship did not launch or that is not quiet on its own, whatever `parked` reads, so those are not asked about.
-      if (!launched || !threadQuietToArchive(thread, quietThreads)) continue
-      const parked = (await options.parked?.(thread.threadId).catch(() => undefined)) ?? null
+      // `settle-closed` is an exception: the closed-subject sweep already proved the work is closed/merged, so its old ending does not block archiving.
+      if (!launched || (settle.rule !== 'settle-closed' && !threadQuietToArchive(thread, quietThreads))) continue
+      const parked = settle.rule === 'settle-closed' ? null : ((await options.parked?.(thread.threadId).catch(() => undefined)) ?? null)
       if (!quietEnoughToArchive({ rule: settle.rule, thread, parked, launchedByDocketship: launched }, quietThreads)) continue
       if (!(await options.holds())) return
       // The ask is one record per thread, rewritten on each retry, and recorded before the command so a restart after the send finds it. It becomes `sent` only when the agent's reply says it archived the thread, so a thread the owner archived by hand is never recorded as the hub's.

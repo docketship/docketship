@@ -693,7 +693,8 @@ export function createLaunchRules(core: LaunchRuleCore) {
       const outcome = await run({
         what: `outage retry ${key}`,
         key,
-        op: 'retry',
+        // An API-outage failure ended a launched run (`work.kind === 'ended'`), so the PR row offers `start-new` (which maps to Fix), not `retry` (failed launch only).
+        op: 'start-new',
         claim: { subject: key, kind: 'fix', instance: `${headSha}:outage-retry` },
         before: async (d) => {
           await record({ threadId: pick.threadId, rule: OUTAGE_RETRY_RULE, key, value: null })
