@@ -1,0 +1,315 @@
+openapi: 3.1.0
+info:
+  title: docketship relay
+  version: 1.0.0
+  description: |
+    Cloudflare Worker that fans one shared GitHub App's webhooks out to every signed-in bridge.
+    The Worker (`relay/src/index.ts:323`) routes `/github/webhook`, `/session` and `/bridge` to one SQLite-backed Durable Object named `app`, and `/health` to a second instance named `health`.
+    Any other path returns Hono's default 404.
+    The bridge does not receive webhooks itself. It opens `GET /bridge` as a client and receives frames over the WebSocket
+    (`src/github-app/relay-source.ts:337`). A search of `src` for `x-github-event` and `x-hub-signature` finds no bridge route that accepts a GitHub delivery.
+  x-source: relay/src/index.ts:323
+security: []
+
+servers:
+  - url: https://relay.t3.codes
+    description: Default origin (`src/config/config.ts:85`); `config.relay.url` overrides it.
+paths:
+  /github/webhook:
+    post:
+      operationId: receiveGithubWebhook
+      summary: GitHub delivers a webhook event for the shared App.
+      description: |
+        The Worker reads the raw body and checks `X-Hub-Signature-256` before it wakes the Durable Object
+        (`relay/src/index.ts:326-331`, `relay/src/signature.ts:6`). A body that is not JSON, or has no
+        `repository.full_name`, answers 202 and is not logged (`relay/src/index.ts:109-111`).
+        An `installation` or `installation_repositories` event closes every bridge socket with code 4000 and logs nothing
+        (`relay/src/index.ts:105-108`). Any other event is logged once per `X-GitHub-Delivery` id, then sent as a `delivery`
+        frame to every socket whose repo list contains the delivery's repo (`relay/src/index.ts:130-134`).
+      x-source: relay/src/index.ts:326
+      security:
+        - hubSignature: []
+      parameters:
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          description: '`sha256=` followed by the hex HMAC-SHA256 of the raw body keyed with `WEBHOOK_SECRET`; compared in constant time.'
+          schema:
+            type: string
+            pattern: '^sha256=[0-9a-fA-F]+$'
+        - name: X-GitHub-Event
+          in: header
+          required: false
+          description: Event name. Defaults to the empty string when absent (`relay/src/index.ts:114`).
+          schema:
+            type: string
+        - name: X-GitHub-Delivery
+          in: header
+          required: true
+          description: Delivery id. A missing header answers 400, after the payload parses (`relay/src/index.ts:112-113`).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookBody'
+      responses:
+        '202':
+          description: Accepted. Also returned for an unparseable body, a body with no repository, a repo-set event, and a duplicate delivery id.
+        '400':
+          description: '`X-GitHub-Delivery` is missing.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Signature missing, malformed or wrong. The Durable Object is not called.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /session:
+    post:
+      operationId: createSession
+      summary: A bridge trades a GitHub user token for a relay session.
+      description: |
+        The relay asks GitHub whether the token belongs to this App (`POST /applications/{client_id}/token`, `relay/src/github.ts:25`).
+        It stores `sha256(session)`, the user id, the login and the GitHub token, then deletes all but the newest 25 sessions of that user
+        (`relay/src/index.ts:150-161`, `SESSIONS_PER_USER` at `:45`). The `refreshToken` field is accepted and discarded
+        (`relay/src/index.ts:50-52`, `:158`).
+      x-source: relay/src/index.ts:333
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionRequest'
+      responses:
+        '201':
+          description: Session created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          description: Body is not JSON or has no `githubToken`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: GitHub answered 404 or 422 to check-a-token, so the token is not this App's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: GitHub did not answer, or answered something other than 200, 404, 422 (`relay/src/github.ts:43-49`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /bridge:
+    get:
+      operationId: openBridge
+      summary: A bridge opens its WebSocket and receives `ready` and `delivery` frames.
+      description: |
+        Order of checks (`relay/src/index.ts:165-197`): bearer session lookup (401), `Upgrade: websocket` (426), repo list from GitHub with the stored
+        token (502 on failure), WebSocket pair. A GitHub 401 on the repo list returns 101 and then closes the socket with code 4401
+        (`relay/src/index.ts:179-184`). On success the relay sends a `ready` frame, then (with `after`) every later logged delivery whose repo
+        the user may see. The relay answers the text frame `ping` with `pong` without waking the object (`relay/src/index.ts:91`).
+        A plain GET without `Upgrade` and with a good session returns 426; the bridge uses that to tell a good session from a bad one
+        (`src/github-app/relay-source.ts:265`).
+      x-source: relay/src/index.ts:334
+      security:
+        - bridgeSession: []
+      parameters:
+        - name: after
+          in: query
+          required: false
+          description: Delivery id the bridge saw last. The relay replays every later delivery. An id the log no longer holds gives resumed false and no replay.
+          schema:
+            type: string
+      responses:
+        '101':
+          description: |
+            Switching protocols. Frames are JSON text (`ReadyFrame`, `DeliveryFrame`). Close codes the relay sends:
+            4401 (GitHub rejected the stored token), 4000 (repo set may have changed; sent on `installation` events and by an hourly alarm), 1000 (reply to a bridge close).
+          x-websocket-frames:
+            oneOf:
+              - $ref: '#/components/schemas/ReadyFrame'
+              - $ref: '#/components/schemas/DeliveryFrame'
+        '401':
+          description: No bearer, or no session with that hash.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '426':
+          description: Session is good; the request is not a WebSocket upgrade.
+          content:
+            text/plain:
+              schema:
+                type: string
+                const: expected a websocket upgrade
+        '500':
+          description: The runtime gave no WebSocket pair.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: GitHub did not answer the repo list (`relay/src/index.ts:172-175`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /health:
+    get:
+      operationId: getHealth
+      summary: An uptime checker reads the relay's version and a storage probe. HEAD answers the same status with no body.
+      description: |
+        The Worker forwards to the Durable Object named `health` (`relay/src/index.ts:385`), which runs `SELECT 1` (`relay/src/index.ts:127`).
+        The body holds five fields and no repo, login, user id, session count or address. A failing probe answers 503 with `storage: error` and no error text;
+        the text goes to Workers Logs. `cache-control: no-store`.
+      x-source: relay/src/index.ts:385
+      security: []
+      responses:
+        '200':
+          description: The Worker, the Durable Object class and its sqlite storage answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthBody'
+        '503':
+          description: The storage probe threw, or the `health` object could not be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthBody'
+components:
+  securitySchemes:
+    hubSignature:
+      type: apiKey
+      in: header
+      name: X-Hub-Signature-256
+      description: HMAC-SHA256 of the raw body keyed with `WEBHOOK_SECRET`. x-source relay/src/signature.ts:6
+    bridgeSession:
+      type: http
+      scheme: bearer
+      description: The `session` string from `POST /session`. The relay stores only its SHA-256 (`relay/src/index.ts:153`). x-source relay/src/index.ts:166
+  schemas:
+    HealthBody:
+      type: object
+      required: [ok, name, version, now, storage]
+      properties:
+        ok: { type: boolean }
+        name: { type: string, enum: [docketship-relay] }
+        version: { type: string, description: '`RELAY_VERSION` (`relay/src/index.ts:44`).' }
+        now: { type: string, format: date-time }
+        storage: { type: string, enum: [ok, error] }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    WebhookBody:
+      description: The fields the relay reads from GitHub's payload; other fields pass through `webhookState` into `state`. x-source relay/src/index.ts:54-65
+      type: object
+      required: [repository]
+      properties:
+        repository:
+          type: object
+          required: [full_name]
+          properties:
+            full_name:
+              type: string
+              minLength: 1
+        number:
+          type: integer
+          minimum: 1
+          description: A `pull_request` event's own number. A malformed number reads as absent.
+        pull_request:
+          type: object
+          properties:
+            number:
+              type: integer
+              minimum: 1
+        issue:
+          type: object
+          properties:
+            number:
+              type: integer
+              minimum: 1
+            updated_at:
+              type: string
+            pull_request: {}
+      additionalProperties: true
+    SessionRequest:
+      description: x-source relay/src/index.ts:52
+      type: object
+      required: [githubToken]
+      properties:
+        githubToken:
+          type: string
+          minLength: 1
+        refreshToken:
+          type: string
+          minLength: 1
+          description: Accepted from older bridges; the relay ignores it and stores none.
+    SessionResponse:
+      type: object
+      required: [session, login]
+      properties:
+        session:
+          type: string
+          description: 64 hex characters from `crypto.getRandomValues` (`relay/src/index.ts:319`).
+        login:
+          type: string
+    ReadyFrame:
+      description: First frame on every connection. x-source relay/src/index.ts:192
+      type: object
+      required: [type, repos, resumed, head]
+      properties:
+        type:
+          const: ready
+        repos:
+          type: array
+          items:
+            type: string
+          description: '`owner/name` of every repo the user may see through the App installations.'
+        resumed:
+          type: boolean
+          description: True when `after` named a delivery the log holds.
+        head:
+          type: [string, 'null']
+          description: Id of the newest logged delivery, or null on an empty log.
+    DeliveryFrame:
+      description: One logged delivery, live or replayed. A null column sends no key. x-source relay/src/frame.ts:28
+      type: object
+      required: [type, id, repo, event]
+      properties:
+        type:
+          const: delivery
+        id:
+          type: string
+          description: '`X-GitHub-Delivery`.'
+        repo:
+          type: string
+        event:
+          type: string
+        pr:
+          type: integer
+          minimum: 1
+        issue:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+        state:
+          type: object
+          additionalProperties: true
+          description: Patch built by `webhookState` (`src/github-mirror/webhook.ts:13`); absent when the event carries none.

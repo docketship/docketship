@@ -1,0 +1,40 @@
+{
+  "recordings": [
+    {
+      "note": "Recorded reply for a thread that was corrected about the test runner and about brief goldens (docketship#4072). Replayed by tests/integration/hub/curator.test.ts.",
+      "input": {
+        "repo": "acme/app",
+        "digest": "user: no, run vitest with --maxWorkers=2, a bare run starts one worker per core\ntool Bash failed: AssertionError: brief golden start-issue.txt differs\nuser: regenerate the goldens with -u and read the diff",
+        "facts": { "reviewComments": [], "failingChecks": ["unit: tests/unit/brief-goldens.test.ts failed"] },
+        "carried": [],
+        "candidates": []
+      },
+      "reply": {
+        "add": [
+          { "title": "Run vitest with two workers", "text": "Run vitest with --maxWorkers=2 on this machine", "repo": "acme/app", "paths": ["tests/**"] },
+          { "title": "Regenerate brief goldens", "text": "Regenerate the brief goldens with -u and read the diff after editing a template", "repo": "acme/app", "paths": ["src/templates/**"] }
+        ],
+        "harmed": []
+      }
+    },
+    {
+      "note": "A reply with four adds: past the cap of three.",
+      "input": {
+        "repo": "acme/app",
+        "digest": "user: too many things went wrong",
+        "facts": { "reviewComments": ["please rename this"], "failingChecks": [] },
+        "carried": [],
+        "candidates": []
+      },
+      "reply": {
+        "add": [
+          { "title": "One", "text": "Rename helpers before the PR", "repo": "acme/app", "paths": [] },
+          { "title": "Two", "text": "Keep PR bodies short", "repo": "acme/app", "paths": [] },
+          { "title": "Three", "text": "Run the linter before pushing", "repo": "acme/app", "paths": [] },
+          { "title": "Four", "text": "Pin the node version in CI", "repo": "acme/app", "paths": [] }
+        ],
+        "harmed": []
+      }
+    }
+  ]
+}

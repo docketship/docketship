@@ -1,0 +1,41 @@
+/* docketship#5082: the /v2 Lessons page. The declarations are the approved mockups' (`reqts/mockups/v2-subpages/lessons*.html`); the band edges are src/page/v2/bands.ts. */
+.v2-root .v2-les-filters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.v2-root .v2-les-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.v2-root .v2-les-chip { font: inherit; font-size: 12px; line-height: 18px; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 5px 12px; min-height: 0; color: var(--v2-muted); background: none; white-space: nowrap; margin: 0; }
+/* A long repo name is cut inside its chip (the full name is its tooltip), so no chip widens the page. */
+.v2-root .v2-les-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.v2-root .v2-les-chip[data-faint] { color: var(--v2-faint); }
+.v2-root .v2-les-chip[aria-pressed="true"] { background: var(--v2-text); color: var(--v2-on-fill); border-color: var(--v2-text); font-weight: 600; }
+.v2-root .v2-les-panel { padding: 22px 26px 14px; min-width: 0; }
+.v2-root .v2-les-grid { display: grid; grid-template-columns: 54px minmax(0, 1fr) 84px 118px 84px; column-gap: 16px; align-items: center; }
+.v2-root .v2-les-head { height: 30px; align-items: end; padding-bottom: 6px; font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); }
+.v2-root .v2-les-row { position: relative; height: 54px; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2-les-row:hover { background: var(--v2-hover); margin: 0 -10px; padding: 0 10px; border-radius: 6px; }
+.v2-root .v2-cap.v2-les-caption { letter-spacing: 0.03em; }
+.v2-root .v2-les-tag { border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 2px 9px; }
+.v2-root .v2-les-pill, .v2-root .v2-les-ghost { font: inherit; font-size: 12px; line-height: 18px; min-height: 0; border-radius: 999px; white-space: nowrap; display: inline-block; margin: 0; }
+.v2-root .v2-les-pill { font-weight: 600; background: var(--v2-text); color: var(--v2-on-fill); border: 0; padding: 6px 14px; }
+.v2-root .v2-les-ghost { background: none; border: 1px solid var(--v2-text); color: var(--v2-text); padding: 5px 12px; }
+.v2-root .v2-les-pill:disabled, .v2-root .v2-les-ghost:disabled { opacity: 0.5; cursor: default; }
+.v2-root .v2-cap.v2-les-link { font: inherit; font-size: 10px; line-height: 18px; min-height: 0; letter-spacing: 0.04em; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.v2-root .v2-cap.v2-les-link:hover { text-decoration: underline; }
+.v2-root .v2-les-top { font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 0; padding: 0; margin: 0; width: 100%; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) 12px; align-items: center; column-gap: 8px; min-height: 50px; }
+.v2-root .v2-les-lbl { font-size: 10px; letter-spacing: 0.04em; color: var(--v2-muted); }
+@media (max-width: 1023px) {
+  .v2-root .v2-les-filters { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+  .v2-root .v2-les-chips { gap: 6px; }
+  .v2-root .v2-les-panel { padding: 18px 20px; }
+  .v2-root .v2-les-grid { grid-template-columns: 44px minmax(0, 1fr) 70px 100px 70px; column-gap: 12px; }
+  .v2-root .v2-les-head { height: 26px; margin-top: 8px; }
+  .v2-root .v2-cap.v2-les-caption { letter-spacing: 0.05em; }
+  /* The 768 mockup draws the tag without the dotted underline (the tooltip stays) and a pixel narrower on each side. */
+  .v2-root .v2-les-tag, .v2-root .v2-les-tag.v2-dotted { padding: 2px 8px; text-decoration: none; }
+}
+@media (max-width: 719px) {
+  .v2-root .v2-les-panel { padding: 16px; }
+}
+/* docketship#5470: the search box sits in the repo chips' row and is as tall as a chip (30px), so the filter row keeps the mockup's height. */
+.v2-root .v2-filter.v2-les-search { font-size: 12px; line-height: 18px; padding: 5px 12px; width: 150px; min-width: 0; min-height: 0; max-width: 100%; margin: 0; }
+@media (max-width: 719px) {
+  .v2-root .v2-filter.v2-les-search { flex: 1 1 120px; width: auto; }
+}

@@ -1,0 +1,107 @@
+/* docketship#2951: the environment parts inside the home's System health, Pace and Backlog cards. Tiles and chips keep 5px or more padding on every side. */
+.env-panel { padding: 12px; border-bottom: 1px solid var(--pk-line); display: flex; flex-direction: column; gap: 12px; }
+.env-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.env-tile { flex: 1 1 200px; min-width: 0; padding: 8px 10px; border: 1px solid var(--pk-line); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
+.env-tile.env-hot { border-color: var(--color-status-blocked); }
+.env-tile-head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-body); color: var(--pk-text); }
+.env-tile-name { font-weight: 600; }
+.env-tile-state { font-size: var(--text-label); color: var(--color-status-ready); }
+.env-hot .env-tile-state { color: var(--color-status-blocked); font-weight: 600; }
+.env-meter { position: relative; height: 6px; border-radius: 3px; background: var(--pk-line); }
+.env-meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--color-status-ready); }
+.env-hot .env-meter-fill { background: var(--color-status-blocked); }
+.env-limit-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--pk-text); }
+.env-tile-read { font-size: var(--text-label); color: var(--pk-text-3); }
+.env-slot-rows { display: flex; flex-direction: column; gap: 6px; }
+.env-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.env-slots-name { min-width: 72px; font-size: var(--text-label); color: var(--pk-text-3); }
+.env-slot { width: 14px; height: 14px; border-radius: 3px; box-sizing: border-box; }
+.slot-busy { background: var(--color-status-running); }
+.slot-open { background: var(--pk-line-strong); }
+.slot-reserved { border: 1px dashed var(--pk-text-3); }
+.slot-waiting { background: var(--color-status-blocked); }
+.env-slots-waiting { display: inline-flex; gap: 4px; margin-left: 6px; }
+.env-slots-note { font-size: var(--text-label); color: var(--pk-text-3); }
+.env-release-held { margin: 0; font-size: var(--text-label); color: var(--color-blocked-text); overflow-wrap: anywhere; }
+.env-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.env-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--pk-line); font-size: var(--text-label); color: var(--pk-text-2); background: transparent; }
+.env-chip-ok { border-color: var(--color-status-ready); }
+.env-chip-off { border-color: var(--color-status-blocked); color: var(--color-blocked-text); cursor: pointer; }
+.env-chip-learning { color: var(--pk-text-3); }
+.env-brief { margin: 0; padding: 8px 12px; font-size: var(--text-label); color: var(--pk-text-2); border-bottom: 1px solid var(--pk-line); overflow-wrap: anywhere; }
+.env-work-left { display: flex; flex-direction: column; gap: 4px; }
+.env-work-left-days { font-size: var(--text-body); font-weight: 600; color: var(--pk-text); }
+.env-work-left-add, .env-work-left-epic { font-size: var(--text-label); color: var(--pk-text-2); overflow-wrap: anywhere; }
+
+/* System health C2 (the owner, 2026-11-11): collapsed glance rows, expand to the tiles. */
+.env-health-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 12px; width: 100%; padding: 0; text-align: left; font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--pk-text); }
+.env-health-text { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; text-wrap: pretty; }
+.env-details-toggle { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; min-width: 32px; color: var(--pk-text); background: transparent; border: 0; cursor: pointer; }
+.env-details-toggle .env-chevron { flex: 0 0 auto; margin-top: 7px; margin-right: 4px; color: var(--pk-text-3); }
+.env-chevron { position: relative; width: 1em; height: 1em; }
+.env-chevron::before { content: ''; position: absolute; left: 25%; top: 15%; width: 50%; height: 50%; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.env-details-toggle[aria-expanded="true"] .env-chevron::before { top: 35%; transform: rotate(-135deg); }
+.env-health-details { display: flex; flex-direction: column; gap: 12px; }
+.env-health-details[hidden] { display: none; }
+/* Collapsed System health: one row per machine. Color says when to expand: amber from 75% of the load limit, with no open slot, or under 15% memory free; red when hot. */
+.env-glances { display: grid; grid-template-columns: 8px auto minmax(48px, 1fr) auto; align-items: center; gap: 8px 10px; flex: 1 1 auto; min-width: 0; font-size: var(--text-label); }
+.env-glances[hidden] { display: none; }
+.env-glance { display: contents; }
+.env-glance-name { font-weight: 600; color: var(--pk-text); }
+.env-glance-meter { height: 6px; }
+.env-glance-slots { display: flex; gap: 3px; }
+.env-glance-slot { width: 10px; height: 10px; border-radius: 2px; }
+.env-glance-memory { grid-column: 2 / -1; color: var(--color-status-blocked); }
+.env-glance-dot-ok { background: var(--color-status-ready); }
+.env-glance-dot-near { background: var(--pk-attn-fill); }
+.env-glance-dot-hot { background: var(--color-status-blocked); }
+.env-meter-near .env-meter-fill { background: var(--pk-attn-fill); }
+.env-meter-hot .env-meter-fill { background: var(--color-status-blocked); }
+.env-health-open-label { flex: 1 1 auto; font-weight: 600; text-align: left; }
+.env-details-toggle .env-chevron { margin-top: 2px; }
+.env-health-line { align-items: center; }
+
+/* Pace, as the mockup draws it (the owner, 2026-11-11): muted pills; an off-normal chip is warning-colored across the whole pill and taps to a confirmation. */
+.pace-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pace-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 0; border-radius: 999px; font: inherit; font-size: var(--text-label); line-height: 1.3; white-space: nowrap; color: var(--pk-text); background: color-mix(in srgb, var(--pk-text) 9%, transparent); font-variant-numeric: tabular-nums; }
+.pace-chip-learning { color: var(--pk-text-3); }
+.pace-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-status-ready); }
+.pace-up { color: var(--color-status-ready); }
+.pace-chip-off { color: var(--color-blocked-text, var(--color-status-blocked)); background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); cursor: pointer; }
+.pace-chip-off:hover { background: color-mix(in srgb, var(--color-status-blocked) 32%, transparent); }
+.pace-note { margin: 0; font-size: var(--text-label); color: var(--pk-text-3); }
+.pace-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.55); }
+.pace-modal { box-sizing: border-box; width: min(420px, 100%); padding: 20px; border: 1px solid var(--pk-line); border-radius: 12px; background: var(--pk-surface); color: var(--pk-text); box-shadow: 0 12px 40px rgb(0 0 0 / 0.5); }
+.pace-modal-title { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+.pace-modal-facts { margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.pace-modal-note { margin: 0 0 16px; font-size: var(--text-label); color: var(--pk-text-3); }
+.pace-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.pace-modal-actions button { padding: 8px 14px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+.pace-modal-cancel { color: var(--pk-text); background: transparent; border: 1px solid var(--pk-line); }
+.pace-modal-confirm { color: #111; background: var(--color-status-blocked); border: 1px solid var(--color-status-blocked); }
+.pace-modal-confirm:disabled { opacity: 0.6; cursor: wait; }
+
+/* Machine tiles, the slot strip and Backlog as the mockup draws them (the owner, 2026-11-11). */
+.env-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.env-tile { flex: none; gap: 3px; padding: 9px 10px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--pk-text) 7%, transparent); }
+.env-tile.env-hot { border: 0; }
+.env-tile-name { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pk-text-3); }
+.env-tile-state { font-size: 23px; font-weight: 800; line-height: 1.1; color: var(--color-status-ready); }
+.env-hot .env-tile-state { color: var(--color-status-blocked); font-weight: 800; }
+.env-tile .env-meter { margin-top: 4px; }
+.env-tile .env-limit-tick { opacity: 0.5; }
+.env-hot .env-meter-fill { background: var(--color-status-blocked); }
+.env-slot-strip { display: flex; flex-direction: column; gap: 6px; }
+.env-slot-strip .env-slots { gap: 3px; }
+.env-slot-strip .env-slot { width: 12px; height: 12px; border-radius: 3px; }
+.env-work-left { display: flex; flex-direction: column; gap: 6px; }
+.env-work-left-days { font-size: var(--text-body); color: var(--pk-text); }
+.env-work-left-hero { margin-right: 4px; font-size: 34px; font-weight: 800; line-height: 1; color: var(--color-status-blocked); }
+.env-work-left-add { margin-bottom: 4px; font-size: var(--text-label); color: var(--pk-text-3); }
+.env-work-left-epic { display: grid; grid-template-columns: minmax(0, 9rem) minmax(48px, 1fr) 3rem; align-items: center; gap: 10px; font-size: var(--text-label); }
+.env-work-left-bar { position: relative; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--pk-text) 14%, transparent); }
+.env-work-left-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--color-status-ready); }
+.env-work-left-bar::after { content: ''; position: absolute; right: 0; top: -3px; bottom: -3px; width: 2px; background: var(--pk-text); opacity: 0.6; }
+.env-work-left-bar { display: block; }
+.env-work-left .env-work-left-epic { display: grid; grid-template-columns: minmax(0, 9rem) minmax(48px, 1fr) 3rem; justify-content: stretch; }
+.env-work-left .env-work-left-name { flex: none; }

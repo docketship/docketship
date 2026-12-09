@@ -1,0 +1,661 @@
+.empty-state {
+  padding: 40px 20px;
+  color: var(--pk-text-4);
+  font-size: var(--text-body);
+  text-align: center;
+}
+.projhead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 20px 6px 20px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.projname {
+  font-size: var(--text-title);
+  font-weight: 700;
+  color: var(--pk-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projcount {
+  font-size: var(--text-label);
+  color: var(--pk-text-3);
+  font-weight: 500;
+}
+/* LIVE-2 (#32): the tier that feeds a project (live, forward, poll 30s); the title carries the reason for a fallback */
+.tier {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--pk-line);
+  border-radius: var(--corner-md);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--pk-text-3);
+  cursor: default;
+}
+.tier-live {
+  color: var(--pk-text);
+}
+.project-block + .project-block {
+  padding-top: 20px;
+}
+
+/* an epic's group header row (PICKER-8): heavier text, a subtle band, no dot or action, distinct from a story row */
+.epic-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 20px;
+  background: var(--pk-line);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* a finished epic (#503): every story done, so the header recedes below epics with work left */
+.epic-header-finished {
+  opacity: 0.6;
+}
+.epic-issue,
+.epic-header a {
+  color: var(--pk-text-3);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: none;
+}
+.epic-header a:hover {
+  text-decoration: underline;
+}
+.epic-handle {
+  flex: 0 0 auto;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--pk-text-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.epic-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--pk-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.epic-progress {
+  flex: 0 0 auto;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--pk-text-4);
+}
+
+/* Project > epic > story hierarchy (the owner, 2026-09-25): a line runs from the epic header down through
+ * its rows' status dots, no horizontal branch. left (dot column center) is set per breakpoint in
+ * layout-css.ts; top starts just under the epic header and bottom stops at the last row's dot center
+ * (the owner, 2026-09-27), so the line needs no JS to size itself. The line is first in DOM order, so row content (including the dot)
+ * layers over it. */
+.epic-group {
+  position: relative;
+}
+.tree-line {
+  position: absolute;
+  top: 31px;
+  bottom: 18px;
+  width: 2px;
+  background: var(--pk-line);
+}
+
+/* shared grid: every row and header uses the same track list, so columns line up in both views */
+.row-grid,
+.colheads {
+  display: grid;
+  column-gap: 8px;
+  align-items: center;
+}
+.colheads {
+  padding: 4px 20px;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--pk-text-2);
+  text-transform: uppercase;
+}
+.colheads span {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.colheads [data-col] {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.colheads [data-col][data-dragging] {
+  opacity: 0.5;
+  cursor: grabbing;
+}
+.colheads .sort-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.colheads .sort-btn:hover,
+.colheads [data-sort='ascending'] .sort-btn,
+.colheads [data-sort='descending'] .sort-btn {
+  color: var(--pk-text);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  width: 100%;
+  text-align: left;
+}
+.section-head .stitle {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--pk-text-2);
+}
+.section-head .count {
+  background: var(--pk-line);
+  color: var(--pk-text-3);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  border-radius: var(--corner-md);
+  padding: 1px 7px;
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 20px;
+  margin-top: 20px;
+  width: 100%;
+  text-align: left;
+  cursor: default;
+}
+.group-head .stitle {
+  font-size: var(--text-title);
+  font-weight: 800;
+  color: var(--pk-text);
+}
+.section-head .clear-new {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--pk-text-3);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: pointer;
+  padding: 1px 4px;
+}
+.section-head .clear-new:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* reqts/suggested-next.md: the shortlist at the top. Compact cards, not rows, so a suggested row still draws once in its list. */
+.suggested {
+  margin: 2px 0 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pk-line);
+}
+.suggested-why {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--pk-text-5);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: help;
+}
+.suggested-why:hover {
+  color: var(--pk-text-3);
+  text-decoration: underline;
+}
+.suggested-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 20px;
+}
+.suggested-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-sm);
+  cursor: pointer;
+}
+.suggested-mix {
+  color: var(--pk-text-4);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.suggested-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--corner-pill);
+}
+.suggested-dot-ask {
+  background: var(--color-status-needs-input);
+}
+.suggested-dot-blank {
+  background: var(--color-status-ready);
+}
+.suggested-card:hover {
+  background: var(--pk-hover);
+}
+.suggested-ask {
+  border-color: color-mix(in srgb, var(--color-status-needs-input) 27%, transparent); background: color-mix(in srgb, var(--color-status-needs-input) 14%, transparent);
+}
+.suggested-blank {
+  border-color: color-mix(in srgb, var(--color-status-ready) 27%, transparent); background: color-mix(in srgb, var(--color-status-ready) 14%, transparent);
+}
+.suggested-ref {
+  flex: none;
+  color: var(--pk-text-3);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.suggested-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-label);
+}
+.suggested-project {
+  flex: none;
+  color: var(--pk-text-4);
+  font-size: var(--text-caption);
+}
+.suggested-reasons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  max-width: 45%;
+  overflow: hidden;
+}
+.suggested-reason {
+  padding: 1px 6px;
+  border-radius: var(--corner-md);
+  background: var(--pk-line);
+  color: var(--pk-text-3);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.suggested-ask .suggested-reason {
+  color: var(--pk-text-2);
+}
+.suggested-action {
+  flex: none;
+  width: 116px;
+  min-height: 48px;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+.suggested-title {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.suggested-reason {
+  color: var(--pk-text-2);
+}
+.suggested .section-head .stitle {
+  font-size: var(--text-title);
+  color: var(--pk-text);
+}
+.suggested-mix {
+  color: var(--pk-text-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.suggested-why {
+  color: var(--pk-text-3);
+}
+/* a decision card is purple with a thick left bar, a ready card green; the tints are stronger so the groups separate at a glance */
+.suggested-card {
+  border-left-width: 6px;
+  min-height: 64px;
+}
+.suggested-ask {
+  border-color: var(--color-status-needs-input);
+  background: color-mix(in srgb, var(--color-status-needs-input) 26%, transparent);
+}
+.suggested-blank {
+  border-color: var(--color-status-ready);
+  background: color-mix(in srgb, var(--color-status-ready) 22%, transparent);
+}
+.suggested-dot {
+  width: 20px;
+  height: 20px;
+}
+.suggested-ref {
+  color: var(--pk-text);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+.suggested-title {
+  font-size: var(--text-body);
+}
+.suggested-reason,
+.suggested-project {
+  color: var(--pk-text);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.suggested-mix {
+  color: var(--pk-text);
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+.suggested-why {
+  color: var(--pk-text-2);
+  font-size: var(--text-label);
+}
+.section-head .count {
+  color: var(--pk-text);
+  font-size: var(--text-caption);
+}
+.cell-state {
+  font-weight: 800;
+  font-size: var(--text-label);
+  color: var(--pk-text);
+}
+/* the card buttons are solid state-coloured fills with white labels, so the action reads from across a room */
+.suggested-ask .suggested-action {
+  background: color-mix(in srgb, var(--color-status-needs-input) 70%, black);
+  border-color: var(--pk-text);
+  color: #fff;
+}
+.suggested-blank .suggested-action {
+  background: color-mix(in srgb, var(--color-status-ready) 60%, black);
+  border-color: var(--pk-text);
+  color: #fff;
+}
+.suggested-action {
+  border-width: 2px;
+  font-size: var(--text-label);
+}
+.suggested-title {
+  font-size: var(--text-body);
+}
+.suggested-reason,
+.suggested-project {
+  font-size: var(--text-caption);
+}
+.suggested-why,
+.suggested-mix {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-label);
+}
+.suggested .section-head {
+  flex-wrap: wrap;
+}
+.cell-action button,
+.cell-menu button {
+  min-height: 40px;
+  min-width: 40px;
+}
+.chip,
+header select,
+header button {
+  min-height: 36px;
+}
+.chip {
+  color: var(--pk-text-2);
+  font-size: var(--text-caption);
+}
+body > div[style*='position:fixed'] {
+  opacity: 0.35;
+  font-size: 10px !important;
+  bottom: 0 !important;
+  pointer-events: none;
+  z-index: 0 !important;
+}
+/* the fixed debug stamp sits below the last row, so it never covers a row action */
+body {
+  padding-bottom: 32px;
+}
+/* table text and controls read at a distance: larger state labels, darker-on-light contrast, 44px targets */
+.cell-state,
+.cell-age,
+.cell-notes,
+.colheads {
+  color: var(--pk-text);
+}
+.cell-state {
+  font-size: var(--text-label);
+}
+.state-short {
+  font-size: inherit;
+}
+.cell-age,
+.cell-notes {
+  font-size: var(--text-caption);
+}
+.colheads {
+  font-size: var(--text-caption);
+  color: var(--pk-text-2);
+}
+.cell-title {
+  font-size: var(--text-body);
+}
+.cell-action button,
+.cell-menu button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.chip,
+header select,
+header button,
+header a {
+  min-height: 44px;
+  color: var(--pk-text);
+}
+/* The home, needs and stats pages carry a `header`, `select` and text input too: they keep 15px. `.rows-page` rules in cells.css read the Rows tokens. */
+header select,
+header button,
+header a {
+  font-size: 15px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+}
+input[type='search'],
+input[type='text'],
+select {
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--pk-text);
+}
+.suggested-reason,
+.suggested-project {
+  font-size: var(--text-caption);
+}
+.suggested-why,
+.suggested-mix {
+  font-size: var(--text-label);
+  min-height: 44px;
+}
+.suggested .section-head .stitle {
+  font-size: var(--text-title);
+}
+@media (max-width: 640px) {
+  .suggested-title {
+    font-size: var(--text-body);
+  }
+  .suggested-action {
+    font-size: var(--text-label);
+  }
+  .cell-action button,
+  .cell-menu button {
+    min-height: 40px;
+    min-width: 36px;
+  }
+}
+@media (max-width: 640px) {
+  .suggested-action {
+    min-height: 52px;
+  }
+  .cell-action button,
+  .cell-menu button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .cell-action button::after,
+  .cell-menu button::after {
+    inset: 0;
+  }
+  .suggested-card {
+    padding-left: 8px;
+  }
+  .suggested-title {
+    font-size: var(--text-body);
+  }
+  .colheads {
+    display: none;
+  }
+  /* a phone card lets the title wrap to two lines so the question can be read, and narrows the button to give it room */
+  .suggested-list {
+    padding: 0 12px;
+  }
+  .suggested-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .suggested-action {
+    width: 92px;
+    font-size: var(--text-label);
+  }
+  .suggested-reasons,
+  .suggested-project {
+    display: none;
+  }
+}
+
+.new-marker {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 20px 3px 28px;
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+.new-marker:hover {
+  background: var(--pk-line);
+}
+.new-marker-ref,
+.new-marker-in {
+  color: var(--pk-text-3);
+  font-size: var(--text-label);
+}
+.new-marker-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row {
+  min-height: 44px;
+  padding: 8px 20px;
+  position: relative;
+  cursor: pointer;
+}
+.rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-top-right-radius: var(--corner-xs);
+  border-bottom-right-radius: var(--corner-xs);
+  background: transparent;
+}
+.row:hover {
+  background: var(--pk-hover);
+}
+.row.selected {
+  background: var(--pk-accent-wash);
+  box-shadow: inset 0 0 0 1px var(--pk-accent-ring);
+}
+/* PICKER-62: a New row the owner has not clicked carries a left accent bar and a soft glow. It has
+ * no wash, so it reads apart from the selected row's wash and ring. PICKER-72 dropped its own
+ * dot, which sat beside the status dot. */
+.row.row-fresh {
+  box-shadow:
+    inset 3px 0 0 0 var(--pk-accent),
+    0 0 12px 0 var(--pk-accent-soft);
+}
+.row.row-fresh.selected {
+  box-shadow:
+    inset 3px 0 0 0 var(--pk-accent),
+    inset 0 0 0 1px var(--pk-accent-ring);
+}
+
+/* docketship#2954: the bug list (reqts/picker-home-redesign.md, piece 5). The bar is orange from 70% of the budget and red from 100%. */
+.bug-list { --bug-warn: #d9822b; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.bug-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bug-row { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 3rem 6rem 7rem auto; align-items: center; gap: 4px 10px; font-size: var(--text-body); }
+.bug-tier { font-size: var(--text-label); color: var(--pk-text-3); }
+.bug-title { color: var(--pk-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bug-age, .bug-fix { font-size: var(--text-label); color: var(--pk-text-3); font-variant-numeric: tabular-nums; }
+.bug-bar { display: block; height: 6px; border-radius: 3px; background: var(--pk-accent-wash); overflow: hidden; }
+.bug-bar-fill { display: block; height: 100%; background: var(--pk-accent); }
+.bug-bar-warn .bug-bar-fill { background: var(--bug-warn); }
+.bug-bar-over .bug-bar-fill { background: var(--pk-error); }
+.bug-bar-ok .bug-bar-fill { background: var(--pk-accent); }
+.bug-retier { position: relative; }
+.bug-retier-link { background: none; border: 0; padding: 0; font: inherit; font-size: var(--text-label); color: var(--pk-accent); cursor: pointer; text-decoration: underline; }
+.bug-menu { position: absolute; right: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; min-width: 10rem; border: 1px solid var(--pk-line); border-radius: var(--corner-sm); background: var(--pk-bg, Canvas); }
+.bug-menu-item { background: none; border: 0; padding: 6px 10px; text-align: left; font: inherit; font-size: var(--text-label); color: var(--pk-text); cursor: pointer; }
+.bug-menu-item:hover { background: var(--pk-accent-wash); }
+.bug-fold { margin: 0; font-size: var(--text-label); color: var(--pk-text-3); }
+@media (max-width: 600px) {
+  .bug-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "tier age" "title title" "bar bar" "fix retier"; }
+  .bug-tier { grid-area: tier; }
+  .bug-age { grid-area: age; }
+  .bug-title { grid-area: title; min-width: 0; white-space: normal; }
+  .bug-bar { grid-area: bar; }
+  .bug-fix { grid-area: fix; }
+  .bug-retier { grid-area: retier; }
+}
+
+/* docketship#4092: a stopped verify gate's command and output tail (reqts/mockups/policy-guards-2026-11-24.html, "Thread row: verify failed"). */
+.row-expand-verify { min-width: 0; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--destructive) 16%, transparent); font-size: var(--text-label); }
+.row-expand-verify p { margin: 0; overflow-wrap: anywhere; }
+.row-expand-verify code { font-family: var(--font-mono); font-size: var(--text-caption); }
+.row-expand-verify pre { max-height: 240px; margin: 5px 0 0; overflow: auto; padding: 8px; border-radius: 8px; background: var(--secondary); font-family: var(--font-mono); font-size: var(--text-caption); white-space: pre-wrap; overflow-wrap: anywhere; }

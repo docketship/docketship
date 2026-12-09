@@ -1,0 +1,84 @@
+{
+  "kind": "frame",
+  "now": "2026-11-02T19:05:00.000Z",
+  "frame": {
+    "asOf": "2026-11-02T19:05:00.000Z",
+    "environments": [],
+    "incidents": [],
+    "health": {
+      "bridgeAsOf": "2026-11-02T19:05:00.000Z"
+    },
+    "pace": null,
+    "problems": [],
+    "supply": null,
+    "autostart": null,
+    "board": {
+      "health": {
+        "summary": "",
+        "hot": false,
+        "machines": [],
+        "slots": null,
+        "releaseLine": null
+      },
+      "headline": {
+        "busy": 0,
+        "total": 0,
+        "waiting": 0,
+        "daysLeft": null,
+        "capacity": null
+      },
+      "moving": {
+        "rows": [
+          {
+            "id": "merges",
+            "label": "PRs landed",
+            "today": null,
+            "normal": null,
+            "tone": "ink",
+            "arrow": "",
+            "value": "–",
+            "bar": 0,
+            "count": "–"
+          },
+          {
+            "id": "stories",
+            "label": "Stories closed",
+            "today": null,
+            "normal": null,
+            "tone": "ink",
+            "arrow": "",
+            "value": "–",
+            "bar": 0,
+            "count": "–"
+          },
+          {
+            "id": "epics",
+            "label": "Epics closed",
+            "today": null,
+            "normal": null,
+            "tone": "ink",
+            "arrow": "",
+            "value": "–",
+            "bar": 0,
+            "count": "–"
+          }
+        ],
+        "quality": null
+      },
+      "backlog": {
+        "summary": "",
+        "hot": false,
+        "hero": "",
+        "estimate": false,
+        "addBy": null,
+        "repos": []
+      },
+      "runway": null,
+      "needs": {
+        "summary": "",
+        "counts": [],
+        "matrix": null
+      }
+    }
+  }
+}

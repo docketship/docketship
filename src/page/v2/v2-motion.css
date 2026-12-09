@@ -1,0 +1,15 @@
+/* docketship#5462: the 200 ms hitstop. A control that just succeeded (a "Done ✓" label) pops for one beat so the press registers; under prefers-reduced-motion the same beat is a color change with no movement. */
+.v2-root .v2-hitstop { display: inline-block; animation: v2-hitstop 200ms ease-out 1; }
+@keyframes v2-hitstop { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes v2-hitstop-tint { 0% { background-color: var(--v2-track); } 100% { background-color: transparent; } }
+/* The More chevron's turn lives here (not inline) so prefers-reduced-motion can switch it off. */
+.v2-root .v2-chevron { transition: transform 120ms; }
+
+/* The press transform, the hover transitions, the chevron's turn and the busy ring's spin stop under prefers-reduced-motion (the rules they override are in home-v2.css). The busy ring would freeze into a broken C-arc, so it becomes a still dotted ring. */
+@media (prefers-reduced-motion: reduce) {
+  .v2-root button, .v2-root a.v2-pill, .v2-root a.v2-ghost { transition: none; }
+  .v2-root button:not(:disabled):active, .v2-root a.v2-pill:active, .v2-root a.v2-ghost:active { transform: none; }
+  .v2-root .v2-chevron { transition: none; }
+  .v2-root .v2-spin { animation: none; border-style: dotted; border-right-color: currentColor; }
+  .v2-root .v2-hitstop { animation: v2-hitstop-tint 200ms steps(1, end) 1; }
+}

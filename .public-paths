@@ -1,0 +1,46 @@
+# #3310: the paths scripts/export-public.ts copies from a release tag to the public repo. One path per line; a trailing / is a directory; `!path` excludes.
+# scripts/export-public.ts also drops .github/workflows, .release-it.cjs and .pipecraftrc, so a line here cannot ship them.
+# tests/unit/export-public.test.ts checks this list covers every package.json `files` entry and the inputs that build dist.
+src/
+packages/
+relay/
+launchd/
+hooks/
+skills/
+scripts/
+tests/
+verify/
+docs/
+!docs/analysis/
+!docs/plans/
+!docs/goals/
+config.example.json
+default-config.example.json
+.env.example
+.gitignore
+.nvmrc
+.githooks/
+.leak-allow
+AGENTS.md
+ARCHITECTURE.md
+CLAUDE.md
+CONTRIBUTING.md
+CHANGELOG.md
+LICENSE
+README.md
+SECURITY.md
+knip.json
+knip.production.ts
+package.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+tsconfig.json
+tsup.config.ts
+vite.config.ts
+vitest.config.ts
+vitest.contract.config.ts
+.public-paths
+reqts/design-principles.md
+reqts/ports-and-adapters.md
+reqts/test-result-cache.md
+reqts/test-tmp-sweep.md

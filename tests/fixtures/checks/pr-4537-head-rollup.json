@@ -1,0 +1,111 @@
+{
+  "source": "docketship/docketship#4537, head 3f8c4073556ce3cb54e9242a850999d553a05c9c, statusCheckRollup.contexts read on 2026-11-27 after the merge",
+  "head": "3f8c4073556ce3cb54e9242a850999d553a05c9c",
+  "state": "SUCCESS",
+  "contexts": [
+    {
+      "__typename": "CheckRun",
+      "name": "check-pr-target",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T11:55:56Z",
+      "completedAt": "2026-11-27T11:56:01Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "check-pr-target",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T12:10:32Z",
+      "completedAt": "2026-11-27T12:10:37Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Validate PR title",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T11:55:57Z",
+      "completedAt": "2026-11-27T11:56:05Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Validate PR title",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T12:10:33Z",
+      "completedAt": "2026-11-27T12:10:41Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "changes",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T11:55:58Z",
+      "completedAt": "2026-11-27T11:56:07Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "version",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "startedAt": "2026-11-27T11:56:07Z",
+      "completedAt": "2026-11-27T11:56:07Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "test-app",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T11:56:14Z",
+      "completedAt": "2026-11-27T12:09:10Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "gate",
+      "status": "COMPLETED",
+      "conclusion": "SUCCESS",
+      "startedAt": "2026-11-27T12:09:18Z",
+      "completedAt": "2026-11-27T12:09:23Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "tag",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "startedAt": "2026-11-27T12:09:23Z",
+      "completedAt": "2026-11-27T12:09:23Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "promote",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "startedAt": "2026-11-27T12:09:23Z",
+      "completedAt": "2026-11-27T12:09:23Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "release",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "startedAt": "2026-11-27T12:09:23Z",
+      "completedAt": "2026-11-27T12:09:23Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "release-merge",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "startedAt": "2026-11-27T12:09:23Z",
+      "completedAt": "2026-11-27T12:09:23Z"
+    },
+    {
+      "__typename": "CheckRun",
+      "name": "Proof",
+      "status": "COMPLETED",
+      "conclusion": "SKIPPED",
+      "startedAt": "2026-11-27T11:55:48Z",
+      "completedAt": "2026-11-27T11:55:48Z"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "kind": "picker",
+  "now": "2026-11-10T14:05:00.000Z",
+  "payload": {
+    "rows": [],
+    "health": {
+      "github": null,
+      "t3": [],
+      "asOf": "2026-11-10T14:04:00.000Z",
+      "environments": [],
+      "tier": {
+        "/Users/demo/widgets": {
+          "kind": "live",
+          "label": "live",
+          "reason": null
+        }
+      },
+      "buildError": null,
+      "unreachable": [],
+      "environmentLabels": {
+        "beta": "Beta",
+        "alpha": "Alpha"
+      },
+      "down": [],
+      "autoMergeNoPrRows": []
+    }
+  }
+}

@@ -1,0 +1,45 @@
+Discussion thread on this pr card. Ada opened it from the card to ask questions before they decide. Investigate and answer only: no edits, commits, pushes, merges, label changes or state changes, and no new issues or PRs. Read the card's facts below, then read what they link to.
+
+The card's question:
+Review this PR and let it merge? It touches infra/**.
+
+Why this is Ada's call:
+A merge hold stops it from merging itself, so it waits for your look.
+
+The brief the thread wrote for this card:
+- What: Pick the retry cap for Login retry.
+- Why owner: The cap changes what users see, and no spec sets it.
+- Evidence: CI is green at 6bb6a3f; no test covers the cap.
+- Recommendation: Cap it at 3, because the API allows 5 requests a minute.
+- Options: Cap at 3 (Recommended): the story builds with 3. Cap at 5: the story builds with 5.
+
+What the hub holds about this row:
+- Merge hold: touches infra/**
+- CI: success at 6bb6a3f
+- Held files: infra/db.tf (+12 -3)
+- Size: 4 files, +40 -9
+- Opened: 2026-11-10T09:00:00Z
+- Closes: example-owner/docketship#103
+
+Read first:
+- PR: https://github.com/example-owner/docketship/pull/130
+- Issue the PR closes: https://github.com/example-owner/docketship/issues/103
+- Last thread on this row: Settled thread 1 (t-1)
+
+Your first reply sums up the decision in at most five lines (what is asked, what each option does, Claude's recommendation) and ends with this question, word for word: "What else do you need to know to decide this?". After that, answer Ada's follow-up questions from the issue, the PR, the diff and the code. When a fact cannot be checked from them, say so.
+
+When Ada picks an option, post their decision as one comment naming the option and then settle:
+`gh pr comment 130 --repo example-owner/docketship --body "Ada decided: <option>"`
+That comment is the only write this thread makes. Then end the final message with this block, verbatim:
+____________________
+YOU CAN SETTLE THIS ISSUE NOW.
+____________________
+
+Context
+Subject: pr pr:example-owner/docketship#130 "Each action renders its first message from a template file"
+State: ready
+Intent: discuss (Ada pressed Discuss in T3 on this card; investigate and answer their questions, change nothing)
+Neighbors:
+- Closes: example-owner/docketship#103 "Each action renders its first message from a template file"
+History (settled threads on this row or its neighbors, newest first):
+- t-1 "Settled thread 1": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done.

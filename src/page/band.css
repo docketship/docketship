@@ -1,0 +1,109 @@
+/* docketship#2953: one band per epic (reqts/picker-home-redesign.md, piece 1). The square colors are the story states, the same everywhere on the page. */
+.band {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--pk-line);
+  border-radius: 8px;
+}
+.band-percent {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.band-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.band-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.band-title {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.band-meta {
+  flex: 0 0 auto;
+  color: var(--pk-text-3);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.band-attached {
+  align-items: center;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--pk-surface-2, var(--pk-surface));
+}
+.band-handle {
+  flex: 0 0 auto;
+  align-self: center;
+}
+.band-meta:empty {
+  display: none;
+}
+.band-squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 8px;
+}
+.band-square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--pk-line);
+}
+.band-square-done {
+  background: var(--color-square-done);
+}
+.band-square-running {
+  background: var(--color-square-running);
+}
+.band-square-needs-you {
+  background: var(--color-square-needs-you);
+}
+.band-square-blocked {
+  background: var(--color-square-blocked);
+}
+.band-square-in-review {
+  background: var(--color-square-in-review);
+}
+.band-square-ready {
+  background: var(--color-square-ready);
+}
+
+
+/* The epic band and its story card as the mockup draws them (the owner, 2026-11-11): a shaded band with the percent right-aligned beside the title, and an outlined card hung under it, inset 6px. */
+.band { border: 0; border-radius: 10px; background: color-mix(in srgb, var(--pk-text) 7%, transparent); gap: 12px; padding: 10px 12px; }
+.band-attached { border-radius: 10px; background: color-mix(in srgb, var(--pk-text) 7%, transparent); }
+.band-percent { min-width: 3.6ch; text-align: right; font-size: 25px; font-weight: 800; line-height: 1.05; }
+.band-title { font-size: 16px; font-weight: 700; }
+.band-squares { margin-top: 6px; }
+.band-square { width: 11px; height: 11px; border-radius: 3px; }
+.band-card { margin: 0 6px; border-top: 0; border-radius: 0 0 10px 10px; }
+.band-story-id { font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace); font-size: 12px; }
+.band-more { padding-left: 24px; font-size: var(--text-label); color: var(--pk-text-3); }
+/* Phone: the mockup row, handle, percent, short title and days on one line, squares under the title. */
+@media (max-width: 599px) {
+  .band { gap: 8px; padding: 8px 10px; }
+  .band-percent { font-size: 21px; min-width: 3.4ch; }
+  .band-title { font-size: 15px; }
+  .band-square { width: 9px; height: 9px; border-radius: 2px; }
+}
+.band-handle button, .band-card button[aria-label^="Drag"] { padding: 0 2px; color: var(--pk-text-3); background: transparent; border: 0; box-shadow: none; }
+.band-attached { align-items: flex-start; }
+.band-attached .band-handle { align-self: center; }
+
+/* The owner, 2026-11-11: phone epic-band squares at 5px. */
+@media (width <= 599px) {
+  .band-square { border-radius: 1.5px; width: 5px; height: 5px; }
+}

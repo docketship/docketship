@@ -1,0 +1,41 @@
+# docketship#3293: files the leak scan accepts although they name the owner's first name (a `denylist` hit from the export denylist, docketship#3310, #3544).
+# Format: `path rule-id reason`. `grep -rIl James src packages hooks commands` lists only paths below (tests/unit/owner-leak-allow.test.ts).
+# A path leaves this file in the story that rewrites its last occurrence: comments in docketship#3296, the `James:` tag and `needs-james` kind in docketship#3294 (the alias `James:` stays, so its readers stay listed).
+packages/hub/src/ask-service.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+packages/hub/src/env-service.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+packages/hub/src/github-read/github-source.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+packages/hub/src/row-github-verbs.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+packages/hub/src/sandbox.ts denylist comment names the owner; docketship#3296 rewrites source comments
+packages/hub/src/serve.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/answer-pass.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/brief.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/decision.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/model.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/present.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/quiet-archive.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/red-card.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/work-left.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/cli/commands/epic-verify-cli.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/frame/supply.ts denylist comment names the owner; docketship#3296 rewrites source comments
+src/hooks/goal-stop-cap.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/onboard/github.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/page/needs-helpers.tsx denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/page/use-picker-page.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/done-when-tag.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294)
+src/core/issue-body.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/producer/common/story-state.ts denylist comment names the owner; docketship#3296 rewrites source comments
+src/producer/issue-graph/classify.ts denylist comment names the owner; docketship#3296 rewrites source comments
+src/producer/picker/action.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/producer/picker/review-actions.ts denylist comment names the owner; docketship#3296 rewrites source comments
+src/core/review-items.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+# docketship#3296: placeholders and product features that name a tailnet or a URL shape, not a private host. An entry removes every finding of its rule in that file.
+launchd/install-agent.sh tailnet-host placeholder URL `https://<host>.<tailnet>.ts.net` in the install notes
+packages/agent/src/tailnet-addresses.ts tailnet-ip the documented 100.64.0.0/10 range that the function tests
+packages/contracts/src/index.ts tailnet-ip the documented 100.64.0.0/10 range in a field comment
+packages/hub/src/page.ts tailnet-host the hub treats a `.ts.net` Host as an HTTPS-only tailnet name (product behavior)
+scripts/leak-scan.ts tailnet-host the scan's own header lists the `*.ts.net` shape it matches
+src/core/tailnet-nodes.ts tailnet-host a comment gives the MagicDNS suffix shape `<tailnet>.ts.net`
+src/page/settings-access-cards.tsx tailnet-host a comment explains why a tailnet IP is listed before a `*.ts.net` name
+src/host/tailnet-access.ts tailnet-host a comment explains the `*.ts.net` name against the tailnet IPv4 address
+src/state/redis-state-store.ts redis-credentials the placeholder `redis://user:password@host:port` in a type comment
+relay/pulumi/tests/relay-stack.test.ts gitleaks:generic-api-key Pulumi's public secret-marker constant in a mock, not a credential

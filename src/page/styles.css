@@ -1,0 +1,371 @@
+/*
+ * No-preflight form of `@import "tailwindcss"` (the owner, browser measurement:
+ * preflight's `html{line-height:1.5}`/`button,input,select{font:inherit}`/
+ * box-sizing-margin-padding reset made rows 41.39px tall and buttons 25.39px
+ * tall against the old page's 39px/23px, and shifted the header chips
+ * 2.4px down). `theme.css` still supplies the default Tailwind design
+ * tokens (`--font-sans` etc.); `utilities.css` still generates the utility
+ * classes Tailwind scans for. Skipping `preflight.css` leaves the browser's
+ * own UA-default box model, matching what the old hand-written CSS below
+ * was written against.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* PICKER-19: the ported `components/ui/*` (T3's select.tsx/button.tsx/tooltip.tsx) render `dark:`-
+ * prefixed utilities. T3 defines this variant against a `.dark` class it toggles at runtime
+ * (`@custom-variant dark (&:is(.dark, .dark *));`, apps/web/src/index.css); `html.ts` sets
+ * `class="dark"` and `theme-pref.ts`'s `applyTheme` keeps it in step with the resolved appearance
+ * (issue #199: the page follows T3's light and dark palettes), so the variant is declared here once. */
+@custom-variant dark (&:is(.dark, .dark *));
+
+/*
+ * Design colors (claude-conductor (retired) picker-page-design.md, "Color and weight"). Tailwind's
+ * default palette has no swatch at these exact hex values, so the state
+ * colors, the accent and the stale-age amber are custom properties here
+ * rather than arbitrary values repeated at every call site.
+ */
+:root {
+  --color-status-ready: #3fb97a;
+  --color-status-running: #5b9bff;
+  --color-status-blocked: #e0a33a;
+  --color-status-needs-input: #b78cf2;
+  --color-status-deferred: #8aa4c8;
+  --color-status-done: #6b6d73;
+  /* docketship#3142: the story dot's blocked or held (red), in review (magenta) and ready (grey); yellow, blue and green stay needs the owner, running and done. */
+  --color-status-held: #e8665d;
+  --color-status-in-review: #d46fbf;
+  --color-status-idle: #55585f;
+  --color-brand-accent: var(--pk-accent);
+  --color-stale: #b9894a;
+  --color-blocked-text: #d9a441;
+  /* docketship#5029: each Priority-page story square reads the token named for its own state. The status tokens keep their names for the other pages, and each square token points at the palette color docketship#3142 gave that state (needs-you is yellow, blocked is red). A light appearance changes the palette values, and these follow. */
+  --color-square-done: var(--color-status-ready);
+  --color-square-running: var(--color-status-running);
+  --color-square-needs-you: var(--color-status-blocked);
+  --color-square-blocked: var(--color-status-held);
+  --color-square-in-review: var(--color-status-in-review);
+  --color-square-ready: var(--color-status-idle);
+}
+
+/*
+ * Issue #199: the state words and the stale age are 11px text in these colors. The values above read
+ * on a dark canvas; on a light one amber and green fall to about 2:1, so light appearances use darker
+ * shades of the same hues (each at 4.5:1 or better against all six light canvases).
+ */
+html[data-appearance='light'] {
+  --color-status-ready: #1a7f4f;
+  --color-status-running: #2a66c8;
+  --color-status-blocked: #8f5f0a;
+  --color-status-needs-input: #7b4cc2;
+  --color-status-deferred: #52729e;
+  --color-status-done: #6b6d73;
+  --color-status-held: #b8352c;
+  --color-status-in-review: #a3318c;
+  --color-status-idle: #c3c6cd;
+  --color-stale: #8a6320;
+  --color-blocked-text: #8f5f0a;
+}
+
+/*
+ * #1417: the one place a status picks its colour. The row's dot (`.status-*`), its state word (`.state-*`)
+ * and the DAG card or bar segment (`.dag-status-*`) read `--tone`, so a new status adds one rule here.
+ * `verify`, `proposed` and `snoozed` borrow the colour of `needs-input`, `deferred` and `done`.
+ */
+.status-ready,
+.state-ready,
+.dag-status-ready {
+  --tone: var(--color-status-ready);
+}
+.status-running,
+.state-running,
+.dag-status-running {
+  --tone: var(--color-status-running);
+}
+.status-blocked,
+.state-blocked,
+.dag-status-blocked {
+  --tone: var(--color-status-blocked);
+}
+.status-needs-input,
+.state-needs-input,
+.dag-status-needs-input,
+.status-verify,
+.state-verify,
+.dag-status-verify {
+  --tone: var(--color-status-needs-input);
+}
+.status-deferred,
+.state-deferred,
+.dag-status-deferred,
+.status-proposed,
+.state-proposed,
+.dag-status-proposed {
+  --tone: var(--color-status-deferred);
+}
+.status-stale,
+.state-stale,
+.dag-status-stale {
+  --tone: var(--color-stale);
+}
+.status-done,
+.state-done,
+.dag-status-done,
+.status-snoozed,
+.state-snoozed,
+.dag-status-snoozed {
+  --tone: var(--color-status-done);
+}
+
+/*
+ * Issue #199: the page's colors derive from eight roles per T3 theme (`--pk-canvas`, `--pk-surface`,
+ * `--pk-text`, `--pk-text-muted`, `--pk-border`, `--pk-accent`, `--pk-accent-fg`, `--pk-error`), which
+ * `theme-css.ts` defines per theme and appearance and serves at `/theme.css` (selected by the
+ * `data-theme`/`data-appearance` attributes on `<html>`). The shades below mix those roles, so one
+ * set of rules reads correctly on every palette, light or dark. The status colors above stay fixed:
+ * they carry meaning (ready, blocked, ...), not branding.
+ */
+:root {
+  --pk-text-2: color-mix(in srgb, var(--pk-text) 78%, var(--pk-canvas));
+  --pk-text-3: color-mix(in srgb, var(--pk-text-muted) 70%, var(--pk-text));
+  --pk-text-4: color-mix(in srgb, var(--pk-text-muted) 60%, var(--pk-text));
+  --pk-text-5: color-mix(in srgb, var(--pk-text-muted) 70%, var(--pk-text));
+  --pk-line: var(--pk-border);
+  --pk-line-strong: color-mix(in srgb, var(--pk-text) 16%, transparent);
+  --pk-accent-text: color-mix(in srgb, var(--pk-accent) 65%, var(--pk-text));
+  --pk-error-text: color-mix(in srgb, var(--pk-error) 65%, var(--pk-text));
+  --pk-hover: color-mix(in srgb, var(--pk-text) 3%, transparent);
+  --pk-accent-soft: color-mix(in srgb, var(--pk-accent) 14%, transparent);
+  --pk-accent-line: color-mix(in srgb, var(--pk-accent) 40%, transparent);
+  --pk-accent-wash: color-mix(in srgb, var(--pk-accent) 5%, transparent);
+  --pk-accent-ring: color-mix(in srgb, var(--pk-accent) 35%, transparent);
+  --pk-error-line: color-mix(in srgb, var(--pk-error) 60%, transparent);
+}
+
+/*
+ * #1865: the page's type and corner scales. Every `font-size` and `border-radius` in the page's css files reads one of
+ * these, so a role lands on the same size in each file. The names avoid Tailwind's `--text-xs`/`--text-sm`/`--text-base`
+ * and `--radius-*` theme variables, which `button.tsx` and `card.tsx` read and which a `:root` rule here would override.
+ * Steps replaced 9, 9.5 and 10px (micro), 10.5 and 11px (caption), 11.5, 12 and 12.5px (label), 13 and 13.5px (body), and 15px
+ * (title); corners 2 to 5px (xs), 6px (sm), 8px (md), 10 and 12px (lg). `layout-css.ts` reads these tokens too: the state cell
+ * is `--text-label` wide (13px on Rows: "Working" runs 51.6px in the 64px track) and `--text-micro` narrow (11px: "Done" runs 28.4px in the 30px track).
+ */
+:root {
+  --text-micro: 12px;
+  --text-caption: 13px;
+  --text-label: 14px;
+  --text-body: 16px;
+  --text-title: 19px;
+  --corner-xs: 4px;
+  --corner-sm: 6px;
+  --corner-md: 8px;
+  --corner-lg: 10px;
+  --corner-pill: 999px;
+}
+/*
+ * The Rows page (/rows) reads the epic band's type scale (Priority page: 16px band title, 14px story title, 12 to 13px meta and ids), 16px at most.
+ * `app.tsx` puts `rows-page` on the page root. The same five tokens keep their `:root` values (and `.home`'s) on the home and Priority pages.
+ * title 16: headings and h1. body 14: a row's and a suggestion's title. label 13: summary, state words, controls, buttons. caption 12: ids, badges,
+ * notes, ages, reasons, counts, column heads, footer keys. micro 11: STALE marks, activity scale numbers.
+ */
+.rows-page {
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-label: 13px;
+  --text-body: 14px;
+  --text-title: 16px;
+}
+
+/*
+ * PICKER-19: the semantic tokens the ported `components/ui/*` reference, derived from the
+ * `--pk-*` theme roles above (issue #199; originally copied from T3's dark
+ * theme values, apps/web/src/index.css, the `:root`'s `--variant dark` block, lines ~1040-1078;
+ * `--alpha(white / N%)` rewritten as the equivalent `color-mix` since this stylesheet only imports
+ * `tailwindcss/theme.css` + `tailwindcss/utilities.css`, not the full `tailwindcss` entry point
+ * that defines `--alpha()`). Only the tokens select.tsx/button.tsx/tooltip.tsx actually use:
+ * background/foreground, popover, accent, muted-foreground, input, ring, and the two radii the
+ * ported components size their corners with. `--color-*` re-exports make each one a Tailwind
+ * utility source (`text-foreground`, `bg-popover`, `border-input`, etc., same as T3's `@theme
+ * inline` block, minus its light/dark `--contrast-*` indirection this always-dark page has no use
+ * for) per PICKER-19 item 2.
+ */
+:root {
+  --radius: 0.625rem;
+  --control-radius: 0.5rem;
+  --background: var(--pk-canvas);
+  --foreground: var(--pk-text);
+  --popover: var(--pk-surface);
+  --popover-foreground: var(--pk-text);
+  --muted-foreground: var(--pk-text-muted);
+  --icon-muted: var(--muted-foreground);
+  --accent: color-mix(in srgb, var(--pk-text) 4%, transparent);
+  --accent-foreground: var(--pk-text);
+  --input: color-mix(in srgb, var(--pk-text) 8%, transparent);
+  --primary: var(--pk-accent);
+  --ring: var(--primary);
+  --destructive: var(--pk-error);
+  --destructive-foreground: var(--pk-error-text);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-icon-muted: var(--icon-muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+/*
+ * #1857 tokens: `button.tsx` and the shared primitives (`card.tsx`, `switch.tsx`, `notice.tsx`, `page-shell.tsx`) name these.
+ * Tailwind drops a utility whose `--color-*` is undefined without an error, so before this block the built page.css had no
+ * rule for `bg-primary`, `border-primary`, `text-primary-foreground`, `bg-secondary`, `border-warning`,
+ * `bg-warning-surface` or `border-border`, and the `surface-glass` class matched nothing. Each value derives from the
+ * `--pk-*` roles (or the fixed status amber, which has a darker light-appearance shade) so every palette reads correctly.
+ */
+:root {
+  --contrast-muted-foreground: var(--muted-foreground);
+  --primary-foreground: var(--pk-accent-fg);
+  --secondary: color-mix(in srgb, var(--pk-text) 8%, transparent);
+  --secondary-foreground: var(--pk-text);
+  --warning: var(--color-status-blocked);
+  --warning-foreground: var(--color-blocked-text);
+  --warning-surface: color-mix(in srgb, var(--warning) 10%, var(--pk-surface));
+  --border: var(--pk-border);
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-surface: var(--warning-surface);
+  --color-border: var(--border);
+  --color-contrast-muted-foreground: var(--contrast-muted-foreground);
+  --color-surface-glass: var(--popover);
+}
+
+/* The Button `glass` variant's surface: the popover color, like `dropdown-glass`, with no blur (this page has no translucent surfaces). */
+@utility surface-glass {
+  background: var(--popover);
+}
+/* end #1857 tokens */
+
+/*
+ * PICKER-19 review fix (the owner, screenshot of the picker page): `select.tsx`'s `SelectPopup` wraps its list in
+ * a `dropdown-glass` div (T3's `@utility dropdown-glass`, apps/web/src/index.css:335) for the
+ * popup's own background/border; that utility was never ported, so Tailwind silently dropped the
+ * class (an unrecognized utility candidate, no build error) and the popup rendered fully
+ * transparent -- no background, border, shadow read-through, or item highlight showed against the
+ * page. Defined here as a plain opaque surface (`--popover` + a faint border) rather than T3's
+ * `backdrop-filter` blur/opacity glass effect: this page has no other translucent surfaces
+ * (`header`/`.row` etc. are all solid colors), and the blur effect depends on `--glass-opacity`/
+ * `--glass-blur`/`--glass-saturation` tokens this page never defined.
+ */
+@utility dropdown-glass {
+  background: var(--popover);
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+/* Copied verbatim from src/page/html.ts (task 6 moves the rest of that
+ * stylesheet to layout-css.ts; these two keyframes are Tailwind-side since
+ * they animate the unacknowledged-row dot and rail, not a layout rule). */
+@keyframes pulse-dot-accent {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--pk-accent) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+@keyframes rail-glow {
+  0% {
+    background: color-mix(in srgb, var(--pk-accent) 90%, transparent);
+    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pk-accent) 60%, transparent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* The header row's own narrow breakpoint (`layout.ts`'s HEADER_COMPACT_WIDTH,
+ * 450): below it, the group-by toggle drops to its own line under the
+ * project chips. Copied verbatim from html.ts's CSS string. */
+@media (max-width: 449px) {
+  .chip-row {
+    flex-wrap: wrap;
+  }
+  .groupby-toggle {
+    flex-basis: 100%;
+    margin-left: 0;
+    order: 2;
+  }
+}
+
+/*
+ * Everything below is the rest of the old `html.ts` `CSS` template string
+ * (`origin/develop:packages/picker/src/page/html.ts`, the static, non-layout
+ * rules), copied verbatim and left unlayered (outside any Tailwind `@layer`)
+ * so it wins over Tailwind's preflight/base layer regardless of import
+ * order. The React components (`src/page/components/*.tsx`) still render
+ * these exact class names; `layout-css.ts` (served at `/layout.css`) still
+ * supplies the breakpoint-driven `grid-template-columns`/hidden-column rules
+ * this block does not repeat.
+ */
+/*
+ * PICKER-19 review fix (the owner, screenshot on a real preview bridge): this universal reset used to
+ * sit unlayered like the rest of this block, which meant it beat every Tailwind utility regardless
+ * of source order (`@layer`'s ordering rule: unlayered CSS always outranks any layer). That was
+ * harmless while nothing on the page used Tailwind's own spacing utilities, but the ported
+ * `components/ui/*` do (`px-2`/`py-1` on `select.tsx`'s `SelectItem`, `px-2.5` on its
+ * `SelectTrigger`, etc.), and the unlayered `padding: 0` silently zeroed all of them -- confirmed
+ * via `getComputedStyle`: a popup item carried the `px-2` class but rendered `padding-left: 0px`.
+ * Moving just this reset into the `base` layer (declared in the `@layer theme, base, components,
+ * utilities;` line above) keeps it beneath `components`/`utilities` in the cascade, so Tailwind
+ * utility classes on the new components override it while every legacy selector below (`.row`,
+ * `.chip`, `header .refresh`, etc., all of which set their own explicit padding/margin already)
+ * keeps winning over it exactly as before, since those rules are still unlayered.
+ */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+}
+body {
+  font:
+    14px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Helvetica,
+    Arial,
+    sans-serif;
+  background: var(--pk-canvas);
+  color: var(--pk-text);
+  overflow-x: hidden;
+  /* room under the last row for the fixed build badge */
+  padding-bottom: 64px;
+}
+/* the build badge (html.ts) is a diagnostic: recede it so it hides less */
+body > div[style*='position:fixed'] {
+  opacity: 0.6;
+  font-size: 11px !important;
+  pointer-events: none;
+  z-index: 0;
+  bottom: 2px !important;
+}

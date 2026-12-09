@@ -1,0 +1,929 @@
+/* docketship#2957 (reqts/picker-home-redesign.md, piece 7): the home is five section cards. Cards sit 26px apart and carry 16px above each title (the owner, 2026-11-10). One column under 900px,
+   three columns from 900px: System health, Pace and Backlog on the left (340px), Epics in the middle, Needs you on the right (380px). Every box keeps 5px or more padding on each side. */
+.home { --home-gap: 26px; --home-head: 64px; box-sizing: border-box; max-width: 100%; padding: 0 16px 24px; color: var(--pk-text); }
+.home-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; min-height: var(--home-head); box-sizing: border-box; padding: 16px 0 12px; }
+.home-title { margin: 0; font-size: 19px; font-weight: 700; }
+.home-nav { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--text-body); }
+.home-nav a { padding: 5px 0; }
+.home-problem { margin: 0 0 var(--home-gap); padding: 8px 12px; border: 1px solid var(--color-status-blocked); border-radius: 6px; color: var(--color-blocked-text); overflow-wrap: anywhere; }
+
+/* Phone: the columns dissolve and each card takes its place from `order`, so the cards read System health, Pace, Autonomy, Runway, Backlog, Needs you, Epics. */
+.home-grid { display: flex; flex-direction: column; gap: var(--home-gap); min-width: 0; }
+.home-col { display: contents; }
+.home-card-system-health { order: 1; }
+.home-card-pace { order: 2; }
+.home-card-autonomy { order: 3; }
+.merge-line { order: 3; }
+.home-card-runway { order: 4; }
+.home-card-backlog { order: 5; }
+.home-card-needs-you { order: 6; }
+.home-card-epics { order: 7; }
+
+.home-card { box-sizing: border-box; min-width: 0; padding: 0 16px 16px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-surface); display: flex; flex-direction: column; gap: 12px; }
+.home-card[hidden] { display: none; }
+.home-card-head { padding-top: 16px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.home-card-title { margin: 0; font-size: var(--text-body); font-weight: 700; }
+.home-card-summary { min-width: 0; font-size: var(--text-label); color: var(--pk-text-3); overflow-wrap: anywhere; }
+.home-card-body { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.home-repo { margin: 0 0 8px; font-size: var(--text-label); font-weight: 600; color: var(--pk-text-3); }
+.home-epics-repo + .home-epics-repo { margin-top: 16px; }
+
+/* The Epics card's Select toggle sits in the card summary. */
+.home-select { margin-left: 6px; padding: 5px 10px; font: inherit; color: var(--pk-text); background: transparent; border: 1px solid var(--pk-line); border-radius: 6px; cursor: pointer; }
+.home-select[aria-pressed="true"] { border-color: var(--pk-text-3); }
+/* A story row reads as plain text; its link is the whole title. */
+.home-more { padding: 5px 12px; color: var(--pk-text); background: transparent; border: 0; cursor: pointer; }
+.priority-story-title { color: inherit; text-decoration: none; }
+/* The Backlog's epic lines: one truncated line each, the days at the right edge. */
+.env-work-left-epic { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.env-work-left-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.env-work-left-days-cell { flex: 0 0 auto; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The home's panels sit inside a card, so they drop the borders and padding the standalone panels carried. */
+.home-card .env-health { display: flex; flex-direction: column; gap: 12px; }
+/* A bug row is six grid columns wide, more than the 380px right column holds: inside a card the title takes a line and the rest wrap under it. */
+.home-card .bug-list { padding: 0; }
+.home-card .bug-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.home-card .bug-title { flex: 1 1 100%; }
+.home-card .bug-bar { flex: 1 1 6rem; }
+.ask-line { box-sizing: border-box; width: 100%; padding: 12px; text-align: left; font-size: var(--text-body); color: var(--pk-text); background: transparent; border: 1px solid var(--color-status-blocked); border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.ask-queue-more { padding: 5px 0; font-size: var(--text-label); color: var(--pk-text-3); list-style: none; }
+
+@media (min-width: 900px) {
+  .home-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr) 380px; align-items: start; }
+  /* Each column scrolls on its own. The scrollbar is hidden so the cards keep their 340px and 380px widths. */
+  .home-col { display: flex; flex-direction: column; gap: var(--home-gap); min-width: 0; max-height: calc(100vh - var(--home-head) - 24px); overflow-y: auto; scrollbar-width: none; }
+  .home-col::-webkit-scrollbar { display: none; }
+  .home-card { order: 0; }
+  /* A hidden Needs you card leaves no empty 380px column: the grid drops to two columns. */
+  .home-grid:has(.home-col-right > .home-card[hidden]) { grid-template-columns: 340px minmax(0, 1fr); }
+  .home-col-right:has(> .home-card[hidden]) { display: none; }
+}
+.env-work-left-more { padding: 5px 0; font-size: var(--text-label); color: var(--pk-text-2); }
+.home-more-epics { display: block; padding: 5px 12px; font-size: var(--text-label); color: var(--pk-text); text-decoration: underline; }
+
+/* The Needs you header (the owner, 2026-11-11, from #3076) above the five cards. */
+:root { --pk-attn-fill: #e8a838; }
+.home-calm { display: flex; margin: 0 0 var(--home-gap); padding: 5px 0; color: var(--pk-text-2); }
+.home-attention-calm { align-items: center; gap: 8px; line-height: 1.4; }
+.home-attention-failed { color: var(--pk-text-3); }
+.home-attention { display: flex; flex-direction: column; gap: 6px; margin: 0 0 var(--home-gap); padding: 5px 0; color: var(--pk-text); text-decoration: none; font-size: 16px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.home-attention.home-attention-you { border-left: 3px solid var(--pk-attn-fill); padding-left: 12px; }
+.home-attention-head { display: flex; align-items: center; gap: 8px; }
+.home-attention-headline { font-size: 18px; font-weight: 600; }
+.home-attention-chevron { color: var(--pk-text-3); font-weight: 400; }
+.home-attention-line { display: block; min-width: 0; overflow-wrap: anywhere; }
+.home-attention-fixes { color: var(--pk-text-3); }
+.home-dot { flex: 0 0 auto; display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.home-dot-ok { background: var(--color-status-ready); }
+.home-dot-hot { background: var(--color-status-blocked); }
+.home-dot-attn { background: var(--pk-attn-fill); }
+
+/* The mockup's top bar: a small bold name and muted nav words, the current page bold. */
+.home-title { font-size: 17px; font-weight: 800; }
+.home-nav a { color: var(--pk-text-3); text-decoration: none; }
+.home-nav a[aria-current="page"] { color: var(--pk-text); font-weight: 700; }
+.home-head { flex-wrap: nowrap; align-items: center; }
+.home-nav { flex-wrap: nowrap; gap: 12px; font-size: var(--text-label); }
+.home-title { flex: none; font-size: 16px; }
+.home-nav { gap: 10px; min-width: 0; }
+
+/* System health, measured from reqts/mockups/picker-home-2026-11-10.html (the owner, 2026-11-11): a clear card with filled tiles, a 14px title and 11.5px summary, 10.5px uppercase machine names, an 18px state word, 11px slot squares with the reserve set apart. */
+.home .home-card-system-health { gap: 12px; padding: 0 14px 14px; border-radius: 14px; background: transparent; }
+.home .home-card-system-health .home-card-title { font-size: 15px; }
+.home .home-card-system-health .home-card-summary { font-size: 12px; }
+.home-summary-hot { color: var(--color-status-blocked); }
+.home .home-card-system-health .env-health { gap: 10px; }
+.home .home-card-system-health .env-health-open { display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
+.home .home-card-system-health .env-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.home .home-card-system-health .env-tile { display: flex; flex-direction: column; gap: 0; padding: 8px 9px; border: 0; border-radius: 10px; background: var(--pk-surface); }
+.home .home-card-system-health .env-tile-name { font-size: 11px; font-weight: 400; letter-spacing: 0.05em; line-height: 1.35; }
+.home .home-card-system-health .env-tile-state { font-size: 19px; font-weight: 800; line-height: 1.1; }
+.home .home-card-system-health .env-tile .env-meter { height: 6px; margin-top: 4px; background: color-mix(in srgb, var(--pk-text) 14%, transparent); }
+.home .home-card-system-health .env-tile .env-limit-tick { opacity: 0.5; }
+.home .home-card-system-health .env-tile-read { margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--pk-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home .home-card-system-health .env-slot-strip { gap: 4px; }
+.home .home-card-system-health .env-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.home .home-card-system-health .env-slot { width: 11px; height: 11px; border: 0; border-radius: 3px; }
+.home .home-card-system-health .slot-open { background: color-mix(in srgb, var(--pk-text) 14%, transparent); }
+.home .home-card-system-health .slot-busy { background: var(--color-status-running); }
+.home .home-card-system-health .env-slots-reserve { display: inline-flex; gap: 3px; margin-left: 10px; }
+.home .home-card-system-health .env-slots-waiting { display: inline-flex; gap: 3px; margin-left: 10px; }
+.home .home-card-system-health .slot-reserved { background: color-mix(in srgb, var(--pk-text) 14%, transparent); outline: 1.5px dashed color-mix(in srgb, var(--pk-text) 45%, transparent); outline-offset: -1.5px; }
+.home .home-card-system-health .env-slots-note { font-size: 12px; color: var(--pk-text-3); }
+.home .home-card-system-health .env-glances { font-size: 13px; gap: 8px 10px; }
+.home .home-card-system-health .env-glance-name { font-size: 14px; font-weight: 600; }
+.home .home-card-system-health .env-details-toggle { min-height: 0; }
+.home .home-card-system-health .env-glance-slot { width: 9px; height: 9px; border: 0; border-radius: 2px; }
+/* The owner, 2026-11-11: the subtext is smaller and more muted than the first pass. */
+.home .home-card-system-health { --health-sub: color-mix(in srgb, var(--pk-text) 48%, transparent); }
+.home .home-card-system-health .home-card-summary { font-size: 12px; color: var(--health-sub); }
+.home .home-card-system-health .env-tile-name { font-size: 11px; color: var(--health-sub); }
+.home .home-card-system-health .env-tile-read { font-size: 11px; color: var(--health-sub); }
+.home .home-card-system-health .env-slots-note { font-size: 11px; color: var(--health-sub); }
+.home .home-card-system-health .env-health-open { cursor: default; }
+.home .home-card-system-health .env-slot-strip { padding: 0 9px; }
+
+/* Every card as the mockup draws it (the owner, 2026-11-11): clear, 14px radius, 14px sides, a 14px title and an 11px muted summary. */
+.home { --home-sub: color-mix(in srgb, var(--pk-text) 48%, transparent); }
+.home .home-card { padding: 0 14px 14px; border-radius: 14px; background: transparent; }
+.home .home-card-title { font-size: 15px; }
+.home .home-card-summary { font-size: 12px; color: var(--home-sub); }
+
+/* Pace pills, measured from the mockup: 11.5px, a surface fill, the arrow alone in orange on a warning-tinted pill. */
+.home .pace-chips { gap: 5px 4px; }
+.home .pace-chip { gap: 5px; padding: 5px 9px; font-size: 12px; color: var(--pk-text); background: var(--pk-surface); }
+.home .pace-chip-learning { color: var(--home-sub); }
+.home .pace-chip-off { color: var(--pk-text); background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); }
+.home .pace-arrow { color: var(--color-status-blocked); font-size: 11px; }
+.home .pace-up { color: var(--color-status-ready); font-size: 11px; }
+.home .pace-dot { width: 8px; height: 8px; }
+
+/* Pace pass 2 (the owner, 2026-11-11): softer, lighter pill text; a dot on every non-flagged pill; the modal shows the differential and what the thread looks for and rules out. */
+.home .pace-chip { color: color-mix(in srgb, var(--pk-text) 74%, transparent); font-weight: 400; }
+.home .pace-chip-off { color: color-mix(in srgb, var(--pk-text) 82%, transparent); }
+.home .pace-dot-muted { background: color-mix(in srgb, var(--pk-text) 30%, transparent); }
+.pace-diff { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--pk-text) 6%, transparent); }
+.pace-diff-change { font-size: 21px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pace-diff-up { color: var(--color-status-blocked); }
+.pace-diff-down { color: var(--color-status-blocked); }
+.pace-diff-rows { display: flex; flex-direction: column; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.pace-diff-normal { color: color-mix(in srgb, var(--pk-text) 50%, transparent); }
+.pace-modal-label { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: color-mix(in srgb, var(--pk-text) 50%, transparent); }
+.pace-checks { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; }
+.pace-check { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--pk-text) 5%, transparent); color: color-mix(in srgb, var(--pk-text) 82%, transparent); }
+.pace-check > span { flex: none; width: 10px; font-weight: 700; }
+.pace-check-plus > span { color: var(--color-status-ready); }
+.pace-check-minus > span { color: var(--color-status-blocked); }
+.home .pace-modal-facts { display: none; }
+
+/* Backlog, measured from the mockup (the owner, 2026-11-11): the days 26px orange, `of work left` 13px regular, 11.5px muted add-by, 12px epic rows with muted days, 3 epics. */
+.home .home-card-backlog .env-work-left { gap: 0; }
+.home .home-card-backlog .env-work-left-days { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 400; color: var(--pk-text); }
+.home .home-card-backlog .env-work-left-hero { margin: 0; font-size: 27px; font-weight: 800; line-height: 1; }
+.home .home-card-backlog .env-work-left-estimate { color: var(--home-sub); }
+.home .home-card-backlog .env-work-left-add { margin: 4px 0 8px; font-size: 12px; color: var(--home-sub); }
+.home .home-card-backlog .env-work-left-epic { grid-template-columns: 110px minmax(0, 1fr) 34px; gap: 8px; padding: 3px 0; font-size: 13px; color: var(--pk-text); }
+.home .home-card-backlog .env-work-left-days-cell { font-size: 12px; text-align: left; color: var(--home-sub); }
+.home .home-card-backlog .env-work-left-bar::after { opacity: 0.5; }
+.home .home-card-backlog .env-work-left-more { margin-top: 4px; padding: 0; font-size: 12px; color: var(--home-sub); }
+.home .home-card-backlog .env-work-left-epic { grid-template-columns: minmax(0, 1fr) 96px 40px; }
+.home .home-card-backlog .env-work-left-meta { margin-left: 6px; font-size: 12px; color: var(--home-sub); }
+.home .home-card-backlog .env-work-left-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home .home-card-backlog .env-work-left-days-cell { text-align: right; }
+/* Backlog bar color (the owner, 2026-11-11): orange when the repo runs out within 2 days (add an epic), grey when it closes under 1 story a day, green otherwise. */
+.home .home-card-backlog .env-work-left-bar-short > span { background: var(--color-status-blocked); }
+.home .home-card-backlog .env-work-left-bar-slow > span { background: color-mix(in srgb, var(--pk-text) 38%, transparent); }
+/* Backlog progress status (the owner, 2026-11-11): the bar and the status word share one color. The headline turns orange only under 3 days for all projects. */
+.home .home-card-backlog .env-work-left-bar > span { background: var(--color-status-ready); }
+.home .home-card-backlog .env-work-left-bar-growing > span { background: var(--color-status-blocked); }
+.home .home-card-backlog .env-work-left-bar-stuck > span { background: var(--destructive, #fb414a); }
+.home .home-card-backlog .env-work-left-bar-idle > span { background: color-mix(in srgb, var(--pk-text) 38%, transparent); }
+.home .env-status-finishing, .home .env-status-shrinking, .home .env-status-steady { color: var(--color-status-ready); }
+.home .env-status-growing { color: var(--color-status-blocked); }
+.home .env-status-stuck { color: var(--destructive, #fb414a); }
+.home .env-status-idle { color: var(--home-sub); }
+.home .home-card-backlog .env-work-left-hero { color: var(--pk-text); }
+.home .home-card-backlog .env-work-left-hero-short { color: var(--color-status-blocked); }
+.home .home-card-backlog [data-testid="work-left-repo"] { grid-template-columns: minmax(0, 1fr) auto 40px; row-gap: 4px; padding: 5px 0 6px; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-bar { grid-column: 1 / -1; height: 3px; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-bar::after { display: none; }
+.home .env-status { font-size: 12px; font-weight: 600; }
+/* Backlog rows back to the mockup (the owner, 2026-11-11): one tight line, name | 6px bar with its tick | days; the bar keeps the status color. */
+.home .home-card-backlog [data-testid="work-left-repo"] { grid-template-columns: 110px minmax(0, 1fr) 34px; row-gap: 0; padding: 3px 0; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-bar { grid-column: auto; height: 6px; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-bar::after { display: block; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-days-cell { text-align: left; }
+/* Backlog pass 6 (the owner, 2026-11-11): the left count, rate and status stay, in the mockup's 12px type; a 6px bar with its tick sits 3px under each line, and repos sit 10px apart so each pair reads as one row. */
+.home .home-card-backlog [data-testid="work-left-repo"] { grid-template-columns: minmax(0, 1fr) auto 34px; column-gap: 8px; row-gap: 3px; padding: 0; margin-top: 10px; font-size: 13px; }
+.home .home-card-backlog .env-work-left-add + [data-testid="work-left-repo"] { margin-top: 2px; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-bar { grid-column: 1 / -1; height: 6px; margin-right: 2px; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-bar::after { display: block; opacity: 0.5; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-meta { margin-left: 8px; font-size: 12px; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-status { font-size: 12px; font-weight: 600; }
+.home .home-card-backlog [data-testid="work-left-repo"] .env-work-left-days-cell { font-size: 12px; text-align: right; }
+
+/* Backlog rows, design A (the owner, 2026-11-11): a 22px bar, tinted by status to the share done, with fixed tabular columns inside. */
+.home .home-card-backlog .env-repo-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 34px 54px 60px 34px; gap: 6px; align-items: center; height: 22px; margin-top: 4px; padding: 0 7px; border-radius: 6px; overflow: hidden; font-size: 12px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--pk-text) 7%, transparent); }
+.home .home-card-backlog .env-work-left-add + .env-repo-row { margin-top: 2px; }
+.home .home-card-backlog .env-repo-row > span:not(.env-repo-fill) { position: relative; }
+.home .home-card-backlog .env-repo-fill { position: absolute; inset: 0 auto 0 0; opacity: 0.2; background: color-mix(in srgb, var(--pk-text) 38%, transparent); }
+.home .home-card-backlog .env-repo-finishing .env-repo-fill, .home .home-card-backlog .env-repo-shrinking .env-repo-fill, .home .home-card-backlog .env-repo-steady .env-repo-fill { background: var(--color-status-ready); }
+.home .home-card-backlog .env-repo-growing .env-repo-fill { background: var(--color-status-blocked); }
+.home .home-card-backlog .env-repo-stuck .env-repo-fill { background: var(--destructive, #fb414a); }
+.home .home-card-backlog .env-repo-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pk-text); }
+.home .home-card-backlog .env-repo-outside { margin: 2px 0 6px 8px; font-size: 11px; color: var(--home-sub); }
+.home .home-card-backlog .env-repo-left { padding-right: 3px; text-align: right; color: var(--home-sub); }
+.home .home-card-backlog .env-repo-net { font-size: 11px; }
+.home .home-card-backlog .env-repo-net-up { color: var(--color-status-blocked); }
+.home .home-card-backlog .env-repo-net-down { color: var(--color-status-ready); }
+.home .home-card-backlog .env-repo-days { text-align: right; color: var(--home-sub); }
+
+/* Epics, measured from the mockup (the owner, 2026-11-11): Select as plain text in the summary, no repo heading, 13px story titles with 10.5px mono ids and kinds, a muted `N more waiting`. */
+.home .home-select-text { margin-left: 0; padding: 0; border: 0; font-size: 12px; color: var(--home-sub); background: transparent; text-decoration: underline; }
+.home .home-card-epics .band-meta { font-size: 12px; color: var(--home-sub); }
+.home .home-card-epics .band-card [data-story] { min-height: 0; gap: 7px; padding-top: 5px; padding-bottom: 5px; font-size: 14px; }
+.home .home-card-epics .band-card [data-story] .priority-story-title { font-size: 14px; }
+.home .home-card-epics .band-card [data-story] .text-xs { font-size: 11px; }
+.home .home-card-epics .band-card [data-story] .band-square { width: 9px; height: 9px; border-radius: 2px; }
+.home .home-card-epics .band-card { padding: 3px 4px; }
+.home .home-card-epics .band-card [data-story] { border-top: 0; }
+.home .home-card-epics .band-more { padding: 4px 4px 3px 21px; font-size: 12px; color: var(--home-sub); }
+.home .home-card-epics section[data-epic] + section[data-epic] { margin-top: 12px; }
+.home .home-more-epics { font-size: 12px; color: var(--home-sub); }
+/* Epics pass 2: the mockup's 20px percent and 14px title, 12px between epics, 13px story titles. */
+.home .home-card-epics .home-card-body > div > .flex.flex-col.gap-4, .home .home-card-epics .flex.flex-col.gap-4 { gap: 12px; }
+.home .home-card-epics section[data-epic] + section[data-epic] { margin-top: 0; }
+.home .home-card-epics .band { gap: 10px; padding: 8px 10px; }
+.home .home-card-epics .band-percent { width: 46px; min-width: 46px; font-size: 21px; text-align: right; }
+.home .home-card-epics .band-title { font-size: 15px; line-height: 1.25; }
+.home .home-card-epics .band-head { gap: 8px; }
+.home .home-card-epics .band-card [data-story] a.priority-story-title { font-size: 14px; line-height: 1.35; }
+.home .home-card-epics .band-card [data-story] { padding-left: 4px; padding-right: 4px; }
+/* Drag handles hide until `drag` is on (the owner, 2026-11-11). */
+.home .home-epics-repo:not(.home-epics-drag) .band-handle, .home .home-epics-repo:not(.home-epics-drag) .band-card button[aria-label^="Drag"] { display: none; }
+.home .home-select-text[aria-pressed="true"] { color: var(--pk-text); }
+/* The owner, 2026-11-11: a lighter title and a thin, muted percent. */
+.home .home-card-epics .band-title { font-size: 15px; line-height: 1.25; font-weight: 500; }
+.home .home-card-epics .band-percent { text-align: right; width: 46px; min-width: 46px; font-size: 21px; font-weight: 100; color: var(--pk-text-muted); }
+/* The owner, 2026-11-11: the home is set in Lato (loaded from Google Fonts in src/page/html.ts). */
+.home { font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+/* The owner, 2026-11-11: Lato at weight 100 with 0.1px tracking as the page default; 12px story titles. */
+body { font-family: Lato, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-weight: 100; letter-spacing: 0.1px; }
+.home .home-card-epics .band-card [data-story] a.priority-story-title { font-size: 13px; }
+/* The owner, 2026-11-11: Public Sans at weight 300. Font sizes in the home's stylesheets are 5% over the earlier values, rounded to whole pixels. Replaces the Lato rules above. */
+body, .home { font-family: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-weight: 300; }
+/* The owner, 2026-11-11: the percent at weight 600, muted, half opacity. */
+.home .home-card-epics .band-percent { text-align: right; width: 46px; min-width: 46px; color: var(--pk-text-muted); font-size: 21px; font-weight: 600; opacity: 50%; }
+.home .home-card-epics .band-percent { opacity: 0.6; }
+/* Story rows: the id, title and kind share one text baseline; the state square and drag handle stay centered (the owner, 2026-11-11). */
+.home .home-card-epics .band-card [data-story] { align-items: baseline; line-height: 16px; }
+.home .home-card-epics .band-card [data-story] > * { line-height: 16px; }
+.home .home-card-epics .band-card [data-story] .band-square, .home .home-card-epics .band-card [data-story] button[aria-label^="Drag"], .home .home-card-epics .band-card [data-story] input { align-self: center; }
+
+/* Needs you, fed by the hub's needs-you rows, styled from the mockup's question card (the owner, 2026-11-11). */
+.needs-queue { display: flex; flex-direction: column; }
+.needs-top-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.needs-tag { flex: none; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--home-sub); background: var(--pk-surface); }
+.needs-count { font-weight: 700; }
+.needs-repo { margin-left: auto; flex: none; font-size: 12px; color: var(--home-sub); }
+.needs-q { margin: 6px 0 2px; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.needs-why { margin-bottom: 8px; font-size: 13px; color: var(--home-sub); }
+.needs-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.needs-btn { padding: 6px 10px; border: 1px solid var(--pk-line); border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--pk-text); background: var(--pk-canvas); text-decoration: none; white-space: nowrap; }
+.needs-sec { margin: 14px 0 2px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--home-sub); }
+.needs-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--pk-line); font-size: 13px; color: var(--pk-text); text-decoration: none; }
+.needs-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needs-more { padding: 6px 0 0; font-size: 12px; color: var(--home-sub); }
+.needs-q { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.home .home-card-needs-you .bug-fold { margin: 10px 0 0; font-size: 12px; color: var(--home-sub); }
+.home .home-card-needs-you .bug-fold::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--color-status-ready); }
+
+/* Needs you, design 2 (the owner, 2026-11-11): the review order as rows (Do now, Quick, Deep, not yours) crossed with age; meanings on hover. */
+.needs-heat { display: grid; grid-template-columns: 96px repeat(4, 1fr); gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.needs-hh { font-size: 10px; color: var(--home-sub); text-align: center; }
+.needs-kn { align-self: center; white-space: nowrap; }
+.needs-kc { margin-left: 2px; font-size: 12px; color: var(--home-sub); }
+.needs-kn-now { color: var(--destructive, #fb414a); }
+.needs-kn-quick { color: var(--color-status-blocked); }
+.needs-kn-deep { color: #6fa3ff; }
+.needs-kn-hands-on { color: var(--color-status-ready); }
+.needs-kn-others { color: var(--home-sub); }
+.needs-hc { padding: 2px 0; border-radius: 4px; font-size: 12px; text-align: center; }
+.needs-hc-zero { color: var(--home-sub); }
+.needs-hc-fresh { color: var(--color-status-ready); background: color-mix(in srgb, var(--color-status-ready) 30%, transparent); }
+.needs-hc-young { background: color-mix(in srgb, var(--color-status-ready) 16%, transparent); }
+.needs-hc-aging { color: var(--color-status-blocked); background: color-mix(in srgb, var(--color-status-blocked) 30%, transparent); }
+.needs-hc-old { color: var(--destructive, #fb414a); background: color-mix(in srgb, var(--destructive, #fb414a) 32%, transparent); }
+.needs-hc-others { color: var(--home-sub); background: color-mix(in srgb, var(--pk-text) 12%, transparent); }
+.needs-review-link { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 9px 10px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--pk-text); text-decoration: none; background: color-mix(in srgb, var(--color-status-blocked) 18%, transparent); }
+
+/* /needs, one item at a time (the owner, 2026-11-11). */
+.needs-page { max-width: 560px; margin: 0 auto; }
+.needs-back { color: var(--pk-text); text-decoration: none; font-size: 15px; }
+.needs-progress { font-size: 13px; color: var(--home-sub); font-variant-numeric: tabular-nums; }
+.needs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.needs-chip { padding: 5px 10px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; color: var(--pk-text); background: var(--pk-surface); cursor: pointer; }
+.needs-chip:disabled { opacity: 0.4; cursor: default; }
+.needs-chip-on.needs-chip-now { background: color-mix(in srgb, var(--destructive, #fb414a) 26%, transparent); }
+.needs-chip-on.needs-chip-quick { background: color-mix(in srgb, var(--color-status-blocked) 26%, transparent); }
+.needs-chip-on.needs-chip-deep { background: color-mix(in srgb, #4f8ef7 26%, transparent); }
+.needs-chip-on.needs-chip-hands-on { background: color-mix(in srgb, var(--color-status-ready) 26%, transparent); }
+.needs-chip-on.needs-chip-others { background: color-mix(in srgb, var(--pk-text) 18%, transparent); }
+.needs-item { padding: 16px 14px 14px; border: 1px solid var(--pk-line); border-radius: 14px; }
+.needs-item-head { display: flex; align-items: center; gap: 8px; }
+.needs-tag { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--home-sub); background: var(--pk-surface); }
+.needs-tag-now { color: var(--destructive, #fb414a); }
+.needs-tag-class { text-transform: none; letter-spacing: 0; border: 1px solid color-mix(in srgb, var(--color-status-blocked) 27%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); color: var(--pk-text); }
+/* The owner, 2026-11-18: a task card's Done leads the link row in the accent (border 27%, fill 22%). */
+.needs-item .needs-btn.needs-btn-done { font-weight: 600; border-color: color-mix(in srgb, var(--color-status-blocked) 27%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); }
+.needs-tag-quick { color: var(--color-status-blocked); }
+.needs-tag-deep { color: #6fa3ff; }
+.needs-tag-hands-on { color: var(--color-status-ready); }
+.needs-meta { margin-left: auto; font-size: 12px; color: var(--home-sub); }
+.needs-ask { margin: 10px 0 4px; font-size: 17px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.needs-story { margin: 0 0 12px; font-size: 13px; color: var(--home-sub); }
+.needs-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.needs-btn { padding: 6px 10px; border: 1px solid var(--pk-line); border-radius: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--pk-text); background: var(--pk-canvas); text-decoration: none; cursor: pointer; }
+.needs-btn:disabled { opacity: 0.4; cursor: default; }
+.needs-btn-act { border-color: color-mix(in srgb, var(--color-status-blocked) 60%, transparent); }
+.needs-reply { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.needs-reply textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--pk-line); border-radius: 8px; font: inherit; font-size: 14px; color: var(--pk-text); background: var(--pk-canvas); resize: vertical; }
+.needs-btn-send { align-self: flex-end; color: #111; background: var(--color-status-blocked); border-color: var(--color-status-blocked); }
+.needs-note { margin: 8px 0 0; font-size: 13px; color: var(--home-sub); }
+.needs-nav { display: flex; justify-content: space-between; margin-top: 12px; }
+/* The bucket color is a straight 3px bar inset 14px from the top and bottom, so it never bends around the rounded corners (the owner, 2026-11-11). */
+.needs-item { position: relative; }
+/* The owner, 2026-11-11: a 5px rounded bar set 2px past the card's left edge and clipped by the card, 15px clear of the top and bottom. */
+article.needs-item { overflow: hidden; }
+
+/* Medium widths (the owner, 2026-11-11): two columns. System health, Pace, Backlog and then Needs you stack on the left; Epics takes the rest and runs down beside them. Under 720px the phone layout stacks every card, Epics last. From 1200px the three columns return. */
+@media (min-width: 720px) and (max-width: 1199px) {
+  .home-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: "left mid" "right mid"; grid-template-rows: auto 1fr; gap: var(--home-gap); align-items: start; }
+  .home-grid:has(.home-col-right > .home-card[hidden]) { grid-template-columns: 340px minmax(0, 1fr); }
+  .home-col { display: flex; flex-direction: column; gap: var(--home-gap); min-width: 0; max-height: none; overflow: visible; }
+  .home-col-left { grid-area: left; }
+  .home-col-middle { grid-area: mid; }
+  .home-col-right { grid-area: right; }
+  .home-col-right:has(> .home-card[hidden]) { display: none; }
+  .home-card { order: 0; }
+}
+/* The owner, 2026-11-11: epic squares are 5px with a 2px radius at every width, 3px apart. */
+.band-square { border-radius: 2px; width: 5px; height: 5px; }
+.home .home-card .band-squares { gap: 3px; }
+
+/* The type tokens the home uses, 5% up and rounded to whole pixels (the owner, 2026-11-11). */
+.home { --text-caption: 14px; --text-label: 15px; --text-body: 17px; }
+/* The owner, 2026-11-11: band padding 10px all round; the percent left-aligned, 18px bold, muted at half opacity. */
+.home .home-card-epics .band { gap: 10px; padding: 10px 10px; }
+.home .home-card-epics .band-percent { text-align: left; width: 46px; min-width: 46px; color: var(--pk-text-muted); opacity: .5; font-size: 18px; font-weight: 700; }
+/* The owner, 2026-11-11: story titles 11px, weight 200, 0.3px tracking, at 0.8 opacity. */
+.home .home-card-epics .band-card [data-story] a.priority-story-title { font-size: 11px; letter-spacing: 0.3px; font-weight: 200; color: var(--pk-text); opacity: 0.8; }
+
+/* Header design 1 (the owner, 2026-11-11): the mockup bar. A bold lowercase name, the nav in muted 12px words with the current page bold, one hairline under it, no band behind it. The need-you block is gone; the Needs you card carries it. */
+.home .home-head { min-height: 0; margin: 0 0 18px; padding: 14px 0 10px; border-bottom: 1px solid var(--pk-line); background: transparent; box-shadow: none; }
+.home .home-title { font-size: 15px; font-weight: 800; letter-spacing: 0; }
+.home .home-nav { gap: 14px; font-size: 13px; }
+.home .home-nav a { padding: 0; color: var(--pk-text-muted); font-weight: 300; }
+.home .home-nav a[aria-current="page"] { color: var(--pk-text); font-weight: 700; }
+/* The owner, 2026-11-11: cards sit 13px apart. */
+.home { --home-gap: 13px; }
+
+/* The autostart line in System health (the owner, 2026-11-11). */
+.home .env-autostart { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; background: var(--pk-surface); font-size: 12px; color: var(--home-sub); }
+.home .env-autostart b { font-weight: 600; color: var(--color-status-ready); }
+.home .env-autostart-paused b { color: var(--color-status-blocked); }
+.home .env-autostart-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--pk-line); border-radius: 6px; font-size: 10px; color: var(--pk-text); background: var(--pk-canvas); cursor: pointer; }
+.home .env-autostart-btn:disabled { opacity: 0.5; cursor: wait; }
+
+/* /needs decision card (the owner, 2026-11-11): why it is yours, then each option with what it does; Claude's pick is outlined. */
+.needs-why { margin: 0 0 6px; font-size: 13px; line-height: 1.45; color: var(--pk-text); opacity: 0.8; }
+.needs-options { display: grid; gap: 6px; margin: 10px 0 10px; }
+.needs-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--pk-line); border-radius: 8px; font: inherit; text-align: left; color: var(--pk-text); background: var(--pk-canvas); cursor: pointer; }
+.needs-option:hover { border-color: color-mix(in srgb, var(--pk-text) 40%, transparent); }
+.needs-option-pick { border-color: var(--color-status-blocked); }
+.needs-option-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.needs-option-badge { padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-status-blocked); background: color-mix(in srgb, var(--color-status-blocked) 16%, transparent); }
+.needs-option-outcome { font-size: 12px; color: var(--home-sub); }
+
+/* docketship#3075: the counts line of the Needs you card; each count links to All rows narrowed to its need. */
+.needs-counts { margin: 0 0 10px; font-size: 13px; color: var(--home-sub); }
+.needs-kind-count { font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* docketship#3189: the brief the thread wrote, the hub's facts and the held-path files, above the buttons. Wraps at 390px; nothing scrolls sideways. */
+.needs-part .needs-no-pick { margin: 8px 0 0; font-size: 12px; color: var(--home-sub); }
+.needs-no-brief { margin: 0 0 12px; padding: 8px 10px; border: 1px dashed var(--pk-line); border-radius: 8px; font-size: 13px; color: var(--home-sub); }
+.needs-option:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* The needs card, laid out for scanning (the owner, 2026-11-12): fact chips, Claude's pick first, short lists, the long parts folded. */
+.needs-chips-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.needs-fact { padding: 3px 8px; border: 1px solid var(--pk-line); border-radius: 999px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--pk-text); }
+.needs-fact-risk { border-color: transparent; background: color-mix(in srgb, #f85149 22%, transparent); }
+.needs-src { margin: 0 0 8px; font-size: 11px; color: var(--home-sub); }
+.needs-fact-dim { color: var(--home-sub); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.needs-fact-ci-success { border-color: transparent; background: color-mix(in srgb, #3fb950 18%, transparent); }
+.needs-fact-ci-failure { border-color: transparent; background: color-mix(in srgb, #f85149 18%, transparent); }
+.needs-add { color: #3fb950; }
+.needs-del { color: #f85149; }
+.needs-brief { display: flex; flex-direction: column; gap: 14px; margin: 0 0 14px; }
+.needs-brief code { padding: 0 4px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; background: color-mix(in srgb, var(--pk-text) 9%, transparent); overflow-wrap: anywhere; }
+.needs-rec { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); }
+.needs-rec-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-status-blocked); }
+.needs-rec-lead { margin: 2px 0 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.needs-rec-rest { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--home-sub); }
+.needs-part h3, .needs-section-title { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--home-sub); }
+.needs-part p { margin: 0; font-size: 14px; line-height: 1.45; }
+.needs-part ul, .needs-section ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; }
+.needs-section { border-top: 1px solid var(--pk-line); padding-top: 10px; }
+.needs-section summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none; }
+.needs-section summary::-webkit-details-marker { display: none; }
+.needs-section summary::before { content: '▸'; font-size: 11px; color: var(--home-sub); }
+.needs-section[open] summary::before { content: '▾'; }
+.needs-section[open] summary { margin-bottom: 6px; }
+.needs-section-title { margin: 0; }
+.needs-section-count { font-size: 12px; color: var(--home-sub); }
+.needs-unverified { color: var(--color-status-blocked); }
+.needs-brief-options { list-style: none; padding-left: 0 !important; gap: 8px !important; }
+.needs-brief-options li { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border: 1px solid var(--pk-line); border-radius: 8px; }
+.needs-brief-options strong { font-size: 14px; }
+.needs-brief-options span { font-size: 13px; color: var(--home-sub); }
+.needs-held { list-style: none; padding-left: 0 !important; gap: 2px !important; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.needs-held li { display: flex; justify-content: space-between; gap: 12px; }
+.needs-held-path { min-width: 0; overflow-wrap: anywhere; color: var(--pk-text); }
+.needs-held-dir { color: var(--home-sub); }
+.needs-held-lines { flex: none; font-variant-numeric: tabular-nums; }
+.needs-why { margin: 0 0 4px; }
+.needs-story { margin: 0 0 10px; }
+
+/* Accent standard A (the owner, 2026-11-12): the card takes a soft border in its bucket color and a light band behind its head row; Claude's pick is a lightly filled box with a border in the pick color. No side bar. */
+.needs-item { --bucket: var(--pk-text-3); overflow: hidden; padding-top: 0; border-color: color-mix(in srgb, var(--bucket) 27%, transparent); }
+.needs-item-now { --bucket: var(--destructive, #fb414a); }
+.needs-item-quick { --bucket: var(--color-status-blocked); }
+.needs-item-deep { --bucket: #4f8ef7; }
+.needs-item-hands-on { --bucket: var(--color-status-ready); }
+.needs-item-head { margin: 0 -14px; padding: 8px 14px; background: color-mix(in srgb, var(--bucket) 32%, transparent); }
+.needs-option-pick { border-color: transparent; background: color-mix(in srgb, var(--color-status-blocked) 18%, transparent); }
+.needs-item-head .needs-tag { padding: 0; background: transparent; }
+/* Interaction standard (the owner, 2026-11-12): clickable things show a pointer and a hover state; expandable things carry a chevron; buttons use full-strength color, cards keep the light tints. */
+.needs-btn, .needs-chip, .needs-option, .needs-back, .needs-section summary { cursor: pointer; }
+.needs-btn { transition: background-color 0.12s, border-color 0.12s; }
+.needs-btn:not(:disabled):hover { background: color-mix(in srgb, var(--pk-text) 12%, var(--pk-canvas)); border-color: color-mix(in srgb, var(--pk-text) 35%, transparent); }
+.needs-btn-send { color: #111; background: var(--color-status-blocked); border-color: transparent; }
+.needs-btn-send:not(:disabled):hover { background: color-mix(in srgb, var(--color-status-blocked) 85%, #fff); }
+.needs-chip:not(:disabled):hover { background: color-mix(in srgb, var(--pk-text) 16%, var(--pk-surface)); }
+.needs-chip-on.needs-chip-now { color: #fff; background: var(--destructive, #fb414a); }
+.needs-chip-on.needs-chip-quick { color: #111; background: var(--color-status-blocked); }
+.needs-chip-on.needs-chip-deep { color: #fff; background: #4f8ef7; }
+.needs-chip-on.needs-chip-hands-on { color: #111; background: var(--color-status-ready); }
+.needs-chip-on.needs-chip-others { color: var(--pk-canvas); background: var(--pk-text); }
+.needs-option:not(:disabled):hover { border-color: color-mix(in srgb, var(--pk-text) 45%, transparent); background: color-mix(in srgb, var(--pk-text) 8%, var(--pk-canvas)); }
+/* The owner, 2026-11-18: the one pick takes the accent standard (border 27%, fill 22%), so its text keeps the page's contrast. */
+.needs-option-pick { border-color: color-mix(in srgb, var(--color-status-blocked) 27%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 22%, var(--pk-canvas)); }
+.needs-option-pick:not(:disabled):hover { border-color: color-mix(in srgb, var(--color-status-blocked) 45%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 30%, var(--pk-canvas)); }
+.needs-back:hover { text-decoration: underline; }
+.needs-section summary { border-radius: 6px; margin: 0; padding: 6px 6px; }
+.needs-section summary:hover { background: color-mix(in srgb, var(--pk-text) 8%, transparent); }
+.needs-section summary::before { content: ''; flex: none; width: 6px; height: 6px; margin: 0 4px 2px 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; color: var(--home-sub); transform: rotate(-45deg); transition: transform 0.15s; align-self: center; }
+.needs-section[open] summary::before { content: ''; transform: rotate(45deg); }
+/* The brief's options as reply buttons: the same look as the decision options. */
+.needs-choices { display: grid; gap: 6px; }
+.needs-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border: 1px solid var(--pk-line); border-radius: 8px; font: inherit; text-align: left; color: var(--pk-text); background: var(--pk-canvas); cursor: pointer; transition: background-color 0.12s, border-color 0.12s; }
+.needs-choice:hover { border-color: color-mix(in srgb, var(--pk-text) 45%, transparent); background: color-mix(in srgb, var(--pk-text) 8%, var(--pk-canvas)); }
+.needs-option-route { font-size: 11px; color: var(--pk-muted, color-mix(in srgb, var(--pk-text) 60%, transparent)); }
+.needs-choice-pick { border-color: color-mix(in srgb, var(--color-status-blocked) 27%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 22%, var(--pk-canvas)); }
+.needs-choice-pick:hover { border-color: color-mix(in srgb, var(--color-status-blocked) 45%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 30%, var(--pk-canvas)); }
+.needs-choice:disabled { cursor: not-allowed; opacity: 0.6; }
+.needs-choice:disabled:hover { border-color: var(--pk-line); background: var(--pk-canvas); }
+.needs-choice-pick:disabled:hover { border-color: color-mix(in srgb, var(--color-status-blocked) 27%, transparent); background: color-mix(in srgb, var(--color-status-blocked) 22%, var(--pk-canvas)); }
+.needs-choice-static { padding: 2px 0 2px 0; border: 0; background: transparent; cursor: default; }
+.needs-choice-static:hover { border: 0; background: transparent; }
+.needs-option-pick .needs-option-badge { color: #111; background: color-mix(in srgb, #fff 45%, transparent); }
+.needs-other-actions { display: contents; }
+.needs-section { padding-top: 6px; }
+[data-held-files].needs-section { margin: 0 0 14px; }
+/* Several questions in a brief's Options: one group each, one choice per group, one Send answers press. */
+.needs-questions { display: flex; flex-direction: column; gap: 14px; }
+.needs-question { margin: 0; padding: 0; border: 0; min-width: 0; }
+.needs-question legend { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0; font-size: 14px; font-weight: 600; }
+.needs-question-num { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--pk-canvas); background: var(--home-sub); }
+.needs-choice-on { color: #111; border-color: transparent; background: var(--color-status-blocked); }
+.needs-choice-on .needs-option-outcome { color: color-mix(in srgb, #111 75%, transparent); }
+.needs-choice-on:hover { border-color: transparent; background: color-mix(in srgb, var(--color-status-blocked) 85%, #fff); }
+.needs-send-answers { align-self: flex-start; padding: 8px 14px; }
+/* The owner, 2026-11-18: Send sits on its own row with a plain hint beside it, so a disabled Send never reads as a tan pill. */
+.needs-send-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.needs-send-hint { font-size: 12px; color: var(--home-sub); }
+/* Claude's reason sits under the one pick, in place of a separate recommendation box. */
+.needs-option-why { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--pk-text); opacity: 0.85; }
+.needs-question-multi { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--home-sub); }
+.needs-thread-question { margin: 0 0 10px; }
+.needs-thread-question p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--home-sub); }
+.needs-thread-question-whole p { white-space: pre-line; }
+/* An option label is running text: a code span stays inline, and the Claude's pick badge follows the words. */
+.needs-option-label { display: block; }
+.needs-option-label .needs-option-badge { display: inline-block; margin-left: 8px; vertical-align: 1px; }
+.needs-option-label code { padding: 0 4px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; background: color-mix(in srgb, var(--pk-text) 9%, transparent); overflow-wrap: anywhere; }
+
+/* docketship#3257: a Run step on the needs card. */
+.needs-run { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; min-width: 0; }
+.needs-run p { margin: 0; }
+.needs-run-gate { padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+.needs-run-gate-open { background: color-mix(in srgb, var(--color-status-done, #2a9d5c) 22%, transparent); }
+.needs-run-gate-closed { background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); }
+.needs-run-where, .needs-run-changes { font-size: 14px; color: var(--pk-text); }
+.needs-run-block { box-sizing: border-box; margin: 0; padding: 10px 12px; max-width: 100%; overflow-x: auto; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-canvas); font-size: 12.5px; line-height: 1.45; white-space: pre; }
+.needs-run-bar { display: flex; gap: 8px; }
+.needs-run-output { display: flex; flex-direction: column; gap: 6px; }
+.needs-run-output textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--pk-line); border-radius: 8px; font: inherit; font-size: 14px; color: var(--pk-text); background: var(--pk-canvas); resize: vertical; }
+.needs-run-step { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 14px; font-weight: 700; color: var(--pk-text); }
+.needs-run-step::before { content: attr(data-run-step); display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; background: color-mix(in srgb, var(--pk-text) 16%, transparent); }
+
+/* docketship#3860: the owner inputs of an approve card, each with its answer box or Run block. */
+.needs-owner-inputs ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.needs-owner-input { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--pk-line) 40%, transparent); }
+.needs-owner-input .needs-run { margin-top: 0; }
+.needs-owner-input-text { font-weight: 600; }
+.needs-owner-input-secret { font-size: 13px; color: var(--home-sub); }
+.needs-owner-input-box { display: flex; flex-direction: column; gap: 6px; }
+.needs-owner-input-box textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--pk-line); border-radius: 8px; font: inherit; font-size: 14px; color: var(--pk-text); background: var(--pk-canvas); resize: vertical; }
+
+/* Runway card (docketship#3319), accent standard A: a 27% border and a 32% head band in the bucket colour, no side bar; the bucket turns red when the pool has under 2 hours left. */
+/* #3452: sizes copied from the approved D2 mockup (docs/analysis/runway-card/d2.html): 12px corners, a 7px x 12px head of 13px / 11.5px text, a body padded 8px 12px 10px. */
+.home .home-card-runway { --bucket: var(--color-status-ready); flex: none; overflow: hidden; padding: 0 12px 10px; gap: 8px; border-radius: 12px; border-color: color-mix(in srgb, var(--bucket) 27%, transparent); }
+.home .home-card-runway-hot { --bucket: var(--destructive, #fb414a); }
+.home .home-card-runway .home-card-head { margin: 0 -12px; padding: 7px 12px; gap: 2px 8px; background: color-mix(in srgb, var(--bucket) 32%, transparent); }
+.home .home-card-runway .home-card-title { font-size: 13px; }
+.home .home-card-runway .home-card-body { gap: 3px; }
+.home .home-card-runway .home-card-summary { color: var(--pk-text); font-size: 11.5px; font-weight: 400; }
+.runway-key { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0 0 3px; font-size: 10.5px; color: var(--home-sub); }
+.runway-key > span { display: inline-flex; align-items: center; gap: 4px; }
+.runway-key-tick { display: inline-block; width: 2px; height: 10px; background: var(--pk-text); }
+.runway-key-dot { display: inline-block; }
+.runway-accounts { --runway-dots: 1; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.runway-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 46px calc(var(--runway-dots) * 9px); align-items: center; gap: 8px; height: 22px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.runway-row[data-kind="subscription"] + .runway-row[data-kind="api"] { margin-top: 4px; }
+.runway-name { overflow: hidden; text-overflow: ellipsis; }
+.runway-split { position: relative; display: block; height: 12px; }
+.runway-track { position: absolute; left: 0; right: 0; border-radius: 2px; background: color-mix(in srgb, var(--pk-text) 12%, transparent); }
+.runway-track-7d, .runway-track-allowance { top: 0; height: 7px; }
+.runway-track-5h { bottom: 0; height: 3px; }
+.runway-track-allowance { height: 8px; }
+.runway-fill { position: absolute; left: 0; top: 0; bottom: 0; min-width: 3px; border-radius: 2px; background: var(--color-status-ready); }
+.runway-fill[data-state="ahead"] { background: var(--color-status-blocked); }
+.runway-fill[data-state="api"] { background: var(--color-status-running); }
+.runway-tick { position: absolute; width: 2px; background: var(--pk-text); }
+.runway-track-7d .runway-tick { top: -2px; height: 9px; }
+.runway-track-5h .runway-tick { bottom: -2px; height: 5px; opacity: 0.7; }
+.runway-track-allowance .runway-tick { top: -2px; height: 10px; }
+.runway-pct { text-align: right; }
+.runway-dots { display: flex; justify-content: flex-end; gap: 3px; }
+.runway-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-status-ready); cursor: help; }
+.runway-dot[data-state="off"] { background: var(--color-status-blocked); }
+.runway-spark { display: block; width: 100%; height: 28px; color: var(--home-sub); }
+.runway-note, .runway-none { margin: 0; font-size: 11.5px; color: var(--home-sub); }
+.runway-none { font-size: 13px; }
+
+/* Capacity hero (docketship#5026): the margin in days before the weekly reset. The number is red when negative, amber under +1 d, and the normal text colour otherwise. */
+.capacity-hero { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 12px; padding: 8px 10px; margin-bottom: 8px; border-radius: 6px; background: color-mix(in srgb, var(--pk-text) 6%, transparent); }
+.capacity-hero-label { font-size: 11.5px; color: var(--home-sub); }
+.capacity-hero-number { grid-row: span 2; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.capacity-hero-meta { font-size: 11.5px; color: var(--home-sub); }
+.capacity-hero[data-tone="red"] .capacity-hero-number { color: var(--color-status-blocked); }
+.capacity-hero[data-tone="amber"] .capacity-hero-number { color: var(--color-status-needs-input); }
+
+/* "Why isn't it live?" card (docketship#3486), accent standard A: a 27% border and a 32% head band in the tone's colour, no side bar; inner fills stay borderless at about 22%. */
+.home .home-card-why-live { --tone: var(--color-status-ready); flex: none; overflow: hidden; margin: 0 0 var(--home-gap); border-color: color-mix(in srgb, var(--tone) 27%, transparent); }
+.home .home-card-why-live[data-tone="stuck"] { --tone: var(--destructive, #fb414a); }
+.home .home-card-why-live[data-tone="you"] { --tone: var(--color-status-blocked); }
+.home .home-card-why-live[data-tone="moving"] { --tone: var(--color-status-running); }
+.home .home-card-why-live .home-card-head { margin: 0 -16px; padding: 10px 16px; background: color-mix(in srgb, var(--tone) 32%, transparent); }
+.home .home-card-why-live .home-card-summary { color: var(--pk-text); font-weight: 600; }
+.why-lines { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.why-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; cursor: pointer; margin: 0 -16px; padding: 10px 16px; width: calc(100% + 32px); background: color-mix(in srgb, var(--tone) 32%, transparent); }
+.why-head:focus-visible { outline: 2px solid var(--tone); outline-offset: -2px; }
+.why-caret { margin-left: auto; color: var(--pk-text); }
+.why-line { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--pk-line); }
+.why-line:first-child { border-top: 0; }
+.why-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.why-epic { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.why-more { align-self: flex-start; padding: 4px 10px; font: inherit; font-size: 12px; color: var(--pk-text-2); background: none; border: 1px solid var(--pk-line); border-radius: 6px; cursor: pointer; }
+.why-track { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.why-step { display: flex; flex-direction: column; gap: 3px; align-items: center; font-size: 10px; white-space: nowrap; color: var(--home-sub, var(--pk-text-3)); }
+.why-step-bar { display: block; width: 100%; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--pk-text-3) 30%, transparent); }
+.why-step-done .why-step-bar { background: var(--color-status-ready); }
+.why-step-now .why-step-bar { background: var(--color-status-running); }
+.why-step-bad .why-step-bar { background: var(--destructive, #fb414a); }
+.why-step-wait .why-step-bar { background: var(--color-status-blocked); }
+.why-main { min-width: 0; }
+.why-main p { margin: 0; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.why-story strong { font-weight: 600; }
+.why-chain { font-size: 12px; color: var(--pk-text-3); }
+.why-sentence { font-size: 12px; color: var(--pk-text-2); }
+.why-none { font-size: var(--text-label); color: var(--pk-text-3); white-space: nowrap; }
+.why-btn { flex: none; padding: 6px 12px; font: inherit; font-size: 13px; color: var(--pk-text); white-space: nowrap; border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--tone) 22%, transparent); cursor: pointer; }
+.why-btn:disabled { opacity: 0.5; cursor: default; }
+.why-btn-stuck { --tone: var(--destructive, #fb414a); }
+.why-btn-you { --tone: var(--color-status-blocked); }
+.why-btn-moving { --tone: var(--color-status-running); }
+.why-note { margin: 0; color: var(--color-blocked-text); font-size: var(--text-label); }
+.why-btn.why-btn-done, .why-btn.why-btn-done:disabled { --tone: var(--color-status-ready); opacity: 1; }
+.why-line-note { display: flex; align-items: center; gap: 6px; }
+.why-btn-wrap { flex: none; display: inline-flex; }
+/* docketship#5024: Discuss (outlined accent) and Second look (outlined Text 2) sit beside a stuck line's own button. */
+.why-extras { flex: none; display: inline-flex; gap: 6px; }
+.why-btn-extra:not(.why-btn-done) { background: transparent; }
+.why-btn-discuss { --tone: var(--pk-accent); }
+.why-btn-second-look { --tone: var(--pk-text-2); }
+.why-reply { display: flex; gap: 8px; align-items: flex-end; }
+.why-reply textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--pk-text); border: 1px solid var(--pk-line); border-radius: 6px; background: var(--pk-canvas); resize: vertical; }
+.why-reply-send { --tone: var(--color-status-blocked); }
+.why-foot { margin: 0; padding-top: 8px; border-top: 1px solid var(--pk-line); font-size: 12px; color: var(--pk-text-3); font-variant-numeric: tabular-nums; }
+.why-foot-gap { color: var(--color-blocked-text); }
+.home .home-card-why-live[data-tone="live"], .home .home-card-why-live[data-open="false"] { padding-bottom: 0; gap: 0; }
+
+/* One spinner and one status line for every card button that posts a hub action (src/page/action-feedback.tsx). */
+@keyframes action-spin { to { transform: rotate(360deg); } }
+.action-spinner { animation: action-spin 0.8s linear infinite; flex: none; }
+@media (prefers-reduced-motion: reduce) { .action-spinner { animation-duration: 2.4s; } }
+.needs-btn[data-pending], .needs-option[data-pending], .needs-choice[data-pending], .why-btn[data-pending] { display: inline-flex; align-items: center; gap: 6px; }
+.needs-btn[aria-busy], .needs-option[aria-busy], .needs-choice[aria-busy], .why-btn[aria-busy] { cursor: progress; }
+.action-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; }
+.action-feedback-pending { color: var(--home-sub); }
+.action-feedback-success { color: var(--color-status-running); }
+.action-feedback-failure { color: var(--color-blocked-text); }
+.action-retry { padding: 2px 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--pk-text); background: var(--pk-canvas); border: 1px solid var(--pk-line); border-radius: 6px; cursor: pointer; }
+/* The Flag button on a needs card: secondary, apart from the answer options. */
+.needs-btn-flag { margin-left: auto; color: var(--pk-dim, var(--pk-text)); border-color: color-mix(in srgb, var(--color-status-blocked) 27%, transparent); background: transparent; }
+.needs-flag-box { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.needs-flag-note { flex: 1 1 200px; min-width: 0; padding: 6px 10px; border: 1px solid var(--pk-line); border-radius: 6px; font: inherit; font-size: 13px; color: var(--pk-text); background: var(--pk-canvas); }
+.needs-flagged a { color: inherit; font-weight: 600; }
+.needs-flag-error { color: var(--color-status-failed, #e5534b); }
+
+/* The owner, 2026-11-16: at desktop width the /needs card uses the width: the decision and recommendation on the left, the context (the thread's question, the story, the fact chips) on the right. Phones keep one column. */
+@media (min-width: 1100px) {
+  .needs-page { max-width: 1120px; }
+  .needs-item-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: 28px; align-items: start; }
+  .needs-item-body > * { grid-column: 1; }
+  .needs-item-body > .needs-context { grid-column: 2; grid-row: 1 / span 40; align-self: start; padding: 12px 0 4px 20px; border-left: 1px solid var(--pk-line); }
+}
+/* #3309, 2026-11-27: the header row holds the name, the nav, the need-you count and the repo selector without wrapping, which on a phone squeezed the nav to one word wide and stacked its seven links into a column.
+   Below 720px the header wraps: the name, the count and the selector share the first line, and the nav takes a full-width line under them, wrapping left to right if it must. */
+@media (max-width: 719px) {
+  .home .home-head { flex-wrap: wrap; row-gap: 10px; }
+  .home-head .home-nav { order: 10; flex: 1 0 100%; margin-left: 0; flex-wrap: wrap; justify-content: flex-start; row-gap: 4px; }
+}
+.needs-also { margin: 0 0 4px; font-size: 13px; color: var(--pk-text-muted); }
+
+/* docketship#2350 (reqts/first-run-walkthrough.md): the first-run card above the home grid. */
+.walkthrough { box-sizing: border-box; margin: 0 0 var(--home-gap); padding: 16px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-surface); display: flex; flex-direction: column; gap: 10px; }
+.walkthrough-title { margin: 0; font-size: 16px; }
+.walkthrough-lede, .walkthrough-sample, .walkthrough-none { margin: 0; overflow-wrap: anywhere; }
+.walkthrough-sample { color: var(--pk-text-muted); font-size: 13px; }
+.walkthrough-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.walkthrough-pick { display: flex; align-items: center; gap: 8px; }
+.walkthrough-pick select, .walkthrough-file, .walkthrough-dismiss { padding: 5px 10px; font: inherit; color: var(--pk-text); background: transparent; border: 1px solid var(--pk-line); border-radius: 6px; }
+.walkthrough-file, .walkthrough-dismiss { cursor: pointer; }
+.walkthrough-file:disabled, .walkthrough-dismiss:disabled { cursor: default; opacity: 0.6; }
+.walkthrough-stages { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.walkthrough-stage { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 14px; position: relative; }
+.walkthrough-stage::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--pk-text-3); box-sizing: border-box; }
+.walkthrough-stage[data-state="done"]::before { background: var(--pk-text-3); }
+.walkthrough-stage[data-state="now"]::before { background: var(--pk-attn-fill); border-color: var(--pk-attn-fill); }
+.walkthrough-stage[data-state="todo"] .walkthrough-stage-name { color: var(--pk-text-muted); }
+.walkthrough-stage-label { font-size: 12px; color: var(--pk-text-muted); overflow-wrap: anywhere; }
+.walkthrough-problem { margin: 0; padding: 8px 12px; border: 1px solid var(--color-status-blocked); border-radius: 6px; color: var(--color-blocked-text); overflow-wrap: anywhere; }
+.walkthrough-hint { margin: 0; font-size: 13px; color: var(--pk-text-muted); }
+.walkthrough-foot { display: flex; justify-content: flex-end; }
+
+/* docketship#4067: the card in the layout of reqts/mockups/needs-cards.html (the Ocean dark palette, a head band at 32% of the card's color, a border at 27%). */
+.needs-item {
+  --o-canvas: oklch(0.242641 0.024125 250.573); --o-text: oklch(0.990339 0.008411 325.64); --o-muted: oklch(0.652227 0.01149 273.31);
+  --o-accent: oklch(0.758933 0.105833 241.548); --o-error: oklch(0.655108 0.221148 23.473);
+  --blocked: #e0a33a; --ready: #3fb97a; --ask: #b78cf2; --c: var(--blocked); --bucket: var(--c);
+  background: var(--o-canvas); color: var(--o-text); border: 1px solid color-mix(in srgb, var(--c) 27%, transparent); border-radius: 10px;
+}
+.needs-item-now { --c: var(--o-error); }
+.needs-item-quick, .needs-item-tone-blocked { --c: var(--blocked); }
+.needs-item-deep, .needs-item-tone-ask { --c: var(--ask); }
+.needs-item-hands-on { --c: var(--ready); }
+.needs-item-tone-red { --c: var(--o-error); }
+.needs-item-tone-ok { --c: var(--ready); }
+.needs-item-head { padding: 8px 14px; background: color-mix(in srgb, var(--c) 32%, transparent); font: 600 11px/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.05em; justify-content: space-between; }
+.needs-item-head .needs-tag { color: var(--o-text); font-size: 11px; }
+.needs-item-head .needs-meta { margin-left: 0; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--o-muted); text-align: right; }
+.needs-item .needs-ask { margin: 0 0 6px; font: 600 16px/1.35 var(--font-sans, system-ui, sans-serif); }
+.needs-item .needs-why { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--o-muted); opacity: 1; }
+.needs-item code { font: 12px/1.3 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); background: color-mix(in srgb, var(--o-text) 8%, transparent); padding: 5px 6px; border-radius: 5px; }
+.needs-src { margin: -4px 0 10px; font-size: 11px; color: var(--o-muted); }
+.needs-item .needs-fact, .needs-ac-chip { padding: 5px 9px; border: 1px solid color-mix(in srgb, var(--o-text) 18%, transparent); border-radius: 999px; font-size: 12px; color: var(--o-text); }
+.needs-item .needs-fact-ci-success, .needs-ac-chip-good { border-color: transparent; background: color-mix(in srgb, var(--ready) 22%, transparent); }
+.needs-item .needs-fact-risk, .needs-ac-chip-bad { border-color: transparent; background: color-mix(in srgb, var(--o-error) 22%, transparent); }
+.needs-item .needs-chips-facts, .needs-ac-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.needs-ac-steps { margin: 0 0 10px; padding: 0 0 0 20px; font-size: 13px; line-height: 1.7; }
+.needs-ac-rec { margin: 0 0 10px; padding: 9px 11px; border-radius: 8px; background: color-mix(in srgb, var(--o-accent) 22%, transparent); font-size: 13px; line-height: 1.45; }
+.needs-ac-rec b { display: block; margin-bottom: 3px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--o-accent); }
+.needs-ac-opts { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.needs-ac-opt { display: block; padding: 8px 11px; border: 1px solid color-mix(in srgb, var(--o-text) 14%, transparent); border-radius: 8px; background: transparent; color: var(--o-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.needs-ac-opt:hover:not(:disabled) { border-color: color-mix(in srgb, var(--o-text) 27%, transparent); }
+.needs-ac-opt-pick { border-color: transparent; background: color-mix(in srgb, var(--o-accent) 18%, transparent); }
+.needs-ac-opt small { display: block; margin-top: 2px; font-size: 12px; color: var(--o-muted); }
+.needs-item details.needs-section { border-top: 1px solid color-mix(in srgb, var(--o-text) 10%, transparent); padding: 8px 0 0; font-size: 12px; color: var(--o-muted); }
+.needs-history p { margin: 4px 0; }
+
+.needs-strip { margin: 14px 0 0; border: 1px solid color-mix(in srgb, #3fb97a 27%, transparent); border-radius: 10px; overflow: hidden; background: oklch(0.242641 0.024125 250.573); color: oklch(0.990339 0.008411 325.64); }
+.needs-strip-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: color-mix(in srgb, #3fb97a 32%, transparent); font: 600 11px/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.05em; }
+.needs-strip-toggle { border: 0; background: transparent; color: oklch(0.652227 0.01149 273.31); font: 400 11px/1.2 inherit; letter-spacing: 0; cursor: pointer; }
+.needs-strip ul { margin: 0; padding: 10px 14px 12px 32px; font-size: 13px; line-height: 1.6; }
+
+.needs-item .needs-item-body { padding: 14px 0 4px; }
+.needs-tools { margin: 10px 0 0; }
+/* The owner, 2026-11-24 (cleanup): a card title is the largest text in its card (17px); one family on every element,
+   buttons and story ids included; nothing under 11px; no text thinner than 300. Public Sans 300 stays the page default. */
+.home button, .home input, .home select, .home textarea, .home .band-story-id { font-family: inherit; }
+.home .band-story-id { font-variant-numeric: tabular-nums; }
+.home .home-card-title, .home .home-card-system-health .home-card-title { font-size: 17px; }
+.home .home-card-system-health .env-tile-state { font-size: 16px; }
+.home .home-card-backlog .env-work-left-hero { font-size: 17px; }
+.home .home-card-epics .band-percent { font-size: 15px; }
+.home .home-card-needs-you .bug-title { font-size: 14px; font-weight: 400; }
+.home .needs-q, .home .needs-ask { font-size: 15px; }
+.home .home-card-epics .band-card [data-story] a.priority-story-title { font-size: 13px; font-weight: 300; }
+.home .needs-hh { font-size: 11px; }
+.home .runway-key { font-size: 11px; }
+.home .env-autostart-btn { font-size: 11px; }
+/* The owner, 2026-11-24: the repo selector sits in the header row, after the nav, instead of on a row of its own. */
+.home-head .home-nav { margin-left: auto; }
+.home-head .home-repo-row { flex: none; padding: 0; }
+/* The owner, 2026-11-24: a held release reads at body size and links to the checks that hold it. */
+.home .home-card-system-health .env-release-held { font-size: 13px; line-height: 1.35; }
+.home .env-release-held a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+/* The owner, 2026-11-24: a bug's tier and age read as labels, smaller than its title. */
+.home .home-card-needs-you .bug-tier { font-size: 12px; color: var(--home-sub); }
+.home .home-card-needs-you .bug-age, .home .home-card-needs-you .bug-fix, .home .home-card-needs-you .bug-retier-link { font-size: 12px; }
+.home .home-card-needs-you .bug-row { row-gap: 1px; }
+/* The owner, 2026-11-25: a bug's title leads its row and wraps to two lines; the tier word joins the age line under it. */
+.home .home-card-needs-you .bug-title { order: -1; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
+/* The owner, 2026-11-24: logins with no usage read, under the Runway rows. */
+.home .runway-unread { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--pk-line); font-size: 12px; }
+.home .runway-unread p { margin: 0; }
+.home .runway-unread-head { color: var(--color-blocked-text); font-weight: 600; }
+.home .runway-unread-msg, .home .runway-unread-list { color: var(--home-sub); overflow-wrap: anywhere; }
+/* The owner, 2026-11-24: the reply box shows what the row asks, why it needs the owner, and Claude's recommendation. */
+.why-ask { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--pk-line); font-size: 13px; }
+.why-ask p { margin: 0; }
+.why-ask-q { font-weight: 600; color: var(--pk-text); }
+.why-ask-why { color: var(--home-sub); }
+.why-ask-rec { color: var(--pk-text); }
+.why-reply { flex-wrap: wrap; }
+.why-reply .why-ask { flex: 1 0 100%; }
+/* The owner, 2026-11-25: a T3 source with no fresh read is a red row in the account list; another T3 provider is a plain row with the machines that run it. */
+.home .runway-source { display: flex; gap: 8px; align-items: baseline; min-height: 22px; font-size: 12px; }
+.home .runway-source-name { flex: 0 0 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home .runway-source-note { flex: 1 1 auto; min-width: 0; color: var(--home-sub); }
+.home .runway-source[data-state="error"] .runway-source-name, .home .runway-source[data-state="error"] .runway-source-note { color: var(--color-blocked-text); }
+.home .runway-source[data-state="error"] .runway-source-name { font-weight: 600; }
+/* docketship#3699: the header's needs-you count, the same number as the Needs you card and /needs. */
+.needs-you-count { font-size: var(--text-body); font-weight: 700; color: var(--pk-text); text-decoration: none; white-space: nowrap; }
+a.needs-you-count:hover { text-decoration: underline; }
+
+/* docketship#4075: the Promote to rule card (reqts/mockups/lessons-2026-11-24.html section 1). */
+.needs-lesson-head { justify-content: space-between; font-size: 13px; }
+.needs-lesson-bucket { padding: 3px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--home-sub); background: var(--pk-surface); white-space: nowrap; }
+.needs-lesson { padding-top: 12px; font-size: 13px; line-height: 1.4; }
+.needs-lesson-ask { margin: 0 0 4px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.needs-lesson-meta { margin: 0; font-size: 11.5px; color: var(--home-sub); overflow-wrap: anywhere; }
+.needs-lesson code { padding: 0; background: transparent; font-size: 11.5px; overflow-wrap: anywhere; }
+.needs-lesson-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.needs-lesson-stat { min-width: 84px; padding: 6px 10px; border-radius: 6px; background: var(--pk-surface); }
+.needs-lesson-stat b { display: block; font-size: 18px; font-weight: 700; line-height: 1.1; }
+.needs-lesson-stat span { font-size: 11.5px; color: var(--home-sub); }
+.needs-lesson-stat-helped b { color: var(--color-status-ready); }
+.needs-lesson-rule { margin: 8px 0 0; }
+.needs-lesson-explain { margin: 8px 0 0; }
+.needs-lesson-callout { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); }
+.needs-lesson-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.needs-lesson-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 700; color: #fff; text-decoration: none; cursor: pointer; }
+.needs-lesson-btn:disabled { opacity: 0.4; cursor: default; }
+.needs-lesson-btn:not(:disabled):hover { filter: brightness(1.12); }
+.needs-lesson-go { background: var(--color-status-ready); }
+.needs-lesson-no { background: var(--destructive, #fb414a); }
+.needs-lesson-link { background: var(--color-status-running); }
+
+/* Autonomy card (docketship#4097), accent standard A like Runway: a 27% border and a 32% head band in the bucket colour, no side bar; the bucket is orange while any repo slips. Sizes from reqts/mockups/agent-scorecard-2026-11-24.html. */
+.home .home-card-autonomy { --bucket: var(--color-status-ready); flex: none; min-width: 0; overflow: hidden; padding: 0 12px 10px; gap: 8px; border-radius: 14px; border-color: color-mix(in srgb, var(--bucket) 27%, transparent); }
+.home .home-card-autonomy-warn { --bucket: var(--color-status-blocked); }
+.home .home-card-autonomy .home-card-head { margin: 0 -12px; padding: 8px 12px; gap: 2px 8px; background: color-mix(in srgb, var(--bucket) 32%, transparent); }
+.home .home-card-autonomy .home-card-title { font-size: 13px; }
+.home .home-card-autonomy .home-card-summary { color: var(--pk-text); font-size: 11.5px; font-weight: 400; }
+.home .home-card-autonomy .home-card-body { gap: 0; min-width: 0; }
+.autonomy-repo { margin: 0; padding: 8px 5px 3px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--home-sub); overflow-wrap: anywhere; }
+.autonomy-rates { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.autonomy-rate { padding: 0; font-variant-numeric: tabular-nums; }
+.autonomy-link { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 10px; padding: 6px 5px; border-radius: 8px; color: inherit; text-decoration: none; }
+.autonomy-link:hover { background: color-mix(in srgb, var(--pk-text) 7%, transparent); }
+.autonomy-chev { display: inline-block; padding: 0 5px; color: var(--home-sub); }
+.autonomy-rate + .autonomy-rate { border-top: 1px solid var(--pk-line); }
+.autonomy-name { min-width: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.autonomy-value { font-size: 15px; font-weight: 800; color: var(--color-status-ready); text-align: right; }
+.autonomy-value.autonomy-warn { color: var(--color-status-blocked); }
+.autonomy-norm { font-size: 11px; color: var(--home-sub); white-space: nowrap; }
+.autonomy-arrow { color: var(--color-status-blocked); }
+.autonomy-callout { margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--bucket) 22%, transparent); }
+
+/* docketship#4086 (reqts/merge-batch.md, mockup reqts/mockups/merge-batch-2026-11-24.html): the Merge lane card. Accent standard A: the head band 32% and the border 27% of the tone, inner fills 22%, no side bar.
+   The card itself is a plain frame; each lane head and each batch is a toned box inside it. Every box keeps 5px or more padding on each side. */
+.merge-line { min-width: 0; padding: 5px 2px; font-size: var(--text-label); color: var(--pk-text-3); }
+.merge-line[hidden] { display: none; }
+.merge-line-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.merge-line-text { min-width: 0; overflow-wrap: anywhere; }
+.merge-line-arrow { padding: 5px 8px; color: inherit; font-size: 16px; line-height: 1; text-decoration: none; }
+.merge-line-arrow:hover { color: var(--pk-text); }
+.merge-line-pause { margin-left: auto; padding: 5px 10px; border: 1px solid var(--pk-line); border-radius: 999px; background: transparent; color: var(--pk-text-3); font: inherit; font-size: 12px; cursor: pointer; }
+.merge-line-pause:hover { color: var(--pk-text); border-color: var(--pk-text-3); }
+.merge-line-pause:disabled { opacity: 0.55; cursor: default; }
+.merge-lane-page { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 900px; margin: 0 auto; padding: 24px 16px; box-sizing: border-box; color: var(--pk-text); }
+.merge-lane-page .home-head, .merge-lane-page .home-nav { flex-wrap: wrap; }
+.merge-lane-page .home-head { background: transparent; }
+.merge-lane-purpose { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--pk-line); border-radius: 8px; background: var(--pk-surface); font-size: var(--text-body); }
+.merge-lane-purpose p { margin: 0; }
+.lanes { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lane-card { --tone: var(--pk-text-3); min-width: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--tone) 27%, transparent); border-radius: 12px; }
+.lane-card-gray { --tone: var(--pk-text); }
+.lane-card-green { --tone: var(--color-status-ready); }
+.lane-card-blue { --tone: var(--color-status-running); }
+.lane-card-amber { --tone: var(--color-status-blocked); }
+.lane-card-red { --tone: var(--color-status-held); }
+.lane-card-gray { border-color: var(--pk-line); }
+.lane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 12px; font-weight: 700; background: color-mix(in srgb, var(--tone) 32%, transparent); }
+.lane-card-gray > .lane-head { background: color-mix(in srgb, var(--pk-text) 10%, transparent); }
+.lane-name { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.lane-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.lane-chev { display: inline-block; width: 8px; height: 8px; margin: 0 4px 3px; border-right: 2px solid var(--home-sub); border-bottom: 2px solid var(--home-sub); transform: rotate(45deg); }
+.lane-chev-shut { margin-bottom: 0; transform: rotate(-45deg); }
+.lane-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lane-muted { font-size: 11.5px; color: var(--home-sub); overflow-wrap: anywhere; }
+.lane-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--pk-text) 6%, transparent); }
+.lane-row:hover { background: color-mix(in srgb, var(--pk-text) 12%, transparent); }
+.lane-id { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; color: var(--home-sub); }
+.lane-pr-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
+a.lane-pr-title:hover { text-decoration: underline; }
+.lane-tag { padding: 5px 7px; border-radius: 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; background: color-mix(in srgb, var(--pk-text) 8%, transparent); }
+.lane-tag-g { background: color-mix(in srgb, var(--color-status-ready) 25%, transparent); }
+.lane-tag-b { background: color-mix(in srgb, var(--color-status-running) 25%, transparent); }
+.lane-tag-a { background: color-mix(in srgb, var(--color-status-blocked) 25%, transparent); }
+.lane-tag-r { background: color-mix(in srgb, var(--color-status-held) 25%, transparent); }
+.lane-sw { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 9px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--pk-text) 8%, transparent); color: inherit; font: inherit; font-size: 12px; font-weight: 400; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.lane-sw:hover { background: color-mix(in srgb, var(--pk-text) 14%, transparent); }
+.lane-knob { position: relative; flex: none; width: 28px; height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--pk-text) 25%, transparent); }
+.lane-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 6px; background: var(--pk-text); }
+.lane-sw-on .lane-knob { background: var(--color-status-blocked); }
+.lane-sw-on .lane-knob::after { left: 14px; }
+.lane-call { padding: 8px 10px; border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.lane-call-green { background: color-mix(in srgb, var(--color-status-ready) 22%, transparent); }
+.lane-call-amber { background: color-mix(in srgb, var(--color-status-blocked) 22%, transparent); }
+.lane-call-red { background: color-mix(in srgb, var(--color-status-held) 22%, transparent); }
+.lane-bar { height: 6px; margin-top: 5px; border-radius: 3px; background: color-mix(in srgb, var(--pk-text) 14%, transparent); overflow: hidden; }
+.lane-bar span { display: block; height: 100%; background: var(--color-status-running); }
+.lane-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.lane-step { padding: 5px 8px; border-radius: 6px; font-size: 11.5px; background: color-mix(in srgb, var(--pk-text) 8%, transparent); }
+.lane-step-ok { background: color-mix(in srgb, var(--color-status-ready) 25%, transparent); }
+.lane-step-bad { background: color-mix(in srgb, var(--color-status-held) 25%, transparent); }
+.lane-step-now { background: color-mix(in srgb, var(--color-status-running) 28%, transparent); }
+.lane-btn { padding: 6px 10px; border: 0; border-radius: 6px; font: inherit; font-size: 12px; font-weight: 600; color: var(--pk-text); background: color-mix(in srgb, var(--pk-text) 12%, transparent); cursor: pointer; }
+.lane-btn:hover { filter: brightness(1.15); }
+.lane-btn:disabled, .lane-sw:disabled { opacity: 0.55; cursor: default; }
+.lane-btn-go { margin-left: 8px; color: #fff; background: var(--color-status-ready); }
+.lane-btn-stop { color: #fff; background: var(--color-status-held); }
+.lane-pause-form { display: flex; flex-wrap: wrap; gap: 6px; }
+.lane-pause-form input { flex: 1 1 160px; min-width: 0; padding: 6px 8px; border: 1px solid var(--pk-line); border-radius: 6px; background: var(--pk-surface); color: inherit; font: inherit; font-size: 12px; }
+.lane-problem { margin: 0; padding: 6px 8px; border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--color-status-held) 22%, transparent); }
+
+/* Scorecard drill-down (docketship#4098), the mockup's "Drill-down" section: one accent-standard-A card per rate with 14 day bars, then the events behind the tapped day. */
+.scard-page { display: flex; flex-direction: column; gap: 14px; max-width: 560px; min-width: 0; padding-top: 16px; }
+.scard { --bucket: var(--color-status-running); min-width: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--bucket) 27%, transparent); border-radius: 14px; background: var(--pk-surface); }
+.scard-good { --bucket: var(--color-status-ready); }
+.scard-warn { --bucket: var(--color-status-blocked); }
+.scard-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; padding: 8px 12px; background: color-mix(in srgb, var(--bucket) 32%, transparent); }
+.scard-title { margin: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.scard-sum { font-size: 11.5px; font-weight: 400; color: var(--pk-text); }
+.scard-body { padding: 10px 12px; min-width: 0; }
+/* docketship#4092: the Recurring card's table scrolls inside its card on a phone. */
+.scard-scroll { overflow-x: auto; }
+.scard-fold { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.scard-fold:hover { text-decoration: underline; }
+/* A card's fold button outside `.home` (Settings) has no `--home-sub`, so its chevron takes the text color. */
+.scard-fold .lane-chev, .card-fold .lane-chev { margin-left: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+.scard-pill { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; color: inherit; text-decoration: none; }
+a.scard-pill:hover { filter: brightness(1.2); text-decoration: underline; }
+.scard-pill-good { background: color-mix(in srgb, var(--color-status-ready) 25%, transparent); }
+.scard-pill-warn { background: color-mix(in srgb, var(--color-status-blocked) 25%, transparent); }
+.scard-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.scard-table th { padding: 5px; text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--home-sub); }
+.scard-table td { padding: 5px; text-align: left; vertical-align: top; }
+.scard-table tbody tr + tr { border-top: 1px solid var(--pk-line); }
+.scard-trend { display: flex; align-items: flex-end; gap: 3px; height: 54px; padding: 5px; border-radius: 8px; background: color-mix(in srgb, var(--pk-text) 5%, transparent); }
+.scard-bar { flex: 1; min-width: 4px; padding: 0; border: 0; border-radius: 2px 2px 0 0; background: var(--bucket); cursor: pointer; }
+.scard-bar:hover { filter: brightness(1.25); }
+.scard-bar[aria-pressed="true"] { outline: 2px solid var(--pk-text); outline-offset: 1px; }
+.scard-axis { display: flex; justify-content: space-between; padding: 3px 5px; font-size: 11.5px; color: var(--home-sub); }
+.scard-callout { margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--bucket) 22%, transparent); }
+.scard-ev { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 6px 5px; border-radius: 8px; font-size: 12px; color: inherit; text-decoration: none; }
+.scard-ev + .scard-ev { border-top: 1px solid var(--pk-line); }
+.scard-ev:hover { background: color-mix(in srgb, var(--pk-text) 7%, transparent); }
+.scard-ev-title { min-width: 0; overflow-wrap: anywhere; }
+.scard-ok { color: var(--color-status-ready); }
+.scard-bad { color: var(--destructive, #fb414a); }
+.scard-sub, .scard-mono { color: var(--home-sub); }
+.scard-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; text-align: right; overflow-wrap: anywhere; }
+.scard-more { padding: 6px 5px; border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--home-sub); cursor: pointer; text-align: left; }
+.scard-note { margin: 0; padding: 6px 5px; font-size: 12px; color: var(--home-sub); }
+.scard-back { align-self: flex-start; padding: 6px 10px; border-radius: 6px; background: var(--color-status-running); color: #fff; font-size: 12px; font-weight: 600; text-decoration: none; }
+.scard-back:hover { filter: brightness(1.12); }
+
+/* docketship#5038: a home item with a click target, and each panel's Discuss pill at its bottom right. */
+.home [data-discuss] { cursor: pointer; }
+.home [data-discuss]:hover, .home [data-discuss]:focus-visible { outline: 1px solid var(--home-sub); outline-offset: 2px; }
+.home .discuss-pill { display: block; margin: 8px 0 0 auto; padding: 3px 10px; border: 1px solid var(--home-sub); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.home .discuss-pill:hover, .home .discuss-pill:focus-visible { background: color-mix(in srgb, var(--home-sub) 18%, transparent); }
+.home .home-discuss-note { margin: 0 0 8px; font-size: 12px; color: var(--home-sub); }

@@ -1,0 +1,33 @@
+{
+  "actions": [],
+  "subcommands": [
+    "issue-status",
+    "audit",
+    "audit-daily",
+    "epic-verify",
+    "fix-clear",
+    "scorecard",
+    "digest",
+    "explain",
+    "body-template",
+    "verify-live",
+    "done-check",
+    "request-times",
+    "frame",
+    "frame-probe",
+    "hook",
+    "init",
+    "policy",
+    "threads",
+    "bind",
+    "relay-login",
+    "worktree-cleanup",
+    "version",
+    "help",
+    "mirror",
+    "story",
+    "doctor",
+    "raptor",
+    "state"
+  ]
+}

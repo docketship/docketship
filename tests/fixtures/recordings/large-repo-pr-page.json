@@ -1,0 +1,1074 @@
+{
+  "recordedWith": "Synthetic: the shape of one page of the PR-work read (PR_GRAPH_QUERY, first:10) with every title, body, login, path, branch and sha replaced by generated text. The test materializes a large repo (repoSize open PRs) by cycling these nodes with rewritten numbers and head oids, so the fixture stays at one page while the read runs at repo scale.",
+  "recordedAt": "2026-11-13",
+  "repo": "acme/app",
+  "repoSize": 211,
+  "repository": {
+    "defaultBranchRef": {
+      "name": "develop"
+    },
+    "develop": {
+      "target": {
+        "oid": "2e83a75ccfb2cbeb55f1d7e4a817fa1e128e8fdf",
+        "statusCheckRollup": {
+          "state": "SUCCESS"
+        }
+      }
+    },
+    "main": {
+      "target": {
+        "oid": "cf43cf671371687b665c7250c539adbc05a95789",
+        "statusCheckRollup": {
+          "state": "SUCCESS"
+        }
+      }
+    },
+    "pullRequests": {
+      "nodes": [
+        {
+          "number": 1008,
+          "title": "feat(api): sample change 1008",
+          "url": "https://github.com/acme/app/pull/1008",
+          "isDraft": false,
+          "mergeable": "CONFLICTING",
+          "baseRefName": "develop",
+          "headRefName": "story/1008-sample-change",
+          "headRefOid": "f9a6a88afd2b14ad53fd2deebcc6569fb62bc035",
+          "createdAt": "2026-10-24T16:58:39Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 4 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 4,
+            "nodes": [
+              {
+                "path": "packages/api/src/module-001.ts"
+              },
+              {
+                "path": "packages/api/src/module-002.ts"
+              },
+              {
+                "path": "packages/api/src/module-003.ts"
+              },
+              {
+                "path": "packages/api/src/module-004.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 781,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `f9a6a88afd2b14ad53fd2deebcc6569fb62bc035` (no .nvmrc, machine Node): 2 passed, 1 failed, 0 unrunnable of 3\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1506,
+          "title": "feat(web): sample change 1506",
+          "url": "https://github.com/acme/app/pull/1506",
+          "isDraft": false,
+          "mergeable": "CONFLICTING",
+          "baseRefName": "develop",
+          "headRefName": "story/1506-sample-change",
+          "headRefOid": "8cc55aafab5c54246a58ce3bfce20de43661e7bd",
+          "createdAt": "2026-10-27T20:54:12Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 5 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 5,
+            "nodes": [
+              {
+                "path": "packages/web/src/module-001.ts"
+              },
+              {
+                "path": "packages/web/src/module-002.ts"
+              },
+              {
+                "path": "packages/web/src/module-003.ts"
+              },
+              {
+                "path": "packages/web/src/module-004.ts"
+              },
+              {
+                "path": "packages/web/src/module-005.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 1491,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `8cc55aafab5c54246a58ce3bfce20de43661e7bd` (no .nvmrc, machine Node): 0 passed, 1 failed, 0 unrunnable of 1\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1438,
+          "title": "feat(worker): sample change 1438",
+          "url": "https://github.com/acme/app/pull/1438",
+          "isDraft": false,
+          "mergeable": "CONFLICTING",
+          "baseRefName": "develop",
+          "headRefName": "story/1438-sample-change",
+          "headRefOid": "24b70bef1c935cb9df856eaab7d985bea0567059",
+          "createdAt": "2026-10-27T03:47:29Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 13 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 13,
+            "nodes": [
+              {
+                "path": "packages/worker/src/module-001.ts"
+              },
+              {
+                "path": "packages/worker/src/module-002.ts"
+              },
+              {
+                "path": "packages/worker/src/module-003.ts"
+              },
+              {
+                "path": "packages/worker/src/module-004.ts"
+              },
+              {
+                "path": "packages/worker/src/module-005.ts"
+              },
+              {
+                "path": "packages/worker/src/module-006.ts"
+              },
+              {
+                "path": "packages/worker/src/module-007.ts"
+              },
+              {
+                "path": "packages/worker/src/module-008.ts"
+              },
+              {
+                "path": "packages/worker/src/module-009.ts"
+              },
+              {
+                "path": "packages/worker/src/module-010.ts"
+              },
+              {
+                "path": "packages/worker/src/module-011.ts"
+              },
+              {
+                "path": "packages/worker/src/module-012.ts"
+              },
+              {
+                "path": "packages/worker/src/module-013.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 1417,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "Synthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `24b70bef1c935cb9df856eaab7d985bea0567059` (no .nvmrc, machine Node): 0 passed, 2 failed, 0 unrunnable of 2\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1149,
+          "title": "feat(docs): sample change 1149",
+          "url": "https://github.com/acme/app/pull/1149",
+          "isDraft": false,
+          "mergeable": "CONFLICTING",
+          "baseRefName": "develop",
+          "headRefName": "story/1149-sample-change",
+          "headRefOid": "c1bfb67ea324145a424f944b1e5f9386eca79fd1",
+          "createdAt": "2026-10-25T09:29:33Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 4 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 4,
+            "nodes": [
+              {
+                "path": "packages/docs/src/module-001.ts"
+              },
+              {
+                "path": "packages/docs/src/module-002.ts"
+              },
+              {
+                "path": "packages/docs/src/module-003.ts"
+              },
+              {
+                "path": "packages/docs/src/module-004.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 946,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `c1bfb67ea324145a424f944b1e5f9386eca79fd1` (no .nvmrc, machine Node): 1 passed, 2 failed, 0 unrunnable of 3\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1590,
+          "title": "feat(ci): sample change 1590",
+          "url": "https://github.com/acme/app/pull/1590",
+          "isDraft": false,
+          "mergeable": "MERGEABLE",
+          "baseRefName": "develop",
+          "headRefName": "story/1590-sample-change",
+          "headRefOid": "a4dabe9ef2361db5549992d9084852a6668cfb3c",
+          "createdAt": "2026-10-28T14:01:37Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 100 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 234,
+            "nodes": [
+              {
+                "path": "packages/ci/src/module-001.ts"
+              },
+              {
+                "path": "packages/ci/src/module-002.ts"
+              },
+              {
+                "path": "packages/ci/src/module-003.ts"
+              },
+              {
+                "path": "packages/ci/src/module-004.ts"
+              },
+              {
+                "path": "packages/ci/src/module-005.ts"
+              },
+              {
+                "path": "packages/ci/src/module-006.ts"
+              },
+              {
+                "path": "packages/ci/src/module-007.ts"
+              },
+              {
+                "path": "packages/ci/src/module-008.ts"
+              },
+              {
+                "path": "packages/ci/src/module-009.ts"
+              },
+              {
+                "path": "packages/ci/src/module-010.ts"
+              },
+              {
+                "path": "packages/ci/src/module-011.ts"
+              },
+              {
+                "path": "packages/ci/src/module-012.ts"
+              },
+              {
+                "path": "packages/ci/src/module-013.ts"
+              },
+              {
+                "path": "packages/ci/src/module-014.ts"
+              },
+              {
+                "path": "packages/ci/src/module-015.ts"
+              },
+              {
+                "path": "packages/ci/src/module-016.ts"
+              },
+              {
+                "path": "packages/ci/src/module-017.ts"
+              },
+              {
+                "path": "packages/ci/src/module-018.ts"
+              },
+              {
+                "path": "packages/ci/src/module-019.ts"
+              },
+              {
+                "path": "packages/ci/src/module-020.ts"
+              },
+              {
+                "path": "packages/ci/src/module-021.ts"
+              },
+              {
+                "path": "packages/ci/src/module-022.ts"
+              },
+              {
+                "path": "packages/ci/src/module-023.ts"
+              },
+              {
+                "path": "packages/ci/src/module-024.ts"
+              },
+              {
+                "path": "packages/ci/src/module-025.ts"
+              },
+              {
+                "path": "packages/ci/src/module-026.ts"
+              },
+              {
+                "path": "packages/ci/src/module-027.ts"
+              },
+              {
+                "path": "packages/ci/src/module-028.ts"
+              },
+              {
+                "path": "packages/ci/src/module-029.ts"
+              },
+              {
+                "path": "packages/ci/src/module-030.ts"
+              },
+              {
+                "path": "packages/ci/src/module-031.ts"
+              },
+              {
+                "path": "packages/ci/src/module-032.ts"
+              },
+              {
+                "path": "packages/ci/src/module-033.ts"
+              },
+              {
+                "path": "packages/ci/src/module-034.ts"
+              },
+              {
+                "path": "packages/ci/src/module-035.ts"
+              },
+              {
+                "path": "packages/ci/src/module-036.ts"
+              },
+              {
+                "path": "packages/ci/src/module-037.ts"
+              },
+              {
+                "path": "packages/ci/src/module-038.ts"
+              },
+              {
+                "path": "packages/ci/src/module-039.ts"
+              },
+              {
+                "path": "packages/ci/src/module-040.ts"
+              },
+              {
+                "path": "packages/ci/src/module-041.ts"
+              },
+              {
+                "path": "packages/ci/src/module-042.ts"
+              },
+              {
+                "path": "packages/ci/src/module-043.ts"
+              },
+              {
+                "path": "packages/ci/src/module-044.ts"
+              },
+              {
+                "path": "packages/ci/src/module-045.ts"
+              },
+              {
+                "path": "packages/ci/src/module-046.ts"
+              },
+              {
+                "path": "packages/ci/src/module-047.ts"
+              },
+              {
+                "path": "packages/ci/src/module-048.ts"
+              },
+              {
+                "path": "packages/ci/src/module-049.ts"
+              },
+              {
+                "path": "packages/ci/src/module-050.ts"
+              },
+              {
+                "path": "packages/ci/src/module-051.ts"
+              },
+              {
+                "path": "packages/ci/src/module-052.ts"
+              },
+              {
+                "path": "packages/ci/src/module-053.ts"
+              },
+              {
+                "path": "packages/ci/src/module-054.ts"
+              },
+              {
+                "path": "packages/ci/src/module-055.ts"
+              },
+              {
+                "path": "packages/ci/src/module-056.ts"
+              },
+              {
+                "path": "packages/ci/src/module-057.ts"
+              },
+              {
+                "path": "packages/ci/src/module-058.ts"
+              },
+              {
+                "path": "packages/ci/src/module-059.ts"
+              },
+              {
+                "path": "packages/ci/src/module-060.ts"
+              },
+              {
+                "path": "packages/ci/src/module-061.ts"
+              },
+              {
+                "path": "packages/ci/src/module-062.ts"
+              },
+              {
+                "path": "packages/ci/src/module-063.ts"
+              },
+              {
+                "path": "packages/ci/src/module-064.ts"
+              },
+              {
+                "path": "packages/ci/src/module-065.ts"
+              },
+              {
+                "path": "packages/ci/src/module-066.ts"
+              },
+              {
+                "path": "packages/ci/src/module-067.ts"
+              },
+              {
+                "path": "packages/ci/src/module-068.ts"
+              },
+              {
+                "path": "packages/ci/src/module-069.ts"
+              },
+              {
+                "path": "packages/ci/src/module-070.ts"
+              },
+              {
+                "path": "packages/ci/src/module-071.ts"
+              },
+              {
+                "path": "packages/ci/src/module-072.ts"
+              },
+              {
+                "path": "packages/ci/src/module-073.ts"
+              },
+              {
+                "path": "packages/ci/src/module-074.ts"
+              },
+              {
+                "path": "packages/ci/src/module-075.ts"
+              },
+              {
+                "path": "packages/ci/src/module-076.ts"
+              },
+              {
+                "path": "packages/ci/src/module-077.ts"
+              },
+              {
+                "path": "packages/ci/src/module-078.ts"
+              },
+              {
+                "path": "packages/ci/src/module-079.ts"
+              },
+              {
+                "path": "packages/ci/src/module-080.ts"
+              },
+              {
+                "path": "packages/ci/src/module-081.ts"
+              },
+              {
+                "path": "packages/ci/src/module-082.ts"
+              },
+              {
+                "path": "packages/ci/src/module-083.ts"
+              },
+              {
+                "path": "packages/ci/src/module-084.ts"
+              },
+              {
+                "path": "packages/ci/src/module-085.ts"
+              },
+              {
+                "path": "packages/ci/src/module-086.ts"
+              },
+              {
+                "path": "packages/ci/src/module-087.ts"
+              },
+              {
+                "path": "packages/ci/src/module-088.ts"
+              },
+              {
+                "path": "packages/ci/src/module-089.ts"
+              },
+              {
+                "path": "packages/ci/src/module-090.ts"
+              },
+              {
+                "path": "packages/ci/src/module-091.ts"
+              },
+              {
+                "path": "packages/ci/src/module-092.ts"
+              },
+              {
+                "path": "packages/ci/src/module-093.ts"
+              },
+              {
+                "path": "packages/ci/src/module-094.ts"
+              },
+              {
+                "path": "packages/ci/src/module-095.ts"
+              },
+              {
+                "path": "packages/ci/src/module-096.ts"
+              },
+              {
+                "path": "packages/ci/src/module-097.ts"
+              },
+              {
+                "path": "packages/ci/src/module-098.ts"
+              },
+              {
+                "path": "packages/ci/src/module-099.ts"
+              },
+              {
+                "path": "packages/ci/src/module-100.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 1369,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `a4dabe9ef2361db5549992d9084852a6668cfb3c` (no .nvmrc, machine Node): 1 passed, 1 failed, 1 unrunnable of 3\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1133,
+          "title": "feat(api): sample change 1133",
+          "url": "https://github.com/acme/app/pull/1133",
+          "isDraft": false,
+          "mergeable": "MERGEABLE",
+          "baseRefName": "develop",
+          "headRefName": "story/1133-sample-change",
+          "headRefOid": "62f1c83ced8a448c98b1a3d3742edee7a59de25a",
+          "createdAt": "2026-10-25T04:17:02Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 6 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 6,
+            "nodes": [
+              {
+                "path": "packages/api/src/module-001.ts"
+              },
+              {
+                "path": "packages/api/src/module-002.ts"
+              },
+              {
+                "path": "packages/api/src/module-003.ts"
+              },
+              {
+                "path": "packages/api/src/module-004.ts"
+              },
+              {
+                "path": "packages/api/src/module-005.ts"
+              },
+              {
+                "path": "packages/api/src/module-006.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 449,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `62f1c83ced8a448c98b1a3d3742edee7a59de25a` (no .nvmrc, machine Node): 1 passed, 0 failed, 0 unrunnable of 1\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1602,
+          "title": "feat(web): sample change 1602",
+          "url": "https://github.com/acme/app/pull/1602",
+          "isDraft": false,
+          "mergeable": "MERGEABLE",
+          "baseRefName": "develop",
+          "headRefName": "story/1602-sample-change",
+          "headRefOid": "4daf89207c96bfbe03b0210965ddfa5a2aefa4de",
+          "createdAt": "2026-10-28T14:38:10Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 4 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 4,
+            "nodes": [
+              {
+                "path": "packages/web/src/module-001.ts"
+              },
+              {
+                "path": "packages/web/src/module-002.ts"
+              },
+              {
+                "path": "packages/web/src/module-003.ts"
+              },
+              {
+                "path": "packages/web/src/module-004.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 1554,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `4daf89207c96bfbe03b0210965ddfa5a2aefa4de` (no .nvmrc, machine Node): 1 passed, 1 failed, 0 unrunnable of 2\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1186,
+          "title": "feat(worker): sample change 1186",
+          "url": "https://github.com/acme/app/pull/1186",
+          "isDraft": false,
+          "mergeable": "MERGEABLE",
+          "baseRefName": "develop",
+          "headRefName": "story/1186-sample-change",
+          "headRefOid": "d899e4e8eab3384e1af3eed52a98de1252069254",
+          "createdAt": "2026-10-25T22:42:05Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 6 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 6,
+            "nodes": [
+              {
+                "path": "packages/worker/src/module-001.ts"
+              },
+              {
+                "path": "packages/worker/src/module-002.ts"
+              },
+              {
+                "path": "packages/worker/src/module-003.ts"
+              },
+              {
+                "path": "packages/worker/src/module-004.ts"
+              },
+              {
+                "path": "packages/worker/src/module-005.ts"
+              },
+              {
+                "path": "packages/worker/src/module-006.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 785,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "Synthetic review text for the fixture.\n"
+              },
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "docketship done-check at `d899e4e8eab3384e1af3eed52a98de1252069254` (no .nvmrc, machine Node): 0 passed, 0 failed, 1 unrunnable of 1\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1000,
+          "title": "feat(docs): sample change 1000",
+          "url": "https://github.com/acme/app/pull/1000",
+          "isDraft": false,
+          "mergeable": "MERGEABLE",
+          "baseRefName": "develop",
+          "headRefName": "story/1000-sample-change",
+          "headRefOid": "540e21875e89709417f27831588808e193d907c8",
+          "createdAt": "2026-10-24T16:10:14Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 4 sample files.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 4,
+            "nodes": [
+              {
+                "path": "packages/docs/src/module-001.ts"
+              },
+              {
+                "path": "packages/docs/src/module-002.ts"
+              },
+              {
+                "path": "packages/docs/src/module-003.ts"
+              },
+              {
+                "path": "packages/docs/src/module-004.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": [
+              {
+                "number": 352,
+                "repository": {
+                  "nameWithOwner": "acme/app"
+                }
+              }
+            ]
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "<!-- ai-review -->\n\nSynthetic review text for the fixture.\n"
+              },
+              {
+                "body": "Synthetic review text for the fixture.\n"
+              }
+            ]
+          }
+        },
+        {
+          "number": 1594,
+          "title": "feat(ci): sample change 1594",
+          "url": "https://github.com/acme/app/pull/1594",
+          "isDraft": false,
+          "mergeable": "MERGEABLE",
+          "baseRefName": "develop",
+          "headRefName": "story/1594-sample-change",
+          "headRefOid": "afd4daf522f620980022c71e6f86a8bfbb55f291",
+          "createdAt": "2026-10-28T14:19:08Z",
+          "body": "A synthetic pull request body for the fixture.\n\n- Changes 1 sample file.\n",
+          "reviewDecision": null,
+          "author": {
+            "login": "octocat",
+            "__typename": "User"
+          },
+          "reviewRequests": {
+            "nodes": []
+          },
+          "files": {
+            "totalCount": 1,
+            "nodes": [
+              {
+                "path": "packages/ci/src/module-001.ts"
+              }
+            ]
+          },
+          "labels": {
+            "nodes": []
+          },
+          "closingIssuesReferences": {
+            "nodes": []
+          },
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          },
+          "comments": {
+            "nodes": [
+              {
+                "body": "## MoSCoW review\n\nSynthetic review text for the fixture.\n"
+              }
+            ]
+          }
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": true,
+        "endCursor": "Y3Vyc29yOnN5bnRoZXRpYy1wYWdlLTE="
+      }
+    }
+  }
+}

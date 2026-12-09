@@ -1,0 +1,25 @@
+/* docketship v2 Scorecard: the card grid's reflow and the hover and focus states the mockup (`reqts/mockups/v2-subpages/scorecard.html`, `-768`, `-390`) leaves to the browser. */
+.v2-root .v2-sc-cap { font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); }
+.v2-root button.v2-sc-cap { font: inherit; font-size: 10px; letter-spacing: 0.04em; background: none; border: 0; padding: 0; cursor: pointer; }
+.v2-root button.v2-sc-cap:hover { text-decoration: underline; }
+.v2-root .v2-sc-bar { cursor: pointer; outline: none; }
+.v2-root .v2-sc-bar:hover .v2-sc-hit, .v2-root .v2-sc-bar:focus-visible .v2-sc-hit { fill: var(--v2-hover); }
+/* The bar's fill is 1.08:1 against the card, so focus draws its own ring in the text color (docketship#5460); `outline` does not draw on an SVG group in every browser. */
+.v2-root .v2-sc-ring { stroke: transparent; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.v2-root .v2-sc-bar:focus-visible .v2-sc-ring { stroke: var(--v2-text); }
+@media (forced-colors: active) { .v2-root .v2-sc-bar:focus-visible .v2-sc-ring { stroke: Highlight; } }
+.v2-root .v2-sc-strip a:hover, .v2-root .v2-sc-pick-row:hover { text-decoration: none; }
+.v2-root .v2-sc-strip a:hover { color: var(--v2-text); }
+.v2-root .v2-sc-pick-row:hover { background: var(--v2-hover); margin: 0 -10px; padding: 0 10px; border-radius: 6px; }
+.v2-root .v2-sc-event:hover { background: var(--v2-hover); }
+@media (max-width: 1023px) {
+  .v2-root .v2-sc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 18px !important; }
+}
+@media (max-width: 719px) {
+  .v2-root .v2-sc-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+  .v2-root .v2-sc-grid > * { min-width: 0; }
+  /* A narrow picker row keeps the repo and what is worth a look; the sparkline drops out. */
+  .v2-root .v2-sc-pick-row, .v2-root .v2-sc-pick-head { grid-template-columns: minmax(0, 1fr) minmax(0, 150px) 20px !important; }
+  .v2-root .v2-sc-pick-row > :nth-child(2), .v2-root .v2-sc-pick-head > :nth-child(2) { display: none; }
+  .v2-root .v2-sc-strip { flex-wrap: wrap; gap: 6px 14px !important; }
+}

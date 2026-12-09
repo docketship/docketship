@@ -1,0 +1,126 @@
+{
+  "name": "docketship",
+  "version": "0.1.2",
+  "description": "Keeps your GitHub work moving with T3 Code threads while you are away",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/docketship/docketship.git"
+  },
+  "homepage": "https://github.com/docketship/docketship#readme",
+  "bugs": {
+    "url": "https://github.com/docketship/docketship/issues"
+  },
+  "keywords": [
+    "t3-code",
+    "github",
+    "agents",
+    "claude-code",
+    "tailscale",
+    "automation"
+  ],
+  "type": "module",
+  "packageManager": "pnpm@12.10.1",
+  "bin": {
+    "docketship": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "config.example.json",
+    "default-config.example.json",
+    "launchd/*.template",
+    "launchd/*.sh",
+    "hooks/",
+    "skills/",
+    "docs/",
+    "!docs/analysis/",
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha",
+    "provenance": true
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.x",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:full": "node --experimental-strip-types scripts/select-tests.ts --all --maxWorkers=2",
+    "test:affected": "node --experimental-strip-types scripts/select-tests.ts",
+    "test:unit": "vitest run --maxWorkers=2 --project unit-fast",
+    "check": "pnpm typecheck && pnpm lint && pnpm test:affected",
+    "dev:sandbox": "node dist/cli.js hub sandbox",
+    "test:contract": "vitest run --config vitest.contract.config.ts",
+    "test:sweep-tmp": "node --experimental-strip-types --no-warnings scripts/sweep-test-tmp.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p relay/tsconfig.json",
+    "lint": "node --experimental-strip-types --no-warnings scripts/lint-io.ts && node --experimental-strip-types --no-warnings scripts/lint-boundaries.ts && knip && knip -c knip.production.ts --include exports,types,files --max-issues 0",
+    "relay:deploy": "node scripts/check-relay-config.ts && wrangler deploy --config relay/wrangler.jsonc",
+    "relay:infra:test": "pnpm --dir relay/pulumi test",
+    "relay:dev": "wrangler dev --config relay/wrangler.jsonc",
+    "build": "tsup && vite build",
+    "prepack": "SENTRY_DSN= pnpm build >&2",
+    "postinstall": "[ \"$(git rev-parse --show-toplevel 2>/dev/null)\" = \"$(pwd -P)\" ] && git config core.hooksPath .githooks || true",
+    "design:fonts": "node --experimental-strip-types --no-warnings scripts/capture-design-fonts.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261006.1",
+    "@docketship/contracts": "workspace:*",
+    "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.2",
+    "@types/react": "~19.2.18",
+    "@types/react-dom": "~19.2.7",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.1.1",
+    "@vitest/coverage-v8": "5.1.0",
+    "class-variance-authority": "^0.7.1",
+    "esbuild": "0.28.1",
+    "jsdom": "^30.1.1",
+    "jsqr": "^1.4.0",
+    "knip": "^6.44.1",
+    "lucide-react": "^1.66.0",
+    "marked": "^18.2.0",
+    "miniflare": "5.20261006.0-alpha",
+    "msw": "^2.15.0",
+    "oxc-parser": "^0.156.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^4.3.3",
+    "tsup": "^8.5.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.1",
+    "vitest": "5.1.0",
+    "wrangler": "4.148.0"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.8.0",
+    "@feathersjs/errors": "^5.0.50",
+    "@feathersjs/express": "^5.0.51",
+    "@feathersjs/feathers": "^5.0.50",
+    "@feathersjs/socketio": "^5.0.51",
+    "@hono/node-server": "^2.1.1",
+    "@sentry/react": "^11.10.0",
+    "@simplewebauthn/server": "14.1.0",
+    "effect": "4.0.0-rc.115",
+    "feathers-rpc": "^1.0.6",
+    "hono": "^4.13.8",
+    "playwright-core": "^1.64.1",
+    "socket.io-client": "^4.8.4",
+    "swagger-ui-dist": "5.34.1",
+    "ws": "^8.22.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.5"
+  }
+}

@@ -1,0 +1,188 @@
+/*
+ * By dependency (reqts/dag-view.md): an epic map and one epic's story graph. Cards sit at the pixel
+ * positions `dag.ts` lays out, over an SVG of edges, inside a scroller so a wide graph never widens the page.
+ */
+.dag-view {
+  /* the sticky .dag-strip is about 36px tall (10px + 10px padding, one 15px line, 1px border) */
+  padding: 8px 20px 36px;
+}
+.dag-done-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: var(--text-caption);
+  color: var(--pk-text-3);
+  cursor: pointer;
+}
+.dag-empty {
+  padding: 24px 0;
+  color: var(--pk-text-4);
+  font-size: var(--text-label);
+}
+.dag-story-head {
+  margin: 14px 0 6px;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--pk-text-2);
+}
+.dag-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--pk-line);
+  border-radius: var(--corner-md);
+  -webkit-overflow-scrolling: touch;
+}
+.dag-canvas {
+  position: relative;
+}
+.dag-canvas > svg.dag-edges {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.dag-canvas .dag-edges path {
+  fill: none;
+  stroke: var(--pk-text-5);
+  stroke-width: 1.5;
+  transition: opacity 0.15s;
+}
+.dag-canvas .dag-edges path[data-hl] {
+  stroke: var(--pk-text);
+  stroke-width: 2.5;
+}
+.dag-canvas .dag-edges path[data-dimmed] {
+  opacity: 0.07;
+}
+.dag-row-label {
+  position: absolute;
+  left: 8px;
+  font-size: var(--text-micro);
+  color: var(--pk-text-4);
+}
+.dag-node {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 3px 6px;
+  background: var(--pk-surface);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--color-status-deferred)) 27%, transparent);
+  background: color-mix(in srgb, var(--tone, var(--color-status-deferred)) 8%, var(--pk-surface));
+  border-radius: var(--corner-sm);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+/* only a ready story is filled */
+.dag-node.dag-ready {
+  background: color-mix(in srgb, var(--tone) 24%, var(--pk-surface));
+  border-color: var(--tone);
+}
+.dag-node.dag-ghost {
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.8;
+}
+.dag-node.dag-epic {
+  border-radius: var(--corner-lg);
+}
+.dag-node[data-current] {
+  box-shadow: 0 0 0 2px var(--pk-text-4);
+}
+.dag-node:focus-visible {
+  outline: 2px solid var(--pk-accent-ring);
+  outline-offset: 1px;
+}
+.dag-node[data-chain] {
+  border-color: var(--pk-text-3);
+}
+.dag-node[data-selected] {
+  box-shadow: 0 0 0 2px var(--pk-text);
+}
+.dag-node[data-dimmed] {
+  opacity: 0.2;
+}
+.dag-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 19px;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.dag-head .dag-start {
+  margin-left: auto;
+}
+.dag-id {
+  color: var(--pk-text);
+}
+.dag-tag {
+  flex: none;
+  padding: 0 5px;
+  font-size: var(--text-micro);
+  line-height: 14px;
+  letter-spacing: 0.4px;
+  color: var(--pk-text-3);
+  border: 1px solid currentColor;
+  border-radius: var(--corner-xs);
+}
+.dag-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  line-height: 1.25;
+  color: var(--pk-text-2);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.dag-title:has(+ .dag-reason) {
+  -webkit-line-clamp: 1;
+}
+.dag-reason {
+  overflow: hidden;
+  font-size: var(--text-micro);
+  line-height: 1.25;
+  color: var(--pk-text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dag-epic .dag-title {
+  -webkit-line-clamp: 3;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--pk-text);
+}
+.dag-bar {
+  display: flex;
+  height: 5px;
+  margin-top: 4px;
+  overflow: hidden;
+  background: var(--pk-line);
+  border-radius: var(--corner-xs);
+}
+.dag-seg {
+  display: block;
+  background: var(--tone);
+}
+.dag-counts {
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: var(--text-micro);
+  color: var(--pk-text-4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dag-strip {
+  position: sticky;
+  bottom: 0;
+  margin: 10px -20px 0;
+  padding: 10px 20px;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+  /* docketship#119: wraps, so a long blocked reason never hides the blocker or the open link. */
+  overflow-wrap: anywhere;
+  background: var(--pk-surface);
+  border-top: 1px solid var(--pk-line);
+}
+.dag-strip-hint {
+  color: var(--pk-text-4);
+}

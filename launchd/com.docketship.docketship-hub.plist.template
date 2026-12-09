@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.docketship.docketship-hub</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__NODE_DIR__/node</string>
+		<string>--max-old-space-size=512</string>
+		<string>--max-semi-space-size=1</string>
+		<string>--no-sparkplug</string>
+		<string>__REPO_ROOT__/dist/cli.js</string>
+		<string>hub</string>
+		<string>serve</string>
+		<string>--port</string>
+		<string>__PORT__</string>
+		<string>--allow-commands</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__REPO_ROOT__</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>__HOME__</string>
+		<key>PATH</key>
+		<string>__NODE_DIR__:__HOME__/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>LANG</key>
+		<string>en_US.UTF-8</string>
+		<key>LC_ALL</key>
+		<string>en_US.UTF-8</string>
+		<key>MallocSpaceEfficient</key>
+		<string>1</string>
+	</dict>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>StandardOutPath</key>
+	<string>__HOME__/.claude/conductor-state/docketship-hub.stdout.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/.claude/conductor-state/docketship-hub.stderr.log</string>
+</dict>
+</plist>

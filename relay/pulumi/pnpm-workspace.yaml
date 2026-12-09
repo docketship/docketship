@@ -1,0 +1,8 @@
+# relay/pulumi is a standalone project with its own lockfile; the root pnpm-workspace.yaml declares no
+# packages, so this file is the nearest workspace root for `pnpm --dir relay/pulumi ...` and pnpm reads
+# no build approvals from the root one (#1131: without this, `pnpm relay:infra:test` fails on ignored
+# build scripts). esbuild needs no postinstall — the platform package carries the binary (#1010) — and
+# protobufjs's postinstall is a no-op version check, so both stay off.
+allowBuilds:
+  esbuild: false
+  protobufjs: false

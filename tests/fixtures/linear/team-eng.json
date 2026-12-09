@@ -1,0 +1,725 @@
+{
+  "provenance": "Hand-built sample, not a recording: made-up issues and comments in the shape of the adapter query. No Linear API key was available (docketship#4091, docketship#4200). Whether Linear returns an HTML comment (the docketship:status, brief and run markers) as written is unverified.",
+  "pages": [
+    {
+      "data": {
+        "teams": {
+          "nodes": [
+            {
+              "key": "ENG"
+            }
+          ]
+        },
+        "issues": {
+          "pageInfo": {
+            "hasNextPage": true,
+            "endCursor": "cursor-1"
+          },
+          "nodes": [
+            {
+              "number": 1,
+              "title": "EPIC: Checkout works offline",
+              "url": "https://linear.app/example/issue/ENG-1",
+              "description": "The cart survives a dropped connection.\n\n## Done when\n\n- test: the offline suite passes\n\n## Parked\n\n- An epic question is not read.\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-11T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "started"
+              },
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [
+                  {
+                    "number": 2,
+                    "team": {
+                      "key": "ENG"
+                    },
+                    "state": {
+                      "type": "started"
+                    }
+                  },
+                  {
+                    "number": 3,
+                    "team": {
+                      "key": "ENG"
+                    },
+                    "state": {
+                      "type": "completed"
+                    }
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 2,
+              "title": "The cart is saved locally",
+              "url": "https://linear.app/example/issue/ENG-2",
+              "description": "## Done when\n\n- test: a reload keeps the cart\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-12T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "started"
+              },
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "approved"
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": {
+                "number": 1,
+                "team": {
+                  "key": "ENG"
+                },
+                "labels": {
+                  "nodes": [
+                    {
+                      "name": "epic"
+                    }
+                  ]
+                }
+              },
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "Saved locally on reload works in the Slack thread too.",
+                    "createdAt": "2026-11-09T08:00:00.000Z",
+                    "editedAt": null,
+                    "user": null,
+                    "botActor": null,
+                    "externalUser": {
+                      "id": "ext-1"
+                    }
+                  },
+                  {
+                    "body": "Linear linked this issue to a pull request.",
+                    "createdAt": "2026-11-09T09:00:00.000Z",
+                    "editedAt": null,
+                    "user": null,
+                    "botActor": {
+                      "id": "bot-1"
+                    },
+                    "externalUser": null
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 3,
+              "title": "The banner says the shop is offline",
+              "url": "https://linear.app/example/issue/ENG-3",
+              "description": "## Done when\n\n- test: the banner renders\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-13T09:00:00.000Z",
+              "completedAt": "2026-11-12T17:00:00.000Z",
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "completed"
+              },
+              "labels": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": {
+                "number": 1,
+                "team": {
+                  "key": "ENG"
+                },
+                "labels": {
+                  "nodes": [
+                    {
+                      "name": "epic"
+                    }
+                  ]
+                }
+              },
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-2",
+                "gitHubUserId": null
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 4,
+              "title": "A native offline app",
+              "url": "https://linear.app/example/issue/ENG-4",
+              "description": null,
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-14T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": "2026-11-13T17:00:00.000Z",
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "canceled"
+              },
+              "labels": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 5,
+              "title": "The cart is lost on reload",
+              "url": "https://linear.app/example/issue/ENG-5",
+              "description": "Same as ENG-2.",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-15T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": "2026-11-14T17:00:00.000Z",
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "duplicate"
+              },
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "bug"
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "**Repro:** `tests/cart.test.ts` fails with `cart is empty after reload`.",
+                    "createdAt": "2026-11-04T10:00:00.000Z",
+                    "editedAt": null,
+                    "user": {
+                      "id": "user-2",
+                      "gitHubUserId": null
+                    },
+                    "botActor": null,
+                    "externalUser": null
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 6,
+              "title": "Queued orders are sent on reconnect",
+              "url": "https://linear.app/example/issue/ENG-6",
+              "description": "## Done when\n\n- test: a queued order posts once\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-16T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "unstarted"
+              },
+              "labels": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [
+                  {
+                    "type": "blocks",
+                    "issue": {
+                      "number": 2,
+                      "team": {
+                        "key": "ENG"
+                      },
+                      "state": {
+                        "type": "started"
+                      }
+                    }
+                  },
+                  {
+                    "type": "related",
+                    "issue": {
+                      "number": 4,
+                      "team": {
+                        "key": "ENG"
+                      },
+                      "state": {
+                        "type": "canceled"
+                      }
+                    }
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "<!-- docketship:run {\"when\":{\"kind\":\"after-merge\",\"pr\":12,\"base\":\"develop\"},\"where\":{\"machine\":\"build-box\",\"repo\":\"acme/app\",\"dir\":\".\"},\"command\":\"pnpm run migrate\",\"changes\":\"the orders table\"} -->",
+                    "createdAt": "2026-11-10T09:00:00.000Z",
+                    "editedAt": null,
+                    "user": {
+                      "id": "user-1",
+                      "gitHubUserId": "1001"
+                    },
+                    "botActor": null,
+                    "externalUser": null
+                  },
+                  {
+                    "body": "```docketship_report\n{\"state\":\"waiting\",\"waitsOn\":\"checks\",\"ref\":null}\n```",
+                    "createdAt": "2026-11-10T09:30:00.000Z",
+                    "editedAt": null,
+                    "user": null,
+                    "botActor": {
+                      "id": "bot-1"
+                    },
+                    "externalUser": null
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "data": {
+        "teams": {
+          "nodes": [
+            {
+              "key": "ENG"
+            }
+          ]
+        },
+        "issues": {
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": "cursor-2"
+          },
+          "nodes": [
+            {
+              "number": 7,
+              "title": "Offline orders expire",
+              "url": "https://linear.app/example/issue/ENG-7",
+              "description": "## Parked\n\n- How long does a queued order live?\n\n## Answered\n\n- Is a draft an order?\n  - No.\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-17T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "backlog"
+              },
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "needs-decision"
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": {
+                "number": 6,
+                "team": {
+                  "key": "ENG"
+                },
+                "labels": {
+                  "nodes": []
+                }
+              },
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "<!-- docketship:brief {\"head\":\"abc1234\"} -->\n## For the owner\n\n- What: How long does a queued order live?\n- Why owner: the product sets the limit.\n- Evidence: the sync endpoint keeps a batch for 7 days.\n- Recommendation: 24 hours.\n- Options: 24 hours; 7 days.",
+                    "createdAt": "2026-11-10T10:00:00.000Z",
+                    "editedAt": "2026-11-10T11:00:00.000Z",
+                    "user": {
+                      "id": "user-1",
+                      "gitHubUserId": "1001"
+                    },
+                    "botActor": null,
+                    "externalUser": null
+                  },
+                  {
+                    "body": "<!-- docketship:status {\"status\":\"blocked\",\"reason\":\"WAITING ON eng#6\",\"refs\":[\"linear.app/eng#6\",\"linear.app/eng#3\",\"acme/app#9\"],\"confirmedAt\":\"2026-11-11T08:00:00.000Z\"} -->\nStory status: blocked. Docketship keeps this comment up to date; change it with `docketship issue-status`.",
+                    "createdAt": "2026-11-11T08:00:00.000Z",
+                    "editedAt": "2026-11-12T08:00:00.000Z",
+                    "user": {
+                      "id": "user-1",
+                      "gitHubUserId": "1001"
+                    },
+                    "botActor": null,
+                    "externalUser": null
+                  },
+                  {
+                    "body": "**Parked:** Does an offline order keep its price?",
+                    "createdAt": "2026-11-13T08:00:00.000Z",
+                    "editedAt": null,
+                    "user": {
+                      "id": "user-2",
+                      "gitHubUserId": null
+                    },
+                    "botActor": null,
+                    "externalUser": null
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 8,
+              "title": "Support reports a blank page",
+              "url": "https://linear.app/example/issue/ENG-8",
+              "description": null,
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-18T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "triage"
+              },
+              "labels": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": null,
+              "botActor": {
+                "id": "bot-1"
+              },
+              "comments": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 9,
+              "title": "The sync endpoint accepts a batch",
+              "url": "https://linear.app/example/issue/ENG-9",
+              "description": "## Done when\n\n- test: a batch of 10 posts\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-19T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "unstarted"
+              },
+              "labels": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [
+                  {
+                    "type": "blocks",
+                    "issue": {
+                      "number": 4,
+                      "team": {
+                        "key": "OPS"
+                      },
+                      "state": {
+                        "type": "completed"
+                      }
+                    }
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            },
+            {
+              "number": 10,
+              "title": "A queued order shows its age",
+              "url": "https://linear.app/example/issue/ENG-10",
+              "description": "No done-when yet.\n\n## Owner inputs\n\n- STRIPE_KEY: the live key\n",
+              "createdAt": "2026-11-01T09:00:00.000Z",
+              "updatedAt": "2026-11-20T09:00:00.000Z",
+              "completedAt": null,
+              "canceledAt": null,
+              "autoClosedAt": null,
+              "team": {
+                "key": "ENG"
+              },
+              "state": {
+                "type": "backlog"
+              },
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "approved"
+                  },
+                  {
+                    "name": "on-hold"
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "parent": null,
+              "children": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "inverseRelations": {
+                "nodes": [],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              },
+              "creator": {
+                "id": "user-1",
+                "gitHubUserId": "1001"
+              },
+              "botActor": null,
+              "comments": {
+                "nodes": [
+                  {
+                    "body": "**Answer:** STRIPE_KEY: added to the secret card.",
+                    "createdAt": "2026-11-15T08:00:00.000Z",
+                    "editedAt": null,
+                    "user": {
+                      "id": "user-1",
+                      "gitHubUserId": "1001"
+                    },
+                    "botActor": null,
+                    "externalUser": null
+                  }
+                ],
+                "pageInfo": {
+                  "hasNextPage": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

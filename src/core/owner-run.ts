@@ -1,0 +1,102 @@
+// The owner, 2026-11-13: a Needs-you card that asks the owner to run a command (Pulumi, AWS, DNS, a migration) carries the commands, a Copy button and a paste-back box.
+// A brief's `## For the owner` block holds the step as a `- Run:` part (or a fenced shell block); this parses it. Pure: the block text in, the step out.
+// The Run comment of docketship#3257 (`docketship:run`, a machine-built block with a gate) stays the richer form; this one is plain text a thread writes inside its brief.
+
+export interface OwnerRun {
+  /** The commands to paste, one per entry, in order. Blank lines are dropped; `#` comment lines stay. */
+  commands: string[]
+  /** docketship#5555: the numbered steps of a Run part with no command (a form filled in a browser), in order, markdown kept; absent when the part holds commands. */
+  steps?: string[]
+  /** Machine, directory, AWS profile or stack the commands run in; null when the brief names none. */
+  where: string | null
+  /** `now`, or `after #N merges`; null when the brief names none. */
+  when: string | null
+  /** The resources the commands change; null when the brief names none. */
+  changes: string | null
+  /** The output the thread needs pasted back; null when the brief names none. */
+  pasteBack: string | null
+}
+
+/** Part labels that start the Run part; the five brief labels end it. */
+export const RUN_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*)?(Run|Steps)(?::\*\*|\*\*:|:)\s*(.*)$/i
+const BRIEF_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*)?(What|Why \w+|Evidence|Recommendation|Options)(?::\*\*|\*\*:|:)/i
+const SUB_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*)?(When|Where|What changes|Changes|Paste back|Paste-back)(?::\*\*|\*\*:|:)\s*(.*)$/i
+const NUMBERED = /^\s*\d+[.)]\s+(.*)$/
+const FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
+const SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal'])
+
+/** True when a line opens a fence in a shell language, or any fence while `inRun` (the fence sits under a Run part). */
+const countsAsCommands = (lang: string, inRun: boolean): boolean => inRun || SHELL_LANGS.has(lang.toLowerCase())
+
+/** The text of a line without its bullet, bold marks, and wrapping single backticks. */
+const plain = (text: string): string => text.trim().replace(/^\*\*|\*\*$/g, '').replace(/`/g, '').trim()
+
+/**
+ * The step of a `## For the owner` block, or null when it holds no command and no numbered step. Commands come from fenced code blocks (any fence under a `Run:` or `Steps:` part,
+ * a shell-language fence anywhere) and from a one-line `Run: \`cmd\`` part. `When:`, `Where:`, `Changes:` (or `What changes:`) and `Paste back:` sub-lines fill the other fields,
+ * each continuing over the plain lines after it. A Run part with no command gives its numbered lines as `steps`.
+ */
+export function parseOwnerRun(block: string): OwnerRun | null {
+  const commands: string[] = []
+  const fields: Record<'when' | 'where' | 'changes' | 'pasteBack', string[]> = { when: [], where: [], changes: [], pasteBack: [] }
+  const steps: string[] = []
+  let inStep = false
+  let inRun = false
+  let fence: { close: string; take: boolean } | null = null
+  let field: keyof typeof fields | null = null
+  for (const line of block.split('\n')) {
+    if (fence !== null) {
+      if (line.trim().startsWith(fence.close)) fence = null
+      else if (fence.take && line.trim() !== '') commands.push(line.trim())
+      continue
+    }
+    const open = FENCE.exec(line)
+    if (open !== null) {
+      inStep = false
+      fence = { close: open[1]!, take: countsAsCommands(open[2] ?? '', inRun) }
+      field = null
+      continue
+    }
+    const run = RUN_LABEL.exec(line)
+    if (run !== null) {
+      inRun = true
+      inStep = false
+      field = null
+      const inline = /^`([^`]+)`$/.exec((run[2] ?? '').trim())
+      if (inline !== null) commands.push(inline[1]!.trim())
+      continue
+    }
+    if (BRIEF_LABEL.test(line)) {
+      inRun = false
+      inStep = false
+      field = null
+      continue
+    }
+    const sub = SUB_LABEL.exec(line)
+    if (sub !== null && inRun) {
+      inStep = false
+      const name = sub[1]!.toLowerCase()
+      field = name === 'when' ? 'when' : name === 'where' ? 'where' : name.startsWith('paste') ? 'pasteBack' : 'changes'
+      fields[field] = [plain(sub[2] ?? '')]
+      continue
+    }
+    const numbered = inRun ? NUMBERED.exec(line) : null
+    if (numbered !== null) {
+      steps.push(numbered[1]!.trim())
+      inStep = true
+      field = null
+      continue
+    }
+    if (inStep && line.trim() !== '' && !/^#{1,6}\s/.test(line)) {
+      steps[steps.length - 1] += ` ${line.trim()}`
+      continue
+    }
+    if (field !== null && inRun && line.trim() !== '' && !/^#{1,6}\s/.test(line)) fields[field].push(plain(line.replace(/^\s*[-*]\s+/, '')))
+  }
+  if (commands.length === 0 && steps.length === 0) return null
+  const text = (key: keyof typeof fields): string | null => {
+    const joined = fields[key].join(' ').replace(/\s+/g, ' ').trim()
+    return joined === '' ? null : joined
+  }
+  return { commands, ...(commands.length === 0 ? { steps } : {}), where: text('where'), when: text('when'), changes: text('changes'), pasteBack: text('pasteBack') }
+}

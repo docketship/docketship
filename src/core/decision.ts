@@ -1,0 +1,629 @@
+// Every needs-you row carries a decision for the owner (the owner, 2026-11-11: a row named after a hub state, such as "closing stories closed: close or reopen", is a bug).
+// Pure: the row's state and its presentation become a plain question, why it is the owner's, the options with what each does, and Claude's pick when the facts settle it.
+import { blockerOfHold, isUnlistedBlocker, UNLISTED_BLOCKER } from './blocker-hold.js'
+import { isBriefCurrent, isBriefSuperseded, type Brief } from './brief.js'
+import { readyChecks } from './checks.js'
+import { matchesHoldGlob } from './facts.js'
+import { runCard, type RunRead } from './run-step.js'
+import { classifyFixNote, redDecision } from './red-card.js'
+import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RowState, StoryAsk } from './model.js'
+import { ownerName } from './owner.js'
+import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
+import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
+import { plainRefusal, refusalOfHold } from './merge-refusal.js'
+import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
+
+/** What each button does, in the owner's words. Ops not listed here are links or row housekeeping and are not offered as choices. */
+const OUTCOME: Partial<Record<ActionOp, { label: string; outcome: string }>> = {
+  reply: { label: 'Reply', outcome: 'send the thread your answer; it carries on' },
+  settle: { label: 'Settle thread', outcome: 'mark the thread settled; the story and any PR stay as they are' },
+  resume: { label: 'Resume', outcome: 'the thread picks up where it stopped' },
+  'start-new': { label: 'Start new', outcome: 'a fresh thread takes the story from the top' },
+  retry: { label: 'Retry', outcome: 'try the start again' },
+  dismiss: { label: 'Dismiss', outcome: 'clear the failure without starting anything' },
+  restore: { label: 'Restore', outcome: 'rebuild the worktree from its branch' },
+  'rerun-checks': { label: 'Re-run checks', outcome: 'the hub re-runs the failing checks at the PR head' },
+  'close-pr': { label: 'Close PR', outcome: 'the PR closes unmerged, and its change does not land' },
+  close: { label: 'Close', outcome: 'close the issue' },
+  approve: { label: 'Approve', outcome: 'mark it approved so automation can build it' },
+  verify: { label: 'Verify', outcome: 'a thread checks the epic delivered its outcome, then reports' },
+  review: { label: 'Start review', outcome: 'a thread reviews the PR and reports back' },
+  'mark-reviewed': { label: 'Mark reviewed', outcome: 'record your review so the PR can merge' },
+  merge: { label: 'Merge', outcome: 'merge the PR now' },
+  activate: { label: 'Activate', outcome: 'the epic goes live and its stories can start' },
+  answer: { label: 'Answer in T3', outcome: 'opens a thread in T3 that asks you each open question, one at a time; you answer there' },
+}
+
+const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Leading labels a thread or the hub put on a question: `Owner-only:`, `Asking:`, `WAITING ON JAMES:` and the owner's name. The card names the owner already, so the question starts at the ask. */
+function clean(text: string): string {
+  const name = ownerName()
+  const owner = [name, name.split(/\s+/)[0] ?? name].filter((n, i, all) => n !== '' && all.indexOf(n) === i).map(escapeRe).join('|')
+  const label = new RegExp(`^(?:[A-Za-z]+-only|Asking|Asked|WAITING ON [A-Za-z]+|${owner}|James)\\s*:\\s*`, 'i')
+  let out = text.trim()
+  for (let next = out.replace(label, '').trim(); next !== out; next = out.replace(label, '').trim()) out = next
+  return out
+}
+
+/** A class tag such as `spend` says what kind of decision it is, not what to decide: at most three words and no question mark. */
+const isBareTag = (text: string): boolean => !text.includes('?') && text.split(/\s+/).length <= 3
+
+/** Hold reasons read `touches infra/**`; the question names the paths once, joined with "and". A blocker hold reads "the open blocker o/r#9". */
+const heldList = (holds: readonly string[]): string => {
+  const paths = holds.map((h) => { const ref = blockerOfHold(h); return ref === null ? h.replace(/^touches\s+/i, '') : isUnlistedBlocker(ref) ? ref : `the open blocker ${ref}` })
+  return paths.length === 0 ? 'a held path' : paths.length === 1 ? paths[0]! : `${paths.slice(0, -1).join(', ')} and ${paths.at(-1)}`
+}
+
+/** docketship#4616: what the hub read about a story whose last build thread ended as finished: why it did not close the story itself (null: nothing holds it) and the story's Done-when lines. */
+interface DoneClaimInput { hold: string | null; doneWhen: StoryAsk['doneWhen'] }
+
+/** docketship#4616: a thread's finished ending ticks no Done-when line, so the card states the unticked lines and the hold, and claims nothing about the Done-when. */
+function doneClaimedFrame(claim: DoneClaimInput | undefined): Frame {
+  const lines = claim?.doneWhen ?? []
+  const unticked = lines.filter((line) => line.unticked === true)
+  const held = claim === undefined || claim.hold === null ? '' : ` The hub did not close the story itself: ${claim.hold}.`
+  if (unticked.length === 0) return { question: 'Close the story now that its last build thread ended as finished?', why: `A thread's finished ending does not show that the Done-when holds.${held}` }
+  return {
+    question: `Close the story with ${unticked.length === lines.length && lines.length === 1 ? 'its 1 Done-when line' : `${unticked.length} of its ${lines.length} Done-when lines`} still unticked?`,
+    why: `Its last build thread ended as finished, and that ending ticks no Done-when line. The lines still unticked are listed under Done when.${held}`,
+    story: { outcome: '', doneWhen: unticked },
+  }
+}
+
+/** What `framing` returns: the question, why it is the owner's, the pick, and the one fact behind the pick when the hub has one. */
+interface Frame { question: string; /** docketship#4067: set when `question` is the thread's own words, so the hub can ask TypeSafe for a plainer one. */ threadAsk?: string; /** docketship#3838: the unanswered owner inputs an approve card lists. */ inputs?: Array<{ text: string; command?: string }>; /** docketship#3792: a budget park, whose Answer button grants a new budget window. */ budget?: true; why: string; pick?: ActionOp; fallback?: ActionOp; /** The reason after the pick's label in the card's recommendation. */ reason?: string; /** What the story does and its Done-when lines, for an Approve card. */ story?: StoryAsk; /** A recommendation that names no option button (the card has no pick). */ recommendation?: string; /** docketship#3656: the thread's own options and default, read from a parked bullet that lists `(a)`, `(b)`. */ parked?: { questions: NonNullable<Decision['questions']>; recommendation: string | null } }
+
+/** Plain words for each owner-only class (`OWNER_ONLY_DEFAULT`, src/core/answer-pass.ts), so a bare tag reads as a decision. */
+export const CLASS_WORDS: Readonly<Record<string, string>> = {
+  secret: 'a credential or secret',
+  'service-restart': 'restarting a production service',
+  'network-outage': 'a network outage on a machine',
+  'physical-action': 'a step only you can take in person',
+  spend: 'spending money',
+  'production-merge': 'a release to production',
+  'epic-closure': 'closing an epic',
+  'owner-done-when': 'a check reserved for you',
+  'pr-review': 'a PR labelled for your review',
+  irreversible: 'a step that cannot be undone',
+  architecture: 'a major architecture change',
+  executive: 'a product or business decision',
+  'mech-eng': 'a change that affects the mechanical engineering',
+  partner: 'contacting an outside partner',
+}
+
+/** The hub's stand-ins for a missing question (`answerDetail`, src/core/facts.ts) and a thread's bare approval ask, normalized. */
+export const NO_QUESTION = new Set(['', 'needs-decision label', 'needs-decision', 'needs decision', 'needs input', 'open question'])
+export const APPROVAL = new Set(['approve', 'approval', 'approve spec', 'spec approval', 'spec-approval', 'approve the spec', 'approve story'])
+
+/** docketship#3656: a parked bullet with lettered options asks its one question, keeps the context as the why, lists each option as a choice (the thread's default first, marked) and carries the default as the recommendation. */
+function parkedFrame(parked: ParkedQuestion, whenNoContext: (summary: string) => string): Frame {
+  // The owner, 2026-11-18: the description is what the label leaves out, so a card never prints the label twice.
+  const rest = (o: ParkedQuestion['options'][number]): string => {
+    const tail = o.text.startsWith(o.label) ? o.text.slice(o.label.length).replace(/^[\s,;:]+/, '').replace(/^\((.*)\)$/, '$1').replace(/^so /, '') : o.text
+    return tail === '' ? '' : tail.charAt(0).toUpperCase() + tail.slice(1)
+  }
+  const choice = (o: ParkedQuestion['options'][number]): { label: string; description: string } => ({ label: o.label, description: rest(o) })
+  const first = parked.options.find((o) => o.letter === parked.recommended)
+  const choices = first === undefined ? parked.options.map(choice) : [{ ...choice(first), label: `${first.label} (Recommended)` }, ...parked.options.filter((o) => o !== first).map(choice)]
+  // The owner, 2026-11-18: the why is the thread's context alone; the card's buttons say what they do.
+  const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1) + (/[.!?]$/.test(text) ? '' : '.')
+  // docketship#3780: what the thread does when nobody answers is context the owner reads before choosing.
+  const summary = `${parked.options.length} options and ${first === undefined ? 'named no default' : `named ${first.label} as its default`}`
+  const why = [parked.context === '' ? whenNoContext(summary) : parked.context, ...(parked.fallback === null ? [] : [`If nobody answers: ${parked.fallback}${/[.!?]$/.test(parked.fallback) ? '' : '.'}`])].join(' ')
+  const recommendation = first === undefined ? parked.stated : `${first.label}. ${parked.reason === null ? 'The thread named this option as its default.' : sentence(parked.reason)}`
+  return { question: parked.question, why, pick: 'answer', parked: { questions: [{ question: parked.question, header: 'Decision', multiSelect: false, options: choices }], recommendation } }
+}
+
+/** The card's question for a story marked as needing the owner's answer. A vague ask (no question, a bare approval, a class tag) becomes a sentence built from the story's facts. */
+/** src/budget/story-budget.ts `describeHit`: `docketship stopped spending on this story: its hour budget ran out (165.7 of 72 hours)`. */
+/** The `spend.` lead is the tag of the budget park's `## Parked` bullet (`budgetQuestion`), which `clean` leaves behind. */
+const BUDGET_PARK = /^(?:spend\.\s+)?docketship stopped spending on this story: its (\w+) budget ran out \(([^)]*)\)/i
+/** The question `answerFrame` writes for a budget park; the dedupe folds these per repo. */
+export const isBudgetQuestion = (question: string): boolean => /^Grant .* a new budget window\? Its \w+ budget ran out\b/.test(question)
+
+/** docketship#3795: the fact that makes an answer card the owner's: the owner-only class its question falls under, else the label that parked it. */
+function ownerClassWhy(ask: string, name: string): string {
+  const cls = ownerOnlyMatch(ask, OWNER_ONLY_DEFAULT)
+  return cls === null ? `${name} carries the needs-decision flag and its question falls under no owner-only class.` : `The question falls under the owner-only class "${cls}" (${CLASS_WORDS[cls] ?? cls}), which only ${ownerName()} decides.`
+}
+
+function answerFrame(detail: string, p: Presentation, title: string | undefined): Frame {
+  const ask = clean(detail)
+  const name = title === undefined ? 'this story' : `"${title}"`
+  const norm = ask.toLowerCase().replace(/[.?!:\s]+$/, '').trim()
+  if (NO_QUESTION.has(norm)) {
+    return {
+      question: `${title === undefined ? 'This story' : name} is flagged for your decision, but its thread wrote no question. Let Claude decide and carry on?`,
+      why: 'The flag holds the story until someone answers. Only a product call, a major architecture or engineering change, or a step only you can take needs you.',
+      pick: 'answer',
+      reason: 'No question was written, so nothing here needs you; answer "Decide it yourself, log the choice, and carry on."',
+    }
+  }
+  if (APPROVAL.has(norm)) {
+    return {
+      question: `Approve the spec for ${name} so automation can build it?`,
+      why: `Approving marks ${name} approved; automation then builds it. Nothing runs until you approve.`,
+      pick: 'approve',
+      fallback: 'answer',
+      reason: 'The thread asked only for spec approval and named no objection to the spec.',
+    }
+  }
+  const budget = BUDGET_PARK.exec(ask.replace(/^\*\*Parked:\*\*\s*/, ''))
+  if (budget !== null) {
+    return {
+      question: `Grant ${name} a new budget window? Its ${budget[1]} budget ran out (${budget[2]}).`,
+      why: `${name} stopped because its ${budget[1]} budget ran out (${budget[2]}). Granting a new window lets a thread carry on; it spends again until the next limit.`,
+      budget: true,
+    }
+  }
+  const parked = parseParkedQuestion(ask)
+  if (parked !== null) return parkedFrame(parked, (summary) => `${name} parked this question with ${summary}.`)
+  if (title === undefined) return { question: ask, threadAsk: ask, why: ownerClassWhy(ask, 'This story'), pick: 'answer' }
+  // A bare class tag (`Owner-only: spend`) names a kind of decision, so the question names the story it is about and the why says what each button does.
+  return {
+    question: isBareTag(ask) ? `Answer needed on ${name}: ${CLASS_WORDS[norm] ?? ask}` : ask,
+    ...(isBareTag(ask) ? {} : { threadAsk: ask }),
+    why: ownerClassWhy(ask, name),
+    pick: 'answer',
+  }
+}
+
+/** The sentence of a thread's question that states Claude's recommendation (`Claude recommends ...`, `Recommended: ...`), or null when it states none. */
+function statedRecommendation(text: string): string | null {
+  const sentences = text.match(/[^.?!]+[.?!]?/g) ?? []
+  const hit = sentences.map((s) => s.trim()).find((s) => /\brecommend(?:s|ed|ation)?\b/i.test(s))
+  return hit === undefined || hit === '' ? null : hit
+}
+
+/**
+ * The owner, 2026-11-18: the hub never invents a pick. A recommendation the thread wrote wins; else the hub's pick with the fact behind it (the frame's reason);
+ * else null, and the card shows no recommendation.
+ */
+function cardRecommendation(frame: Frame, options: Decision['options'], pick: ActionOp | undefined): string | null {
+  if (frame.parked?.recommendation != null) return frame.parked.recommendation
+  if (frame.recommendation !== undefined) return frame.recommendation
+  const stated = statedRecommendation(frame.question)
+  if (stated !== null) return stated
+  const chosen = options.find((o) => o.op === pick)
+  return chosen !== undefined && frame.reason !== undefined ? `${chosen.label}. ${frame.reason}` : null
+}
+
+type RedWhy = Extract<RowState['facts'], { kind: 'red' }>['why'][number]
+
+/** docketship#4291: each red reason in words, so no reason code reaches a card: `is` follows "The PR", and `step` tells the thread what to do about it. */
+const RED_WORDS: Record<RedWhy, { is: string; step: string }> = {
+  checks: { is: 'has red checks', step: 'Fix the red checks.' },
+  'stale-status': { is: 'has a status check stuck pending', step: 'Get the stuck status check to report.' },
+  conflict: { is: 'has a merge conflict', step: 'Rebase it on the base branch, resolve the conflicts so both sides keep their behavior, and push with --force-with-lease.' },
+  'changes-requested': { is: 'has a review asking for changes', step: 'Make the changes the review asks for.' },
+  'queue-ejected': { is: 'was removed from the merge queue', step: 'Fix what got it removed from the merge queue.' },
+  'batch-failed': { is: 'failed the batch run', step: 'Fix what failed the batch run: its checks passed alone, and failed once merged with the PRs ahead of it in the batch.' },
+}
+
+/** Every red reason of a PR in words, with the failing checks named after the checks reason. */
+const redWords = (why: readonly RedWhy[], failing: ReadonlyArray<{ name: string }> = []): string =>
+  why.map((w) => `${RED_WORDS[w].is}${w === 'checks' && failing.length > 0 ? ` (${failing.map((f) => f.name).join(', ')})` : ''}`).join(' and ')
+
+/** The reply that sends a held-red PR's thread back; its label names the checks or the conflict when that is the only reason. */
+function heldRedReply(why: readonly RedWhy[]): Decision['options'][number] {
+  const only = why.length === 1 ? why[0] : undefined
+  const label = only === 'checks' ? 'Fix the checks, then ask again' : only === 'conflict' ? 'Resolve the conflict, then ask again' : 'Fix the PR, then ask again'
+  return { op: 'reply', label, outcome: 'the thread clears what blocks the merge and asks for the merge again once the PR can merge', text: `The PR ${redWords(why)}. ${why.map((w) => RED_WORDS[w].step).join(' ')} Push, wait for the checks to pass, then ask ${ownerName()} to merge again.` }
+}
+
+/** The holds that name a path; a `merge refused:` hold is the hub's own record of a refused merge, which the card words apart. */
+const pathHolds = (holds: readonly string[]): string[] => holds.filter((h) => refusalOfHold(h) === null)
+
+const WORKFLOW_DIR = /^\.github\/workflows\//
+
+/**
+ * docketship#4067: the question and why of a held PR. With the PR's number the card asks `Merge #N?`; a held workflow file reads "a merge-hold workflow file". A refusal GitHub gave is
+ * worded by its plain cause: the runner's error never reaches the card.
+ */
+function heldFrame(holds: readonly string[], pr: PrDecisionInput | undefined): Frame {
+  const paths = pathHolds(holds).filter((h) => blockerOfHold(h) === null)
+  const blockers = holds.flatMap((h) => blockerOfHold(h) ?? [])
+  const blockerRefs = blockers.length < 2 ? blockers.join('') : `${blockers.slice(0, -1).join(', ')} and ${blockers.at(-1)}`
+  const blocked = blockers.length === 0 ? '' : `${blockerRefs} still block${blockers.length === 1 ? 's' : ''} its story`
+  const refusals = holds.flatMap((h) => { const r = refusalOfHold(h); return r === null ? [] : [plainRefusal(r)] })
+  const lead = pr?.number === undefined ? 'Review this PR and let it merge?' : `Merge #${pr.number}?`
+  const heldFiles = pr === undefined ? [] : pr.files.filter((file) => pr.holdPaths.some((glob) => matchesHoldGlob(file, glob)))
+  const workflows = heldFiles.length > 0 && heldFiles.every((f) => WORKFLOW_DIR.test(f))
+  const clause = paths.length === 0 ? '' : workflows && pr?.number !== undefined ? `It edits a merge-hold workflow file${heldFiles.length === 1 ? '' : 's'}` : `It touches ${heldList(paths)}`
+  const refused = refusals.length === 0 ? '' : `GitHub refused the merge because ${refusals.join(' and ')}`
+  const joined = `${[clause, blocked, refused].filter((t) => t !== '').join(', and ')}.`
+  const sentence = joined.startsWith(UNLISTED_BLOCKER) ? `A${joined.slice(1)}` : joined
+  const owner = ownerName()
+  const heldWhy = workflows && pr?.number !== undefined ? `${heldFiles.map((f) => `\`${f}\``).join(', ')} ${heldFiles.length === 1 ? 'is' : 'are'} on the merge-hold list, so this PR waits for ${owner}.` : `A merge hold on ${heldList(paths)} stops it from merging itself, so it waits for your look.`
+  const refusedWhy = refusals.length === 0 ? '' : `The hub tried to merge it and GitHub refused because ${refusals.join(' and ')}.`
+  const blockedWhy = blockers.length === 0 ? '' : `The hub does not merge it by itself before ${blockerRefs} close${blockers.length === 1 ? 's' : ''}.`
+  return { question: `${lead} ${sentence}`, why: [paths.length === 0 ? '' : heldWhy, blockedWhy, refusedWhy].filter((t) => t !== '').join(' ') }
+}
+
+/** The failure a failed start's label names, for its card. */
+const failureOf = (p: Presentation): string => oneSentence(p.label.replace(/^Start failed:\s*/, ''))
+
+/** docketship#5555: the why of a thread waiting on the owner over a blocked marker: the reason the marker states. Null when no marker holds the story. */
+function markerReason(facts: RowState['facts']): string | null {
+  if (facts.kind !== 'held' || facts.why.code !== 'marker' || facts.why.text.trim() === '') return null
+  return `${facts.why.text.trim().replace(/[.\s]+$/, '')}. The thread stopped until ${ownerName()} does this step.`
+}
+
+function framing(state: RowState, p: Presentation, fixNote: string | null | undefined, nudgeCapSpent?: number, title?: string, pr?: PrDecisionInput, doneClaim?: DoneClaimInput): Frame {
+  if (state.kind === 'busy') {
+    const work = state.work
+    if (work.kind === 'failed') return { question: `The start failed (${failureOf(p)}). Try again?`, why: 'Automation could not launch the thread, so the story sits still until someone retries or clears it.', pick: 'retry', reason: 'Automation could not launch the thread, so the story has not started; Try again repeats the launch.' }
+    if (work.kind === 'ended') {
+      const ending = work.ending
+      switch (ending.kind) {
+        case 'claims-done': return { question: 'The thread says the work is done. Accept it?', why: 'It ended saying its Done-when holds. Check what it did, then settle it, or reply with what is still missing.' }
+        case 'question': {
+          // docketship#3780: a thread that ended on a bullet with options gets the same card as a parked one: one question, the options as choices, its recommendation.
+          const why = 'The thread stopped to ask you this and waits until you reply.'
+          const parked = parseParkedQuestion(clean(ending.text))
+          return parked === null ? { question: clean(ending.text), threadAsk: clean(ending.text), why } : parkedFrame(parked, () => why)
+        }
+        case 'question-cancelled': return { question: 'The thread asked you something and the question was cancelled. Let it carry on?', why: 'It is paused on a question nobody answered.', pick: 'resume', reason: 'The thread asked a question and it was cancelled with no answer; Resume lets it carry on.' }
+        case 'waiting-on':
+          // The owner, 2026-11-12: a thread that ended asking the owner to merge a red PR asks for a step that cannot happen yet; the card names what blocks the merge and offers to send it back.
+          // docketship#3466: the hub's rebase replies are spent, so the question says the conflict is still open and what the cap was.
+          if (state.facts.kind === 'red' && nudgeCapSpent !== undefined && state.facts.why.includes('conflict')) return { question: `The PR still conflicts with its base after the thread used its ${nudgeCapSpent} nudges. Send it back to rebase?`, why: `It ended with: ${clean(ending.text ?? p.label)}. The hub sends no more rebase replies after ${nudgeCapSpent} nudges, so the step is yours.`, pick: 'reply', reason: `The PR conflicts with its base and the hub spent its ${nudgeCapSpent} rebase nudges.` }
+          if (state.facts.kind === 'red') return { question: `The thread asks you to merge, but the PR ${redWords(state.facts.why)}. Send the thread back to unblock the merge?`, why: `It ended with: ${clean(ending.text ?? p.label)}. The PR ${redWords(state.facts.why)}, so a merge cannot happen and the step is not yours yet.`, pick: 'reply', reason: `The PR ${redWords(state.facts.why, state.facts.failing)}, so a merge cannot happen yet.` }
+          // acme/widgets#1577: a held PR waits on the owner's review, which only Mark reviewed records. The card offers it without a pick: whether to mark it is the owner's call.
+          return { question: clean(p.label), threadAsk: clean(p.label), why: state.facts.kind === 'needs-review' ? `A merge hold on ${heldList(pathHolds(state.facts.holds))} makes this step ${ownerName()}'s, and the thread stopped until it is done.` : markerReason(state.facts) ?? `The thread's last run ended waiting on ${ownerName()} for the step its message names.` }
+        case 'silent':
+        case 'missing': return { question: 'The thread stopped without saying why. Pick it up again?', why: 'It ended with no result and no question, so nothing moves until it is resumed or restarted.', pick: 'resume', reason: 'The thread ended with no result and no question; Resume picks it up where it stopped.' }
+        case 'worktree-missing': return { question: 'The thread’s checkout is gone. Rebuild it or start over?', why: 'The thread cannot carry on without its worktree.', pick: 'restore', reason: 'The thread\u2019s checkout is gone; Restore rebuilds it.' }
+        case 'errored': return { question: `${oneSentence(p.label)}. Try again?`, why: 'The run ended on an error before it finished.', pick: 'resume', reason: 'The run ended on an error before it finished; Resume runs it again.' }
+        default: break
+      }
+    }
+  }
+  const facts = state.facts
+  switch (facts.kind) {
+    case 'closing-closed': {
+      const closed = facts.closed ?? []
+      const named = closed.map((c) => `${c.ref.slice(c.ref.lastIndexOf('#'))} closed${c.reason === null ? '' : ` as ${c.reason.toLowerCase().replace('_', ' ')}`}${c.at === null ? '' : ` on ${c.at.slice(0, 10)}`}`).join('; ')
+      const stories = closed.length === 1 ? closed[0]!.ref.slice(closed[0]!.ref.lastIndexOf('#')) : 'its stories'
+      return {
+        question: `Is this PR still needed? ${named === '' ? 'Every story it closes is already closed' : `Story ${named}`}, while the PR stayed open.`,
+        why: `If develop already has this change, close the PR. If it does not, reopen ${stories} and rebase the PR so it lands. Open the PR to compare it with develop.`,
+        pick: 'thread-on-this',
+        reason: `${named === '' ? 'Every story it closes is already closed' : `Story ${named}`}; a thread checks whether develop already has this change, closes the PR if it does, and otherwise rebases it.`,
+      }
+    }
+    case 'red':
+      if (state.kind !== 'busy') {
+        const red = redDecision(p, fixNote, facts.failing)
+        return red.pick === undefined ? red : { ...red, reason: `The PR ${redWords(facts.why, facts.failing)}; a Fix thread reads what blocks the PR and works on it.` }
+      }
+      break
+    case 'needs-review': return heldFrame(facts.holds, pr)
+    case 'needs-owner':
+      switch (facts.need) {
+        case 'approve':
+          if (facts.inputs !== undefined) {
+            const name = title === undefined ? 'This story' : `"${title}"`
+            return { question: `${name} needs ${facts.inputs.length === 1 ? 'one input' : `${facts.inputs.length} inputs`} only you can supply. Supply them so automation can build it.`, why: 'The story starts only after each owner input has an answer, so the build never stops to ask for one.', inputs: facts.inputs.map(({ text, command }) => ({ text, ...(command === undefined ? {} : { command }) })) }
+          }
+          return storyApproveFrame(facts.story, title)
+        case 'activate': return { question: 'Activate this proposed epic?', why: 'A thread proposed it; its stories wait until you make it live.' }
+        case 'answer': return answerFrame(facts.detail, p, title)
+        case 'review': return { question: `Review this story: ${clean(facts.detail)}`, why: 'Its record asks for your review before it moves.' }
+        case 'define': return { question: 'Write this story’s Done-when?', why: `It cannot start without one (${facts.detail}).` }
+        case 'repro': return { question: 'Post a failing test for this defect?', why: 'A defect starts only once a failing test shows the bug.' }
+        case 'verify': return verifyDecision(facts.detail)
+        case 'done-claimed': return doneClaimedFrame(doneClaim)
+        case 'stopped': return { question: 'This story is marked active, but no thread is working on it. Start one?', why: 'Nothing moves on it until a thread runs.', pick: 'start-new', reason: 'The story is marked active and no thread is working on it; Start new begins one.' }
+        default: break
+      }
+      break
+    // docketship#3657: a red env row (a branch head whose checks fail) asks for a Fix thread; it fell to the generic frame below, which offered no button.
+    case 'env-red': {
+      const sha = facts.sha.slice(0, 7)
+      return {
+        question: `${facts.branch} is red at ${sha}. Start a Fix thread?`,
+        why: `The newest commit on ${facts.branch} fails its checks. A Fix thread reads the failing checks and works on a fix branch from that commit.`,
+        pick: 'fix',
+        reason: `${facts.branch} fails its checks at ${sha}; a Fix thread reads the failing checks and the last five merged PRs.`,
+      }
+    }
+    default: break
+  }
+  // docketship#4317: a thread holding an open question tool call over facts no case above frames (a red PR) asks its own question; the card's buttons are that call's options.
+  if (state.kind === 'busy' && state.work.kind === 'asking') {
+    const ask = clean(state.work.question)
+    return { question: ask, threadAsk: ask, why: 'The thread asked this and waits until you answer it.' }
+  }
+  return { question: clean(p.label), why: `Its need is "${p.need ?? 'none'}" and its facts read "${state.facts.kind}", and no rule routes that pair to a thread.` }
+}
+
+/**
+ * docketship#4841: the card of a failed start whose relaunch a merge hold stops. It names the hold and states no pick: whether to start a Fix on a held PR is the owner's call.
+ * A Fix note that names another blocker (the launch cap, the closing story) is quoted, since a lifted hold alone would not start that relaunch.
+ */
+function heldRelaunchFrame(failure: string, holds: string, fixNote: string | null | undefined): Frame {
+  const only = classifyFixNote(fixNote).kind === 'merge-held'
+  const waits = only || fixNote === null || fixNote === undefined
+    ? ', so the escalated Fix relaunches only once the hold lifts.'
+    : `. The Fix note also reads "${fixNote}", so lifting the hold alone does not start the relaunch.`
+  return {
+    question: `A merge hold stops the relaunch of the escalated Fix, whose start failed (${failure}). Retry it by hand, or dismiss the failure?`,
+    why: `The merge hold (${holds}) keeps this PR for ${ownerName()}${waits}`,
+  }
+}
+
+/** The approve card of a story with no unanswered owner input. With the story's Done-when read, Claude picks Approve when automation has checks to run, and recommends recording the lines on the issue when every line is the owner's. */
+function storyApproveFrame(story: StoryAsk | undefined, title: string | undefined): Frame {
+  const base: Frame = title === undefined
+    ? { question: 'Approve this story so automation can build it?', why: 'Its repo starts only approved stories.' }
+    : { question: `Approve "${title}" so automation can build it?`, why: 'Approving starts it: automation builds it, because its repo starts only approved stories. Nothing runs until you approve.' }
+  if (story === undefined) return base
+  const build = story.doneWhen.filter((i) => i.kind === 'build')
+  const owner = story.doneWhen.filter((i) => i.kind === 'owner')
+  const tags = (items: StoryAsk['doneWhen']): string => [...new Set(items.map((i) => i.tag))].join(', ')
+  const lines = (n: number): string => `${n} Done-when line${n === 1 ? '' : 's'}`
+  if (build.length === 0 && owner.length > 0) {
+    return {
+      question: 'Approve a story with no build work?',
+      why: 'Every Done-when line is one only you can close, so approving starts a thread with nothing to build.',
+      story,
+      recommendation: `Open issue and record the ${lines(owner.length)} (${tags(owner)}) there, because approving would start a thread with nothing to build`,
+    }
+  }
+  if (build.length === 0) return { ...base, story }
+  const checks = `${build.length} check${build.length === 1 ? '' : 's'} automation can run (${tags(build)})`
+  if (owner.length === 0) return { ...base, story, pick: 'approve', reason: `Its Done-when has ${checks} and no step reserved for you.` }
+  return {
+    ...base,
+    story,
+    why: `${base.why} ${lines(owner.length)} (${tags(owner)}) ${owner.length === 1 ? 'stays' : 'stay'} yours to record on the issue; automation builds the rest.`,
+    pick: 'approve',
+    reason: `Its Done-when has ${checks}; the other ${owner.length} ${owner.length === 1 ? 'line stays' : 'lines stay'} yours.`,
+  }
+}
+
+/** An epic whose stories are all closed. `detail` is `3 stories closed: #2849, #2850, #2851` (`closedStoriesDetail`), or the older `all stories closed`. */
+function verifyDecision(detail: string): { question: string; why: string; pick: 'verify'; reason: string } {
+  const m = /^(\d+) stor(?:y|ies) closed(?:: (.+))?$/.exec(detail)
+  const reason = 'Every story of the epic is closed; Verify checks that the epic delivered its outcome.'
+  const why = 'You own epic closure; Verify starts a thread that checks the epic delivered its outcome before closing it.'
+  if (m === null) return { question: 'Close this epic? All of its stories are closed.', why, pick: 'verify', reason }
+  const n = Number(m[1])
+  return { question: n === 1 ? 'Close this epic? Its one story is closed.' : `Close this epic? All ${n} of its stories are closed.`, why: m[2] === undefined ? why : `Closed: ${m[2]}. ${why}`, pick: 'verify', reason }
+}
+
+/** docketship#3189: what `decisionFor` reads about a held PR beyond its row state. */
+export interface PrDecisionInput {
+  /** The PR's number, so a held-PR card asks `Merge #N?`; absent on an input built without a snapshot. */
+  number?: number
+  headSha: string | null
+  checks: Checks
+  files: string[]
+  filesTruncated: boolean
+  /** The repo's `merge_hold.hold_paths` globs. */
+  holdPaths: string[]
+  createdAt: string
+  closes: string[]
+  fileStats?: Array<{ path: string; additions: number; deletions: number }>
+}
+
+/** docketship#3189: the brief and the PR facts a card carries. `brief` null or absent: the thread wrote none. */
+export interface DecisionContext {
+  brief?: Brief | null
+  /** Start of the newest run of the thread that ended; a brief written before it is from an earlier ending and expires. */
+  endingRunAt?: string | null
+  /** docketship#5555: newest launch autostart pressed on the row; like `endingRunAt`, it expires a brief only when the row now asks for something else. */
+  hubLaunchedAt?: string | null
+  /** Newest accepted owner answer on the row (a launch or a Reply message after the brief); a brief written before it was answered and expires. */
+  ownerAnsweredAt?: string | null
+  /** docketship#2744: the story body's `## Answered` entries; a brief whose questions all sit there is answered and expires. */
+  answeredEntries?: readonly string[]
+  /** docketship#3257: the thread's Run step and the state of the PR it waits on. */
+  run?: RunRead | null
+  pr?: PrDecisionInput
+  /** docketship#3214: a red PR row's Fix note, which says why its Fix is not running. */
+  fixNote?: string | null
+  /** docketship#4841: the merge holds that stop a red PR row's escalated Fix relaunch (`touches db/**`); set whatever blocker the Fix note names. */
+  heldRelaunch?: string
+  /** docketship#3466: the nudge cap the PR row's thread spent; set only on a row the hub can no longer send back to rebase. */
+  nudgeCapSpent?: number
+  /** The row's own title (an issue's or a PR's), so a thin card can say what it is about. */
+  title?: string
+  /** docketship#4067: the failing check's workflow changed on the base branch after the check ran (`changedAt`, ISO), so a re-run reads the new checker. */
+  staleChecker?: { check: string; changedAt: string }
+  /** docketship#4067: lines the card's History section shows, newest first: a merge refusal whose cause cleared, a retry the hub made on its own. */
+  history?: readonly string[]
+  /** reqts/parked-answer-pass.md: the story got the `parked-answer` Answer launch and its question is parked again, so the card says the thread parked it twice. */
+  parkedAnswered?: boolean
+  /** docketship#4616: set on a story row that reads `done-claimed`. */
+  doneClaim?: DoneClaimInput
+}
+
+/** The `PrDecisionInput` of a PR snapshot under a repo's hold paths. */
+export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
+  return { number: pr.number, headSha: pr.headSha, checks: readyChecks(pr, tiers), files: pr.files, filesTruncated: pr.filesTruncated, holdPaths: [...holdPaths], createdAt: pr.createdAt, closes: pr.closes, ...(pr.fileStats === undefined ? {} : { fileStats: pr.fileStats }) }
+}
+
+const short = (sha: string | null): string => (sha === null ? 'the head' : sha.slice(0, 7))
+
+function factsOf(pr: PrDecisionInput): DecisionFacts {
+  const stats = new Map((pr.fileStats ?? []).map((s) => [s.path, s]))
+  const counted = pr.fileStats !== undefined
+  const heldFiles = pr.files.filter((file) => pr.holdPaths.some((glob) => matchesHoldGlob(file, glob))).map((path) => ({ path, added: stats.get(path)?.additions ?? null, removed: stats.get(path)?.deletions ?? null }))
+  const sum = (pick: (s: { additions: number; deletions: number }) => number): number | null => (counted ? (pr.fileStats ?? []).reduce((n, s) => n + pick(s), 0) : null)
+  return {
+    ci: { state: pr.checks, sha: pr.headSha },
+    heldFiles,
+    size: { files: pr.files.length, added: sum((s) => s.additions), removed: sum((s) => s.deletions), truncated: pr.filesTruncated },
+    createdAt: pr.createdAt,
+    closes: pr.closes,
+  }
+}
+
+const ciWords: Record<Checks, string> = { success: 'green', failure: 'red', pending: 'pending', none: 'not reported' }
+
+/** The merge hold's three buttons (docketship#3189): Merge enabled only while CI is green at the head, Start review, Close PR. Settle is not one of them. */
+function mergeHoldOptions(pr: PrDecisionInput | undefined): Decision['options'] {
+  const disabled = pr !== undefined && pr.checks !== 'success' ? `CI is ${ciWords[pr.checks]} at ${short(pr.headSha)}` : undefined // tiered: prDecisionInput reads the checks through readyChecks
+  return (['merge', 'review', 'close-pr'] as const).flatMap((op) => {
+    const o = OUTCOME[op]
+    return o === undefined ? [] : [{ op, ...o, ...(op === 'merge' && disabled !== undefined ? { disabled } : {}) }]
+  })
+}
+
+/** The owner, 2026-11-12: a PR whose stories closed while it stayed open can still land: a thread reopens the stories, rebases, fixes the checks and takes it to merge. */
+function rebaseOption(closed: ReadonlyArray<{ ref: string }>): Decision['options'][number] {
+  const refs = closed.map((c) => c.ref.slice(c.ref.lastIndexOf('#')))
+  const reopen = refs.length === 0 ? '' : `Reopen ${refs.join(', ')}. `
+  return {
+    op: 'thread-on-this',
+    label: 'Rebase, fix and merge',
+    outcome: 'a thread reopens the story, rebases the PR on develop, fixes failing checks and takes it to merge',
+    text: `${reopen}Check whether develop already has this change; if it does, close the PR and say so. Otherwise rebase this PR on develop, fix any failing checks, and take it to merge (a merge hold still asks ${ownerName()}).`,
+  }
+}
+
+/** docketship#3574: Claude's recommendation on a held PR no thread has briefed: its lead clause names the option, the rest gives the hub's facts. */
+function noBriefRecommendation(pr: PrDecisionInput): string {
+  const f = factsOf(pr)
+  const lines = f.size.added === null || f.size.removed === null ? '' : ` +${f.size.added} \u2212${f.size.removed}`
+  return `Start review. CI is ${ciWords[pr.checks]} at ${short(pr.headSha)} and the diff is ${f.size.files} file${f.size.files === 1 ? '' : 's'}${lines}; a thread reads the held files and writes the brief.`
+}
+
+/** docketship#3657: a red env row's one button, the Fix action, unless the hub disabled it. */
+function envRedOptions(p: Presentation): Decision['options'] {
+  return p.actions.some((a) => a.op === 'fix' && a.disabled === undefined)
+    ? [{ op: 'fix', label: 'Fix', outcome: 'a thread reads the failing checks and fixes them on a branch from that commit' }]
+    : []
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** docketship#4067: the frame of a red PR whose failing check ran before its workflow changed on the base branch. */
+function staleCheckerFrame(stale: { check: string; changedAt: string }, number: number | undefined): Pick<Frame, 'question' | 'why' | 'pick' | 'reason'> {
+  return {
+    question: `${number === undefined ? 'This PR' : `#${number}`} fails \`${stale.check}\`. Re-run it on the new checker?`,
+    why: `The ${stale.check} result predates a change to the checker on the base branch (${stale.changedAt.slice(5, 10)}), so the failure may not hold now.`,
+    pick: 'rerun-checks',
+    reason: `The ${stale.check} result predates a change to its workflow on the base branch; Re-run checks reads the new checker.`,
+  }
+}
+
+/**
+ * docketship#4067: a finished red-PR decision with the stale-checker frame laid over it: Re-run checks first and picked, the question and why naming the check. The hub applies it to a card after the
+ * derive, since the base branch's workflow history is read live. A decision that already offers Re-run checks, or whose row has no such action, comes back as it was.
+ */
+export function withStaleChecker(d: Decision, stale: { check: string; changedAt: string }, number: number | undefined, offered: boolean): Decision {
+  if (!offered || d.options.some((o) => o.op === 'rerun-checks')) return d
+  const frame = staleCheckerFrame(stale, number)
+  return finishDecision({ ...d, question: frame.question, why: frame.why, options: [{ op: 'rerun-checks', ...OUTCOME['rerun-checks']! }, ...d.options], pick: 'rerun-checks', recommendation: `Re-run checks. ${frame.reason}` }, 'fix')
+}
+
+/** The owner, 2026-11-18: a question that opens `HIGH: ` and/or `<class>.` carries the class as a tag; the headline starts at the ask. */
+const TAGGED = new RegExp(`^(?:HIGH:\\s*)?(?:(${[...Object.keys(CLASS_WORDS), 'physics', 'spec-approval', 'customer-visible numbers'].map(escapeRe).join('|')})(?:\\.\\s+|\\s*\\n\\s*))?`, 'i')
+/** docketship#3792: an ISO date and colon (`2026-11-14: `) that a thread put in front of its ask. */
+const DATE_LEAD = /^\d{4}-\d{2}-\d{2}\s*:\s*/
+function splitTag(question: string): { question: string; tag?: string } {
+  const m = TAGGED.exec(question)
+  const tagged = m !== null && m[0] !== '' && question.length > m[0].length
+  // The owner's name after a class tag (`Owner-only: irreversible. James: copy ...`) reaches here because `clean` ran before the tag was split off.
+  const rest = (tagged ? clean(question.slice(m[0].length)) : question).replace(DATE_LEAD, '')
+  if (rest === question) return { question }
+  return { question: capital(rest), ...(tagged && m[1] !== undefined ? { tag: m[1].toLowerCase() } : {}) }
+}
+
+/** Steps that start with an imperative addressed to the owner. */
+const IMPERATIVE = /^(?:run|press|click|create|record|sign in|log in|finish)\b/i
+/** docketship#3792: verbs that also open a question (`Merge the PR now, or wait?`), so they mark a step only when the text is not a question. */
+const IMPERATIVE_STATEMENT = /^(?:apply|copy|merge|add)\b/i
+
+/** The owner, 2026-11-18: a step only the owner can do is a task (a card with its own run, owner run or structured questions keeps that view). */
+// A `Answer needed on "<story>"` frame wraps a story title, which may say "token" without asking the owner to do anything.
+// A question that only mentions a token or a secret is not a step: the `secret` class matches design questions too (a fixture card about key formats did).
+// `tagged` is the question before `splitTag` took its class tag off (reqts/answer-pass-reads-tag.md): a `physical-action.` tag makes the question a step though the text names none.
+const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || (IMPERATIVE_STATEMENT.test(question) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
+
+/** Splits the leading class tag off the question and marks an owner-only step as a task. Pure; `decisionFor` ends with it. */
+export function finishDecision(d: Decision, need: string): Decision {
+  // docketship#4067: a thread's later paragraphs (`\n\nWhy: ...`) are context, so they join the why; the question is the first paragraph, free of raw error text.
+  const tagged = splitTag(breaksOf(d.question))
+  const { rest } = splitParagraphs(tagged.question)
+  const question = plainQuestion(tagged.question)
+  const tag = tagged.tag
+  const task = need === 'answer' && d.run === undefined && d.ownerRun === undefined && (d.questions?.length ?? 0) === 0 && isOwnerStep(question, d.question)
+  const context = whyFromRest(rest)
+  return { ...d, question, ...(context === '' ? {} : { why: `${context} ${d.why}`.trim() }), ...(tag === undefined ? {} : { tag }), ...(task ? { task: { step: capital(question) } } : {}) }
+}
+
+/** docketship#5555: what the row asks the owner now, without its owner-only tag: the ended thread's question or wait, else an idle story's parked question. Null when it asks nothing in words. */
+function askOf(state: RowState): string | null {
+  const ending = state.kind === 'busy' && state.work.kind === 'ended' ? state.work.ending : null
+  const text = ending !== null ? (ending.kind === 'waiting-on' || ending.kind === 'question' ? ending.text : null) : state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer' ? state.facts.detail : null
+  return text === null || text === undefined ? null : splitTag(clean(text)).question
+}
+
+export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
+  const red = state.facts.kind === 'red' && state.kind !== 'busy'
+  const frame = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
+    ? heldRelaunchFrame(failureOf(p), context.heldRelaunch, context.fixNote)
+    : framing(state, p, context.fixNote, context.nudgeCapSpent, context.title, context.pr, context.doneClaim)
+  const pr = context.pr
+  const mergeHold = state.facts.kind === 'needs-review' && p.actions.some((a) => a.op === 'merge')
+  const options: Decision['options'] = red && state.facts.kind === 'red' ? redDecision(p, context.fixNote, state.facts.failing).options : mergeHold ? mergeHoldOptions(pr) : state.facts.kind === 'env-red' ? envRedOptions(p) : p.actions.flatMap((a) => { const o = OUTCOME[a.op]; return o === undefined || a.disabled !== undefined ? [] : [{ op: a.op, ...o }] })
+  // A merge ask's Settle ends the thread only; say so, so the owner does not read it as accepting or merging the PR.
+  if (pr !== undefined) for (const o of options) if (o.op === 'settle') o.outcome = 'mark the thread settled; the PR stays open and is not merged'
+  if (frame.budget === true) for (const o of options) if (o.op === 'answer') { o.label = 'Grant a new budget and start a thread'; o.outcome = 'the story gets a new budget window and a thread starts on it' }
+  if (state.facts.kind === 'closing-closed' && p.actions.some((a) => a.op === 'thread-on-this' && a.disabled === undefined)) options.push(rebaseOption(state.facts.closed ?? []))
+  if (state.facts.kind === 'red' && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && p.actions.some((a) => a.op === 'reply')) {
+    // docketship#3456: a conflicting PR whose thread asked the owner is sent back to rebase by the hub (`rebaseText`), so no card and no `Rebase and rerun CI` option reaches the owner.
+    if (context.nudgeCapSpent !== undefined && state.facts.why.includes('conflict')) options.unshift({ op: 'reply', label: 'Rebase, then ask again', outcome: 'the thread rebases the PR on its base, resolves the conflicts, pushes and asks for the merge again', text: 'The PR conflicts with its base. Rebase it on the base branch, resolve the conflicts so both sides keep their behavior, push with --force-with-lease, then ask ' + ownerName() + ' to merge again.' })
+    else options.unshift(heldRedReply(state.facts.why))
+  }
+  // docketship#4067: a red PR whose failing check ran before its workflow changed on the base branch asks for a re-run first.
+  const stale = context.staleChecker !== undefined && state.facts.kind === 'red' && p.actions.some((a) => a.op === 'rerun-checks' && a.disabled === undefined) ? context.staleChecker : undefined
+  if (stale !== undefined) {
+    options.unshift({ op: 'rerun-checks', ...OUTCOME['rerun-checks']! })
+    Object.assign(frame, staleCheckerFrame(stale, pr?.number))
+  }
+  // A PR card shows its brief only while the brief was written at the PR's current head; an issue card's brief names no head.
+  // Either card also drops its brief once the owner answered it, or the thread ran again and now asks for something else (docketship#5555).
+  // acme/widgets#1577: a PR brief that asks for Mark reviewed is answered once the PR no longer needs review (the owner's mark at this head cleared the hold).
+  // Kept, its pick no longer binds a row verb, so each press sent the label to the thread, which ended "done" again, and the card came back.
+  const reviewAnswered = pr !== undefined && state.facts.kind !== 'needs-review' && (context.brief?.questions ?? []).some((q) => q.options.some((o) => o.op === 'mark-reviewed'))
+  const current = context.brief !== undefined && context.brief !== null && !reviewAnswered && (pr === undefined || isBriefCurrent(context.brief, pr.headSha)) && !isBriefSuperseded(context.brief, context, askOf(state)) ? context.brief : null
+  // The owner, 2026-11-18 (reqts/no-invented-pick.md): the hub states a pick only with the fact behind it: the frame's reason, a parked default,
+  // a recommendation the thread stated, or a Recommendation its brief carries. Without one the card has no pick and no recommendation.
+  const briefRec = current !== null && current.parts.recommendation.trim() !== ''
+  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec
+  const framePick = backed ? [frame.pick, frame.fallback].find((op) => op !== undefined && options.some((o) => o.op === op)) : undefined
+  // docketship#3625: with no brief questions, the options of the thread's own open AskUserQuestion are the card's buttons.
+  const asked = state.kind === 'busy' && state.work.kind === 'asking' ? state.work.questions : undefined
+  const questions = current?.questions ?? asked ?? frame.parked?.questions
+  const heldPr = state.facts.kind === 'needs-review' && pr !== undefined
+  // docketship#3574: a held PR with no current brief still shows a recommendation, built from the hub's own facts: no thread has read the held files, so Start review is the pick.
+  const noBriefPick = current === null && heldPr && options.some((o) => o.op === 'review')
+  const pick = framePick ?? (noBriefPick ? 'review' : undefined)
+  const fallbackRec = noBriefPick || briefRec ? null : cardRecommendation(frame, options, pick)
+  const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
+  const parkedTwice = context.parkedAnswered === true && state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer'
+  return finishDecision({
+    question: frame.question,
+    why: parkedTwice ? `${frame.why} The thread parked this question twice: the hub sent it back once, and it came back.` : frame.why,
+    options,
+    ...(pick === undefined ? {} : { pick }),
+    ...(brief === null ? {} : { brief }),
+    ...(context.run === undefined || context.run === null ? {} : { run: runCard(context.run) }),
+    ...(current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? {} : { ownerRun: current.ownerRun }),
+    ...(questions === undefined ? {} : { questions }),
+    ...(frame.inputs === undefined ? {} : { inputs: frame.inputs }),
+    ...(frame.story === undefined ? {} : { story: frame.story }),
+    ...(noBriefPick && pr !== undefined ? { recommendation: noBriefRecommendation(pr) } : {}),
+    ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
+    ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
+    ...(heldPr ? { facts: factsOf(pr) } : {}),
+    ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
+    ...(frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
+  }, p.need ?? '')
+}

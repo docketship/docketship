@@ -1,0 +1,13 @@
+Thread on this pr row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.
+Context
+Subject: pr docketship:BRIEF:BRIEF-1 "Each action renders its first message from a template file"
+State: ready
+Intent: thread (Ada pressed "Thread on this" on this row; do what they ask next)
+Neighbors:
+- Closes: none
+History unavailable: the thread record could not be read
+Exit contract: this row has no issue. Post a summary of what you found or changed, then stop; the thread settles.
+
+[[work-rules]]
+
+[[contract]]

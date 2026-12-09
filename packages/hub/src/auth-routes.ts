@@ -1,0 +1,185 @@
+// #3300: the one table that maps each credential kind to the `/api` routes it reaches. `app.ts` resolves every request to a row here and answers 403 when the credential's kind is not on the row.
+// `tests/unit/auth-routes.test.ts` fails on a route the hub registers and this table omits, and on a row whose route is gone. `docs/security.md` is `renderSecurityDoc()` printed.
+//
+// The kinds:
+// - `session`: a browser cookie from `/login`. Every page route, plus minting API tokens and pairing codes.
+// - `api-read`: a named API token with scope `read`. The `find` and `get` routes.
+// - `api-write`: a named API token with scope `write`. The same reads, plus the verbs and writes a script presses.
+// - `machine`: the token a pairing code redeems to (`agent-link.ts`). The agent link (`/agent-link`, outside `/api`), the installation token, and the few routes a joined machine's CLIs call.
+// The hub's shared bearer (`DOCKETSHIP_HUB_TOKEN` on the hub machine) is not a row column: it reaches every route until it ends, one minor version after named API tokens ship (`hub-credentials` spec).
+// A route that lists no kind is open to the shared bearer alone.
+import type { ServiceName } from './schemas.ts'
+
+export type Credential = 'session' | 'api-read' | 'api-write' | 'machine'
+
+/** The credential kinds in the order the table prints them. */
+const CREDENTIALS: readonly Credential[] = ['session', 'api-read', 'api-write', 'machine']
+
+type Kinds = readonly Credential[]
+
+/** A read: every page route, and any named API token. */
+const READ: Kinds = ['session', 'api-read', 'api-write']
+/** A read that a joined machine's CLIs also make. */
+const MACHINE_READ: Kinds = [...READ, 'machine']
+/** A verb or write a session and a `write` token may press. */
+const WRITE: Kinds = ['session', 'api-write']
+/** A write a joined machine's CLIs also make. */
+const MACHINE_WRITE: Kinds = [...WRITE, 'machine']
+/** Credential-minting and credential-revoking routes: the owner's browser only. */
+const SESSION: Kinds = ['session']
+/** The installation token: the agent's credential alone. */
+const MACHINE: Kinds = ['machine']
+/** The shared bearer alone. */
+const SHARED_ONLY: Kinds = []
+
+const writes = (verbs: readonly string[], kinds: Kinds = WRITE): Record<string, Kinds> => Object.fromEntries(verbs.map((verb) => [verb, kinds]))
+
+/** Service path, then method, then the kinds that reach it. Every method a service declares in `schemas.ts` has a row. */
+const TABLE: Record<ServiceName, Record<string, Kinds>> = {
+  system: { find: MACHINE_READ, get: MACHINE_READ, refresh: WRITE, revoke: SHARED_ONLY, presence: WRITE, 'fix-error': WRITE },
+  // Review of #5423: `get` serves only `offered`, the private GitHub repos the hub's gh user can see, so it takes the write credential that `add` takes.
+  'repo-settings': { find: READ, get: WRITE, switch: WRITE, add: WRITE },
+  budget: { turn: MACHINE_WRITE },
+  // docketship#4162: the scorecard backfill is a CLI write on an API token.
+  // docketship#4097: the home's Autonomy card reads the day rows.
+  scorecard: { find: READ, backfill: WRITE },
+  rows: {
+    find: MACHINE_READ,
+    get: MACHINE_READ,
+    ...writes([
+      'reply', 'resolve-conflict', 'comment-line', 'resume', 'stop', 'settle', 'open', 'restore', 'retire', 'snooze', 'unsnooze', 'dismiss', 'bind', 'cancel', 'move-to-top', 'start', 'start-attempts', 'keep-attempt', 'relaunch-attempt', 'start-new', 'start-now', 'retry', 'answer', 'answer-with-text',
+      'review', 'define', 'repro', 'verify', 'unblock', 'fix', 'thread-on-this', 'discuss', 'close', 'release', 'undefer', 'reopen', 'activate', 'approve', 'accept-item', 'file-follow-up', 'answer-input', 'flag', 'merge', 'merge-now',
+      'mark-reviewed', 'close-pr', 'rerun-checks', 'turn-on', 'promote', 'retire-lesson',
+    ]),
+  },
+  frame: { get: READ },
+  env: { find: READ, 'ask-why': WRITE, 'rerun-release': WRITE },
+  activity: { find: READ },
+  runway: { find: READ },
+  machine: { get: READ, 'sync-theme': WRITE },
+  machines: { get: READ, probe: WRITE, journey: WRITE, revoke: SESSION },
+  sessions: { find: SESSION, revoke: SESSION },
+  'api-tokens': { find: SESSION, create: SESSION, revoke: SESSION },
+  // docketship#4070: a joined machine's `docketship lesson <id>` reads; a session or a write token stores. docketship#4073: `fetch` records the use the command makes; a read token, which reaches no verb, reads with `get`.
+  lessons: { find: MACHINE_READ, get: MACHINE_READ, create: WRITE, patch: WRITE, fetch: MACHINE_WRITE, accept: WRITE, promote: WRITE, retire: WRITE },
+  setup: { find: READ, ...writes(['apply-repos', 'apply-repo-setup', 'record-choice', 'sign-in', 'apply-first-view']) },
+  seen: { find: READ, get: READ, patch: WRITE },
+  bugs: { find: READ, retier: WRITE },
+  order: { get: READ, update: WRITE },
+  prefs: { find: MACHINE_READ, create: WRITE },
+  'limits/providers': { find: READ },
+  viewer: { find: MACHINE_READ },
+  projects: { find: MACHINE_READ },
+  touchpoints: { find: READ },
+  'system/updater': { find: READ },
+  doctor: { find: READ },
+  // docketship#3986: the hub's own heap; a read, so a read token reaches it. `gc=true` runs one collection in the hub process.
+  'hub-resource': { get: READ },
+  limits: { find: READ, get: READ, ...writes(['save', 'reset', 'autostart']) },
+  // docketship#4082: the merge lane's pause switch is the owner's: a browser session or an API write token, never a joined machine.
+  'merge-lane': { find: READ, ...writes(['pause', 'resume']) },
+  'model-select': { find: READ, ...writes(['save', 'reset']) },
+  'setup-page': { find: READ, go: WRITE, pair: SESSION },
+  walkthrough: { find: READ, ...writes(['file', 'dismiss']) },
+  'story-budget': { find: READ, ...writes(['save', 'reset']) },
+  'policy-ceiling': { find: READ },
+  recurring: { find: READ },
+  'autostart-repos': { find: READ, save: WRITE },
+  templates: { find: READ, ...writes(['save', 'reset']) },
+  views: { find: READ, ...writes(['save', 'delete', 'share']) },
+  'rows/bindings': { create: MACHINE_WRITE },
+  'replay/stats': { find: READ },
+  'rows/:id/log': { find: MACHINE_READ, create: MACHINE_WRITE },
+  'rows/:id/attempt-room': { find: READ },
+  'rows/:id/files': { find: READ },
+  'rows/:id/path': { find: MACHINE_READ },
+  'rows/:id/lifecycle': { find: MACHINE_READ },
+  lifecycle: { find: MACHINE_READ },
+  flow: { find: MACHINE_READ },
+  'row-log': { find: MACHINE_READ },
+  threads: { find: READ, get: READ, ...writes(['settle', 'interrupt', 'message', 'delete', 'open', 'review-with-ai', 'suggest-improvement']) },
+  asks: { find: READ, answer: WRITE, backfill: WRITE },
+  'threads/:id/replay/export': { find: READ },
+  journal: { find: MACHINE_READ, review: WRITE },
+  'threads/:id/replay': { find: READ },
+  'repos/:owner/:name': { token: MACHINE },
+  'repos/:owner/:name/issues': { find: MACHINE_READ, get: MACHINE_READ },
+  'repos/:owner/:name/pulls': { find: MACHINE_READ, get: MACHINE_READ },
+  'repos/:owner/:name/pulls/:number/checks': { find: MACHINE_READ },
+}
+
+/** The key of one route: `<service path>:<method>`, such as `rows:merge` or `repos/:owner/:name:token`. */
+export const routeKey = (service: string, method: string): string => `${service}:${method}`
+
+/** Every route's row, flat: `routeKey` to the kinds that reach it. */
+export const AUTH_ROUTES: Readonly<Record<string, Kinds>> = Object.fromEntries(
+  Object.entries(TABLE).flatMap(([service, methods]) => Object.entries(methods).map(([method, kinds]) => [routeKey(service, method), kinds] as const)),
+)
+
+/** The kinds that reach a route; an empty list for a key the table does not hold. */
+export const credentialsFor = (key: string): Kinds => AUTH_ROUTES[key] ?? []
+
+const STANDARD_WRITES: Readonly<Record<string, string>> = { POST: 'create', PATCH: 'patch', PUT: 'update', DELETE: 'remove' }
+
+const templateMatcher = (service: string): { service: string; segments: string[] } => ({ service, segments: service.split('/') })
+
+const MATCHERS = Object.keys(TABLE).map(templateMatcher).sort((a, b) => b.segments.length - a.segments.length)
+
+/**
+ * The table key a request reaches, or undefined when no service matches (the router answers 404) or the service declares no such method (the router answers 405).
+ * `path` is the full request path (`/api/rows/story%3Aacme%2Fapp%237:merge`); a `:verb` on its last segment names the verb, otherwise the method and the id decide: `GET` is `find` without an id and `get` with one.
+ */
+export function resolveRoute(method: string, path: string): string | undefined {
+  const clean = (path.split('?')[0] ?? '').replace(/^\/api\/?/, '').replace(/\/+$/, '')
+  if (clean === '') return undefined
+  const segments = clean.split('/')
+  const last = segments[segments.length - 1] ?? ''
+  const colon = last.indexOf(':')
+  const verb = colon > 0 ? last.slice(colon + 1) : undefined
+  const bare = colon > 0 ? [...segments.slice(0, -1), last.slice(0, colon)] : segments
+  for (const matcher of MATCHERS) {
+    const n = matcher.segments.length
+    if (bare.length < n || bare.length > n + 1) continue
+    const fits = matcher.segments.every((segment, index) => segment.startsWith(':') || segment === bare[index])
+    if (!fits) continue
+    const hasId = bare.length === n + 1
+    // `rows/x:merge` puts the verb on the id; `setup-page:pair` puts it on the service itself.
+    const resolved = verb !== undefined ? verb : method === 'GET' || method === 'HEAD' ? (hasId ? 'get' : 'find') : STANDARD_WRITES[method]
+    if (resolved === undefined) return undefined
+    const key = routeKey(matcher.service, resolved)
+    return key in AUTH_ROUTES ? key : undefined
+  }
+  return undefined
+}
+
+/** True when a credential of `kind` may press the route `key`. */
+export const mayReach = (kind: Credential, key: string): boolean => credentialsFor(key).includes(kind)
+
+const LABELS: Record<Credential, string> = { session: 'Session', 'api-read': 'API read', 'api-write': 'API write', machine: 'Machine' }
+
+/** The text of `docs/security.md`: the table above, printed. `packages/hub/scripts/gen-security-doc.ts` writes it. */
+export function renderSecurityDoc(): string {
+  const rows = Object.keys(AUTH_ROUTES).sort()
+  const head = `| Route | ${CREDENTIALS.map((kind) => LABELS[kind]).join(' | ')} |`
+  const rule = `| --- | ${CREDENTIALS.map(() => ':---:').join(' | ')} |`
+  const lines = rows.map((key) => `| \`${key}\` | ${CREDENTIALS.map((kind) => (mayReach(kind, key) ? 'yes' : '')).join(' | ')} |`)
+  return `# Which credential reaches which route
+
+Generated from \`packages/hub/src/auth-routes.ts\` by \`pnpm --filter @docketship/hub gen:security\`. A test fails when the file and the table differ.
+
+The hub accepts four kinds of credential on \`/api\`:
+
+- **Session**: the browser cookie from the sign-in page. It reaches every page route, and only a session mints an API token, revokes a session or a machine, or issues a pairing code.
+- **API read**: a named API token with scope \`read\`. It reaches the \`find\` and \`get\` routes.
+- **API write**: a named API token with scope \`write\`. It reaches the same reads and the verbs and writes a script presses. It never reaches the installation token route or the routes that mint or revoke a credential.
+- **Machine**: the token a pairing code redeems to. It opens \`/agent-link\`, the repo installation token route, and the few routes a joined machine's command-line tools call.
+
+The hub's shared bearer (\`DOCKETSHIP_HUB_TOKEN\` in the hub machine's env file) reaches every route. It is deprecated: scripts use a named API token from Settings (\`DOCKETSHIP_API_TOKEN\` in \`~/.config/docketship/env\`), and the shared bearer stops working one minor version after named tokens ship.
+
+A row with no \`yes\` is open to the shared bearer alone.
+
+${head}
+${rule}
+${lines.join('\n')}
+`
+}

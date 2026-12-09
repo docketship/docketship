@@ -1,0 +1,182 @@
+/* STL-10: the Flow view (components/flow-view.tsx): filters, tabs, the stage diagram with edges as wide as their counts, the stuck table and the pipeline board. */
+.flow-view {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+.flow-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flow-repo {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: var(--text-label);
+}
+.flow-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.flow-note {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--pk-text-3);
+}
+.flow-heading {
+  margin: 8px 0 0;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+}
+.flow-diagram-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+/* One viewBox unit is one panel pixel (components/flow-view.tsx measures the container), so the text keeps its size; a panel narrower than the layout scrolls inside the container. */
+.flow-diagram {
+  display: block;
+  max-width: none;
+}
+.flow-box rect {
+  fill: var(--pk-surface);
+  stroke: var(--pk-line-strong);
+  stroke-width: 1px;
+}
+.flow-box text {
+  fill: var(--pk-text);
+}
+.flow-edge {
+  fill: none;
+  stroke: var(--pk-accent);
+  stroke-opacity: 0.6;
+}
+.flow-edge-unusual {
+  stroke: var(--pk-error);
+  stroke-opacity: 0.9;
+  stroke-dasharray: 5 4;
+}
+.flow-arrow {
+  fill: var(--pk-accent);
+}
+.flow-arrow-unusual {
+  fill: var(--pk-error);
+}
+.flow-edge-label-bg {
+  fill: var(--pk-canvas);
+  fill-opacity: 0.9;
+}
+.flow-edge-label-text {
+  fill: var(--pk-text-2);
+}
+.flow-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.flow-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--pk-line-strong);
+}
+.flow-tab-button {
+  background: transparent;
+  color: var(--pk-text-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 4px 10px;
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+.flow-tab-button[aria-selected='true'] {
+  color: var(--pk-text);
+  border-bottom-color: var(--pk-accent);
+}
+.flow-paths ol,
+.flow-loops,
+.flow-needs ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+}
+.flow-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+}
+.flow-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.flow-table {
+  border-collapse: collapse;
+  font-size: var(--text-label);
+}
+.flow-table th,
+.flow-table td {
+  text-align: left;
+  padding: 2px 12px 2px 0;
+  vertical-align: top;
+}
+.flow-stuck-filter {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+}
+.flow-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+.flow-board-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.flow-board-head {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+}
+.flow-board-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  font-size: var(--text-label);
+  color: var(--pk-text);
+  background: var(--pk-surface);
+  border: 1px solid var(--pk-line-strong);
+  border-left-width: 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.flow-board-cell:disabled {
+  color: var(--pk-text-4);
+  cursor: default;
+}
+.flow-board-queued {
+  border-left-color: var(--color-status-idle);
+}
+.flow-board-working {
+  border-left-color: var(--color-status-running);
+}
+.flow-board-waiting {
+  border-left-color: var(--color-status-blocked);
+}
+.flow-board-stalled {
+  border-left-color: var(--pk-error);
+}

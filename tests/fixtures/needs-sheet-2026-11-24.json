@@ -1,0 +1,1087 @@
+[
+ {
+  "group": "sign",
+  "tone": "ask",
+  "head": "SIGN-OFF · #2080 + PR #2109",
+  "meta": "prediction · asked 11-20",
+  "question": "Does a MechE confirm 0.99 mm² as one L2L microchannel’s cross-section?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2080,
+    "pr": false
+   },
+   {
+    "repo": "prediction",
+    "number": 2109,
+    "pr": true
+   }
+  ],
+  "why": "PR #2109 changes the L2L flow area from 1.4928 mm² to 0.99 mm². A fresh hygiene run on 11-24 also fails: the PR body’s summary block does not name the research suite.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   },
+   {
+    "text": "#2109 summary block lacks research",
+    "kind": "bad"
+   },
+   {
+    "text": "MechE questions posted on #2109",
+    "kind": ""
+   }
+  ],
+  "recommendation": "Send #2109 to the MechE team. Claude changes no code while it waits.",
+  "options": [
+   "Sent to a MechE",
+   "A MechE confirmed: add domain-reviewed",
+   "Wrong value: reply"
+  ]
+ },
+ {
+  "group": "sign",
+  "tone": "ask",
+  "head": "SIGN-OFF · #2089 + PR #2236",
+  "meta": "prediction · asked 11-19",
+  "question": "Has a MechE reviewed the new L2L channel diameters (Dh 1.0376 and 1.0356 mm)?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2089,
+    "pr": false
+   },
+   {
+    "repo": "prediction",
+    "number": 2236,
+    "pr": true
+   }
+  ],
+  "why": "PR #2236 seeds the CFD templates with the new diameters, and #2089 updates the product templates. Only Owner knows whether a review happened outside GitHub.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   },
+   {
+    "text": "#2236 also fails hygiene, done-when, meche-review, moscow-review",
+    "kind": ""
+   }
+  ],
+  "recommendation": "Ask a MechE. After domain-reviewed goes on, Claude re-runs #2236’s checks.",
+  "options": [
+   "Not yet: send it to a MechE",
+   "Yes, reviewed: add domain-reviewed",
+   "Reply"
+  ]
+ },
+ {
+  "group": "sign",
+  "tone": "ask",
+  "head": "SIGN-OFF · PR #2100",
+  "meta": "prediction",
+  "question": "Do a MechE’s answers to Q1 to Q4 on PR #2100 hold up?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2100,
+    "pr": true
+   }
+  ],
+  "why": "#2100 sets channel_width_mm to 0.64 mm (the solid.stl channel area over the cell height). It waits on answers to Q1 to Q4 and domain-reviewed on #2086.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   },
+   {
+    "text": "fails hygiene",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Send Q1 to Q4 to a MechE.",
+  "options": [
+   "Sent to a MechE",
+   "Answers in: reply",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "sign",
+  "tone": "ask",
+  "head": "DECIDE · #2354",
+  "meta": "prediction · flagged 11-23",
+  "question": "Which BLT minimum wall is right: 0.3 mm (the catalogue) or 0.5 mm (the fallback and seven tests)?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2354,
+    "pr": false
+   }
+  ],
+  "why": "The thread flagged the story but wrote no question. Claude drafted these options from the story title.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Ask a MechE. A wall thickness is a physics call.",
+  "options": [
+   "Ask a MechE",
+   "0.3 mm",
+   "0.5 mm"
+  ]
+ },
+ {
+  "group": "sign",
+  "tone": "ask",
+  "head": "DECIDE · #2194",
+  "meta": "prediction · flagged 11-21",
+  "question": "Should the L2L optimizer keep assuming 0.5 kg/s per side when a request gives no flow rates?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2194,
+    "pr": false
+   }
+  ],
+  "why": "The thread flagged the story but wrote no question. Claude drafted these options from the story title.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Return a 422 naming the missing flow rates. A silent default hides a wrong input.",
+  "options": [
+   "Return 422",
+   "Keep 0.5 kg/s",
+   "Ask a MechE"
+  ]
+ },
+ {
+  "group": "sign",
+  "tone": "ask",
+  "head": "SIGN-OFF · PR #2103",
+  "meta": "prediction",
+  "question": "Has a MechE reviewed #2103’s cyclicAMI side faces for the L2L DOE solids?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2103,
+    "pr": true
+   }
+  ],
+  "why": "hygiene fails because #1666 carries domain/physics without domain-reviewed. The PR also has a merge conflict.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   },
+   {
+    "text": "merge conflict",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Send it to a MechE. Claude rebases it once the sign-off lands.",
+  "options": [
+   "Sent to a MechE",
+   "Reviewed: add domain-reviewed",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #2246",
+  "meta": "prediction · asked 11-19",
+  "question": "Run the venv swap on a real machine?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2246,
+    "pr": false
+   }
+  ],
+  "why": "The swap points every worktree on one machine at one shared Python environment. The epic closes when free disk space rises.",
+  "steps": [
+   "Run <code>scripts/swap-worktree-venvs.sh --apply</code>",
+   "Check that <code>df -k</code> shows more free space",
+   "Close epic #2246, or reply with what broke"
+  ],
+  "options": [
+   "Done: paste df output",
+   "Let Claude run it on Mars",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · docketship #2344",
+  "meta": "docketship · asked 11-20",
+  "question": "Run the install tutorial on a clean machine?",
+  "refs": [
+   {
+    "repo": "docketship",
+    "number": 2344,
+    "pr": false
+   }
+  ],
+  "why": "Epic #2344 closes when one install on a clean machine finishes one sample story. Claude has no clean machine.",
+  "steps": [
+   "Install docketship from the tutorial on a clean machine",
+   "Run it until one sample story finishes",
+   "Close #2344, or reply with what broke"
+  ],
+  "options": [
+   "Done: close #2344",
+   "Broke: reply",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · docketship #3900",
+  "meta": "docketship · asked 11-20",
+  "question": "Stop the picker-redis LaunchAgent on Venus?",
+  "refs": [
+   {
+    "repo": "docketship",
+    "number": 3900,
+    "pr": false
+   }
+  ],
+  "why": "No hub or bridge process opens a Redis connection any more. Stopping a production service is Owner’s step.",
+  "chips": [
+   {
+    "text": "production service",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Let Claude stop it on Venus, re-run the connection count, and close #3900.",
+  "options": [
+   "Let Claude stop it",
+   "Done by hand",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #1924",
+  "meta": "prediction · asked 11-19",
+  "question": "Create the PROMOTE_PR_TOKEN secret on prediction?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1924,
+    "pr": false
+   }
+  ],
+  "why": "Pipecraft opens the release PR with a token that cannot start pull_request workflows, so the prod skew check can miss the first open. Claude cannot create a token on Owner’s account.",
+  "chips": [
+   {
+    "text": "secret",
+    "kind": "bad"
+   }
+  ],
+  "steps": [
+   "Create a fine-grained token with pull-request write on AcmeAI/prediction",
+   "Run <code>gh secret set PROMOTE_PR_TOKEN --repo AcmeAI/prediction</code>"
+  ],
+  "options": [
+   "Done",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #2029",
+  "meta": "prediction · asked 11-19",
+  "question": "Paste the F2 Flux palette: a light and a dark hex for seven colors?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2029,
+    "pr": false
+   }
+  ],
+  "why": "packages/ui needs background, foreground, muted-foreground, border, primary, primary-foreground and ring. Only Owner has the F2 palette.",
+  "options": [
+   "Paste hexes",
+   "Point Claude at a file",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #209",
+  "meta": "prediction · asked 11-19",
+  "question": "Copy the nTop projects to S3 before the old workstation is terminated?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 209,
+    "pr": false
+   }
+  ],
+  "why": "The Datalab volume holds the only copy. The acme profile is read-only there, so Claude cannot copy or terminate.",
+  "chips": [
+   {
+    "text": "irreversible",
+    "kind": "bad"
+   }
+  ],
+  "steps": [
+   "Copy the projects to <code>s3://acme-model-artifacts/ntop/projects/</code>",
+   "Open one on the new workstation at <code>https://16.58.7.96:8443</code>",
+   "Ask someone with Datalab write access to terminate <code>i-050d0f597d1a65def</code> and release <code>18.218.179.67</code>",
+   "Delete <code>~/.ntop-pc-launcher-key.json</code> after copying it to the PC"
+  ],
+  "recommendation": "Copy first. Terminating loses the only copy.",
+  "options": [
+   "Copied",
+   "Terminated too",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #700",
+  "meta": "prediction · asked 11-19",
+  "question": "Where are the ME team’s CHT1 to CHT23 CFD results?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 700,
+    "pr": false
+   }
+  ],
+  "why": "The files are not in the repo, the mounted drives, or any bucket Claude can list.",
+  "options": [
+   "Name the S3 folder",
+   "Post the files on #700",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #885",
+  "meta": "prediction · held · asked 11-16",
+  "question": "Which Flux table maps each legacy ID’s hash to a design?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 885,
+    "pr": false
+   }
+  ],
+  "why": "The nine legacy Product Registry rows need SKU Standards codes. Claude cannot find the lookup in the repo, and Notion is not authorized here.",
+  "recommendation": "Approve the drafted comment to Kiya, who knows the table.",
+  "options": [
+   "Post the Kiya comment",
+   "Name the table",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #939",
+  "meta": "prediction · held · asked 11-19",
+  "question": "Where should the two 2P training result files go?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 939,
+    "pr": false
+   }
+  ],
+  "why": "Owner is asking the people who ran the original 2P training. Claude rebuilds the refrigerant MAPE figures once the files arrive.",
+  "recommendation": "Save them in the story’s <code>data/v070-inputs</code> folder on this Mac. No bucket access is needed.",
+  "options": [
+   "That folder",
+   "Somewhere else: reply",
+   "Not now"
+  ]
+ },
+ {
+  "group": "hand",
+  "tone": "ask",
+  "head": "BY HAND · #1245",
+  "meta": "prediction · asked 11-20",
+  "question": "Which area basis should air-to-liquid scaling use?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1245,
+    "pr": false
+   }
+  ],
+  "why": "The story’s Won’t reserves this choice for Owner or a MechE. The options are under ## Parked in #1245.",
+  "chips": [
+   {
+    "text": "physics",
+    "kind": "bad"
+   }
+  ],
+  "options": [
+   "Open #1245 ## Parked",
+   "Ask a MechE",
+   "Not now"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "DECIDE · docketship #2746",
+  "meta": "docketship · asked 11-22",
+  "question": "Restart the hub and agent on this Mac onto the new memory settings?",
+  "refs": [
+   {
+    "repo": "docketship",
+    "number": 2746,
+    "pr": false
+   }
+  ],
+  "why": "The hub runs at 946 MB (target 740) and the agent at 358 MB (target 280) on old settings. Each restart drops /needs and the agent link for under a minute.",
+  "chips": [
+   {
+    "text": "service restart",
+    "kind": "bad"
+   },
+   {
+    "text": "undo: old service files restored",
+    "kind": ""
+   }
+  ],
+  "recommendation": "Yes. A restart is the only way to take the 25-minute readings.",
+  "options": [
+   "Yes, restart",
+   "Not now"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "APPROVE · #2011",
+  "meta": "prediction · asked 11-23",
+  "question": "Approve dropping the unused secret-read grant from the releases-admin task role?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2011,
+    "pr": false
+   }
+  ],
+  "why": "The setup task can read three database passwords and never does. A migration it runs could read them too. The build waits for PR #2009, which is still open.",
+  "chips": [
+   {
+    "text": "IAM",
+    "kind": "bad"
+   },
+   {
+    "text": "waits on #2009",
+    "kind": ""
+   }
+  ],
+  "recommendation": "Approve. The Done-when is one IAM test and one dev preview.",
+  "options": [
+   "Approve",
+   "Reply"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "DECIDE · #764",
+  "meta": "prediction · asked 11-19",
+  "question": "Create a key pair, an SSH rule and an S3-write role in dev AWS for one spot campaign?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 764,
+    "pr": false
+   }
+  ],
+  "why": "The L2L launchers need them. Claude limits the role to acme-dev-cfd-data and deletes all three by ID after the campaign.",
+  "chips": [
+   {
+    "text": "new AWS resources",
+    "kind": "bad"
+   },
+   {
+    "text": "dev only",
+    "kind": ""
+   }
+  ],
+  "options": [
+   "Yes, create them",
+   "No"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "DECIDE · #589",
+  "meta": "prediction · asked 11-20",
+  "question": "Mark the break-glass CI story Active while its AWS steps wait?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 589,
+    "pr": false
+   }
+  ],
+  "why": "PR #2344 merged on 11-23. In AWS, 2 of 8 CodeBuild projects exist and the prod deploy role does not.",
+  "recommendation": "Active. Nothing is left for Claude to build.",
+  "options": [
+   "Active",
+   "Blocked",
+   "Reply"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "DECIDE · docketship #4012",
+  "meta": "docketship · flagged 11-22",
+  "question": "Delete the t3-feed peer feed and the local bridge URL fallback?",
+  "refs": [
+   {
+    "repo": "docketship",
+    "number": 4012,
+    "pr": false
+   }
+  ],
+  "why": "The thread flagged an architecture change and wrote no question. Claude drafted this one from the story title.",
+  "chips": [
+   {
+    "text": "architecture",
+    "kind": "bad"
+   }
+  ],
+  "options": [
+   "Yes, delete both",
+   "Keep the fallback",
+   "Reply"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "DECIDE · docketship #4011",
+  "meta": "docketship · flagged 11-22",
+  "question": "Should the hub serve topology.md’s ten path groups, or should topology.md list every group the hub serves?",
+  "refs": [
+   {
+    "repo": "docketship",
+    "number": 4011,
+    "pr": false
+   }
+  ],
+  "why": "The thread flagged an architecture change and wrote no question. Claude drafted this one from the story title.",
+  "chips": [
+   {
+    "text": "architecture",
+    "kind": "bad"
+   }
+  ],
+  "options": [
+   "Hub follows topology.md",
+   "topology.md follows the hub",
+   "Reply"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "",
+  "head": "DECIDE · #1779 + #1839",
+  "meta": "prediction · flagged 11-20, 11-23",
+  "question": "Let Claude decide both flagged test-runner stories?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1779,
+    "pr": false
+   },
+   {
+    "repo": "prediction",
+    "number": 1839,
+    "pr": false
+   }
+  ],
+  "why": "#1779: pr-preflight picks nine suites for a ledger.json edit. #1839: scripts/test.sh waits 30 s for postgres and 120 s for the API, and both overran at load above 100. Neither thread wrote a question.",
+  "recommendation": "Yes. Neither one is a product or physics call.",
+  "options": [
+   "Claude decides both",
+   "Reply"
+  ]
+ },
+ {
+  "group": "decide",
+  "tone": "red",
+  "head": "RETRY · docketship #3865",
+  "meta": "docketship · failed 11-21",
+  "question": "Start a new thread on #3865? Its run failed twice on an unknown API error.",
+  "refs": [
+   {
+    "repo": "docketship",
+    "number": 3865,
+    "pr": false
+   }
+  ],
+  "why": "#3865 is the self-heal for fix-exhausted rows that keep waiting on a person. The automatic retry already ran once.",
+  "options": [
+   "Start new",
+   "Close"
+  ]
+ },
+ {
+  "group": "merge",
+  "tone": "",
+  "head": "MERGE · PR #2326 (story #2322)",
+  "meta": "prediction · asked 11-19",
+  "question": "Merge PR #2326? It edits a merge-gate workflow.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2326,
+    "pr": true
+   },
+   {
+    "repo": "prediction",
+    "number": 2322,
+    "pr": false
+   }
+  ],
+  "why": "#2326 makes moscow-review pass on the docketship review comment that names the PR’s current head. #2416 merged a similar fix on 11-21.",
+  "chips": [
+   {
+    "text": "merge-hold path",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Start review: a thread checks whether #2416 already covers #2326.",
+  "options": [
+   "Start review",
+   "Merge",
+   "Close as covered by #2416"
+  ]
+ },
+ {
+  "group": "merge",
+  "tone": "",
+  "head": "MERGE · PR #1943",
+  "meta": "prediction",
+  "question": "Merge #1943? It edits infra/**.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1943,
+    "pr": true
+   }
+  ],
+  "why": "#1943 raises the test job’s timeout-minutes to 15, above the 10.3-minute p95 runtime.",
+  "chips": [
+   {
+    "text": "merge-hold path",
+    "kind": "bad"
+   },
+   {
+    "text": "17 green, 2 cancelled",
+    "kind": "good"
+   }
+  ],
+  "options": [
+   "Merge",
+   "Start review",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "merge",
+  "tone": "red",
+  "head": "MERGE · PR #1608",
+  "meta": "prediction",
+  "question": "#1608 fails hygiene and edits infra/**. Re-run hygiene on the new checker?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1608,
+    "pr": true
+   }
+  ],
+  "why": "#1608 declares the example.com zone in platform/prod and scripts the cutover. The hygiene result predates #2418.",
+  "chips": [
+   {
+    "text": "merge-hold path",
+    "kind": "bad"
+   },
+   {
+    "text": "prod DNS",
+    "kind": "bad"
+   }
+  ],
+  "options": [
+   "Re-run checks",
+   "Start review",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1156",
+  "meta": "prediction · 3 Fixes spent",
+  "question": "#1156 still fails done-when (1 of 2 items) and moscow-review after three Fixes. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1156,
+    "pr": true
+   }
+  ],
+  "why": "#1156 makes a deploy reject a commit older than the one its environment runs. The review names an older commit, so a confirming review pass runs with the Fix.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1601",
+  "meta": "prediction · 3 Fixes spent",
+  "question": "#1601 still fails done-when (its one item) and moscow-review after three Fixes. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1601,
+    "pr": true
+   }
+  ],
+  "why": "#1601 makes backend test runs use the coverage map’s selection. The review names an older commit, so a confirming review pass runs with the Fix.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1821",
+  "meta": "prediction · 3 Fixes spent",
+  "question": "#1821 still fails Repo checks, gate and moscow-review after three Fixes. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1821,
+    "pr": true
+   }
+  ],
+  "why": "#1821 keys acme-build’s concurrency group on the commit SHA. The review names an older commit, so a confirming review pass runs with the Fix.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1764",
+  "meta": "prediction",
+  "question": "#1764 fails done-when, and its Fix pushed nothing. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1764,
+    "pr": true
+   }
+  ],
+  "why": "#1764 lists the five epics opened since 10-28 on the maturity map.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1939",
+  "meta": "prediction",
+  "question": "#1939 fails done-when, and its Fix pushed nothing. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1939,
+    "pr": true
+   }
+  ],
+  "why": "#1939 keeps the stub that test/setup.ts installs when the real plugin runtime loads.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #2353",
+  "meta": "prediction",
+  "question": "#2353 fails done-when, and its Fix pushed nothing. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2353,
+    "pr": true
+   }
+  ],
+  "why": "#2353 keys pr-preflight’s backend and db steps on every PATH entry.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #2005",
+  "meta": "prediction · 3 Fixes spent",
+  "question": "#2005 still fails Repo checks and gate after three Fixes. Run a Fix by hand?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2005,
+    "pr": true
+   }
+  ],
+  "why": "#2005 makes preflight delete each line a PR adds and fail when the PR’s own tests stay green.",
+  "options": [
+   "Run a Fix by hand",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1625",
+  "meta": "prediction",
+  "question": "Rebase #1625? It has a merge conflict and moves the dev and prod databases to Postgres 18.6.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1625,
+    "pr": true
+   }
+  ],
+  "why": "#1625 edits infra/** and its story carries risk/irreversible, so the merge waits for Owner after the rebase.",
+  "chips": [
+   {
+    "text": "irreversible",
+    "kind": "bad"
+   },
+   {
+    "text": "merge conflict",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Rebase now. The merge decision comes after the checks go green.",
+  "options": [
+   "Rebase",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #2406",
+  "meta": "prediction",
+  "question": "Rebase #2406? It has a merge conflict and edits the break-glass buildspecs.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2406,
+    "pr": true
+   }
+  ],
+  "why": "#2406 makes the CodeBuild buildspecs install pnpm, Node and Python with shell commands. infra/codebuild/buildspecs/** is a merge-hold path.",
+  "chips": [
+   {
+    "text": "merge conflict",
+    "kind": "bad"
+   },
+   {
+    "text": "merge-hold path",
+    "kind": "bad"
+   }
+  ],
+  "recommendation": "Rebase now. The merge decision comes after the checks go green.",
+  "options": [
+   "Rebase",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "red",
+  "tone": "red",
+  "head": "RED · PR #1149",
+  "meta": "prediction",
+  "question": "#1149 fails 1 of 3 Done-when items, and its review names an older commit. Run a Fix?",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1149,
+    "pr": true
+   }
+  ],
+  "why": "#1149 diffs CI changes against the last deployed commit. hygiene passed on a fresh run on 11-24. The PR edits pipeline.yml, a merge-hold file, so the merge waits for Owner after the Fix.",
+  "chips": [
+   {
+    "text": "hygiene green 11-24",
+    "kind": "good"
+   },
+   {
+    "text": "merge-hold path",
+    "kind": "bad"
+   }
+  ],
+  "options": [
+   "Fix",
+   "Close PR"
+  ]
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #1730",
+  "meta": "issue closed 11-13",
+  "question": "Issue #1730 closed, so its card drops.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1730,
+    "pr": false
+   }
+  ],
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #2290",
+  "meta": "issue closed 11-20",
+  "question": "Issue #2290 closed, so its card drops.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2290,
+    "pr": false
+   }
+  ],
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · PR #1882",
+  "meta": "merge queue",
+  "question": "#1882 is in the merge queue, so its card drops.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1882,
+    "pr": true
+   }
+  ],
+  "why": "Owner approved the merge on 11-24.",
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #2280",
+  "meta": "dev bot healthy 11-24",
+  "question": "The dev bot runs with the workspace header, so the workspace-scoped key is no longer needed.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2280,
+    "pr": false
+   }
+  ],
+  "why": "The thread re-checks #2280’s Done-when.",
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #1424",
+  "meta": "outage retry",
+  "question": "The hub retried #1424’s run after the API outage.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 1424,
+    "pr": false
+   }
+  ],
+  "why": "The card returns only if the retry also fails.",
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #2129",
+  "meta": "outage retry",
+  "question": "The hub retried #2129’s run after the API outage.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2129,
+    "pr": false
+   }
+  ],
+  "why": "The card returns only if the retry also fails.",
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #2224",
+  "meta": "outage retry",
+  "question": "The hub retried #2224’s run after the API outage.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2224,
+    "pr": false
+   }
+  ],
+  "why": "The card returns only if the retry also fails.",
+  "options": []
+ },
+ {
+  "group": "gone",
+  "tone": "ok",
+  "head": "CLEARED · #2423",
+  "meta": "outage retry",
+  "question": "The hub retried #2423’s run after the API outage.",
+  "refs": [
+   {
+    "repo": "prediction",
+    "number": 2423,
+    "pr": false
+   }
+  ],
+  "why": "The card returns only if the retry also fails.",
+  "options": []
+ }
+]

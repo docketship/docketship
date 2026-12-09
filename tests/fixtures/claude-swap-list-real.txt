@@ -1,0 +1,28 @@
+Accounts:
+  1: a@example.com [Org] (active)
+     live credential belongs to another account — a switch repairs it
+     └ last seen 88% used · 14m ago
+
+  2: b@example.com [Example-org Energy]
+     ├ 5h:     10%   resets 23:30         in 4h 30m
+     ├ 7d:      2%   resets Oct 29 16:00  in 2d 21h
+     └ Fable:   0%   resets Oct 29 16:00  in 2d 21h
+
+Account-1 and Account-2 hold the same credential (a@example.com) — one slot's backup was overwritten. Log in with the missing account and re-add it: cswap add --slot N
+
+Running instances:
+  ● SDK   ~/<path>  (2 sessions)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)
+  ● SDK   ~/<path>  (1 session)

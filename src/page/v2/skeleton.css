@@ -1,0 +1,8 @@
+/* docketship#5472: the skeleton blocks a panel draws while its read has no answer, and the "Updating…" label beside an answer a fresh read is replacing. */
+.v2-root .v2-skel-col { display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; }
+.v2-root .v2-skel { display: block; box-sizing: border-box; flex: none; max-width: 100%; border-radius: 6px; background: var(--v2-track); }
+.v2-root .v2-updating { font-size: 11px; letter-spacing: 0.04em; color: var(--v2-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .v2-root .v2-skel { animation: v2-skel-pulse 1.4s ease-in-out infinite; }
+  @keyframes v2-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+}

@@ -1,0 +1,14 @@
+{
+  // LIVE-7 (#138): secrets WEBHOOK_SECRET and GITHUB_CLIENT_SECRET are set with `wrangler secret put`.
+  "name": "docketship-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "durable_objects": {
+    "bindings": [{ "name": "RELAY", "class_name": "Relay" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
+  // console.error before every 502 lands in Workers Logs only while observability is on.
+  "observability": { "enabled": true },
+  // Set to the docketship App's client ID (App settings > General) before `pnpm relay:deploy`.
+  "vars": { "GITHUB_CLIENT_ID": "" }
+}

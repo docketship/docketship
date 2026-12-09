@@ -1,0 +1,285 @@
+.cell-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  /* acknowledged: the dot takes the state column's color (claude-conductor (retired) picker-page-design.md, Color and weight) */
+  background: var(--tone, var(--pk-text-5));
+}
+/* unacknowledged: accent pulsing dot plus a left rail that glows once and fades (r4) */
+.row.unack .dot {
+  background: var(--pk-accent);
+  animation: pulse-dot-accent 1.6s ease-in-out infinite;
+}
+.row.unack .rail {
+  animation: rail-glow 2.4s ease-out 1;
+}
+
+.cell-id,
+.cell-title,
+.cell-state,
+.cell-age,
+.cell-notes {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cell-state {
+  color: var(--tone);
+  font-weight: 800;
+  font-size: var(--text-body);
+}
+.cell-notes,
+.cell-age {
+  font-size: var(--text-caption);
+  color: var(--pk-text);
+}
+.id-chip,
+.badge {
+  font-size: var(--text-caption);
+}
+.dot {
+  width: 14px;
+  height: 14px;
+}
+.cell-action button svg,
+.cell-menu button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.25;
+}
+/* a 44px hit area around each 24px row button, so a thumb that lands beside it still presses it and not its neighbour */
+.cell-action button,
+.cell-menu button {
+  position: relative;
+}
+.cell-action button::after,
+.cell-menu button::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+.cell-id a {
+  color: inherit;
+  text-decoration: none;
+}
+.cell-id a:hover {
+  text-decoration: underline;
+}
+.cell-id {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The epic's short code. The id track is fixed width (layout.ts), so a long code shortens with an ellipsis and the issue number keeps its room. */
+.id-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+  border-radius: var(--corner-xs);
+  background: var(--pk-accent-soft);
+  color: var(--pk-accent-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.cell-id a {
+  flex: none;
+}
+.cell-title {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--pk-text);
+  cursor: pointer;
+}
+.row:focus {
+  outline: none;
+}
+.row:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--pk-accent-ring);
+}
+
+.cell-signal {
+  display: flex;
+  align-items: center;
+}
+.badge {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  border-radius: var(--corner-xs);
+  padding: 2px 6px;
+  white-space: nowrap;
+  background: var(--pk-accent-soft);
+  color: var(--pk-accent-text);
+}
+/* #358: a row served `degraded` says why it may be stale */
+.degraded-mark {
+  font-size: var(--text-micro);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  border-radius: var(--corner-xs);
+  padding: 5px;
+  white-space: nowrap;
+  border: 1px solid var(--pk-error-line);
+  background: color-mix(in srgb, var(--pk-error) 12%, var(--pk-surface));
+  color: var(--pk-error-text);
+}
+
+/* the narrow (30px) state track swaps in the abbreviation (grid.ts shortStateWord); wide tracks show the full word */
+.state-short {
+  display: none;
+}
+.state-full {
+  display: inline;
+}
+
+.cell-age {
+  font-size: var(--text-caption);
+  color: var(--pk-text-2);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-notes {
+  font-size: var(--text-caption);
+  color: var(--pk-text-2);
+}
+.cell-notes a {
+  color: inherit;
+  text-decoration: none;
+}
+.cell-notes a:hover {
+  text-decoration: underline;
+}
+
+.cell-action {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+/* The cell buttons are the shared `Button` (row-actions.tsx). A selected row highlights its default-class action, which Button's own
+   hover does not. */
+.row.selected .btn-do {
+  background: var(--pk-accent);
+  border-color: var(--pk-accent);
+  color: var(--pk-accent-fg);
+}
+
+/* PICKER-13 (claude-conductor (retired) picker-page-design.md, Row menu): the ⋯ trigger's column, never dropped. */
+.cell-menu {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* #440: the epic handle (ladder prefix) ahead of the epic's issue number */
+.epic-handle {
+  color: var(--pk-text);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  padding: 0 5px;
+}
+
+/* Story #518 (reqts/row-actions-ux.md §1): the action cell has two fixed places. The primary button sits in the left track and the
+   companion in the right, so a row with one button of each kind lines up with every other row. */
+.cell-action {
+  display: grid;
+  grid-template-columns: 24px 24px;
+  justify-content: end;
+}
+.cell-action [data-cell-slot='primary'] {
+  grid-column: 1;
+}
+.cell-action [data-cell-slot='companion'] {
+  grid-column: 2;
+}
+/* ENV-4 (#744): with two or more environments the page root carries .env-start and every action cell has a third, left track (the
+   column itself is widened in layout-css.ts). The two buttons take tracks 2 and 3 in every row, so rows without the dropdown align. */
+.env-start .cell-action {
+  grid-template-columns: 24px 24px 24px;
+}
+.env-start .cell-action [data-cell-slot='primary'] {
+  grid-column: 2;
+}
+.env-start .cell-action [data-cell-slot='companion'] {
+  grid-column: 3;
+}
+/* docketship#1497: a queued row has three buttons (Cancel, Move to top, Start now). With a queued row on the page, .has-queued gives every
+   action cell a third track; the two buttons of any other row stay in the right-hand pair, and a queued row's Cancel moves to the left
+   track. Under .env-start too, the environment dropdown keeps track 1 and everything else shifts one track right. */
+.has-queued .cell-action {
+  grid-template-columns: 24px 24px 24px;
+}
+.has-queued .cell-action [data-cell-slot='primary'] {
+  grid-column: 2;
+}
+.has-queued .cell-action [data-cell-slot='companion'] {
+  grid-column: 3;
+}
+.has-queued .cell-action [data-cell-slot='extra'] {
+  grid-column: 2;
+}
+.has-queued .cell-action:has([data-cell-slot='extra']) [data-cell-slot='primary'] {
+  grid-column: 1;
+}
+.env-start.has-queued .cell-action {
+  grid-template-columns: 24px 24px 24px 24px;
+}
+.env-start.has-queued .cell-action [data-cell-slot='primary'] {
+  grid-column: 3;
+}
+.env-start.has-queued .cell-action [data-cell-slot='companion'] {
+  grid-column: 4;
+}
+.env-start.has-queued .cell-action [data-cell-slot='extra'] {
+  grid-column: 3;
+}
+.env-start.has-queued .cell-action:has([data-cell-slot='extra']) [data-cell-slot='primary'] {
+  grid-column: 2;
+}
+.cell-action [data-cell-slot='environment'] {
+  grid-column: 1;
+}
+/* Story #518 (reqts/row-actions-ux.md §3): the result of a press, shown in the row's notes cell. */
+.act-note {
+  font-weight: 600;
+}
+.act-done {
+  color: var(--pk-accent-text);
+}
+.act-failed {
+  color: var(--pk-error-text);
+}
+.act-unconfirmed {
+  color: var(--pk-text-muted);
+}
+
+/* The Rows page's sizes for the element selectors every page shares: row.css keeps 15px for the home, needs and stats pages. */
+.rows-page header select,
+.rows-page header button,
+.rows-page header a,
+.rows-page select,
+.rows-page input[type='search'],
+.rows-page input[type='text'] {
+  font-size: var(--text-label);
+}
+/* The filter row's controls read 13px on the Rows page; the Tailwind `text-xs` on the saved-view controls would leave them at 12px. */
+.rows-page .groupby-btn,
+.rows-page .view-select,
+.rows-page .view-save,
+.rows-page .chip-row [aria-label='Projects'] {
+  font-size: var(--text-label);
+}

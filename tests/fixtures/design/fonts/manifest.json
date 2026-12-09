@@ -1,0 +1,7 @@
+{
+  "stylesheets": {
+    "https://fonts.googleapis.com/css2?family=Public+Sans:wght@100;200;300;400;500;600;700;800;900&display=swap": "sheet-0.css",
+    "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap": "sheet-1.css",
+    "https://fonts.googleapis.com/css?family=Space+Grotesk:400,500,600,700|Space+Mono:400,700&display=swap": "sheet-2.css"
+  }
+}

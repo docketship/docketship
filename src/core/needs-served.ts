@@ -1,0 +1,137 @@
+// docketship#3795: which needs-you cards the hub serves. A card reaches the owner with a pick or a recommendation, and while the question it asks still holds. Pure.
+import { cardQuestions, cardRecommendation, choicesPicked } from './card-contract.js'
+import { namedNumbers } from './card-refs.js'
+import { closedInText } from './needs-dedupe.js'
+import type { Presentation, Row } from './model.js'
+
+/** The needs whose card a thread can recommend on. The other needs are the owner's own gates (approve, activate, define, repro), carry no pick by design (reqts/no-invented-pick.md item 9), or have a pick of their own. */
+const RECOMMENDABLE = new Set(['answer', 'review', 'done-claimed'])
+
+/** A decision as far as the owner sees it: a pick, a recommendation (the card's or its brief's), or a `(Recommended)` option. */
+function hasRecommendation(decision: NonNullable<Presentation['decision']>): boolean {
+  if (decision.pick !== undefined) return true
+  const rec = cardRecommendation(decision)
+  return rec !== null || choicesPicked(cardQuestions(decision), rec)
+}
+
+/** The row fields the checks read; `Row` and `PageRow` both fit. */
+type ServedRow = Pick<Row, 'key' | 'kind' | 'repo' | 'presentation' | 'state'>
+
+/**
+ * True for a needs-you card of an idle story in an autostart repo that the owner cannot act on yet: it has a decision, is not a task, asks for an answer, a review or a done-claim decision, and has no recommendation. Only an idle story qualifies because the
+ * brief-rewrite pass (`pickBriefRewrites`) and the recommendation-write rule send exactly those to a thread; a PR, env or busy row has no such route, so hiding it would lose it.
+ */
+export function lacksRecommendation(row: Pick<ServedRow, 'kind' | 'repo' | 'presentation' | 'state'>, gated: (repo: string) => boolean): boolean {
+  const decision = row.presentation.decision
+  if (row.kind !== 'story' || row.state.kind !== 'idle') return false
+  if (row.presentation.section !== 'needs-you' || decision === undefined || decision.task !== undefined) return false
+  const facts = row.state.facts
+  if (facts.kind !== 'needs-owner' || !RECOMMENDABLE.has(facts.need)) return false
+  // The card is the hub's to hold back only when a thread can take it: a repo outside autostart has no thread to write the recommendation, and reqts/no-invented-pick.md item 6 keeps such a card on needs-you.
+  return gated(row.repo) && !hasRecommendation(decision)
+}
+
+/** docketship#4363: the sibling rows of one `withServedNeeds` call, read once: the repos they name (lower case) and, per repo, the rows by issue or PR number. */
+interface SiblingIndex {
+  repos: ReadonlySet<string>
+  byNumber: ReadonlyMap<string, ReadonlyMap<number, readonly ServedRow[]>>
+}
+
+const numberOfKey = (key: string): number => Number(/#(\d+)$/.exec(key)?.[1] ?? NaN)
+
+function indexSiblings(siblings: readonly ServedRow[]): SiblingIndex {
+  const repos = new Set<string>()
+  const byNumber = new Map<string, Map<number, ServedRow[]>>()
+  for (const s of siblings) {
+    const repo = s.repo.toLowerCase()
+    repos.add(repo)
+    const n = numberOfKey(s.key)
+    if (Number.isNaN(n)) continue
+    let numbers = byNumber.get(repo)
+    if (numbers === undefined) byNumber.set(repo, (numbers = new Map()))
+    const held = numbers.get(n)
+    if (held === undefined) numbers.set(n, [s])
+    else held.push(s)
+  }
+  return { repos, byNumber }
+}
+
+/** The reason a card's question no longer holds, or null when it still does. `siblings` is every row the hub derived (hidden ones included; a hidden row is not open). */
+function staleReason(row: ServedRow, siblings: SiblingIndex): string | null {
+  const decision = row.presentation.decision
+  if (decision === undefined) return null
+  if (closedInText(decision.question)) return 'its question is closed in its own text'
+  const own = numberOfKey(row.key)
+  const repo = row.repo.toLowerCase()
+  if (!siblings.repos.has(repo)) return null
+  const open = siblings.byNumber.get(repo)
+  const text = [decision.question, decision.recommendation ?? '', decision.brief?.recommendation ?? ''].join(' ')
+  for (const n of new Set(namedNumbers(text))) {
+    if (n === own) continue
+    const rows = open?.get(n) ?? []
+    const red = rows.find((s) => s.key.startsWith('pr:') && /^Red\b/.test(s.presentation.label))
+    if (red !== undefined) return `its question names PR #${n}, which now reads Red`
+    // A closed story that still has a row is context or the subject of an approval (docketship#3875 asks the owner to approve three merged changes), so only a number with no row at all drops the card.
+    if (rows.length === 0) return `its question names #${n}, which has no open row`
+  }
+  return null
+}
+
+const OPEN_OPS = ['open-pr', 'open', 'open-issue'] as const
+
+/** The card moved to `waiting` (or `done`) with the reason as its label; it drops its need and card and keeps its other actions. */
+function leave(p: Presentation, label: string, section: 'waiting' | 'done' = 'waiting', cleared?: Presentation['cleared']): Presentation {
+  const { need: _need, decision: _decision, ...rest } = p
+  const primary = OPEN_OPS.find((op) => p.actions.some((a) => a.op === op && a.disabled === undefined))
+  const { primary: _primary, ...bare } = rest
+  return { ...bare, ...(primary === undefined ? {} : { primary }), section, label, ...(cleared === undefined ? {} : { cleared }) }
+}
+
+/** docketship#4067: what the hub read from GitHub for one card's issue or PR, and when. */
+export interface LiveCardState {
+  state: 'open' | 'closed' | 'merged'
+  checkedAt: string
+}
+
+/** `#1730` for the key `story:o/r#1730`. */
+export const refOf = (key: string): string => key.slice(key.lastIndexOf('#'))
+
+/** The reason a card's subject is gone, or null while it is open: the row's own facts read closed (an issue closed with no review item left), or GitHub reported it closed or merged. */
+function goneReason(row: ServedRow, live: LiveCardState | undefined): string | null {
+  // docketship#4481: the deploy-wait card of a closed story is the one card that story still has; the deploy is the owner's step whatever state the issue is in.
+  if (row.presentation.decision?.deployWait !== undefined) return null
+  const facts = row.state.facts
+  // docketship#4512: the card of a closed story whose post-merge run escalated asks its parked question; the issue is closed on GitHub and the card stays.
+  if (facts.kind === 'needs-owner' && facts.onClosed === true) return null
+  if (facts.kind === 'closed' && !('reviewItems' in facts && facts.reviewItems.length > 0)) return 'Closed on GitHub'
+  if (live === undefined || live.state === 'open') return null
+  return live.state === 'merged' ? 'Merged on GitHub' : 'Closed on GitHub'
+}
+
+/**
+ * The rows the hub serves: a needs-you card that names a PR now Red, an issue with no row at all, or a closed question leaves needs-you for `waiting` with the reason as its label.
+ * A card with no pick and no recommendation stays: the rewrite pass and the recommendation-write rule still start a thread to write one, but a card those rules never reach (a spent budget, a full slot cap) stayed hidden for up to 60 days.
+ * `siblings` is every row of the derive, so a row listed alone (`only`) reads the same siblings. A row that stays is returned as it came.
+ */
+export function withServedNeeds<T extends ServedRow>(rows: readonly T[], siblings: readonly ServedRow[], live?: ReadonlyMap<string, LiveCardState>): T[] {
+  // docketship#4363: the sibling index is built when the first card that is not gone asks for it, and once for the call; it was built per card, so a recompute cost cards x rows.
+  let index: SiblingIndex | undefined
+  const siblingIndex = (): SiblingIndex => (index ??= indexSiblings(siblings))
+  return rows.map((row) => {
+    if (row.presentation.section !== 'needs-you' || row.presentation.decision === undefined) return row
+    const checked = live?.get(row.key)
+    const gone = goneReason(row, checked)
+    if (gone !== null) return { ...row, presentation: leave(row.presentation, gone, 'done', { kind: gone.startsWith('Merged') ? 'merged' : 'closed', ref: refOf(row.key), text: gone.startsWith('Merged') ? 'the PRs merged on GitHub' : 'the issues closed on GitHub' }) }
+    const served = servedRow(row, siblingIndex)
+    return checked === undefined || served.presentation.section !== 'needs-you' ? served : { ...served, checkedAt: checked.checkedAt }
+  })
+}
+
+function servedRow<T extends ServedRow>(row: T, siblings: () => SiblingIndex): T {
+  {
+    if (row.presentation.decision === undefined) return row
+    const stale = staleReason(row, siblings())
+    if (stale !== null) return { ...row, presentation: leave(row.presentation, `Waiting: ${stale}`) }
+    return row
+  }
+}

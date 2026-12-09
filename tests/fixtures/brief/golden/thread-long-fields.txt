@@ -1,0 +1,14 @@
+Thread on this env row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.
+Context
+Subject: env docketship:BRIEF:BRIEF-1 "A very long title A very long title A very long title A very long title A very long title A very long title A very long title A very long title A v…"
+State: ready (reason reason reason reason reason reason reason reason reason reason reason reason reason reason reason reason reaso…)
+Intent: thread (Ada pressed "Thread on this" on this row; do what they ask next)
+Neighbors: none
+History (settled threads on this row or its neighbors, newest first):
+- t-1 "Settled thread 1": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Don…
+- t-2 "Settled thread 2": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Don…
+Exit contract: this row has no issue. Post a summary of what you found or changed, then stop; the thread settles.
+
+[[work-rules]]
+
+[[contract]]

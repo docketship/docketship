@@ -1,0 +1,1939 @@
+{
+ "unbounded": {
+  "picks": [
+   {
+    "key": "pr:acme/app#5596",
+    "headSha": "sha-596-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5556",
+    "headSha": "sha-556-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5548",
+    "headSha": "sha-548-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5508",
+    "headSha": "sha-508-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5436",
+    "headSha": "sha-436-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5428",
+    "headSha": "sha-428-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5412",
+    "headSha": "sha-412-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5388",
+    "headSha": "sha-388-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5372",
+    "headSha": "sha-372-a",
+    "unsettled": true,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5356",
+    "headSha": "sha-356-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5332",
+    "headSha": "sha-332-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5316",
+    "headSha": "sha-316-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5292",
+    "headSha": "sha-292-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5268",
+    "headSha": "sha-268-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5236",
+    "headSha": "sha-236-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5212",
+    "headSha": "sha-212-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5196",
+    "headSha": "sha-196-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5188",
+    "headSha": "sha-188-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5172",
+    "headSha": "sha-172-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5148",
+    "headSha": "sha-148-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5116",
+    "headSha": "sha-116-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/api#5028",
+    "headSha": "sha-28-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5572",
+    "headSha": "sha-572-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   }
+  ],
+  "exhausted": [
+   {
+    "key": "pr:acme/app#5016",
+    "headSha": "sha-16-a"
+   },
+   {
+    "key": "pr:acme/app#5112",
+    "headSha": "sha-112-a"
+   },
+   {
+    "key": "pr:acme/app#5176",
+    "headSha": "sha-176-a"
+   },
+   {
+    "key": "pr:acme/app#5496",
+    "headSha": "sha-496-a"
+   },
+   {
+    "key": "pr:acme/app#5592",
+    "headSha": "sha-592-a"
+   },
+   {
+    "key": "pr:acme/api#5208",
+    "headSha": "sha-208-a"
+   }
+  ],
+  "deferred": [
+   {
+    "key": "pr:acme/app#5065",
+    "headSha": "sha-65-a"
+   },
+   {
+    "key": "pr:acme/app#5091",
+    "headSha": "sha-91-a"
+   },
+   {
+    "key": "pr:acme/app#5117",
+    "headSha": "sha-117-a"
+   },
+   {
+    "key": "pr:acme/app#5195",
+    "headSha": "sha-195-a"
+   },
+   {
+    "key": "pr:acme/app#5325",
+    "headSha": "sha-325-a"
+   },
+   {
+    "key": "pr:acme/app#5351",
+    "headSha": "sha-351-a"
+   },
+   {
+    "key": "pr:acme/app#5377",
+    "headSha": "sha-377-a"
+   },
+   {
+    "key": "pr:acme/app#5455",
+    "headSha": "sha-455-a"
+   },
+   {
+    "key": "pr:acme/app#5507",
+    "headSha": "sha-507-a"
+   },
+   {
+    "key": "pr:acme/app#5585",
+    "headSha": "sha-585-a"
+   },
+   {
+    "key": "pr:acme/api#5013",
+    "headSha": "sha-13-a"
+   },
+   {
+    "key": "pr:acme/api#5143",
+    "headSha": "sha-143-a"
+   },
+   {
+    "key": "pr:acme/api#5273",
+    "headSha": "sha-273-a"
+   },
+   {
+    "key": "pr:acme/api#5403",
+    "headSha": "sha-403-a"
+   },
+   {
+    "key": "pr:acme/api#5533",
+    "headSha": "sha-533-a"
+   }
+  ],
+  "notes": [
+   [
+    "pr:acme/api#5008",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5013",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5028",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5068",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/api#5088",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5128",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/api#5143",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5148",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5188",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5208",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/api#5248",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5268",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5273",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5308",
+    "PR #5308 needs-decision"
+   ],
+   [
+    "pr:acme/api#5328",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5338",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5368",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/api#5388",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5403",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5428",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5448",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/api#5488",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5508",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5533",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5548",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/api#5568",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5598",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/app#5016",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5020",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5026",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5032",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5040",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5052",
+    "story #52 needs-decision"
+   ],
+   [
+    "pr:acme/app#5056",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5065",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5076",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5080",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5091",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5092",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/app#5100",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5112",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5116",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5117",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5130",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5136",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5140",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5152",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5160",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5172",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5176",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5182",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5195",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5196",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5200",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5212",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5220",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5221",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5232",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5236",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5247",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5256",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5260",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5272",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5280",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5286",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5292",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5296",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5316",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5320",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5325",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5332",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5340",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5351",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5352",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5356",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5372",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5376",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5377",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5380",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5392",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5400",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5412",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5416",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5436",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5440",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5442",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5452",
+    "story #452 needs-decision"
+   ],
+   [
+    "pr:acme/app#5455",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5460",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/app#5472",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5476",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5481",
+    "story #481 held"
+   ],
+   [
+    "pr:acme/app#5496",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5500",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5507",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5512",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5520",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5532",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5536",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5556",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5560",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5572",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5580",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5585",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5592",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5596",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/off#5004",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5039",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5044",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5064",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5104",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5124",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5164",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5169",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5184",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5224",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5244",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5284",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5299",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5304",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5344",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5364",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5404",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5424",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5429",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5464",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5484",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5494",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5524",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5544",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5559",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5584",
+    "autostart off for this repo"
+   ]
+  ],
+  "retries": [
+   {
+    "key": "pr:acme/app#5580",
+    "headSha": "sha-580-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5568",
+    "headSha": "sha-568-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5536",
+    "headSha": "sha-536-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5520",
+    "headSha": "sha-520-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5500",
+    "headSha": "sha-500-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5488",
+    "headSha": "sha-488-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5472",
+    "headSha": "sha-472-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5392",
+    "headSha": "sha-392-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5376",
+    "headSha": "sha-376-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5328",
+    "headSha": "sha-328-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5296",
+    "headSha": "sha-296-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5280",
+    "headSha": "sha-280-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5260",
+    "headSha": "sha-260-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5248",
+    "headSha": "sha-248-a",
+    "unsettled": true,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5232",
+    "headSha": "sha-232-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5200",
+    "headSha": "sha-200-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5140",
+    "headSha": "sha-140-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5100",
+    "headSha": "sha-100-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5056",
+    "headSha": "sha-56-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5040",
+    "headSha": "sha-40-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5020",
+    "headSha": "sha-20-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5008",
+    "headSha": "sha-8-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5220",
+    "headSha": "sha-220-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5440",
+    "headSha": "sha-440-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5088",
+    "headSha": "sha-88-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   }
+  ]
+ },
+ "capped": {
+  "picks": [
+   {
+    "key": "pr:acme/app#5596",
+    "headSha": "sha-596-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5556",
+    "headSha": "sha-556-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5436",
+    "headSha": "sha-436-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   },
+   {
+    "key": "pr:acme/app#5412",
+    "headSha": "sha-412-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false
+   }
+  ],
+  "exhausted": [
+   {
+    "key": "pr:acme/app#5016",
+    "headSha": "sha-16-a"
+   },
+   {
+    "key": "pr:acme/app#5112",
+    "headSha": "sha-112-a"
+   },
+   {
+    "key": "pr:acme/app#5176",
+    "headSha": "sha-176-a"
+   },
+   {
+    "key": "pr:acme/app#5496",
+    "headSha": "sha-496-a"
+   },
+   {
+    "key": "pr:acme/app#5592",
+    "headSha": "sha-592-a"
+   },
+   {
+    "key": "pr:acme/api#5208",
+    "headSha": "sha-208-a"
+   }
+  ],
+  "deferred": [
+   {
+    "key": "pr:acme/app#5065",
+    "headSha": "sha-65-a"
+   },
+   {
+    "key": "pr:acme/app#5091",
+    "headSha": "sha-91-a"
+   },
+   {
+    "key": "pr:acme/app#5117",
+    "headSha": "sha-117-a"
+   },
+   {
+    "key": "pr:acme/app#5195",
+    "headSha": "sha-195-a"
+   },
+   {
+    "key": "pr:acme/app#5325",
+    "headSha": "sha-325-a"
+   },
+   {
+    "key": "pr:acme/app#5351",
+    "headSha": "sha-351-a"
+   },
+   {
+    "key": "pr:acme/app#5377",
+    "headSha": "sha-377-a"
+   },
+   {
+    "key": "pr:acme/app#5455",
+    "headSha": "sha-455-a"
+   },
+   {
+    "key": "pr:acme/app#5507",
+    "headSha": "sha-507-a"
+   },
+   {
+    "key": "pr:acme/app#5585",
+    "headSha": "sha-585-a"
+   },
+   {
+    "key": "pr:acme/api#5013",
+    "headSha": "sha-13-a"
+   },
+   {
+    "key": "pr:acme/api#5143",
+    "headSha": "sha-143-a"
+   },
+   {
+    "key": "pr:acme/api#5273",
+    "headSha": "sha-273-a"
+   },
+   {
+    "key": "pr:acme/api#5403",
+    "headSha": "sha-403-a"
+   },
+   {
+    "key": "pr:acme/api#5533",
+    "headSha": "sha-533-a"
+   }
+  ],
+  "notes": [
+   [
+    "pr:acme/api#5008",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5013",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5028",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5068",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/api#5088",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5128",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/api#5143",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5148",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5188",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5208",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/api#5248",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5268",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5273",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5308",
+    "PR #5308 needs-decision"
+   ],
+   [
+    "pr:acme/api#5328",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5338",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5368",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/api#5388",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5403",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5428",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5448",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/api#5488",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5508",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5533",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/api#5548",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/api#5568",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/api#5598",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/app#5016",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5020",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5026",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5032",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5040",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5052",
+    "story #52 needs-decision"
+   ],
+   [
+    "pr:acme/app#5056",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5065",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5076",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5080",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5091",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5092",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/app#5100",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5112",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5116",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5117",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5130",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5136",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5140",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5152",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5160",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5172",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5176",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5182",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5195",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5196",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5200",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5212",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5220",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5221",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5232",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5236",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5247",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5256",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5260",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5272",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5280",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5286",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5292",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5296",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5316",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5320",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5325",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5332",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5340",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5351",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5352",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5356",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5372",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5376",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5377",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5380",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5392",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5400",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5412",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5416",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5436",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5440",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5442",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5452",
+    "story #452 needs-decision"
+   ],
+   [
+    "pr:acme/app#5455",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5460",
+    "promotion PR: James merges it"
+   ],
+   [
+    "pr:acme/app#5472",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5476",
+    "stacked on an open PR"
+   ],
+   [
+    "pr:acme/app#5481",
+    "story #481 held"
+   ],
+   [
+    "pr:acme/app#5496",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5500",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5507",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5512",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5520",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5532",
+    "PR head sha not read yet"
+   ],
+   [
+    "pr:acme/app#5536",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5556",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/app#5560",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5572",
+    "bridge full 5 of 5"
+   ],
+   [
+    "pr:acme/app#5580",
+    "Fix already launched on this head sha"
+   ],
+   [
+    "pr:acme/app#5585",
+    "waiting on an overlapping auto-merge"
+   ],
+   [
+    "pr:acme/app#5592",
+    "3 Fix launches spent"
+   ],
+   [
+    "pr:acme/app#5596",
+    "Fix launches on the next tick"
+   ],
+   [
+    "pr:acme/off#5004",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5039",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5044",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5064",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5104",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5124",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5164",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5169",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5184",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5224",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5244",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5284",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5299",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5304",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5344",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5364",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5404",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5424",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5429",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5464",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5484",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5494",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5524",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5544",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5559",
+    "autostart off for this repo"
+   ],
+   [
+    "pr:acme/off#5584",
+    "autostart off for this repo"
+   ]
+  ],
+  "retries": [
+   {
+    "key": "pr:acme/app#5580",
+    "headSha": "sha-580-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5568",
+    "headSha": "sha-568-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5536",
+    "headSha": "sha-536-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5520",
+    "headSha": "sha-520-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5500",
+    "headSha": "sha-500-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5488",
+    "headSha": "sha-488-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5472",
+    "headSha": "sha-472-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5392",
+    "headSha": "sha-392-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5376",
+    "headSha": "sha-376-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5328",
+    "headSha": "sha-328-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5296",
+    "headSha": "sha-296-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5280",
+    "headSha": "sha-280-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5260",
+    "headSha": "sha-260-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5248",
+    "headSha": "sha-248-a",
+    "unsettled": true,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5232",
+    "headSha": "sha-232-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5200",
+    "headSha": "sha-200-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5140",
+    "headSha": "sha-140-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5100",
+    "headSha": "sha-100-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5056",
+    "headSha": "sha-56-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5040",
+    "headSha": "sha-40-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5020",
+    "headSha": "sha-20-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5008",
+    "headSha": "sha-8-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5220",
+    "headSha": "sha-220-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/app#5440",
+    "headSha": "sha-440-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   },
+   {
+    "key": "pr:acme/api#5088",
+    "headSha": "sha-88-a",
+    "unsettled": false,
+    "conflictOnly": false,
+    "relaunch": false,
+    "retry": {
+     "kind": "rerun"
+    }
+   }
+  ]
+ }
+}

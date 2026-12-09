@@ -1,0 +1,384 @@
+/* header: one line at every width; the name, summary and select shrink with an ellipsis instead of wrapping.
+ * PICKER-19 review fix: `align-items` moved from `baseline` to `center` -- baseline alignment put
+ * `.header-pickers` (a plain div, no text baseline of its own) and the `.refresh` button at
+ * different heights once both became real controls instead of a native `<select>`/plain buttons. */
+header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px 10px 20px;
+  border-bottom: 1px solid var(--pk-line);
+  background: var(--pk-surface);
+}
+/* PICKER-19 review fix: the model and approval `Select` triggers (`header.tsx`) render as plain
+ * siblings inside this div (Base UI's `Select.Root` renders no DOM of its own); without a row
+ * layout here each trigger's `w-full` (the default `SelectTrigger` variant) stretched to the row's
+ * full remaining width and stacked vertically instead of sitting beside `.refresh`. */
+/* The owner, 2026-10-02: with permission/theme/appearance icon-only at every width (their glyph
+ * already carries the meaning) and only the model trigger ever showing a label, this row's
+ * worst case is small and bounded; `flex-shrink:0` keeps it at that size always, so the title
+ * (which already degrades to an ellipsis) is the one thing that gives up space under pressure
+ * instead of every picker label getting crushed in lockstep. */
+.header-envs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.env-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pk-text-5);
+}
+.env-dot.env-success {
+  background: var(--color-status-ready);
+}
+.env-dot.env-failure {
+  background: var(--color-status-blocked);
+}
+.header-pickers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+header h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 700;
+  color: var(--pk-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+header .summary {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--pk-text-2);
+  font-size: var(--text-body);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the count of rows that need the owner is the page's first fact: large, bold, full contrast */
+header .summary {
+  color: var(--pk-text);
+  font-size: var(--text-label);
+  font-weight: 800;
+}
+.chip {
+  min-height: 40px;
+  color: var(--pk-text);
+  font-size: var(--text-body);
+}
+header .summary {
+  font-size: var(--text-label);
+}
+header .refresh,
+header .settings-link,
+header .docs-link,
+header .api-link {
+  min-height: 36px;
+  color: var(--pk-text-2);
+}
+header .row-log-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+header .refresh {
+  flex: 0 0 auto;
+  align-self: center;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid var(--pk-line-strong);
+  color: var(--pk-text-3);
+  font-size: var(--text-caption);
+  border-radius: var(--corner-sm);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+/*
+ * The owner 2026-10-06: the error and notice banners render in a fixed overlay at the bottom left (like
+ * toasts). In the flow, each one pushed every row down when it appeared or cleared, so the row
+ * under the pointer changed between clicks. The overlay takes no space; the backgrounds mix into
+ * `--pk-surface` so the rows behind stay unreadable through it.
+ */
+.toasts {
+  position: fixed;
+  bottom: 8px;
+  left: 16px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.error,
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--corner-sm);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 45%);
+  pointer-events: auto;
+}
+.error {
+  border: 1px solid var(--pk-error-line);
+  background: color-mix(in srgb, var(--pk-error) 12%, var(--pk-surface));
+  color: var(--pk-error-text);
+}
+.notice {
+  border: 1px solid var(--pk-accent-line);
+  background: color-mix(in srgb, var(--pk-accent) 14%, var(--pk-surface));
+  color: var(--pk-accent-text);
+}
+.error button,
+.notice button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* docketship#1375: the Fix button of an error toast sits beside the dismiss ×. */
+.error button[data-fix] {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--corner-xs);
+}
+.error button[data-fix]:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/*
+ * Project chips + the "By state"/"By epic" toggle (the owner, 2026-09-25, replacing the popover: "opens off the
+ * left edge, labels are cut, and it covers the whole menu"). One row, under the header, that never wraps:
+ * the chip strip scrolls horizontally (hidden scrollbar, a right-edge fade once it actually overflows via
+ * the .overflowing class the app sets from scrollWidth/clientWidth); the toggle rides at the
+ * row's right end above HEADER_COMPACT_WIDTH and drops to its own line below it.
+ */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px 0 20px;
+}
+.chip-scroll {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: 1 1 auto;
+  min-width: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.chip-scroll.overflowing {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+}
+.groupby-toggle {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.row-filter {
+  flex: 0 1 180px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: var(--text-caption);
+  color: var(--pk-text);
+  background: transparent;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-sm);
+  outline: none;
+}
+.row-filter:focus {
+  border-color: var(--pk-accent-line);
+}
+@media (max-width: 640px) {
+  .row-filter {
+    /* iOS zooms the page when a focused input is under 16px, so the filter keeps 16px here (the one Rows size not read from a token) */
+    font-size: 16px;
+  }
+}
+.row-filter::placeholder {
+  color: var(--pk-text-muted);
+}
+.chip,
+.groupby-btn {
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--pk-text-3);
+  background: transparent;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-sm);
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.chip.active,
+.groupby-btn.active {
+  background: var(--pk-accent-soft);
+  border-color: var(--pk-accent-line);
+  color: var(--pk-accent-text);
+}
+.chip-count {
+  margin-left: 4px;
+  color: var(--pk-text-4);
+  font-weight: 500;
+}
+.chip.active .chip-count {
+  color: var(--pk-accent-text);
+}
+
+.keys {
+  padding: 12px 20px;
+  color: var(--pk-text-4);
+  font-size: var(--text-caption);
+  display: flex;
+  gap: 16px;
+}
+
+@media (max-width: 419px) {
+  .keys {
+    display: none;
+  }
+  .refresh-text {
+    display: none;
+  }
+  header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  header .summary {
+    display: none;
+  }
+}
+
+header .settings-link,
+header .docs-link,
+header .api-link {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 5px 10px;
+  color: var(--pk-text-3);
+  font-size: var(--text-caption);
+  text-decoration: none;
+}
+
+/* The header's overflow menu (`header.tsx` HeaderMenu) shows only below 900px. Above it the inline Row log toggle,
+ * Refresh button and Settings link have room. */
+header .header-menu {
+  display: none;
+  flex: 0 0 auto;
+}
+/* The pickers, Row log, Refresh and Settings all sit at `flex-shrink: 0`, so a narrow screen pushed the header past
+ * its edge (the owner, 2026-10-25, iPhone screenshot of the picker page: 459px of header in a 390px viewport). Measured in Chrome
+ * with a 211px model label and the reasoning select: the one-line header needs 803px at a 640px viewport and fits
+ * at 900px with the title still 75px wide. Below 900px the header wraps: the title, tier chip, env dots and menu
+ * button on the first line, the pickers on a full-width second line. */
+@media (max-width: 899px) {
+  header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  header .header-pickers {
+    order: 2;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  header .row-log-toggle,
+  header .refresh,
+  header .settings-link,
+  header .docs-link,
+  header .api-link {
+    display: none;
+  }
+  header .header-menu {
+    display: inline-flex;
+    margin-left: auto;
+  }
+}
+
+.activity-strip { padding: 8px 12px; border-bottom: 1px solid var(--pk-line); display: flex; flex-direction: column; gap: 6px; }
+.activity-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.activity-title { margin: 0; font-size: var(--text-body); font-weight: 600; color: var(--pk-text); }
+.activity-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--text-label); color: var(--pk-text-3); }
+.activity-key { display: inline-flex; align-items: center; gap: 5px; }
+.activity-chips { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.activity-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--corner-sm); background: var(--pk-accent-wash); font-size: var(--text-label); color: var(--pk-text-2); }
+.activity-chip b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pk-text); }
+.activity-chip.is-empty { opacity: 0.6; }
+.activity-swatch { display: inline-block; width: 14px; height: 3px; border-radius: var(--corner-xs); background: var(--m, currentColor); }
+.activity-m0 { --m: var(--pk-activity-m0); }
+.activity-m1 { --m: var(--pk-activity-m1); }
+.activity-m2 { --m: var(--pk-activity-m2); }
+.activity-plot { --activity-gutter: 18px; position: relative; height: 64px; padding-left: var(--activity-gutter); }
+.activity-svg { display: block; width: 100%; height: 64px; overflow: visible; }
+.activity-scale { position: absolute; left: 0; font-size: var(--text-micro); line-height: 1; color: var(--pk-text-4); font-variant-numeric: tabular-nums; }
+.activity-scale-top { top: 0; }
+.activity-scale-bottom { bottom: 0; }
+.activity-grid { stroke: var(--pk-line); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.activity-line { stroke: var(--m); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+.activity-tick-opened, .activity-tick-closed, .activity-tick-paused { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.activity-tick-opened { stroke: var(--pk-activity-opened); }
+.activity-tick-closed { stroke: var(--pk-activity-closed); }
+.activity-tick-paused { stroke: var(--pk-activity-paused); }
+.activity-key .activity-tick-opened { background: var(--pk-activity-opened); }
+.activity-key .activity-tick-closed { background: var(--pk-activity-closed); }
+.activity-key .activity-tick-paused { background: var(--pk-activity-paused); }
+.activity-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--m); animation: activity-pulse 1.6s infinite; pointer-events: none; }
+.activity-axis { display: flex; justify-content: space-between; padding-left: 18px; font-size: var(--text-caption); color: var(--pk-text-4); }
+.activity-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--pk-line-strong); pointer-events: none; }
+.activity-tip { position: absolute; top: -4px; transform: translate(8px, -100%); padding: 5px 8px; border: 1px solid var(--pk-line-strong); border-radius: var(--corner-sm); background: var(--pk-surface); font-size: var(--text-label); white-space: nowrap; color: var(--pk-text); pointer-events: none; z-index: 5; }
+.activity-tip.is-left { transform: translate(calc(-100% - 8px), -100%); }
+@keyframes activity-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .activity-dot { animation: none; } }
+@media (max-width: 560px) { .activity-head { flex-direction: column; align-items: flex-start; } .activity-tip, .activity-tip.is-left { left: var(--activity-gutter) !important; right: 0; transform: translateY(-100%); white-space: normal; } }
+:root {
+  --pk-activity-m0: var(--pk-accent);
+  --pk-activity-m1: var(--color-status-needs-input);
+  --pk-activity-m2: var(--color-status-running);
+  --pk-activity-opened: var(--color-status-ready);
+  --pk-activity-closed: var(--color-status-blocked);
+  --pk-activity-paused: var(--color-status-deferred);
+}
+
+/* docketship#2610: the self-heal count in the hub page header and the list it opens. The list drops below the header, anchored to the count. */
+.heal { position: relative; flex-shrink: 0; }
+.heal-count { padding: 5px 8px; border: 1px solid var(--pk-line); border-radius: var(--corner-sm); background: transparent; font-size: var(--text-label); color: var(--pk-text-3); cursor: pointer; font-variant-numeric: tabular-nums; }
+.heal-count.has-repairs { background: var(--pk-accent-wash); color: var(--pk-text-2); }
+.heal-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; display: flex; flex-direction: column; gap: 6px; width: min(520px, 90vw); max-height: 60vh; overflow-y: auto; margin: 0; padding: 8px; list-style: none; border: 1px solid var(--pk-line-strong); border-radius: var(--corner-sm); background: var(--pk-surface); }
+.heal-entry, .heal-empty { display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: var(--corner-sm); background: var(--pk-accent-wash); font-size: var(--text-label); color: var(--pk-text-2); }
+.heal-entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.heal-invariant { font-weight: 600; color: var(--pk-text); }
+.heal-subject { color: var(--pk-text-3); overflow-wrap: anywhere; }
+.heal-story { margin-left: auto; color: var(--pk-text); }
+.heal-meta { display: flex; flex-direction: column; gap: 1px; color: var(--pk-text-3); overflow-wrap: anywhere; }

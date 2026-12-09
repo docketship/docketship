@@ -1,0 +1,64 @@
+/* docketship v2 Settings: field styles and the reflow below the mockup's 1440px. The layout is the approved mockups' (`reqts/mockups/v2-subpages/settings*.html`). */
+.v2-root .v2-set-in { font: inherit; font-family: 'Space Mono', monospace; font-size: 12px; height: auto; box-sizing: border-box; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 4px 12px; text-align: right; background: none; color: var(--v2-text); min-width: 0; appearance: textfield; -moz-appearance: textfield; }
+.v2-root .v2-set-in[data-set="yes"] { border-color: var(--v2-text); }
+.v2-root .v2-set-in::placeholder { color: var(--v2-faint); }
+.v2-root .v2-set-in::-webkit-outer-spin-button, .v2-root .v2-set-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.v2-root .v2-set-sel select { font: inherit; font-size: 12px; width: 100%; box-sizing: border-box; border: 1px solid var(--v2-hairline); border-radius: 8px; padding: 5px 28px 5px 10px; background: none; color: var(--v2-text); appearance: none; -webkit-appearance: none; text-overflow: ellipsis; margin: 0; min-height: 0; }
+.v2-root .v2-set-sel select option, .v2-root .v2-set-sel select optgroup { color: var(--v2-text); background: var(--v2-ground); }
+.v2-root .v2-set-chip { font: inherit; font-size: 12px; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 5px 12px; color: var(--v2-muted); background: none; white-space: nowrap; line-height: 18px; }
+.v2-root .v2-set-chip[aria-pressed="true"], .v2-root .v2-set-chip[aria-current="true"] { background: var(--v2-text); color: var(--v2-on-fill); border-color: var(--v2-text); font-weight: 600; }
+.v2-root .v2-set-text { field-sizing: content; font: inherit; font-family: 'Space Mono', monospace; font-size: 11px; line-height: 16px; box-sizing: border-box; width: 100%; min-height: 150px; max-height: 70vh; overflow-y: auto; border: 1px solid var(--v2-hairline); border-radius: 10px; padding: 12px 14px; background: none; color: var(--v2-text); resize: vertical; }
+.v2-root .v2-set-side button { font: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; color: inherit; text-align: left; }
+.v2-root .v2-set-templ li button { font: inherit; display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 36px; border: 0; border-bottom: 1px solid var(--v2-hairline); padding: 0 8px; background: none; color: inherit; text-align: left; }
+.v2-root .v2-set-templ li button[aria-current="true"] { background: var(--v2-hover); border-radius: 6px; font-weight: 600; }
+.v2-root .v2-set-addrs { justify-content: flex-end; }
+.v2-root .v2-set-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.v2-root .v2-set-tabs { display: none; }
+@media (max-width: 1100px) {
+  .v2-root .v2-set-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .v2-root .v2-set-side { display: none; }
+  .v2-root .v2-set-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .v2-root .v2-set-ctl { max-width: 300px; flex-wrap: wrap; justify-content: flex-end; }
+  .v2-root .v2-set-grid section[aria-label] { padding-left: 20px !important; padding-right: 20px !important; }
+  .v2-root .v2-set-ar { height: auto !important; padding: 8px 0; }
+  .v2-root .v2-set-ar .v2-ell { white-space: normal; }
+  .v2-root .v2-set-ar-meta { display: block; margin-top: 2px; }
+  .v2-root .v2-set-repo-note { margin-left: 0 !important; flex-basis: 100%; }
+  .v2-root .v2-set-templ-grid { grid-template-columns: 200px minmax(0, 1fr) !important; column-gap: 20px !important; }
+}
+@media (max-width: 900px) {
+  .v2-root:has(.v2-set-grid) [role="banner"] { flex-wrap: wrap; gap: 8px 20px !important; }
+}
+@media (max-width: 700px) {
+  .v2-root:has(.v2-set-grid) { padding: 24px 16px 40px !important; }
+  .v2-root .v2-set-row { grid-template-columns: minmax(0, 1fr) !important; }
+  .v2-root .v2-set-ctl { max-width: none; justify-content: flex-start; margin-top: 10px; }
+  .v2-root .v2-set-grid section[aria-label] { padding-left: 16px !important; padding-right: 16px !important; }
+  .v2-root .v2-set-addrs { justify-content: flex-start; }
+  .v2-root [data-testid="v2-passkeys"] .v2-pill { width: 100%; padding: 10px 14px; }
+  .v2-root .v2-set-ctl .v2-set-addr { display: block; width: 100%; flex-basis: 100%; }
+  .v2-root .v2-set-lim { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; height: auto !important; padding: 12px 0; row-gap: 6px; }
+  .v2-root .v2-set-lim-head { display: none !important; }
+  .v2-root .v2-set-lim-name { grid-column: 1 / -1; }
+  .v2-root .v2-set-lim-cell { text-align: left !important; }
+  .v2-root .v2-set-lim-cell::before { content: attr(data-cap); display: block; font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); margin-bottom: 4px; }
+  .v2-root .v2-set-lim-cell input { max-width: 100%; }
+  .v2-root .v2-set-foot { flex-direction: column !important; align-items: stretch !important; }
+  .v2-root .v2-set-foot button { text-align: center; padding: 11px 14px; }
+  .v2-root .v2-set-bud { grid-template-columns: 120px 84px minmax(0, 1fr) !important; }
+  .v2-root .v2-set-model { grid-template-columns: minmax(0, 1fr) !important; row-gap: 8px; }
+  .v2-root .v2-set-model .v2-set-sel { width: 100% !important; flex: 1 1 auto; }
+  .v2-root .v2-set-cellrow { flex-direction: column !important; }
+  .v2-root .v2-set-model-cell::before { content: attr(data-cap); display: block; font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); margin-bottom: 2px; }
+  .v2-root .v2-set-model-head { display: none !important; }
+  .v2-root .v2-set-repos { grid-template-columns: minmax(0, 1fr) !important; }
+  .v2-root .v2-set-ar { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; padding: 10px 0; row-gap: 8px; }
+  .v2-root .v2-set-ar .v2-ell { white-space: normal; }
+  .v2-root .v2-set-ar-meta { padding-left: 22px; }
+  .v2-root .v2-set-templ { display: none; }
+  .v2-root .v2-set-templ-pick { display: flex !important; }
+  .v2-root .v2-set-templ-pick .v2-set-sel { width: 100% !important; }
+  .v2-root .v2-set-templ-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+.v2-root .v2-set-grow .v2-set-sel { flex: 1; }
+.v2-root .v2-set-sel select:disabled { opacity: 0.55; cursor: not-allowed; }

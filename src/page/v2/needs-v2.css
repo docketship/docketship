@@ -1,0 +1,88 @@
+/* docketship#5082: the /v2 Needs page's layout rules, which an inline style cannot carry (grid areas, the reflow at 1100, 719). The layout is the approved mockups' (`reqts/mockups/v2-subpages/needs.html`, `-768`, `-390`, `-dark`). */
+.v2-root .v2-muted { color: var(--v2-muted); }
+.v2-root .v2-tag { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+
+.v2-root .v2-nd-bar { display: flex; align-items: center; gap: 8px; margin-top: -6px; }
+.v2-root .v2-nd-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.v2-root .v2-nd-spacer { flex-grow: 1; }
+.v2-root .v2-nd-pager { display: flex; align-items: center; gap: 8px; }
+.v2-root .v2-nd-tab:disabled { opacity: 0.5; cursor: default; }
+
+.v2-root .v2-nd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 520px; }
+.v2-root .v2-nd-left { padding: 24px 30px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.v2-root .v2-nd-right { border-left: 1px solid var(--v2-hairline); padding: 24px 30px 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.v2-root .v2-nd-headline { font-size: 21px; line-height: 27px; font-weight: 600; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+
+.v2-root .v2-nd-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label send" "body body"; align-items: center; column-gap: 8px; row-gap: 5px; }
+.v2-root .v2-nd-opt-label { grid-area: label; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.v2-root .v2-nd-opt-send { grid-area: send; display: flex; align-items: center; gap: 8px; }
+.v2-root .v2-nd-opt-send:empty { display: none; }
+.v2-root .v2-nd-opt-body { grid-area: body; display: flex; flex-direction: column; gap: 5px; }
+.v2-root .v2-nd-opt-body:empty { display: none; }
+.v2-root .v2-nd-toggle { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 1px solid var(--v2-hairline); border-radius: 12px; padding: 10px 14px; }
+.v2-root .v2-nd-toggle[aria-pressed="true"] { border-color: var(--v2-text); box-shadow: inset 0 0 0 1px var(--v2-text); }
+.v2-root .v2-nd-text { box-sizing: border-box; font: inherit; font-size: 13px; line-height: 18px; color: var(--v2-text); background: none; border: 1px solid var(--v2-hairline); border-radius: 12px; padding: 8px 14px; width: 100%; resize: vertical; }
+.v2-root .v2-nd-text::placeholder { color: var(--v2-faint); }
+
+.v2-root .v2-nd-fold { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; font: inherit; background: none; border: 0; padding: 0; text-align: left; }
+.v2-root .v2-nd-fold .v2-cap { font-size: 10px; }
+
+.v2-root .v2-nd-act { border-top: 1px solid var(--v2-hairline); padding: 14px 30px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.v2-root .v2-nd-act-label { margin-right: 6px; }
+.v2-root .v2-nd-act-buttons { display: contents; }
+.v2-root .v2-nd-flag { font: inherit; background: none; border: 0; padding: 0; margin-left: auto; letter-spacing: 0.05em; cursor: pointer; }
+.v2-root .v2-nd-flag:disabled { opacity: 0.5; cursor: default; }
+.v2-root .v2-nd-note { padding: 0 30px 14px; font-size: 12px; color: var(--v2-muted); display: flex; gap: 6px; align-items: baseline; }
+.v2-root .v2-nd-link { font: inherit; background: none; border: 0; padding: 0; color: var(--v2-text); text-decoration: underline; }
+.v2-root .v2-nd-note[data-page] { padding: 8px 2px 0; }
+.v2-root .v2-nd-flag-box { padding: 0 30px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.v2-root .v2-nd-flag-note { flex: 1 1 240px; max-width: 360px; width: auto; }
+
+.v2-root .v2-nd-next { display: grid; grid-template-columns: 60px minmax(0, 1fr) 90px; column-gap: 12px; align-items: center; width: 100%; min-height: 40px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-top: 1px solid var(--v2-hairline); padding: 0; }
+.v2-root .v2-nd-next:first-child { border-top: 0; }
+.v2-root .v2-nd-folds { border: var(--v2-outline-w) solid var(--v2-outline); border-radius: 18px; padding: 0 26px 14px; }
+.v2-root .v2-nd-folds [data-fold] { border-top: 0; padding-top: 14px; }
+
+@media (max-width: 1100px) {
+  .v2-root .v2-nd-bar { flex-wrap: wrap; gap: 8px; }
+  .v2-root .v2-nd-tabs { flex: 1 1 100%; gap: 6px; }
+  .v2-root .v2-nd-spacer { display: none; }
+  .v2-root .v2-nd-pager { margin-left: auto; }
+  .v2-root .v2-nd-grid { grid-template-columns: minmax(0, 1fr); }
+  .v2-root .v2-nd-left { padding: 18px 20px; }
+  .v2-root .v2-nd-right { border-left: 0; border-top: 1px solid var(--v2-hairline); padding: 18px 20px; }
+  .v2-root .v2-nd-act { padding: 14px 20px; }
+  .v2-root .v2-nd-act-label { flex: 1 0 100%; }
+  .v2-root .v2-nd-note, .v2-root .v2-nd-flag-box { padding-left: 20px; padding-right: 20px; }
+  .v2-root .v2-nd-next { grid-template-columns: 56px minmax(0, 1fr) 80px; column-gap: 10px; }
+}
+@media (max-width: 719px) {
+  .v2-root .v2-nd-tab { font-size: 11px !important; padding: 6px 11px !important; }
+  .v2-root .v2-nd-headline { font-size: 18px; line-height: 24px; }
+  .v2-root .v2-nd-left { padding: 16px; }
+  .v2-root .v2-nd-right { padding: 16px; }
+  .v2-root .v2-nd-act { padding: 14px 16px; }
+  .v2-root .v2-nd-note, .v2-root .v2-nd-flag-box { padding-left: 16px; padding-right: 16px; }
+  .v2-root .v2-nd-opt { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "body" "send"; row-gap: 6px; }
+  .v2-root .v2-nd-opt-send > button { width: 100%; text-align: center; padding: 9px 14px; }
+  .v2-root .v2-nd-act-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .v2-root .v2-nd-act-buttons > .v2-ghost, .v2-root .v2-nd-act-buttons > .v2-pill { text-align: center; padding: 9px; }
+  .v2-root .v2-nd-act-buttons > .v2-nd-open { grid-column: 1 / -1; }
+  /* docketship#5471: a refused press draws its error as another grid item; it takes a full row, so it does not push the buttons after it out of their two columns. */
+  .v2-root .v2-nd-act-buttons > .v2-err { grid-column: 1 / -1; }
+}
+
+.v2-root [data-testid="v2-decision-card"] code { font-family: 'Space Mono', monospace; font-size: 12px; border: 1px solid var(--v2-hairline); border-radius: 4px; padding: 0 4px; }
+@media (max-width: 1100px) {
+  .v2-root .v2-nd-skip { display: none; }
+  .v2-root .v2-nd-right { border-top: 0; padding: 0 20px 18px; }
+  .v2-root .v2-nd-right::before { content: ''; display: block; border-top: 1px solid var(--v2-hairline); margin-bottom: 8px; }
+  .v2-root .v2-nd-act { border-top: 0; padding: 0 20px 18px; }
+  .v2-root .v2-nd-act::before { content: ''; flex: 1 0 100%; border-top: 1px solid var(--v2-hairline); margin-bottom: 6px; }
+}
+@media (max-width: 719px) {
+  .v2-root .v2-nd-right { padding: 0 16px 16px; }
+  .v2-root .v2-nd-act { padding: 0 16px 16px; }
+  .v2-root .v2-nd-next { grid-template-columns: 44px minmax(0, 1fr); height: auto; padding: 8px 0; row-gap: 2px; }
+  .v2-root .v2-nd-next > :nth-child(3) { grid-column: 2; text-align: left !important; }
+}

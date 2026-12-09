@@ -1,0 +1,19 @@
+node_modules
+dist
+.env
+.worktrees/
+.vitest/
+docs/tmp/
+.wrangler/
+
+relay/pulumi/Pulumi.*.yaml
+!relay/pulumi/Pulumi.example.yaml
+.updater-state.json*
+
+# futures-graph MCP server creates this in the session cwd
+futures-graph.sqlite*
+
+# per-file-coverage.ts output (scripts/per-file-coverage.ts)
+docs/analysis/*-test-file-coverage.data.json
+docs/analysis/*-test-file-coverage.md
+.test-cache/

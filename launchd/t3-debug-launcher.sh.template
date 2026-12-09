@@ -1,0 +1,13 @@
+#!/bin/bash
+# T3 Debug.app launcher, rendered by launchd/install-t3-debug-launcher.sh (story #248).
+# Starts T3 with the DevTools port that the picker's theme read uses.
+# A running T3 keeps its flags, so this never quits or restarts it.
+APP="__T3_APP_NAME__"
+PORT="__PORT__"
+
+if pgrep -x "$APP" >/dev/null 2>&1; then
+  open -a "$APP"
+  osascript -e "display notification \"$APP is already running, so port $PORT stays closed. Quit it, then open T3 Debug again.\" with title \"T3 Debug\"" >/dev/null 2>&1
+else
+  open -a "$APP" --args "--remote-debugging-port=$PORT"
+fi

@@ -1,0 +1,53 @@
+/* reqts/v2-setup.md: the /v2 Setup page. The classes are the section mockups' (`reqts/mockups/v2-setup-sections/*.dc.html`) and the shell's (`reqts/mockups/v2-subpages/setup.html`), with the colors as the theme's custom properties. */
+.v2-root.v2s a { color: var(--v2-text); text-decoration: underline; text-underline-offset: 3px; }
+.v2-root.v2s a:hover { color: var(--v2-muted); }
+.v2-root .v2s-mono { font-family: 'Space Mono', monospace; }
+.v2-root .v2s-cap { font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); }
+.v2-root .v2s-muted { color: var(--v2-muted); }
+.v2-root .v2s-tag { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+.v2-root .v2s-pill { font: inherit; font-size: 12px; font-weight: 600; background: var(--v2-text); color: var(--v2-on-fill); border: 0; border-radius: 999px; padding: 6px 14px; white-space: nowrap; cursor: pointer; }
+.v2-root .v2s-pill:disabled { opacity: 0.4; cursor: default; }
+.v2-root .v2s-ghost { font: inherit; font-size: 12px; background: none; border: 1px solid var(--v2-text); color: var(--v2-text); border-radius: 999px; padding: 5px 12px; white-space: nowrap; cursor: pointer; }
+.v2-root .v2s-ghost:disabled { border-color: var(--v2-dash); color: var(--v2-faint); cursor: default; }
+.v2-root .v2s-full { flex-basis: 100%; }
+.v2-root .v2s-full summary { cursor: pointer; font-size: 12px; color: var(--v2-muted); }
+.v2-root .v2s-full-cmd { display: block; margin-top: 6px; word-break: break-all; border-radius: 14px; }
+.v2-root .v2s-cmd { font-family: 'Space Mono', monospace; font-size: 13px; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 6px 16px; background: var(--v2-hover); }
+.v2-root .v2s-num { font: inherit; font-family: 'Space Mono', monospace; font-size: 13px; color: var(--v2-text); background: none; border: 1px solid var(--v2-text); border-radius: 999px; padding: 5px 14px; width: 90px; box-sizing: border-box; -moz-appearance: textfield; }
+.v2-root .v2s-num::-webkit-inner-spin-button, .v2-root .v2s-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.v2-root .v2s-input { font: inherit; font-size: 13px; color: var(--v2-text); background: none; border: 1px solid var(--v2-text); border-radius: 999px; padding: 7px 16px; width: 340px; box-sizing: border-box; }
+.v2-root .v2s-chip { font: inherit; font-size: 12px; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 5px 12px; color: var(--v2-muted); white-space: nowrap; background: none; cursor: pointer; }
+.v2-root .v2s-chip.on { background: var(--v2-text); color: var(--v2-on-fill); border-color: var(--v2-text); font-weight: 600; }
+.v2-root .v2s-card { border: 1px solid var(--v2-hairline); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.v2-root .v2s-sub { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 44px; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2s-dot { width: 16px; height: 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.v2-root .v2s-row6 { display: grid; grid-template-columns: 270px 190px minmax(0, 1fr); column-gap: 14px; align-items: center; min-height: 44px; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2s-field { font: inherit; font-size: 12px; color: var(--v2-text); background: none; border: 1px solid var(--v2-text); border-radius: 999px; padding: 6px 14px; flex: 1; min-width: 0; max-width: 440px; }
+.v2-root .v2s-field::placeholder { color: var(--v2-faint); }
+.v2-root .v2s-ck { width: 15px; height: 15px; margin: 0; accent-color: var(--v2-text); flex: none; }
+.v2-root .v2s-sum { display: grid; grid-template-columns: 140px minmax(0, 1fr); column-gap: 14px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2s-models { border-collapse: collapse; width: 100%; }
+.v2-root .v2s-models th, .v2-root .v2s-models td { text-align: left; vertical-align: top; padding: 12px 12px 12px 0; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2s-models thead th { border-top: 0; padding-top: 4px; font-weight: 400; }
+.v2-root .v2s-pick { display: flex; gap: 6px; align-items: center; }
+.v2-root .v2s-sel { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--v2-text); background-color: transparent; border: 1px solid var(--v2-text); border-radius: 999px; padding: 5px 28px 5px 12px; height: 30px; box-sizing: border-box; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231E211D' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; min-width: 0; max-width: 220px; cursor: pointer; }
+/* The picker's global `input[type=text], select { min-height: 44px; font-size: 15px }` would make every field taller than the mockup's. */
+.v2-root .v2s-sel, .v2-root .v2s-field, .v2-root .v2s-input, .v2-root .v2s-num, .v2-root .v2s-search input { min-height: 0; box-shadow: none; }
+.v2-root .v2s-sel.eff { max-width: 96px; }
+.v2-root .v2s-sel option { color: var(--v2-text); background: var(--v2-ground); }
+.v2-root[data-v2-theme="dark"] .v2s-sel { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23D8DED3' stroke-width='1.5'/%3E%3C/svg%3E"); }
+.v2-root .v2s-search:focus-within { outline: 2px solid var(--v2-text); outline-offset: 2px; }
+.v2-root .v2s-search input { border: 0; outline: none; flex: 1; font: inherit; font-size: 13px; color: var(--v2-text); background: transparent; min-width: 0; }
+.v2-root .v2s-theme { display: inline-flex; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 3px; font-size: 10px; letter-spacing: 0.06em; color: var(--v2-muted); align-self: center; }
+.v2-root .v2s-theme button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.v2-root .v2s-theme button[aria-pressed="true"] { background: var(--v2-text); color: var(--v2-on-fill); font-weight: 600; }
+@media (max-width: 900px) {
+  .v2-root .v2s-presets, .v2-root .v2s-cards { grid-template-columns: minmax(0, 1fr) !important; }
+  .v2-root .v2s-row6 { grid-template-columns: minmax(0, 1fr) !important; row-gap: 8px; padding: 8px 0; }
+  .v2-root .v2s-adv { grid-template-columns: minmax(0, 1fr) 100px !important; height: auto !important; padding: 8px 0; row-gap: 6px; }
+  .v2-root .v2s-models { display: block; overflow-x: auto; }
+}
+@media (max-width: 700px) {
+  .v2-root.v2s { padding: 24px 16px 40px !important; }
+  .v2-root .v2s-input, .v2-root .v2s-search { width: 100% !important; }
+}

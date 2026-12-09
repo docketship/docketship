@@ -1,0 +1,17 @@
+{
+  "t3Url": "http://127.0.0.1:3773",
+  "owner": { "login": "your-github-login", "name": "Your Name" },
+  "port": 8977,
+  "default": {
+    "modelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-5" },
+    "runtimeMode": "full-access",
+    "interactionMode": "default"
+  },
+  "projects": {
+    "/path/to/your/repo": {
+      "modelSelection": { "instanceId": "claudeAgent", "model": "claude-fable-5-1" },
+      "runtimeMode": "full-access",
+      "interactionMode": "default"
+    }
+  }
+}

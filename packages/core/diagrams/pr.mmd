@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> Facts
+  Facts --> ClosingClosed: 1 closes is not empty and the read returned every closing issue and all are closed
+  Facts --> Draft: 2 the PR is a draft
+  Facts --> Red: 3 checks failed, or a pending status is over an hour old, or mergeable is CONFLICTING, or the review decision is CHANGES_REQUESTED, or a queue-ejected or batch-failed record names the head sha
+  Facts --> Checking: 4 checks are pending or mergeable is UNKNOWN
+  Facts --> Mergeable: 5 the reviewed sha equals the head sha
+  Facts --> NeedsReview: 6 a hold applies or a merge refusal is recorded
+  Facts --> Mergeable: 7 policy autoMerge is false
+  Facts --> Mergeable: 8 createdAt does not parse
+  Facts --> Auto: 9 policy autoMerge is true and createdAt parses

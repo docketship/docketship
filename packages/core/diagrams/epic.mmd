@@ -1,0 +1,17 @@
+stateDiagram-v2
+  [*] --> Facts
+  Facts --> ClosedItems: 1 closed by state or by a done or dropped marker, with review items
+  Facts --> ClosedDropped: 2 closed as dropped (dropped marker, NOT_PLANNED or DUPLICATE) with no review items
+  Facts --> ClosedDone: 3 closed as done with no review items
+  Facts --> Deferred: 4 a deferred marker with a valid until and now before local midnight after until
+  Facts --> HeldOnHold: 5 labels has on-hold
+  Facts --> HeldData: 6 data findings is not empty
+  Facts --> HeldMarker: 7 a blocked marker with no refs, or a children wait whose children are unread, have a problem or changed
+  Facts --> Blocked: 8 a blocked marker whose refs include an open one, or a children wait with an open child
+  Facts --> Blocked: 9 blocked by edges include an open ref
+  Facts --> Answer: 10 marker status is needs-input
+  Facts --> Proposed: 11 labels has proposed
+  Facts --> Verify: 12 at least one child and every child closed
+  Facts --> Ready: 13 no earlier row matched
+  Ready --> DoneClaimed: base state is Ready, the last thread settled saying done, and no launch followed
+  Ready --> Verify: base state is Verify and the close hold was read

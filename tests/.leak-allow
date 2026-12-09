@@ -1,0 +1,239 @@
+# #3297: files under tests/ that the leak scan accepts. Format: `path rule-id reason`; an entry removes every finding of that rule in that file.
+# Each entry is a neutral placeholder or a legacy-token test; a real private name never belongs here.
+browser/needs.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/action-spec-develop.json denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/brief/golden/full-start-issue.txt denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/brief/golden/partial-contract.txt denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/brief/golden/partial-work-rules.txt denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/brief/rows.ts user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-busy.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-empty.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-error.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-error.json tailnet-ip a 100.64.0.0/10 address the tailnet-address code classifies
+fixtures/design/picker-health-down.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-loading.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-reordered.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/design/picker-typical.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/fix-scan/world-2000.golden.json denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/github-webhooks/sub-issues-parent_issue_added.json denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/github-webhooks/sub-issues-parent_issue_added.json email a placeholder address the test passes to code that reads emails
+fixtures/github-webhooks/sub-issues-sub_issue_added.json email a placeholder address the test passes to code that reads emails
+fixtures/github-webhooks/sub-issues-sub_issue_added.json denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/producer/issue-graph/docketship.page.json denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/producer/issue-graph/docketship.page.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/producer/projects.json user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/story-table/captured-story-inputs.jsonl denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+fixtures/thread-table/captured-thread-inputs.jsonl denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+helpers/fakes/t3.ts user-path neutral home path `/Users/owner/` the test passes to path code
+helpers/link-threads.ts user-path neutral home path `/Users/owner/` the test passes to path code
+helpers/onboard-fixture.ts email a placeholder address the test passes to code that reads emails
+helpers/page-row.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+helpers/relay-harness.ts gitleaks:generic-api-key a placeholder token in a fixture
+helpers/start-fixtures.ts user-path neutral home path `/Users/owner/` the test passes to path code
+helpers/test-owner.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/agent/agent.test.ts tailnet-ip a 100.64.0.0/10 address the tailnet-address code classifies
+integration/agent/settle-flags.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/audit-daily.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/audit-threads-nudge.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/audit-threads-silent.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/body-template.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/brief-policy.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/explain-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/frame-hub-rows.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/frame-serve.test.ts gitleaks:generic-api-key a placeholder token in a fixture
+integration/frame-serve.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/answer-pass.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/ask.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/automation-github.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/automation-launch-no-push-retry.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/automation-launch-rules.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/automation-launch.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/automation-message.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/automation-settle.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/blocked-marker-backfill.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/blocked-marker-delivery.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/env.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/github-inputs-live.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+integration/hub/hub-cors.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/hub/hub-feathers-shapes.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/hub-login-credentials.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/hub/hub-misc-routes.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/hub-page.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/hub/hub-pairing.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/hub/hub-pairing.test.ts private-ip an RFC1918 address the test passes to address-classifying code
+integration/hub/hub-settings-cards.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/hub-store-interned-strings.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+integration/hub/journal-writers-serve.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/launch-inputs.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/machine-facts.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+integration/hub/machine-facts.test.ts tailnet-ip a 100.64.0.0/10 address the tailnet-address code classifies
+integration/hub/machine-facts.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/hub/order.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/owner-kind-rewrite.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/page-rows.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/page-rows.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+integration/hub/promotion-cap.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/refs-pr-story-row.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-github-story-floors.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-github-verbs.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-launch-pr-epic-verbs.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-log.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-parity-log.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-thread-edges.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/row-thread-verbs.test.ts denylist the owner first name in a test of `WAITING ON JAMES`
+integration/hub/run-pr-delivery.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/thread-replay-serve.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/thread-replay.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/trust-mirror.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/hub/trust-webhooks.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/install-hub.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+integration/launch-focus-rule.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/marker-sync.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/merge-hold-row.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/policy-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/sandbox-ask.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/sandbox.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+integration/t3-client.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+integration/update.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/agent-service.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/answer-model.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/ask-gate.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/audit-measures.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/audit/threads-report.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/brief-backfill-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/brief-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/brief-issue-status.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/brief-owner.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/brief-provider-profile.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/brief-templates.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/cause-cleared-pick.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/config.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/config.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/core/action-request.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/answer-pass.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/ask.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/attempt-group.test.ts denylist the owner first name in the `{ kind: 'james' }` wait a test builds for an attempt ended on a wait (docketship#4217, #4246)
+unit/core/present-approve-story-ask.test.ts denylist the lowercase `james` wait kind (`src/core/present.ts:116`) in a thread that ends waiting on the owner (docketship#5481)
+unit/core/automation.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/brief-options.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/brief.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/decision.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/derive-settled-done.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/derive.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/design-judge.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/design-loop.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/facts.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/message-text.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/pace.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/present.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/quiet-archive.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/red-card.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/release-ready.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/run-step.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/work-left.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/core/work.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/design-judge-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/design-loop-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/done-check-lint.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/done-check-lint.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/done-check.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/done-check.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/epic-table/epic-done-claimed.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/epic-table/epic-table.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/epic-verify-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/fix-clear-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/frame-supply.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/goal-stop-cap.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/hub/held-red-fix-label.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/hub/owner-kind-rewrite.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/hub/page-rows-reuse.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/issue-status-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/owner-only-brief.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/join.test.ts private-ip an RFC1918 address the test passes to address-classifying code
+unit/join.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/launch/autostart.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/launch/fix-relaunch-notes.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/launch/held-red-fix.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/layout-css.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/layout.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/local-config.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/merge-pr-actions.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/model-policy.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/owner-leak-allow.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/owner.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/page-bundle.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/page-hub-config.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/page-rows-model.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/page/needs-options.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/pairing-code.test.ts gitleaks:generic-api-key a placeholder token in a fixture
+unit/pairing-code.test.ts private-ip an RFC1918 address the test passes to address-classifying code
+unit/pairing-code.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/producer/common/issue-body.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/issue-graph/classify.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/issue-graph/fetch.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/issue-graph/ladder-id.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/picker/action.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/picker/issue-marker-write.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/picker/review-actions.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/picker/review-items.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/producer/threads/transcripts.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/register-github-app.test.ts private-key a fixture string that looks like a PEM header
+unit/repo-templates.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/rpc.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/run-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/setup.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/shell/github-source.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/shell/bare-checkbox-owner-hold.test.ts denylist the owner first name in a test of the legacy `James:` tag on a checkbox line (docketship#4630)
+unit/shell/page-row-details.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/shell/policy-source.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/shell/row-log.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/shell/t3-source.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/start-briefs.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/start-define-repro-clean.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/start-starter.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/story-table/story-done-claimed.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/story-table/story-table.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/t3-health.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/t3-links-cli.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/t3-links-schedule.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/t3-links-schedule.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/t3-unarchive.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/tailnet-access.test.ts tailnet-ip a 100.64.0.0/10 address the tailnet-address code classifies
+unit/tailnet-access.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/tailnet-addresses.test.ts tailnet-ip a 100.64.0.0/10 address the tailnet-address code classifies
+unit/tailnet-addresses.test.ts private-ip an RFC1918 address the test passes to address-classifying code
+unit/tailnet-nodes.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/tailnet-recover-cli.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/tailnet-recover-cli.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/tailnet-serve.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/tests-leak-scan.test.ts tailnet-host neutral placeholder `alpha.tailnet-example.ts.net` or a `*.ts.net` shape the test parses
+unit/tests-leak-scan.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/thread-index.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/thread-limits-effective.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/thread-table/helpers.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/thread-table/thread-precedence.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/thread-table/thread-private-copies.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/thread-table/thread-table.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/verify-auto-brief.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
+unit/wake-text.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/worktree-cleanup-live-threads.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+unit/worktree.test.ts user-path neutral home path `/Users/owner/` the test passes to path code
+fixtures/needs-live-2026-11-18.json denylist the owner first name in a captured live needs list that holds the legacy `James:` Done-when tag (docketship#3735)
+fixtures/needs-live-2026-11-24.json denylist the lowercase `james` wait kind (`src/core/present.ts:116`) and `WAITING ON james` ending token in a captured live needs list; the org, host and prose name are scrubbed
+integration/hub/row-parity-focus.test.ts denylist the `WAITING ON JAMES` ending token a thread's last line carries, which the row parser reads
+unit/core/ask-rewrite.test.ts denylist the `WAITING ON james` ending token a thread's last line carries, which the rewrite strips
+unit/core/decision-rerun-checks.test.ts denylist the lowercase `james` wait kind (`src/core/present.ts:116`) and the `WAITING ON james` ending token
+unit/core/decision-thread-ask.test.ts denylist the legacy `James:` Done-when tag in an owner ask (docketship#3735)
+integration/hub/runway-accounts.test.ts gitleaks:generic-api-key a placeholder account key in a fixture
+unit/core/needs-card-plain-text.test.ts denylist the `WAITING ON james` ending token a thread's last line carries, which the card keeps under the card
+unit/core/attempt-group.test.ts denylist the lowercase `james` wait kind (`src/core/present.ts:116`) in an attempt that ends waiting on the owner
+unit/hub/touchpoint-row-of.test.ts denylist the lowercase `WAITING ON james` Fix note token (`ASKED_JAMES`, src/core/red-card.ts:38) in captured live fix rows; the org is scrubbed (docketship#4320)
+integration/hub/closed-subject-sweep.test.ts denylist the row log's recorded actor value for a person's press, the wire value the sweep reads (docketship#5286)
+unit/state/open-state-store.test.ts redis-credentials a placeholder `redis://user:password@host` URL the rejection test feeds in
+fixtures/rows-preview/preview-fixtures.ts denylist preview fixture moved from scripts/v2-rows-preview-fixtures.ts (Wave 6C)
+fixtures/rows-preview/preview.tsx denylist preview fixture moved from scripts/v2-rows-preview.tsx (Wave 6C)
+integration/hub/row-parity.test.ts denylist merged from row-parity-*.test.ts (Wave 6C)
+integration/hub/row-stale.test.ts denylist merged from row-stale-*.test.ts (Wave 6C)
+integration/hub/row-thread-answer.test.ts denylist merged from row-thread-* and row-answer-*.test.ts (Wave 6C)
+integration/hub/row-verbs.test.ts denylist merged from row-open/discuss/rebase/snooze tests (Wave 6C)
+integration/hub/row-verbs.test.ts tailnet-ip synthetic tailnet IP in merged row-open test (Wave 6C)

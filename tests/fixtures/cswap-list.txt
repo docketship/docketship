@@ -1,0 +1,16 @@
+
+A newer version of claude-swap is available (0.29.0). You are using 0.28.0. Run `cswap upgrade` to update.
+Accounts:
+  1: user@example.com [Example Org] (active)
+     ├ 7d:     22%   resets Nov 7 07:00   in 3d 15h
+     └ Fable:   0%   resets Nov 7 07:00   in 3d 15h
+
+  2: user@example.com [Example Org]
+     ├ 5h:     45%   resets 16:00         in 43m
+     ├ 7d:     47%   resets Nov 5 15:00   in 1d 23h
+     └ Fable:   0%   resets Nov 5 15:00   in 1d 23h
+
+  3: user@example.com [Example Org]
+     re-login needed — refresh token dead; log in with Claude Code, then run: cswap add
+     └ last seen 18% used · 2d ago
+

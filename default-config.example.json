@@ -1,0 +1,15 @@
+{
+  "policy": {
+    "risk": "low",
+    "auto_merge": false,
+    "merge_hold": { "hold": [], "hold_paths": [] },
+    "stale_after": "3d",
+    "epic_stale_after": "14d",
+    "stall_limit": "30m",
+    "merge_window": "6h"
+  },
+  "members": [
+    { "login": "your-github-login", "role": "maintainer" },
+    { "login": "a-teammate", "role": "member" }
+  ]
+}

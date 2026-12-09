@@ -1,0 +1,37 @@
+#!/bin/sh
+# Runs typecheck and the tests this branch's diff reaches before a push leaves the machine, so CI minutes go
+# to runs that pass. `pnpm install` points git here (package.json `postinstall`). Skip once with `git push --no-verify`.
+# A missing node_modules or origin/develop is fixed here (install, fetch), never skipped: a failed step fails the push (set -e).
+set -e
+cd "$(git rev-parse --show-toplevel)"
+# In a linked worktree git exports GIT_DIR to this hook; test fixtures that shell out to git would inherit it
+# and act on this repo (2026-10-17: they pushed fixture commits to develop and main). vitest.config.ts drops it too.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_NAMESPACE GIT_PREFIX
+
+# git writes one "<local ref> <local sha> <remote ref> <remote sha>" line per ref; a delete has an all-zero local sha.
+pushes_code=no
+while read -r _ local_sha _ _; do
+  case "$local_sha" in *[!0]*) pushes_code=yes ;; esac
+done
+if [ "$pushes_code" = no ]; then exit 0; fi
+
+# A fresh worktree has no node_modules; without them neither check can run, and a push that skips both leaves CI to find the failure.
+if [ ! -d node_modules ]; then
+  echo "pre-push: no node_modules here; running pnpm install --frozen-lockfile." >&2
+  pnpm install --frozen-lockfile
+fi
+
+base=origin/develop
+if ! git rev-parse --verify --quiet "$base" >/dev/null; then
+  echo "pre-push: $base is not fetched; running git fetch origin develop." >&2
+  if ! git fetch --quiet origin develop; then
+    echo "pre-push: git fetch origin develop failed, so the diff base is unknown. Fix the remote or skip once with git push --no-verify." >&2
+    exit 1
+  fi
+fi
+
+pnpm --silent typecheck
+pnpm --silent lint
+# docketship#1370: tests that time wall-clock slices skip under DOCKETSHIP_PRE_PUSH; a busy machine fails them, and CI runs them.
+# Two workers: other threads share the host, and one worker per core pushed the load average past 80.
+DOCKETSHIP_PRE_PUSH=1 pnpm --silent test:affected "$base" --maxWorkers=2

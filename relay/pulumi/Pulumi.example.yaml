@@ -1,0 +1,10 @@
+# Copy to Pulumi.<stack>.yaml, or set each key with `pulumi config set` (see README.md).
+config:
+  cloudflare:apiToken:
+    secure: set with `pulumi config set cloudflare:apiToken --secret`
+  docketship-relay:accountId: 0123456789abcdef0123456789abcdef
+  docketship-relay:githubClientId: Iv1.0123456789abcdef
+  # Optional:
+  # docketship-relay:scriptName: docketship-relay
+  # docketship-relay:accountSubdomain: acme
+  # docketship-relay:customDomain: { hostname: relay.example.com, zoneId: 0123456789abcdef0123456789abcdef }

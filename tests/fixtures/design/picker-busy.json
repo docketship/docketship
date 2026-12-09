@@ -1,0 +1,3386 @@
+{
+  "kind": "picker",
+  "now": "2026-11-10T14:05:00.000Z",
+  "payload": {
+    "rows": [
+      {
+        "key": "epic:acme/widgets#1",
+        "kind": "epic",
+        "repo": "acme/widgets",
+        "title": "EPIC: widgets that ship themselves",
+        "url": "https://github.com/acme/widgets/issues/1",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "epics",
+          "label": "0 open stories",
+          "actions": [
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this epic? Its open stories stay open."
+            }
+          ],
+          "primary": "thread-on-this"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 1,
+        "epic": null,
+        "blockedBy": [],
+        "filedAt": "2026-11-07T06:05:00.000Z",
+        "updatedAt": "2026-11-10T12:35:00.000Z",
+        "labels": [
+          "epic"
+        ],
+        "labelColors": {
+          "epic": "5319e7"
+        },
+        "ladderId": "E1",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#12",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Approve the retry policy for failed launches",
+        "url": "https://github.com/acme/widgets/issues/12",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "approve",
+            "detail": "detail-approve"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "approve",
+          "label": "Approve?",
+          "actions": [
+            {
+              "op": "approve"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "approve"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 12,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-12",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#14",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Which queue should the nightly export use?",
+        "url": "https://github.com/acme/widgets/issues/14",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "answer",
+            "detail": "detail-answer"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "answer",
+          "label": "detail-answer",
+          "actions": [
+            {
+              "op": "answer"
+            },
+            {
+              "op": "answer-with-text"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "answer"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 14,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-14",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [
+          "Redis streams or the existing SQLite queue?"
+        ],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "pr:acme/widgets#31",
+        "kind": "pr",
+        "repo": "acme/widgets",
+        "title": "feat(export): nightly export to S3",
+        "url": "https://github.com/acme/widgets/pull/31",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "review",
+            "detail": "detail-review"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "review",
+          "label": "Review",
+          "actions": [
+            {
+              "op": "review"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "review"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 31,
+        "epic": null,
+        "blockedBy": [],
+        "filedAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": null,
+        "labels": [],
+        "labelColors": {},
+        "ladderId": null,
+        "epicCode": null,
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [
+          "acme/widgets#14"
+        ],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": "abc1234"
+      },
+      {
+        "key": "story:acme/widgets#21",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Cache the repo list per request",
+        "url": "https://github.com/acme/widgets/issues/21",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 21,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-21",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "Beta",
+        "launchEnvironmentId": null,
+        "threadNote": "in Bash for 7m",
+        "threadStartedAt": "2026-11-10T13:17:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#22",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Render the empty state of the project table",
+        "url": "https://github.com/acme/widgets/issues/22",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 22,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-22",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "This machine",
+        "launchEnvironmentId": null,
+        "threadNote": "active 2m ago",
+        "threadStartedAt": "2026-11-10T13:53:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#23",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Retry the T3 launch once on a 503",
+        "url": "https://github.com/acme/widgets/issues/23",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 23,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-23",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "Alpha",
+        "launchEnvironmentId": null,
+        "threadNote": "active 1m ago",
+        "threadStartedAt": "2026-11-10T12:30:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#41",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Move the export writer behind the queue",
+        "url": "https://github.com/acme/widgets/issues/41",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#14"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #14",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 41,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [
+          {
+            "ref": "acme/widgets#14",
+            "state": "open"
+          }
+        ],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-41",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#42",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Show export progress in the picker",
+        "url": "https://github.com/acme/widgets/issues/42",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#41"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #41",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 42,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [
+          {
+            "ref": "acme/widgets#41",
+            "state": "open"
+          }
+        ],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-42",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#51",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Add a --json flag to the status command",
+        "url": "https://github.com/acme/widgets/issues/51",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 51,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-51",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#52",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Document the config file keys",
+        "url": "https://github.com/acme/widgets/issues/52",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 52,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-52",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#53",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Sort the project list by recent activity",
+        "url": "https://github.com/acme/widgets/issues/53",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 53,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-53",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "pr:acme/widgets#33",
+        "kind": "pr",
+        "repo": "acme/widgets",
+        "title": "fix(cache): drop stale entries on rename",
+        "url": "https://github.com/acme/widgets/pull/33",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "red",
+            "why": [
+              "checks"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "fix",
+          "label": "Red: checks failing",
+          "actions": [
+            {
+              "op": "fix"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-pr"
+            },
+            {
+              "op": "open-issue"
+            }
+          ],
+          "primary": "fix"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 33,
+        "epic": null,
+        "blockedBy": [],
+        "filedAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": null,
+        "labels": [],
+        "labelColors": {},
+        "ladderId": null,
+        "epicCode": null,
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": "abc1234"
+      },
+      {
+        "key": "pr:acme/widgets#34",
+        "kind": "pr",
+        "repo": "acme/widgets",
+        "title": "docs: describe the export queue",
+        "url": "https://github.com/acme/widgets/pull/34",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "draft"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Draft PR",
+          "actions": [
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-pr"
+            },
+            {
+              "op": "open-issue"
+            }
+          ],
+          "primary": "open-pr"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 34,
+        "epic": null,
+        "blockedBy": [],
+        "filedAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": null,
+        "labels": [],
+        "labelColors": {},
+        "ladderId": null,
+        "epicCode": null,
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": "abc1234"
+      },
+      {
+        "key": "story:acme/widgets#61",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Rotate the signing key",
+        "url": "https://github.com/acme/widgets/issues/61",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "held",
+            "why": {
+              "code": "on-hold-label"
+            }
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "held",
+          "label": "Held: on-hold label",
+          "actions": [
+            {
+              "op": "release"
+            },
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "release"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 61,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-61",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#62",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Switch the logger to structured output",
+        "url": "https://github.com/acme/widgets/issues/62",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "closed",
+            "how": "done",
+            "reviewItems": []
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "done",
+          "label": "Done",
+          "actions": [
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "reopen"
+            }
+          ],
+          "primary": "open-issue"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 62,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-62",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#100",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 100: tighten the parser",
+        "url": "https://github.com/acme/widgets/issues/100",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 100,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-100",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#101",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 101: cut the cold-start time",
+        "url": "https://github.com/acme/widgets/issues/101",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 101,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-101",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "Alpha",
+        "launchEnvironmentId": null,
+        "threadNote": "active 3m ago",
+        "threadStartedAt": "2026-11-10T13:48:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#102",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 102: name the failing check",
+        "url": "https://github.com/acme/widgets/issues/102",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#14"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #14",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 102,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-102",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#103",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 103: trim the row log",
+        "url": "https://github.com/acme/widgets/issues/103",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "answer",
+            "detail": "detail-answer"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "answer",
+          "label": "detail-answer",
+          "actions": [
+            {
+              "op": "answer"
+            },
+            {
+              "op": "answer-with-text"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "answer"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 103,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-103",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#104",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 104: retire the v1 route",
+        "url": "https://github.com/acme/widgets/issues/104",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 104,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-104",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#105",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 105: move the cache to disk",
+        "url": "https://github.com/acme/widgets/issues/105",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 105,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-105",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#106",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 106: page the long list",
+        "url": "https://github.com/acme/widgets/issues/106",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 106,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-106",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "Beta",
+        "launchEnvironmentId": null,
+        "threadNote": "active 3m ago",
+        "threadStartedAt": "2026-11-10T13:13:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#107",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 107: count the open handles",
+        "url": "https://github.com/acme/widgets/issues/107",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#14"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #14",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 107,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-107",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#108",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 108: tighten the parser",
+        "url": "https://github.com/acme/widgets/issues/108",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "answer",
+            "detail": "detail-answer"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "answer",
+          "label": "detail-answer",
+          "actions": [
+            {
+              "op": "answer"
+            },
+            {
+              "op": "answer-with-text"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "answer"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 108,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-108",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#109",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 109: cut the cold-start time",
+        "url": "https://github.com/acme/widgets/issues/109",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 109,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-109",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#110",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 110: name the failing check",
+        "url": "https://github.com/acme/widgets/issues/110",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 110,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-110",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#111",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 111: trim the row log",
+        "url": "https://github.com/acme/widgets/issues/111",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 111,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-111",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "This machine",
+        "launchEnvironmentId": null,
+        "threadNote": "active 3m ago",
+        "threadStartedAt": "2026-11-10T12:38:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#112",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 112: retire the v1 route",
+        "url": "https://github.com/acme/widgets/issues/112",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#14"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #14",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 112,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-112",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#113",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 113: move the cache to disk",
+        "url": "https://github.com/acme/widgets/issues/113",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "answer",
+            "detail": "detail-answer"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "answer",
+          "label": "detail-answer",
+          "actions": [
+            {
+              "op": "answer"
+            },
+            {
+              "op": "answer-with-text"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "answer"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 113,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-113",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#114",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 114: page the long list",
+        "url": "https://github.com/acme/widgets/issues/114",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 114,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-114",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#115",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 115: count the open handles",
+        "url": "https://github.com/acme/widgets/issues/115",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 115,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-115",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#116",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 116: tighten the parser",
+        "url": "https://github.com/acme/widgets/issues/116",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 116,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-116",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "Alpha",
+        "launchEnvironmentId": null,
+        "threadNote": "active 3m ago",
+        "threadStartedAt": "2026-11-10T12:03:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#117",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 117: cut the cold-start time",
+        "url": "https://github.com/acme/widgets/issues/117",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#14"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #14",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 117,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-117",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#118",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 118: name the failing check",
+        "url": "https://github.com/acme/widgets/issues/118",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "answer",
+            "detail": "detail-answer"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "answer",
+          "label": "detail-answer",
+          "actions": [
+            {
+              "op": "answer"
+            },
+            {
+              "op": "answer-with-text"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "answer"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 118,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-118",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#119",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 119: trim the row log",
+        "url": "https://github.com/acme/widgets/issues/119",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 119,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-119",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#120",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 120: retire the v1 route",
+        "url": "https://github.com/acme/widgets/issues/120",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "ready"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "ready",
+          "label": "Ready",
+          "actions": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "start"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 120,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-120",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#121",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 121: move the cache to disk",
+        "url": "https://github.com/acme/widgets/issues/121",
+        "state": {
+          "kind": "busy",
+          "work": {
+            "kind": "working",
+            "thread": {
+              "threadId": "dk.abc.1"
+            },
+            "lastActivityAt": "t"
+          },
+          "facts": {
+            "kind": "ready"
+          }
+        },
+        "presentation": {
+          "section": "running",
+          "label": "Working",
+          "actions": [
+            {
+              "op": "open"
+            },
+            {
+              "op": "reply"
+            },
+            {
+              "op": "stop"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            }
+          ],
+          "primary": "open"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 121,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-121",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": "https://t3.example/thread/1",
+        "threadMachine": "Beta",
+        "launchEnvironmentId": null,
+        "threadNote": "active 3m ago",
+        "threadStartedAt": "2026-11-10T11:28:00.000Z",
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#122",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 122: page the long list",
+        "url": "https://github.com/acme/widgets/issues/122",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "blocked",
+            "refs": [
+              "acme/widgets#14"
+            ]
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "waiting",
+          "label": "Blocked on #14",
+          "actions": [
+            {
+              "op": "unblock"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-blocker"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "snooze"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "open-blocker"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 122,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-122",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      },
+      {
+        "key": "story:acme/widgets#123",
+        "kind": "story",
+        "repo": "acme/widgets",
+        "title": "Story 123: count the open handles",
+        "url": "https://github.com/acme/widgets/issues/123",
+        "state": {
+          "kind": "idle",
+          "facts": {
+            "kind": "needs-owner",
+            "need": "answer",
+            "detail": "detail-answer"
+          },
+          "t3": "ok"
+        },
+        "presentation": {
+          "section": "needs-you",
+          "need": "answer",
+          "label": "detail-answer",
+          "actions": [
+            {
+              "op": "answer"
+            },
+            {
+              "op": "answer-with-text"
+            },
+            {
+              "op": "thread-on-this"
+            },
+            {
+              "op": "open-issue"
+            },
+            {
+              "op": "open-epic"
+            },
+            {
+              "op": "close",
+              "confirm": "Close this issue?"
+            }
+          ],
+          "primary": "answer"
+        },
+        "annotations": {
+          "snoozed": null,
+          "goalMissed": false,
+          "stale": null,
+          "new": false,
+          "inReviewHidden": false
+        },
+        "hidden": false,
+        "project": "/Users/demo/widgets",
+        "number": 123,
+        "epic": {
+          "key": "epic:acme/widgets#1",
+          "title": "EPIC: widgets that ship themselves",
+          "url": "https://github.com/acme/widgets/issues/1",
+          "ladderId": "E1"
+        },
+        "blockedBy": [],
+        "filedAt": "2026-11-09T08:05:00.000Z",
+        "updatedAt": "2026-11-10T13:25:00.000Z",
+        "labels": [
+          "story"
+        ],
+        "labelColors": {
+          "story": "ededed"
+        },
+        "ladderId": "E1-123",
+        "epicCode": "WIDGETS",
+        "about": null,
+        "goal": null,
+        "why": null,
+        "reviewScreenshotUrl": null,
+        "closes": [],
+        "waitingOn": null,
+        "fixNote": null,
+        "threadUrl": null,
+        "threadMachine": null,
+        "launchEnvironmentId": null,
+        "threadNote": null,
+        "threadStartedAt": null,
+        "lagging": false,
+        "questions": [],
+        "children": [],
+        "headSha": null
+      }
+    ],
+    "health": {
+      "github": null,
+      "t3": [],
+      "asOf": "2026-11-10T14:04:00.000Z",
+      "environments": [],
+      "tier": {
+        "/Users/demo/widgets": {
+          "kind": "live",
+          "label": "live",
+          "reason": null
+        }
+      },
+      "buildError": null,
+      "unreachable": [],
+      "environmentLabels": {
+        "beta": "Beta",
+        "alpha": "Alpha"
+      },
+      "down": [],
+      "autoMergeNoPrRows": []
+    }
+  }
+}

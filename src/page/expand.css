@@ -1,0 +1,514 @@
+/*
+ * PICKER-12's title expand panel. `.row` is itself the grid container
+ * (`.row-grid`, one shared track list per layout, `layout.ts`); a child
+ * spanning every column via `grid-column: 1 / -1` sits outside those
+ * tracks, so the panel is full width and unconstrained by whichever
+ * layout the current viewport picked, including the icon-only layout
+ * below 418px. `layout-css.ts` sets the per-layout `padding-left` that
+ * lines the panel's text up with the title cell.
+ */
+.row-expand {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 168px;
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--pk-line);
+  white-space: normal;
+  cursor: default;
+}
+/* Issue #133: a panel with no actions to list keeps one column. */
+.row-expand-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.row-expand-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.row-expand-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: 1.4;
+  color: var(--pk-text);
+  word-break: break-word;
+}
+.ask-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ask-kind {
+  flex: none;
+  padding: 5px 8px;
+  font-size: var(--text-micro);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: var(--corner-xs);
+  color: var(--ask-tint);
+  background: color-mix(in srgb, var(--ask-tint) 16%, transparent);
+}
+.ask-kind-answer,
+.ask-kind-stopped,
+.ask-kind-verify {
+  --ask-tint: var(--color-status-needs-input);
+}
+.ask-kind-review,
+.ask-kind-approve {
+  --ask-tint: var(--pk-accent-text);
+}
+.ask-kind-accept {
+  --ask-tint: var(--color-status-ready);
+}
+.ask-kind-blocked {
+  --ask-tint: var(--color-blocked-text);
+}
+.row-expand-questions {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--text-label);
+  line-height: 1.4;
+  color: var(--pk-text-2);
+  word-break: break-word;
+}
+.row-expand-questions li + li {
+  margin-top: 4px;
+}
+/* The answer composer: the textarea, a send hint and an icon-only Send share one bordered box. */
+.row-expand-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-sm);
+}
+.row-expand-composer:focus-within {
+  border-color: var(--pk-accent-line);
+}
+.row-expand-composer textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-label);
+  color: var(--pk-text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+}
+.row-expand-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.row-expand-composer-hint {
+  font-size: var(--text-micro);
+  color: var(--pk-text-4);
+}
+.row-expand-line-where {
+  display: flex;
+  gap: 6px;
+}
+.row-expand-line-comment input,
+.row-expand-line-comment select {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: var(--text-label);
+  color: var(--pk-text);
+  background: transparent;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-sm);
+}
+.row-expand-line-comment input[aria-label='File'] {
+  flex: 1 1 auto;
+}
+.row-expand-line-comment input[aria-label='Line'] {
+  width: 5em;
+}
+.row-expand-context {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  margin: 0;
+}
+.row-expand-context > div {
+  display: contents;
+}
+.row-expand-context dt {
+  padding-top: 1px;
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pk-text-4);
+}
+.row-expand-context dd {
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: 1.4;
+  color: var(--pk-text-2);
+  word-break: break-word;
+}
+/* docketship#4076: a lesson line (id, title, counters, state), shared by the expanded row's list and the Lessons page. */
+.lesson-line {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--pk-line);
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+}
+.lesson-id {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-micro);
+  color: var(--pk-text-3);
+}
+.lesson-title {
+  overflow-wrap: anywhere;
+}
+.lesson-counts {
+  font-size: var(--text-micro);
+  font-weight: 700;
+  color: var(--pk-text-3);
+  white-space: nowrap;
+}
+.lesson-helped {
+  color: var(--color-status-ready);
+}
+.lesson-harmed {
+  color: var(--pk-error-text);
+}
+.lesson-tag {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--pk-line-strong);
+  font-size: var(--text-micro);
+  color: var(--pk-text-3);
+  white-space: nowrap;
+}
+/* docketship#4076: the Lessons page (`/lessons`). Its lines hold a tag and a button, one column more than a row's. */
+.lessons-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  color: var(--pk-text);
+}
+.lessons-page .lesson-line {
+  grid-template-columns: 54px minmax(0, 1fr) auto auto auto;
+}
+/* The home header holds one line (`home.css`); this page's four links wrap under the title on a phone. */
+.lessons-page .home-head,
+.lessons-page .home-nav {
+  flex-wrap: wrap;
+}
+.lessons-page .home-head {
+  background: transparent;
+}
+.lessons-page ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lessons-page section {
+  margin-top: 4px;
+}
+.lesson-note {
+  color: var(--pk-text-4);
+}
+.lessons-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lessons-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: 999px;
+  background: transparent;
+  font-size: var(--text-micro);
+  color: var(--pk-text-2);
+  cursor: pointer;
+}
+.lessons-chip[aria-pressed='true'] {
+  border-color: var(--pk-accent-line);
+  background: var(--pk-accent-wash);
+  color: var(--pk-text);
+}
+.lessons-empty {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--pk-text-3);
+}
+/* Phone: the title takes the first line, and the counters, the tag and the button share the next. */
+@media (max-width: 560px) {
+  .lessons-page .lesson-line {
+    grid-template-columns: 54px auto auto minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .lessons-page .lesson-title {
+    grid-column: 2 / -1;
+  }
+  .lessons-page .lesson-line > :nth-child(3) {
+    grid-column: 2;
+  }
+  .lessons-page .lesson-line > :nth-child(n + 4) {
+    justify-self: start;
+  }
+}
+.row-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.row-lessons ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row-lessons-fetch {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--pk-accent-line);
+  background: var(--pk-accent-wash);
+  font-size: var(--text-micro);
+  color: var(--pk-text-3);
+}
+.row-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.row-log-title {
+  margin: 0;
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pk-text-4);
+}
+.row-log-text {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 200px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  white-space: pre;
+  color: var(--pk-text-2);
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-sm);
+}
+.row-log-error {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--pk-text-3);
+}
+.row-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-caption);
+  color: var(--pk-text-4);
+}
+.row-expand-blockedby,
+.row-expand-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.row-expand .chip {
+  padding: 5px 8px;
+}
+.label-chip {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 5px 9px;
+  border-radius: var(--corner-lg);
+  border: 1px solid;
+}
+/* Issue #133: the side column of labeled buttons, the shared `Button` at full column width. */
+.row-expand-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.row-expand-side-caption {
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pk-text-4);
+}
+.row-expand-accept {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.row-expand-review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--pk-line);
+  border-radius: var(--corner-sm);
+  font-size: var(--text-label);
+  color: var(--pk-text-2);
+  word-break: break-word;
+}
+.row-expand-review-item textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px;
+  font: inherit;
+  font-size: var(--text-label);
+  color: var(--pk-text);
+  background: transparent;
+  border: 1px solid var(--pk-line-strong);
+  border-radius: var(--corner-xs);
+  resize: vertical;
+}
+@media (max-width: 639px) {
+  .row-expand {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* #440: the review screenshot in the expand panel */
+.row-expand-screenshot {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 5px 0;
+  border: 1px solid var(--pk-border, currentColor);
+  border-radius: var(--corner-sm);
+}
+
+.row-expand-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+/* docketship#4102: the compare view of a story row's attempts. A table above 639px, one stacked card per attempt below it. */
+.attempt-compare {
+  min-width: 0;
+}
+.attempt-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-label);
+}
+.attempt-compare-table th,
+.attempt-compare-table td {
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.attempt-compare-table th {
+  font-size: var(--text-micro);
+  font-weight: 600;
+  color: var(--pk-text-muted);
+  border-bottom: 1px solid var(--pk-line);
+}
+.attempt-compare-row td {
+  border-bottom: 1px solid var(--pk-line);
+}
+.attempt-compare-index {
+  font-family: var(--font-mono, monospace);
+}
+.attempt-compare-checks-success {
+  color: var(--pk-success, inherit);
+}
+.attempt-compare-checks-failure,
+.attempt-compare-failure {
+  color: var(--pk-error, inherit);
+}
+.attempt-compare-keep {
+  text-align: right;
+}
+.attempt-compare-callout {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  font-size: var(--text-label);
+  color: var(--pk-text-muted);
+  border: 1px solid var(--pk-line);
+  border-radius: var(--corner-xs);
+}
+@media (max-width: 639px) {
+  .attempt-compare-table,
+  .attempt-compare-table tbody,
+  .attempt-compare-table tr,
+  .attempt-compare-table td {
+    display: block;
+  }
+  .attempt-compare-table thead {
+    display: none;
+  }
+  .attempt-compare-row {
+    margin-bottom: 8px;
+    padding: 6px 0;
+    border: 1px solid var(--pk-line);
+    border-radius: var(--corner-xs);
+  }
+  .attempt-compare-row td {
+    display: flex;
+    gap: 8px;
+    border-bottom: 0;
+  }
+  .attempt-compare-row td::before {
+    content: attr(data-label);
+    flex: none;
+    width: 64px;
+    font-size: var(--text-micro);
+    color: var(--pk-text-muted);
+  }
+}
+
+/* docketship#4102: one line per attempt under a story row that started several. */
+.row-attempts {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+  font-size: var(--text-label);
+  color: var(--pk-text-muted);
+  overflow-wrap: anywhere;
+}
+.row-attempt-index {
+  font-family: var(--font-mono, monospace);
+  color: var(--pk-text);
+}
+.row-attempt-failed {
+  color: var(--pk-error, inherit);
+}

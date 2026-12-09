@@ -1,0 +1,230 @@
+// Private copies of the src/core helpers the thread machine reads (docketship#2053). packages/core imports no value from src/, so each helper is copied here and
+// tests/unit/thread-table/thread-private-copies.test.ts pins every copy to its original. Pure: no I/O, no clock read.
+import type { AutomationRecord, Budgets, CancelledUserInput, Ending, IssueFacts, LaunchRecord, MessageFacts, PrSnapshot, RunFacts, ThreadFacts } from '../../../src/core/model.ts'
+
+// --- src/core/model.ts ---
+
+/** src/core/model.ts NO_STORIES_HEADING (docketship#1941): the epicChildren.problems entry for an epic body with no ## Stories heading. */
+export const NO_STORIES_HEADING = 'no ## Stories heading'
+
+export const ms = (iso: string): number => {
+  const v = Date.parse(iso)
+  return Number.isNaN(v) ? 0 : v
+}
+
+export const iso = (t: number): string => new Date(t).toISOString()
+
+/** src/core/model.ts SUBAGENT_DONE_STATUSES. */
+const SUBAGENT_DONE = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
+export const isSubagentDone = (status: string): boolean => SUBAGENT_DONE.has(status)
+
+export function listedDeadlineMs(record: Pick<LaunchRecord, 'attemptedAt' | 'sentAt'>, budgets: Pick<Budgets, 'listedMs' | 'unsentMs'>): number {
+  return record.sentAt === null ? Date.parse(record.attemptedAt) + budgets.unsentMs : Date.parse(record.sentAt) + budgets.listedMs
+}
+
+// --- src/core/config-block.ts and internal-failure.ts ---
+
+const DISABLED_INSTANCE = /Provider instance "([^"]+)" is disabled for project (\S+)/
+
+export function configBlockOf(text: string | null | undefined): { instance: string; project: string } | null {
+  const match = DISABLED_INSTANCE.exec(text ?? '')
+  const instance = match?.[1]
+  const project = match?.[2]
+  return instance === undefined || project === undefined ? null : { instance, project }
+}
+
+const CONFIG_FAULT_CODES: ReadonlySet<string> = new Set(['t3-rejected', 't3-unreachable', 'no-project', 'config-blocked'])
+export const isConfigFault = (code: string | null | undefined): boolean => code !== null && code !== undefined && CONFIG_FAULT_CODES.has(code)
+
+const STEP_PREFIX = /^step ([a-z0-9-]+): /
+export function internalStepOf(text: string | null | undefined): string | null {
+  return STEP_PREFIX.exec(text ?? '')?.[1] ?? null
+}
+
+// --- src/core/quota-error.ts ---
+
+const OPENROUTER_CREDIT = /requires more credits|would exceed your available credits|key limit exceeded|usage limit reached/i
+const CLAUDE_LIMIT = /hit your (?:weekly|5-hour|usage|session) limit|claude (?:api )?(?:usage limit|rate limit reached)|weekly limit reached/i
+const RESET_ISO = /resets\s+(\d{4}-\d{2}-\d{2}T[\d:.]+Z)/i
+const RESET_CLOCK = /resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i
+
+function nextClock(after: Date, hour: number, minute: number): Date {
+  const next = new Date(after)
+  next.setHours(hour, minute, 0, 0)
+  if (next.getTime() <= after.getTime()) next.setDate(next.getDate() + 1)
+  return next
+}
+
+export function quotaOf(message: string, now: Date): { lane: 'claude' | 'openrouter'; resetAt: string | null } | null {
+  const resetIso = RESET_ISO.exec(message)
+  if (OPENROUTER_CREDIT.test(message)) return { lane: 'openrouter', resetAt: resetIso?.[1] ?? null }
+  if (!CLAUDE_LIMIT.test(message)) return null
+  const clock = RESET_CLOCK.exec(message)
+  if (clock?.[1] === undefined || clock[3] === undefined) return { lane: 'claude', resetAt: resetIso?.[1] ?? null }
+  if (Number.isNaN(now.getTime())) return { lane: 'claude', resetAt: resetIso?.[1] ?? null }
+  const hour = (Number(clock[1]) % 12) + (clock[3].toLowerCase() === 'pm' ? 12 : 0)
+  return { lane: 'claude', resetAt: nextClock(now, hour, Number(clock[2] ?? 0)).toISOString() }
+}
+
+// --- src/core/work.ts: thread reads ---
+
+export function activeRun(thread: ThreadFacts): RunFacts | null {
+  let newest: RunFacts | null = null
+  let oldestQueued: RunFacts | null = null
+  for (const run of thread.runs) {
+    if (run.status === 'queued') {
+      if (oldestQueued === null || run.ordinal < oldestQueued.ordinal) oldestQueued = run
+    } else if (newest === null || run.ordinal > newest.ordinal) {
+      newest = run
+    }
+  }
+  return newest ?? oldestQueued
+}
+
+export const openSubagents = (thread: ThreadFacts): ThreadFacts['subagents'] => thread.subagents.filter((s) => !isSubagentDone(s.status))
+
+/** Newest `createdAt` first, ties in input order. docketship#2873: each timestamp is parsed once, as in `src/core/work.ts`. */
+export const newestFirst = (threads: readonly ThreadFacts[]): ThreadFacts[] =>
+  threads.map((thread) => ({ at: ms(thread.createdAt), thread })).sort((a, b) => b.at - a.at).map((entry) => entry.thread)
+
+export const currentThread = (threads: readonly ThreadFacts[]): ThreadFacts | null =>
+  newestFirst(threads).find((t) => t.settledAt === null && t.archivedAt === null && t.deletedAt === null) ?? null
+
+function newestMessageAt(thread: ThreadFacts): number | null {
+  let newest: number | null = null
+  for (const m of thread.messages) {
+    const at = ms(m.createdAt)
+    if (newest === null || at > newest) newest = at
+  }
+  return newest
+}
+
+export function lastActivityAt(thread: ThreadFacts, byId: ReadonlyMap<string, ThreadFacts>): string {
+  let newest = newestMessageAt(thread)
+  for (const sub of openSubagents(thread)) {
+    const child = sub.childThreadId === null ? undefined : byId.get(sub.childThreadId)
+    if (!child) continue
+    const at = newestMessageAt(child)
+    if (at !== null && (newest === null || at > newest)) newest = at
+  }
+  if (newest !== null) return iso(newest)
+  return thread.updatedAt || thread.createdAt
+}
+
+export function newestAssistantMessage(thread: ThreadFacts, includeStreaming: boolean): MessageFacts | null {
+  let newest: MessageFacts | null = null
+  for (const m of thread.messages) {
+    if (m.role !== 'assistant' || (m.streaming && !includeStreaming)) continue
+    if (newest === null || ms(m.createdAt) > ms(newest.createdAt)) newest = m
+  }
+  return newest
+}
+
+export function unseenSinceReply(thread: ThreadFacts): boolean {
+  const newest = newestAssistantMessage(thread, true)
+  if (newest === null) return false
+  return thread.lastVisitedAt === null || ms(thread.lastVisitedAt) < ms(newest.createdAt)
+}
+
+export function resumedSince(thread: ThreadFacts, cancelled: CancelledUserInput): boolean {
+  if (thread.messages.some((m) => m.role === 'assistant' && ms(m.createdAt) > ms(cancelled.askedAt))) return true
+  return thread.runs.some((r) => ms(r.requestedAt) > ms(cancelled.cancelledAt))
+}
+
+export function nudgeCountOf(thread: ThreadFacts, own: readonly AutomationRecord[]): number {
+  const sent = new Set(own.flatMap((r) => (r.messageId != null ? [r.messageId] : [])))
+  let lastUser: number | null = null
+  for (const m of thread.messages) {
+    if (m.role !== 'user' || m.createdBy === 'docketship' || sent.has(m.id)) continue
+    const at = ms(m.createdAt)
+    if (lastUser === null || at > lastUser) lastUser = at
+  }
+  let count = 0
+  for (const r of own) {
+    if (r.rule !== 'nudge') continue
+    if (lastUser === null || ms(r.at) > lastUser) count += 1
+  }
+  return count
+}
+
+export const nudgeCount = (thread: ThreadFacts, automation: readonly AutomationRecord[]): number => nudgeCountOf(thread, automation.filter((r) => r.threadId === thread.threadId))
+
+export function nudgeDropped(thread: ThreadFacts, automation: readonly AutomationRecord[]): boolean {
+  const newest = newestAssistantMessage(thread, false)
+  if (newest === null) return false
+  return automation.some((r) => r.rule === 'nudge' && r.threadId === thread.threadId && r.status === 'dropped' && r.key === newest.id)
+}
+
+export function parkedDecision(issue: Pick<IssueFacts, 'parked' | 'labels'> | null | undefined): string | undefined {
+  if (issue == null || !issue.labels.includes('needs-decision')) return undefined
+  return issue.parked.find((b) => b.trim() !== '')
+}
+
+export const newestLaunch = (launches: readonly LaunchRecord[]): LaunchRecord | null => {
+  let newest: LaunchRecord | null = null
+  for (const l of launches) if (newest === null || ms(l.createdAt) > ms(newest.createdAt)) newest = l
+  return newest
+}
+
+// --- src/core/work.ts: ending text parsers ---
+
+export const WAIT_CHECKS = /^\s*WAITING ON CHECKS:\s*(.+)$/
+export const WAIT_REF = /^\s*WAITING ON (?:MERGE\s+)?((?:[\w.-]+\/[\w.-]+)?#\d+)(?:\s*:\s*(.*))?\s*$/
+export const WAIT_JAMES = /^\s*WAITING ON (?:OWNER|JAMES):\s*(.+)$/
+export const WAIT_PERSON = /^\s*WAITING ON PERSON\s+@([\w-]+(?:\[bot\])?):\s*(.+)$/i
+export const WAIT_UNTIL = /^\s*WAITING ON UNTIL\s+(\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?):\s*(.+)$/
+export const SETTLE_NOW = /^\s*YOU CAN SETTLE THIS ISSUE NOW/im
+export const EXIT_DONE = /^\s*EXIT:\s*done\b/im
+export const PR_REF = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)|#(\d+)/
+
+export function firstPrRef(text: string): { repo: string; number: number; url: string } | null {
+  const m = PR_REF.exec(text)
+  if (!m) return null
+  if (m[1] !== undefined && m[2] !== undefined) return { repo: m[1], number: Number(m[2]), url: m[0] }
+  if (m[3] !== undefined) return { repo: '', number: Number(m[3]), url: '' }
+  return null
+}
+
+export function lastWaitingLine(text: string): string {
+  const lines = text.split('\n')
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i] ?? ''
+    if (/^\s*WAITING ON/.test(line)) return line.trimEnd()
+  }
+  return ''
+}
+
+export function lastParagraph(text: string): string {
+  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p !== '')
+  return paragraphs[paragraphs.length - 1] ?? ''
+}
+
+export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
+
+/** The typed wait on the last line that starts with `WAITING ON`; null for a line with no kind, an unknown kind, or no WAITING line. */
+export function parseWait(text: string, thread: ThreadFacts, input: { repo?: string; prs?: readonly Pick<PrSnapshot, 'repo' | 'number' | 'headRef'>[] }): WaitingOn | null {
+  const line = lastWaitingLine(text)
+  if (/^\s*WAITING ON #children(?:\s*:\s*(.*))?\s*$/i.test(line)) return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
+  const checks = WAIT_CHECKS.exec(line)
+  if (checks?.[1] !== undefined) {
+    const what = checks[1].trim()
+    const pr = firstPrRef(what)
+    if (/^none\b/i.test(what) || /\b(?:another|the other) thread(?:'s|’s)?\b/i.test(what)) return null
+    const repo = pr === null ? '' : (pr.repo || input.repo || '').toLowerCase()
+    const snap = pr === null ? undefined : input.prs?.find((p) => p.number === pr.number && p.repo.toLowerCase() === repo)
+    // #1039: a thread that linked the PR may run on a branch that no longer matches the PR head and still waits on it; the link, not the branch name, decides.
+    const linked = pr !== null && thread.pullRequests.some((l) => l.number === pr.number && l.repo.toLowerCase() === repo && l.source !== 'branch' && l.source !== 'stack-dismissed')
+    if (snap !== undefined && thread.branch !== null && snap.headRef !== thread.branch && !linked) return null
+    return { kind: 'waiting-on', pr, text: what, wait: { kind: 'checks', pr } }
+  }
+  const ref = line ? WAIT_REF.exec(line) : null
+  if (ref?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: (ref[2] ?? '').trim(), wait: { kind: 'merge', ref: ref[1], trigger: 'close' } }
+  const james = WAIT_JAMES.exec(line)
+  if (james?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: james[1].trim(), wait: { kind: 'james' } }
+  const person = WAIT_PERSON.exec(line)
+  if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
+  const until = WAIT_UNTIL.exec(line)
+  if (until?.[1] !== undefined && until[2] !== undefined) return { kind: 'waiting-on', pr: null, text: until[2].trim(), wait: { kind: 'until', date: until[1] } }
+  return null
+}
+

@@ -1,0 +1,29 @@
+/* docketship#5082: the /v2 Merge lane page's layout and its reflow. The 1440px layout is the approved mockup's (`reqts/mockups/v2-subpages/merge-lane.html`); 768 and 390 follow `merge-lane-768.html` and `merge-lane-390.html`. */
+.v2-root .v2-ml-panel { padding: 22px 26px; }
+.v2-root .v2-ml-how { padding: 22px 24px; }
+.v2-root .v2-ml-batch { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 36px; }
+.v2-root .v2-ml-pr { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(64px, max-content); grid-template-areas: "n t g"; column-gap: 12px; align-items: center; height: 34px; }
+.v2-root .v2-ml-foot { display: flex; align-items: center; gap: 12px; }
+.v2-root .v2-ml-foot-btns { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+.v2-root .v2-ml-switch:disabled { opacity: 0.5; cursor: default; }
+.v2-root .v2-ml-form .v2-filter { flex: 1 1 220px; width: auto; max-width: 300px; }
+@media (max-width: 1100px) {
+  .v2-root .v2-ml-main { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 1023px) {
+  .v2-root .v2-ml-panel, .v2-root .v2-ml-how { padding: 18px 20px; }
+  .v2-root .v2-ml-batch { grid-template-columns: 200px minmax(0, 1fr); column-gap: 28px; }
+  .v2-root .v2-ml-pr { column-gap: 10px; height: auto; min-height: 34px; }
+  .v2-root .v2-ml-foot { flex-direction: column; align-items: stretch; }
+  .v2-root .v2-ml-foot-btns { margin-left: 0; justify-content: flex-end; gap: 10px; }
+}
+@media (max-width: 719px) {
+  .v2-root .v2-ml-panel, .v2-root .v2-ml-how { padding: 16px; }
+  .v2-root .v2-ml-batch { grid-template-columns: 1fr; row-gap: 16px; }
+  .v2-root .v2-ml-pr { grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "n t" "n g"; min-height: 44px; }
+  .v2-root .v2-ml-pr > :nth-child(3) { text-align: left !important; }
+  .v2-root .v2-ml-run, .v2-root .v2-ml-lane-word { display: none; }
+  .v2-root .v2-ml-empty { gap: 14px !important; }
+  .v2-root .v2-ml-foot-btns { flex-direction: column; align-items: stretch; gap: 8px; }
+  .v2-root .v2-ml-foot-btns .v2-ghost { text-align: center; padding: 9px 14px; }
+}

@@ -1,0 +1,32 @@
+stateDiagram-v2
+  [*] --> Facts
+  Facts --> Unknown: 1 the T3 read has a problem
+  Facts --> Unknown: 2 a launch T3 has not listed is past its deadline and its environment read failed
+  Facts --> LaunchFailed: 3 a launch T3 has not listed is past its deadline
+  Facts --> Launching: 4 a launch T3 has not listed is within its deadline
+  Facts --> Asking: 5 the current thread has an open user input request
+  Facts --> StalledFirstReply: 6 before the first reply and the first reply budget has passed
+  Facts --> Starting: 7 before the first reply and within the first reply budget
+  Facts --> StalledQuiet: 8 the run is running and quiet for the stall limit
+  Facts --> Working: 9 the run is running
+  Facts --> StalledQuiet: 10 the run finished with an open subagent and the thread is quiet for the stall limit
+  Facts --> Delegating: 11 the run finished with an open subagent
+  Facts --> Unknown: 12 the thread sits on an environment whose read failed
+  Facts --> QuestionCancelled: 13 the newest user input question was cancelled and nothing followed it
+  Facts --> WorktreeMissing: 14 the run failed or stopped and the worktree directory is gone
+  Facts --> ErroredQuota: 15 the run failed or stopped and its error is a provider quota error
+  Facts --> Errored: 16 the run failed or stopped and no newer launch failure replaces it
+  Facts --> ReportedDone: 17 a typed report says settled
+  Facts --> ReportedWaiting: 18 a typed report says waiting
+  Facts --> Question: 19 the last WAITING ON line names children and the issue is not an epic with filed children
+  Facts --> Waiting: 20 the last WAITING ON line has a known kind
+  Facts --> ClaimsDone: 21 the message has a YOU CAN SETTLE line or EXIT done
+  Facts --> Question: 22 the message ends in a question mark or a user input request is open
+  Facts --> Parked: 23 the story has a Parked bullet and the needs decision label
+  Facts --> WorktreeMissing: 24 the run finished and the worktree directory is gone
+  Facts --> Missing: 25 no ending and the nudge cap is reached or the nudge was dropped
+  Facts --> Silent: 26 no ending and nudges remain
+  Facts --> LaunchFailed: 27 the newest launch failed as config blocked and is newer than every thread
+  Facts --> LaunchFailed: 28 the newest launch failed with an internal error and is newer than every thread
+  Facts --> LaunchFailed: 29 the newest launch has an error code and is newer than every thread
+  Facts --> None: 30 no earlier row matched

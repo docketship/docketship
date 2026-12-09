@@ -1,0 +1,366 @@
+{
+  "data": {
+    "repository": {
+      "defaultBranchRef": {
+        "name": "develop"
+      },
+      "open": {
+        "nodes": [
+          {
+            "number": 10,
+            "title": "EPIC: several people share one workspace, and each sees what needs them",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "\"Needs you\" means James today. With several people, each row gets an addressee: the assignee for a story, the requested reviewer for a PR, the PR's author for a fix, and a repo maintainer as fallback. Running stays per machine; another person's live thread shows as a note from the subject record they publish.\n\n## Done when\n\n- `test:` two viewers on the same workspace see different Needs-you rows for the same graph, per their assignments.\n- `test:` a member without the maintainer role cannot Merge.\n\n## Won't\n\n- Billing or accounts beyond GitHub identity.\n\n## Stories\n\n1. TEAM-1 · proposed · Workspace members and roles live in the default config (#668)\n2. TEAM-2 · proposed · \"Needs you\" is computed per viewer (#669)\n3. TEAM-3 · proposed · A thread's subject record is published, so other viewers see whose thread is on a row (#670)\n4. TEAM-4 · proposed · Merge, Fix and Mark reviewed check the viewer's role (#671)\n\nafter: example-owner/docketship#7 (LIVE), example-owner/docketship#8 (CONFIG)",
+            "url": "https://github.com/example-owner/docketship/issues/10",
+            "updatedAt": "2026-10-07T20:28:18Z",
+            "createdAt": "2026-10-07T16:19:18Z",
+            "labels": {
+              "nodes": [
+                {
+                  "name": "epic",
+                  "color": "5319E7"
+                }
+              ]
+            },
+            "parent": null,
+            "blockedBy": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "number": 8,
+                  "state": "OPEN",
+                  "stateReason": null,
+                  "repository": {
+                    "nameWithOwner": "example-owner/docketship"
+                  }
+                }
+              ]
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 43,
+            "title": "TEAM-2: \"Needs you\" is computed per viewer",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "A needs-input story needs its assignee, or a maintainer when unassigned. A PR in `review` or `merge` needs a requested reviewer, or a maintainer when its author is a bot or a thread. A PR in `fix` needs its author or the person whose thread opened it. A red environment and an epic in `verify` need a maintainer.\n\n## Done when\n\n- `test:` on one fixture graph, a maintainer and a member see the Needs-you rows the rules above define.\n\n## Won't\n\n- Notifications.\n\nafter: example-owner/docketship#42 (TEAM-1), example-owner/docketship#25 (INBOX-6)\n\nEpic: example-owner/docketship#10\n",
+            "url": "https://github.com/example-owner/docketship/issues/43",
+            "updatedAt": "2026-10-08T14:26:30Z",
+            "createdAt": "2026-10-07T16:19:21Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": {
+              "number": 10,
+              "state": "OPEN",
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ]
+              }
+            },
+            "blockedBy": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "number": 25,
+                  "state": "CLOSED",
+                  "stateReason": "COMPLETED",
+                  "repository": {
+                    "nameWithOwner": "example-owner/docketship"
+                  }
+                }
+              ]
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 45,
+            "title": "TEAM-4: Merge, Fix and Mark reviewed check the viewer's role",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "Merge and Mark reviewed need the maintainer role. Fix needs member or above. A guest sees the buttons disabled with the reason on hover.\n\n## Done when\n\n- `test:` the merge route answers 403 for a member and 200 for a maintainer.\n- `test:` a guest's Fix button is disabled with a reason.\n\n## Won't\n\n- Per-repo roles.\n\nafter: example-owner/docketship#42 (TEAM-1), example-owner/docketship#26 (INBOX-7)\n\nEpic: example-owner/docketship#10",
+            "url": "https://github.com/example-owner/docketship/issues/45",
+            "updatedAt": "2026-10-07T20:29:20Z",
+            "createdAt": "2026-10-07T16:19:23Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": {
+              "number": 10,
+              "state": "OPEN",
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ]
+              }
+            },
+            "blockedBy": {
+              "totalCount": 2,
+              "nodes": [
+                {
+                  "number": 26,
+                  "state": "OPEN",
+                  "stateReason": null,
+                  "repository": {
+                    "nameWithOwner": "example-owner/docketship"
+                  }
+                },
+                {
+                  "number": 42,
+                  "state": "OPEN",
+                  "stateReason": null,
+                  "repository": {
+                    "nameWithOwner": "example-owner/docketship"
+                  }
+                }
+              ]
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 74,
+            "title": "classifier-rows.ts serves GitHub-tracked stories by lane and ignores the issue body's conductor status marker",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "The picker shows a GitHub-tracked story as `ready` after its thread marks the issue `blocked` or `needs-review`, because the bridge never reads the issue's `<!-- conductor: {\"status\": ...} -->` marker.\n\nCause, from reading the code on `develop` (e9cc047):\n\n- `src/producer/picker/ladder.ts:485-486` builds every GitHub-tracker repo's rows with `classifierOptions` unless `legacyGithubLadder` is set. `src/producer/picker/build-async.ts:63` documents that production never sets it.\n- `src/producer/picker/classifier-rows.ts:134` sets `status: statusOfLane(c.lane)`. The lane comes from `src/producer/issue-graph/classify.ts`, which reads labels, open PRs, `blockedBy` links and the `## Done when` section. `rg \"parseIssueMarker|conductor:\"` finds no match in `classify.ts`.\n- The marker is parsed only by `githubStatusOverride` (`github-ladder.ts:60`), on the legacy path, and by `snooze.ts:83`.\n- Live case, 2026-10-07: #24's body has carried `{\"status\":\"blocked\",\"reason\":\"waits on INBOX-4 ...\"}` since 22:32Z. `GET /api/options` on port 8984 still served #24 as `ready` with `after: []` at 00:18Z, after a forced `POST /api/refresh`.\n- A comparison against the bridge's 00:11Z snapshot found the same mismatch on #3, #26 and #40 (marker `blocked`, row `ready`) and on #12 (marker `active`, row `draft`). This comparison was not re-checked.\n\nDone when:\n\n- `test:` an open issue whose marker reads `blocked` with a reason is served `blocked` with that reason, whatever its lane would otherwise be.\n- `test:` a marker reading `needs-review` serves the row `needs-review`.\n- `test:` an issue with no marker or an invalid one keeps the classifier's lane, and an invalid marker logs a warning naming the issue.\n- `cmd:` `curl -s localhost:<port>/api/options` on a rebuilt bridge serves #24 as `blocked`.\n\nWon't:\n\n- Read the body's `after:` line as a blocker (separate question: the classifier reads only GitHub `blocked_by` links).\n",
+            "url": "https://github.com/example-owner/docketship/issues/74",
+            "updatedAt": "2026-10-08T02:35:22Z",
+            "createdAt": "2026-10-08T02:35:22Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": null,
+            "blockedBy": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 102,
+            "title": "EPIC: a Start sends a complete brief from an editable template, and docketship notices how each thread ended",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "Every thread docketship starts gets its working instructions from a brief that James edits, and docketship reads how the thread ended so the row shows the right next step.\n\nToday the instructions are strings in `src/launch/start.ts`: `firstMessage` (:59), `answerMessage` (:72), `reviewMessage` (:85) and `unblockMessage` (:119). They tell a thread to call `conductor-issue-status` (:37, :130-132), to run issue-loop's triage (:44-46), and to rely on the conductor and issue-loop skills for everything else. James cannot change them without a code change, and the working contract lives in three other places: the issue-loop skill, the conductor skill and a CLAUDE.md picker section. Threads end in prose waits, unrecorded questions and unfiled follow-ups (example-owner/docketship#91, example-org/example-app#711, #716, #720, #722, example-org/example-app#3, #5), and nothing in the bridge reads a thread's last turn except the goal watcher (`src/t3/goal-watch.ts:61-62`).\n\nDesign bullets, decided by James on 2026-10-08:\n\n- Each action (Start, Answer, Review, Unblock, \"Thread on this\", Wake) renders from a template file with named variables. Defaults ship in the package.\n- A committed repo template replaces the default; a personal copy replaces both.\n- The settings page lists each template with its source (default, repo, personal), edits the personal copy, and previews it rendered for a chosen row. example-owner/docketship#41 (VIEWS-3) keeps its Won't \"A template editor in the page\" for the issue-body and PR-body templates it still owns.\n- The default templates carry the working contract and state that they override the issue-loop and conductor skills. The brief replaces both skills and the CLAUDE.md picker sections as the thread's working instructions.\n- A thread ends in one of three ways: the settle banner, one AskUserQuestion, or `WAITING ON: <what> (<wake>)`. Docketship classifies the last turn, and wakes a waiting thread when its PR's checks finish or the PR conflicts.\n- Templates set story status through `t3-work-picker issue-status` (`src/cli.ts:30`), not through conductor commands.\n\n## Done when\n\n- `test:` a Start, Answer, Review and Unblock render byte-for-byte the messages `src/launch/start.ts` builds today for the same row (golden test).\n- `test:` a repo template replaces the default for that repo only, and a personal copy replaces both.\n- `test:` a thread whose last turn holds the settle banner shows Settle on its row.\n- `test:` a thread whose last turn ends `WAITING ON: CI (wake: checks finish)` shows as waiting, and a PR check result of `success` or `failure` sends that thread one turn.\n- `cmd:` `grep -rn 'conductor-issue\\|issue-loop' <default templates dir>` prints nothing.\n- `James:` edits a personal template on the settings page, starts a thread from a row, and sees the edit in that thread's first message.\n\n## Won't\n\n- A template language beyond named variable substitution. Loops and conditionals stay in the code that builds the variables.\n- The issue-body, PR-body, reconfirm and verify templates. example-owner/docketship#41 (VIEWS-3) keeps them.\n- Webhooks for the wake trigger. LIVE owns the event tiers; this epic reads the checks the poll already fetches.\n\n## Stories\n\n1. BRIEF-1 · proposed · Each action renders its first message from a template file with named variables, and defaults ship in the package (#103)\n2. BRIEF-2 · proposed · A committed repo template replaces the default, and a personal copy replaces both (#104)\n3. BRIEF-3 · proposed · The settings page lists each template with its source, edits the personal copy, and previews it for a chosen row (#105)\n4. BRIEF-4 · proposed · Default templates carry the working contract, the three allowed endings, and override the issue-loop and conductor skills (#106)\n5. BRIEF-5 · proposed · Templates set story status through t3-work-picker issue-status, with no conductor or issue-loop command (#107)\n6. BRIEF-6 · proposed · The bridge classifies each thread's last turn as settle, needs-input, waiting or missing an ending (#108)\n7. BRIEF-7 · proposed · The bridge wakes a waiting thread with one turn when its PR's checks finish or the PR conflicts (#109)\n8. BRIEF-8 · proposed · Docketship writes a docketship-thread marker into the git dir of every worktree it starts or reuses a thread in (#110)\n\nafter: INBOX-11 (#30)\n\n",
+            "url": "https://github.com/example-owner/docketship/issues/102",
+            "updatedAt": "2026-10-08T16:06:48Z",
+            "createdAt": "2026-10-08T14:30:55Z",
+            "labels": {
+              "nodes": [
+                {
+                  "name": "epic",
+                  "color": "5319E7"
+                }
+              ]
+            },
+            "parent": null,
+            "blockedBy": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 104,
+            "title": "BRIEF-2: A committed repo template replaces the default, and a personal copy replaces both",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "A repo or a person cannot change what a started thread is told, because docketship has one set of templates and the code owns it.\n\nVIEWS-3 (example-owner/docketship#41) planned repo overrides for issue, PR and thread templates, with the Won't \"A template editor in the page\". On 2026-10-08 James moved thread templates into this epic and asked for a settings-page editor (BRIEF-3). This story takes the thread-template part of #41 and defines which file wins. #41 keeps the issue-body, PR-body, reconfirm and verify templates.\n\nPrecedence for one action on one row, highest first: the personal copy, the repo template, the packaged default from BRIEF-1.\n`src/config/config.ts:32` sets `DEFAULT_CONFIG_DIR` to `~/.config/t3-work-picker`, where the bridge already keeps `closing.json` and `prefs.json` (`src/config/config.ts:39`, `:41`, `:43`). A personal copy lives in `templates/<action>.md` under that directory.\nA repo template lives at `.github/<name>/templates/<action>.md` in the story's repo (the path VIEWS-3 named). The bridge has a `gh` runner (`src/server.ts:195`, `nodeGhRunner()`) and reads the file through the REST contents API, so no GraphQL budget is spent.\nCONFIG-2 (#37) owns the committed `.github/<name>.yml`. This story reads only the templates directory.\n\n## Done when\n\n- `test:` a repo with no override files gets the packaged default.\n- `test:` a repo template for Review replaces the default for that repo's Review threads and leaves its Start threads on the default.\n- `test:` a personal copy of the Review template replaces both the repo template and the default, in every repo.\n- `test:` deleting the personal copy restores the repo template.\n- `test:` a repo template read that fails with a 404 falls back to the default; any other error shows in the bridge log and falls back too.\n\n## Won't\n\n- A template editor in this story. BRIEF-3 adds the editor to the settings page.\n- Issue-body, PR-body, reconfirm and verify templates. example-owner/docketship#41 keeps them.\n\nafter: example-owner/docketship#37 (CONFIG-2), BRIEF-1 (#103)\n\nEpic: example-owner/docketship#102\n<!-- conductor: {\"status\":\"ready\"} -->\n",
+            "url": "https://github.com/example-owner/docketship/issues/104",
+            "updatedAt": "2026-10-08T14:31:07Z",
+            "createdAt": "2026-10-08T14:31:07Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": {
+              "number": 102,
+              "state": "OPEN",
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ]
+              }
+            },
+            "blockedBy": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 105,
+            "title": "BRIEF-3: The settings page lists each template with its source, edits the personal copy, and previews it for a chosen row",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "James cannot see which template a thread will use or change one, because docketship has no settings page.\n\n`grep -rni settings src/page` finds no match. The page is one view: `src/page/app.tsx` mounts `src/page/components/header.tsx`, the row list and the By dependency view, and the bridge serves it from `GET /` (`src/app.ts:192`).\n`src/app.ts:221-223` already exposes `GET /api/prefs` and `PUT /api/prefs/:key`, backed by `PrefsStore` (`src/state/prefs-store.ts:1-20`) on `prefsPath` (`src/config/config.ts:43`). The settings routes follow that pattern.\n`GET /api/options` (`src/app.ts:341`) returns the rows the page shows. A preview takes one of those rows as the variable source.\nexample-owner/docketship#41 listed \"A template editor in the page\" as a Won't. James reversed that on 2026-10-08.\n\n## Done when\n\n- `test:` `GET /api/templates` lists Start, Answer, Review, Unblock, Thread on this and Wake, each with a `source` of `default`, `repo` or `personal` for a given project.\n- `test:` `PUT /api/templates/:action` writes the personal copy, and `DELETE /api/templates/:action` removes it.\n- `test:` `POST /api/templates/:action/preview` with a row id returns the template rendered for that row, and returns an error naming the variable when the personal copy uses an unknown one.\n- `James:` opens the settings page, edits the Review template, picks a row, and sees the rendered preview.\n\n## Won't\n\n- Editing the repo template. A repo template changes through a commit to that repo.\n- Editing the packaged default.\n- Version history for personal copies.\n\nafter: BRIEF-2 (#104)\n\nEpic: example-owner/docketship#102\n<!-- conductor: {\"status\":\"ready\"} -->\n",
+            "url": "https://github.com/example-owner/docketship/issues/105",
+            "updatedAt": "2026-10-08T14:31:09Z",
+            "createdAt": "2026-10-08T14:31:09Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": {
+              "number": 102,
+              "state": "OPEN",
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ]
+              }
+            },
+            "blockedBy": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          },
+          {
+            "number": 106,
+            "title": "BRIEF-4: Default templates carry the working contract, the three allowed endings, and override the issue-loop and conductor skills",
+            "state": "OPEN",
+            "stateReason": null,
+            "body": "A started thread gets its working rules from skills and CLAUDE.md sections that its brief never names, so it asks questions it should not, ends in prose, and files follow-ups nowhere.\n\n`src/launch/start.ts:44-46` tells every thread to run \"issue-loop's entry triage\". `src/launch/start.ts:37` and `:130-132` tell it to run `conductor-issue-status`. The brief carries no list of questions to skip, no ending rule and no follow-up rule.\nEach observed failure has an open issue, and this story absorbs all of them into the default templates:\n\n- example-owner/docketship#91: step 2 (`src/launch/start.ts:37`) ends a needs-review turn in prose instead of one AskUserQuestion.\n- example-org/example-app#711: a finished thread ends with no banner telling James he can settle it.\n- example-org/example-app#716: an AskUserQuestion names a URL or path that no earlier chat message posted.\n- example-org/example-app#720: a parent accepts a child's \"green\" report because the child brief asks for no test count.\n- example-org/example-app#722: a PR body names a follow-up with no issue behind it.\n- example-org/example-app#3: a thread that waits on CI idles for up to 127 minutes (the wake half is BRIEF-7).\n- example-org/example-app#5: a thread asks four kinds of question the skill already answers.\n\nContract in the defaults: triage; Done-when; tests first; PR rules; follow-ups filed with issue numbers before the PR opens; links and steps posted in chat before any AskUserQuestion; a test-count line in every child brief's Return line; a list of questions never to ask; the CI-wait rule. Every default states that it overrides the issue-loop and conductor skills.\nThree endings are allowed. The settle banner, verbatim:\n\n```\n____________________\nYOU CAN SETTLE THIS ISSUE NOW.\n____________________\n```\n\nThe second ending is one AskUserQuestion call. The third is a final line `WAITING ON: <what> (<wake>)`.\n\n## Done when\n\n- `test:` each default template contains the settle banner verbatim, the string `WAITING ON:`, and a sentence naming the issue-loop and conductor skills as overridden.\n- `test:` each default template that starts work names the follow-up rule, the test-count rule and the never-ask list.\n- `test:` the Start default has no `needs-review` instruction (see BRIEF-5 for the status command).\n- `test:` the \"Thread on this\" default ends its first turn with one AskUserQuestion that fixes the thread's mode (diagnose and report, design and file stories, or build and open a PR) and a Done-when Claude drafted from the row. This absorbs example-org/example-app#4; INBOX-11 (#30) adds the button.\n- `James:` reads the six defaults and confirms the contract matches the three sources it replaces.\n\n## Won't\n\n- Editing the issue-loop or conductor skills. The brief overrides them for docketship threads.\n- Enforcing the contract with a hook. The templates state it; BRIEF-6 observes the ending.\n\nafter: BRIEF-1 (#103)\n\nEpic: example-owner/docketship#102\n<!-- conductor: {\"status\":\"ready\"} -->\n\n",
+            "url": "https://github.com/example-owner/docketship/issues/106",
+            "updatedAt": "2026-10-08T14:32:00Z",
+            "createdAt": "2026-10-08T14:31:11Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": {
+              "number": 102,
+              "state": "OPEN",
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ]
+              }
+            },
+            "blockedBy": {
+              "totalCount": 0,
+              "nodes": []
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": []
+            }
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": null
+        }
+      },
+      "closed": {
+        "nodes": [
+          {
+            "number": 25,
+            "title": "INBOX-6: PR rows carry draft, checks, fix, review, auto and merge states, and a PR in review never auto-merges",
+            "state": "CLOSED",
+            "stateReason": "COMPLETED",
+            "body": "```yaml\nid: '25'\ntype: story\nparent: example-owner/docketship#6\nafter: [example-owner/docketship#22]\ndepth: full\ndepth_reason: 'Complex: fetch, graph, rows and page sections all change'\nstatus: claimed\nexpect_files: []\nclaim: {thread: 975caf64-84db-478d-ab2b-f6946429cf48, branch: story/6-25-inbox-6-pr-rows-carry-draft-checks-fix-r, worktree: /Users/owner/Sites/system/docketship/.worktrees/6-25-inbox-6-pr-rows-carry-draft-checks-fix-r, at: '2026-10-08T14:38:49.325Z'}\n```\n\n## Outcome\n\nA PR row's state is derived from GitHub on each fetch: `draft`; `checks` while checks run; `fix` on red checks, a conflict, or changes requested; `review` when a hold applies; `auto` when the policy merges it and it is younger than the stall limit (6 hours); `merge` when green and routed to James.\n\nA hold is any of: a `needs-review` label (set by the thread that opened the PR), a `merge_hold` path or keyword match, a `risk: some` or `high` scope, `develop -> main`, an epic-closing PR, or a repo with no CI. The row's notes name the reason. The story status `needs-review` goes away: finished work that needs eyes is a PR in `review`.\n\nPrecedence: a thread waiting on James's input puts the row in Needs you: answer; a running thread puts it in Running; then the work state's section.\n\n## Done when\n\n- `test:` a PR with the `needs-review` label and green checks reads `review`, never `auto`.\n- `test:` a PR touching a `merge_hold.hold_paths` glob reads `review` with that reason in its notes.\n- `test:` a green PR in a `merge: true` repo reads `auto`, then `merge` after 6 hours unmerged.\n- `test:` a PR with a conflict reads `fix` even when its checks pass.\n- `test:` a red PR with a live T3 thread on its branch sits in Running.\n\n## Won't\n\n- The Merge and Fix buttons. INBOX-7 and INBOX-8.\n\nafter: example-owner/docketship#22 (INBOX-3)\n\nEpic: example-owner/docketship#6\n\n## RESUME\n\nPhase: SHIP\nTriage: Complex. The change crosses fetch (new PR fields), graph (PR node fields, registry policy), row projection, and page sections, and moves every existing PR row out of Waiting.\nNext action: PR #114 is open against develop; James merges once CI is green (docketship resolves merge=false).\n\n## Guesses\n\n- The 6-hour stall clock runs from the PR's `createdAt`. Alternative: the time its checks turned green, which the fetch does not carry.\n- A PR whose checks rollup is `none` counts as \"a repo with no CI\" and reads `review` with reason `no CI`. Alternative: probe the repo for `.github/workflows/`.\n- `merge: true` means the registry entry's `scope_risk.story` (else `risk`, default `some`) is `low` and `auto_merge` is true. Presence is ignored. Alternative: replicate `master-policy`'s presence-aware resolution.\n- An epic-closing PR is one whose closed stories cover every open sub-issue of their epic in the issue graph. Alternative: only a PR that closes the epic issue itself.\n- `merge_hold.hold` regexes match the PR title, body, and head branch, case-insensitive, as in `master_policy.py`.\n- A draft PR that no live thread holds reads `draft` and sits in the Draft section. Alternative: hidden, as the spec table says; hiding a row needs a filter the page lacks.\n- `merge` gets its own page section, Needs you: merge, after Review.\n- The story status `needs-review` already maps to `needs-input` since INBOX-4 (`src/producer/common/story-state.ts:7` lists it as a legacy marker), so this story removes nothing more.\n\n## Won't (added)\n\n- Presence-aware merge policy. Docketship reads the registry entry only.\n- A repo-level probe for CI workflows.\n<!-- conductor: {\"status\":\"done\"} -->\n\n## Log\n\n\n\n",
+            "url": "https://github.com/example-owner/docketship/issues/25",
+            "updatedAt": "2026-10-08T14:55:16Z",
+            "createdAt": "2026-10-07T16:18:53Z",
+            "labels": {
+              "nodes": []
+            },
+            "parent": {
+              "number": 6,
+              "state": "OPEN",
+              "labels": {
+                "nodes": [
+                  {
+                    "name": "epic"
+                  }
+                ]
+              }
+            },
+            "blockedBy": {
+              "totalCount": 1,
+              "nodes": [
+                {
+                  "number": 22,
+                  "state": "CLOSED",
+                  "stateReason": "COMPLETED",
+                  "repository": {
+                    "nameWithOwner": "example-owner/docketship"
+                  }
+                }
+              ]
+            },
+            "comments": {
+              "nodes": []
+            },
+            "closedByPullRequestsReferences": {
+              "nodes": [
+                {
+                  "number": 114,
+                  "state": "MERGED",
+                  "baseRefName": "develop",
+                  "body": "The picker shows every open PR as \"Blocked\" today, so a red PR, a PR waiting on James, and a PR the policy will merge on its own all look the same. This PR gives each PR row a state from GitHub on every fetch: draft, checks, fix, review, auto or merge.\n\n- A red PR, a conflict, or a changes-requested review reads `fix`.\n- A hold puts a green PR in `review` and the notes cell names the reason. Holds: the `needs-review` label, a `merge_hold` path or pattern, `risk: some`/`high`, `develop -> main`, an epic-closing PR, or no CI.\n- A green PR in a `risk: low` + `auto_merge` repo reads `auto` for 6 hours after it opened, then `merge`. A timer re-projects the rows at that deadline.\n- A new \"Needs you: merge\" section holds `merge` rows. A PR with a live thread stays in Running.\n- An INBOX-3 work-graph snapshot now starts cold, because its PR nodes lack the new fields.\n\nThe guesses (stall clock from `createdAt`, presence ignored, no-CI = no check rollup) are listed in #25 under `## Guesses`. The Merge and Fix buttons are INBOX-7 and INBOX-8.\n\nBefore (develop, PRs view):\n\n![before](https://github.com/example-owner/docketship/blob/20ac9459c67edbf12f76c967eaef05f96e3b7bbe/docs/pr-assets/inbox-6-before.png?raw=true)\n\nAfter:\n\n![after](https://github.com/example-owner/docketship/blob/20ac9459c67edbf12f76c967eaef05f96e3b7bbe/docs/pr-assets/inbox-6-after.png?raw=true)\n\nCloses #25\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n"
+                }
+              ]
+            }
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": null
+        }
+      }
+    },
+    "rateLimit": {
+      "cost": 10,
+      "remaining": 3555
+    }
+  }
+}

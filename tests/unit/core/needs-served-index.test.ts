@@ -1,0 +1,55 @@
+// docketship#4363: `withServedNeeds` rebuilt a map of every sibling row for each needs-you card, so a recompute cost cards x rows (5.4 ms of the 9.3 ms `buildPageRows` took with 15 cards over 3,021 rows).
+// It reads the sibling list once per call; the cards it serves are the ones it served before.
+import { describe, expect, it } from 'vitest'
+import { withServedNeeds } from '../../../src/core/needs-served.js'
+import type { Presentation, Row } from '../../../src/core/model.js'
+
+type ServedRow = Pick<Row, 'key' | 'kind' | 'repo' | 'presentation' | 'state'>
+
+const row = (key: string, kind: Row['kind'], presentation: Partial<Presentation>, repo = 'o/r'): ServedRow =>
+  ({ key, kind, repo, state: { kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail: '' }, t3: 'ok' }, presentation: { section: 'waiting', label: 'x', actions: [], ...presentation } }) as unknown as ServedRow
+const card = (key: string, question: string): ServedRow =>
+  row(key, 'story', { section: 'needs-you', need: 'answer', decision: { question, why: 'w', options: [], pick: 'answer' } as unknown as Presentation['decision'] })
+
+/** An array that counts each whole-list pass: an iterator taken, or a call to a method that walks the list. */
+function countingList<T>(items: T[]): { list: readonly T[]; passes: () => number } {
+  let passes = 0
+  const walks = new Set<string | symbol>([Symbol.iterator, 'some', 'every', 'filter', 'find', 'findLast', 'map', 'flatMap', 'forEach', 'reduce', 'indexOf', 'includes'])
+  const list = new Proxy(items, {
+    get(target, prop, receiver) {
+      if (walks.has(prop)) passes += 1
+      return Reflect.get(target, prop, receiver) as unknown
+    },
+  })
+  return { list, passes: () => passes }
+}
+
+describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
+  it('walks 400 siblings once for 40 needs-you cards', () => {
+    const others = Array.from({ length: 360 }, (_, i) => row(`story:o/r#${1000 + i}`, 'story', { section: 'waiting' }))
+    const cards = Array.from({ length: 40 }, (_, i) => card(`story:o/r#${i + 1}`, `Is #${1000 + i} still needed?`))
+    const { list, passes } = countingList([...cards, ...others])
+    const served = withServedNeeds(cards, list)
+    expect(passes()).toBe(1)
+    expect(served.map((r) => r.presentation.section)).toEqual(Array(40).fill('needs-you'))
+  })
+
+  it('keeps the three reasons a card leaves needs-you', () => {
+    const red = row('pr:o/r#50', 'pr', { section: 'needs-you', label: 'Red: checks failing' })
+    const closedText = card('story:o/r#1', '(Answered by the owner) Is this resolved?')
+    const namesRed = card('story:o/r#2', 'Merge PR #50 first?')
+    const namesNothing = card('story:o/r#3', 'Does #777 change this?')
+    const namesOtherRepo = row('story:o/r#4', 'story', { section: 'needs-you', need: 'answer', decision: { question: 'Does #60 change this?', why: 'w', options: [], pick: 'answer' } as unknown as Presentation['decision'] })
+    const elsewhere = row('story:x/y#60', 'story', { section: 'waiting' }, 'x/y')
+    const kept = card('story:o/r#5', 'Is #6 still needed?')
+    const six = row('story:o/r#6', 'story', { section: 'waiting' })
+    const all = [red, closedText, namesRed, namesNothing, namesOtherRepo, elsewhere, kept, six]
+    const served = withServedNeeds([closedText, namesRed, namesNothing, namesOtherRepo, kept], all)
+    const labels = served.map((r) => r.presentation.label)
+    expect(served.map((r) => r.presentation.section)).toEqual(['waiting', 'waiting', 'waiting', 'waiting', 'needs-you'])
+    expect(labels[0]).toMatch(/closed in its own text/)
+    expect(labels[1]).toMatch(/names PR #50, which now reads Red/)
+    expect(labels[2]).toMatch(/names #777, which has no open row/)
+    expect(labels[3]).toMatch(/names #60, which has no open row/)
+  })
+})

@@ -1,0 +1,139 @@
+/* docketship#5078: the /v2 home. The layout is the approved mockup's inline styles (`reqts/mockups/home-hierarchy-2026-12-01.html`), ported onto `.v2-root`; the colors are the custom properties theme.ts writes. */
+.v2-root a { color: inherit; text-decoration: none; }
+.v2-root a:hover { text-decoration: underline; }
+/* Button feedback on every /v2 page: a pointer, a quick transition, a hover tint, a press, and the busy ring. Filled buttons (.v2-pill, .v2-btn) fade on hover; outline buttons (.v2-ghost, .v2-btn2, .v2-chip, .v2-menu-item) fill with the theme's hover colour, which `!important` lets win over their inline `background: none`; every other button fades. Filled controls (docketship#5456: .v2-les-pill, .v2s-pill, .v2s-remove, the Needs tabs, any pressed, current, selected or on control, and every switch) are left out of that tint, because it would put their `--v2-on-fill` label on `--v2-track` at about 1.2:1; they take the .8 fade like .v2-pill. Text-link buttons (.v2-cap) underline. The reduced-motion overrides are in v2-motion.css (v2-breakpoints.test.tsx allows only the band queries here). */
+.v2-root button, .v2-root a.v2-pill, .v2-root a.v2-ghost { cursor: pointer; transition: background-color .12s, color .12s, transform .06s, opacity .12s; }
+.v2-root button:disabled { cursor: default; }
+.v2-root button:not(:disabled):hover, .v2-root a.v2-pill:hover { opacity: .8; }
+.v2-root button:not(:disabled):not(.v2-pill):not(.v2-btn):not(.v2-cap):not([class*="v2-tab"]):not(.v2-les-pill):not(.v2s-pill):not(.v2s-remove):not(.v2-nd-tab):not([aria-pressed="true"]):not([aria-current="true"]):not([aria-selected="true"]):not(.on):not([role="switch"]):hover { opacity: 1; background: var(--v2-track) !important; }
+.v2-root .v2-ghost:not(:disabled):hover, .v2-root .v2-btn2:not(:disabled):hover, .v2-root .v2-chip:not(:disabled):not([aria-pressed="true"]):hover, .v2-root .v2-menu-item:not(:disabled):hover, .v2-root a.v2-ghost:hover { opacity: 1; background: var(--v2-track) !important; }
+.v2-root .v2-cap:not(:disabled):hover { opacity: 1; text-decoration: underline; }
+.v2-root button:not(:disabled):active, .v2-root a.v2-pill:active, .v2-root a.v2-ghost:active { transform: translateY(1px) scale(.97); }
+.v2-root button[aria-busy="true"], .v2-root button[aria-busy="true"]:disabled { opacity: .75; cursor: progress; }
+.v2-root .v2-spin { display: inline-block; box-sizing: border-box; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: v2-spin .7s linear infinite; }
+@keyframes v2-spin { to { transform: rotate(360deg); } }
+.v2-root .v2-err { font-size: 11px; line-height: 14px; color: var(--v2-red-text); }
+/* docketship#5468: the emergency band is inverted ground, so a button inside it swaps the page's fill and ink. */
+.v2-root .v2-emergency .v2-pill { background: var(--v2-ground); color: var(--v2-text); }
+/* docketship#5085: the mockup's boxes are content-box with normal weight and spacing; the picker's global `*` border-box and `body` weight/spacing must not change their sizes. The root sets its own box-sizing inline. */
+.v2-root { font-weight: 400; letter-spacing: normal; }
+.v2-root *, .v2-root *::before, .v2-root *::after { box-sizing: content-box; }
+/* Small screens (docketship#5089): the page nav collapses into the hamburger (`.v2-burger`). `!important` beats the elements' inline `display`. The page padding is the band's (below). */
+@media (max-width: 760px) {
+  .v2-root .v2-nav, .v2-root .v2-repo-desk { display: none !important; }
+  .v2-root .v2-burger { display: inline-flex !important; }
+}
+/* The phone menu: a sheet the width of the page (16px gutters), hanging under the hamburger, sized for thumbs. */
+.v2-burger-panel {
+  position: absolute; z-index: 20; top: calc(100% + 12px); right: 0;
+  width: calc(100vw - 32px); max-height: calc(100vh - 96px); overflow-y: auto; box-sizing: border-box;
+  display: flex; flex-direction: column; padding: 4px 20px 20px;
+  background: var(--v2-ground); border: var(--v2-outline-w) solid var(--v2-outline); border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  font-size: 17px; line-height: 22px; letter-spacing: 0.01em; color: var(--v2-text); text-transform: none;
+}
+.v2-burger-head { margin-top: 16px; padding-bottom: 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--v2-faint); }
+.v2-root .v2-burger-row { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--v2-hairline); }
+.v2-root a.v2-burger-row:hover { text-decoration: none; background: var(--v2-hover); }
+/* A mouse click leaves no browser focus ring; keyboard focus gets a ring in the theme's text colour. */
+.v2-root :focus:not(:focus-visible) { outline: none; }
+.v2-root :focus-visible { outline: 1.5px solid var(--v2-text); outline-offset: 3px; border-radius: 4px; }
+/* docketship#5082: the sub-page mockups set `* { box-sizing: border-box }` (the home mockup is content-box), so a 58px row stays 58px with its top border. */
+.v2-root[data-v2-variant="sub"] *, .v2-root[data-v2-variant="sub"] *::before, .v2-root[data-v2-variant="sub"] *::after { box-sizing: border-box; }
+/* docketship#5082: the picker's global `* { margin: 0; padding: 0 }` (styles.css) also strips the browser's 1px padding from table cells, which the mockups keep; without it every cell of the home's matrix and By repo table sits 2px off. */
+.v2-root :where(td, th) { padding: 1px; }
+
+/* docketship#5086: the layout bands. wide (>= 1440) is the approved 1440 grid, written first; each media query below overrides it for a narrower band (the edges are src/page/v2/bands.ts). */
+.v2-root { padding: 36px 56px; gap: 22px; }
+.v2-root[data-v2-variant="sub"] { padding: 36px 56px 56px; }
+.v2-status-text { min-width: 0; }
+
+.v2-home-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr) 440px; grid-template-rows: auto 1fr; gap: 24px 28px; align-items: stretch; }
+.v2-home-left { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 24px; }
+.v2-home-lower { display: contents; }
+.v2-p { min-width: 0; }
+.v2-root .v2-p { background: var(--v2-panel); }
+.v2-p-fleet, .v2-p-capacity, .v2-p-finishing, .v2-p-stalled { padding: 22px 26px; }
+.v2-p-moving { padding: 20px 26px; grid-column: 2 / span 2; }
+.v2-p-needs { padding: 24px 28px; grid-column: 3; grid-row: 2; }
+.v2-p-stalled { grid-column: 2; grid-row: 2; }
+.v2-p-byrepo { padding: 22px 28px; }
+.v2-tri > div + div { padding-left: 10px; border-left: 1px solid var(--v2-hairline); }
+.v2-tri-lbl { white-space: nowrap; }
+.v2-mv { display: grid; grid-template-columns: 104px 52px minmax(0, 1fr) 54px; column-gap: 12px; padding: 5px 0; }
+.v2-mv-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+.v2-mv-chart { border-left: 1px solid var(--v2-hairline); padding-left: 28px; min-width: 0; }
+.v2-mv-legend { gap: 16px; }
+.v2-st { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 58px; }
+.v2-btn { padding: 6px 14px; }
+.v2-btn2 { padding: 5px 12px; }
+.v2-heat { border-spacing: 3px; }
+.v2-heat-r { font-size: 11px; }
+.v2-go { align-self: flex-end; padding: 7px 16px; }
+
+@media (max-width: 1439px) {
+  .v2-root { --gap: 20px; --pp: 20px 22px; padding: 28px 32px; gap: var(--gap); }
+  .v2-root[data-v2-variant="sub"] { padding: 28px 32px; }
+  .v2-root[data-v2-variant="home"] *, .v2-root[data-v2-variant="home"] *::before, .v2-root[data-v2-variant="home"] *::after { box-sizing: border-box; }
+  .v2-status { flex-wrap: wrap; align-items: baseline !important; gap: 4px 14px !important; }
+  .v2-status-text { flex: 1 1 360px; }
+  .v2-root .v2-p { padding: var(--pp); }
+  .v2-home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; gap: var(--gap); }
+  .v2-home-left { display: contents; }
+  .v2-p-moving { grid-column: 1 / -1; grid-row: auto; }
+  .v2-home-lower { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: var(--gap); align-items: stretch; grid-column: 1 / -1; }
+  .v2-p-needs, .v2-p-stalled { grid-column: auto; grid-row: auto; }
+  .v2-tri-lbl { white-space: normal; line-height: 12px; margin-top: 2px; }
+  .v2-tri > div + div { padding-left: 8px; }
+  .v2-sq { flex-wrap: wrap; }
+  .v2-mrow-first { margin: 0 !important; padding: 0 !important; }
+  .v2-mv { grid-template-columns: 104px 44px minmax(0, 1fr) 54px; }
+  .v2-mv-note { grid-template-columns: 104px 44px minmax(0, 1fr); }
+  .v2-mv-note > :last-child { display: none; }
+  .v2-mv-body { column-gap: 28px; }
+  .v2-mv-chart { padding-left: 24px; }
+  .v2-mv-legend { flex-wrap: wrap; gap: 2px 16px; }
+  .v2-heat { table-layout: fixed; }
+  .v2-heat-r { width: 68px; padding: 0 !important; font-size: 10px; white-space: nowrap; }
+}
+
+@media (max-width: 1023px) {
+  .v2-root { --gap: 18px; --pp: 18px 20px; padding: 24px; }
+  .v2-root[data-v2-variant="sub"] { padding: 24px; }
+  .v2-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2-home-lower { display: flex; flex-direction: column; }
+  .v2-p-finishing { grid-column: 1 / -1; order: 1; }
+  .v2-mv { grid-template-columns: 104px 52px minmax(0, 1fr) 54px; }
+  .v2-mv-note { grid-template-columns: 104px 52px minmax(0, 1fr); }
+  .v2-mv-body { grid-template-columns: minmax(0, 1fr); column-gap: 0; row-gap: 14px; }
+  .v2-mv-chart { border-left: 0; padding-left: 0; border-top: 1px solid var(--v2-hairline); padding-top: 12px; }
+  .v2-heat-r { width: 66px; padding: 1px !important; font-size: 11px; white-space: normal; }
+}
+
+@media (max-width: 719px) {
+  .v2-root { --gap: 14px; --pp: 16px; padding: 18px 16px; }
+  .v2-root[data-v2-variant="sub"] { padding: 18px 16px; }
+  .v2-home-grid { grid-template-columns: minmax(0, 1fr); }
+  .v2-mv { grid-template-columns: 92px 40px minmax(0, 1fr) 50px; column-gap: 8px; }
+  .v2-mv-note { grid-template-columns: 92px 40px minmax(0, 1fr); }
+  .v2-st { grid-template-columns: auto auto 1fr; height: auto; padding: 10px 0; row-gap: 8px; }
+  .v2-st > :first-child { grid-column: 1 / -1; }
+  .v2-st .v2-btn, .v2-st .v2-btn2 { padding: 7px 14px; white-space: nowrap; }
+  .v2-st-head { flex-wrap: wrap; row-gap: 2px; }
+  .v2-st-head > :first-child { flex-basis: 100%; }
+  .v2-heat { border-spacing: 2px; }
+  .v2-heat-r { width: 68px; padding: 0 !important; font-size: 10px; white-space: nowrap; }
+  .v2-fin-foot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v2-go { align-self: stretch; justify-content: center; padding: 10px 16px; }
+}
+.v2-btn, .v2-btn2 { white-space: nowrap; }
+
+/* Every element with a tooltip shows the help cursor, so a hover reads as worth trying (the owner, 2026-12-02). Links and buttons keep their pointer. */
+.v2-root [title]:not(a):not(button) { cursor: help; }
+/* docketship#5163: a Stalled button that is sending, sent or not offered. */
+.v2-btn:disabled, .v2-btn2:disabled { opacity: 0.5; cursor: default; }
+
+/* docketship#5466 (interface rule 1): a control drawn smaller than 44x44 px keeps its look and takes a press anywhere in a 44x44 px square around its centre. The square is an invisible ::after that
+   belongs to the control, so it adds no layout size, and a click on it is a click on the control. `max(100%, 44px)` leaves a control that is already larger as it is. */
+.v2-root .v2-hit, .v2-root .v2-send, .v2-root .v2-nd-flag, .v2-root .v2-nd-link, .v2-root .v2-nd-fold { position: relative; }
+.v2-root .v2-hit::after, .v2-root .v2-send::after, .v2-root .v2-nd-flag::after, .v2-root .v2-nd-link::after, .v2-root .v2-nd-fold::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }

@@ -1,0 +1,8 @@
+name: docketship-relay
+description: Deploys the docketship relay Worker (LIVE-7, #138) to a Cloudflare account.
+runtime:
+  name: nodejs
+  options:
+    typescript: false
+    nodeargs: --experimental-strip-types
+main: index.ts

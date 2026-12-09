@@ -1,0 +1,98 @@
+{
+  "instanceId": "opencode",
+  "displayName": "OpenCode",
+  "enabled": true,
+  "installed": true,
+  "version": "2.1.1",
+  "status": "ready",
+  "checkedAt": "2026-10-26T22:52:15.830Z",
+  "models": [
+    {
+      "slug": "openrouter/~deepseek/deepseek-v4-flash-latest",
+      "name": "DeepSeek V4 Flash Latest",
+      "subProvider": "OpenRouter",
+      "isCustom": false,
+      "capabilities": {
+        "optionDescriptors": [
+          {
+            "id": "variant",
+            "label": "Reasoning",
+            "type": "select",
+            "options": [
+              {
+                "id": "none",
+                "label": "None"
+              },
+              {
+                "id": "low",
+                "label": "Low"
+              },
+              {
+                "id": "high",
+                "label": "High"
+              },
+              {
+                "id": "max",
+                "label": "Max"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "openrouter/~z-ai/glm-flash-latest",
+      "name": "GLM Flash Latest",
+      "subProvider": "OpenRouter",
+      "isCustom": false,
+      "capabilities": {
+        "optionDescriptors": [
+          {
+            "id": "variant",
+            "label": "Reasoning",
+            "type": "select",
+            "options": [
+              {
+                "id": "low",
+                "label": "Low"
+              },
+              {
+                "id": "high",
+                "label": "High"
+              },
+              {
+                "id": "max",
+                "label": "Max"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "slug": "openrouter/xiaomi/mimo-v2.6-pro",
+      "name": "MiMo-V2.6-Pro",
+      "subProvider": "OpenRouter",
+      "isCustom": false,
+      "capabilities": {
+        "optionDescriptors": [
+          {
+            "id": "variant",
+            "label": "Reasoning",
+            "type": "select",
+            "options": [
+              {
+                "id": "none",
+                "label": "None"
+              },
+              {
+                "id": "thinking",
+                "label": "Thinking"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

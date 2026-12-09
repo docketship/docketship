@@ -1,0 +1,17 @@
+[
+  {
+    "name": "futures-graph",
+    "dir": "/Users/owner/Sites/dabbling/futures-graph",
+    "tracker": "github example-org/example-app",
+    "args": [],
+    "risk": "low",
+    "auto_merge": true,
+    "owner": "example-owner",
+    "parent": "sonnet",
+    "cap": 350,
+    "loop": true,
+    "category": "personal",
+    "repo_tier": "prototype",
+    "short": "fut-graph"
+  }
+]

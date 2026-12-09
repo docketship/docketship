@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.docketship.docketship-update</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__NODE_DIR__/node</string>
+		<string>__REPO_ROOT__/launchd/update.ts</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__REPO_ROOT__</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>__HOME__</string>
+		<key>PATH</key>
+		<string>__NODE_DIR__:__PNPM_DIR__:__HOME__/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>PICKER_QUIET_MS</key>
+		<string>300000</string>
+		<key>LANG</key>
+		<string>en_US.UTF-8</string>
+		<key>LC_ALL</key>
+		<string>en_US.UTF-8</string>
+	</dict>
+	<key>ProcessType</key>
+	<string>Standard</string>
+	<key>StartInterval</key>
+	<integer>15</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>__HOME__/.claude/conductor-state/docketship-update.stdout.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/.claude/conductor-state/docketship-update.stderr.log</string>
+</dict>
+</plist>

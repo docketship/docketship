@@ -1,0 +1,185 @@
+/* STL-10: the Path section of an expanded story or epic row (components/story-path.tsx): the lifecycle swimlane, its legend, flags, inner-loop counts and step list. Colors come from the page tokens, so dark mode follows. */
+.story-path {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.story-path-body,
+.swimlane-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.story-path-note {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--pk-text-3);
+}
+.swimlane-header {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--pk-text);
+}
+.swimlane-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.swimlane {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  font-size: 11px;
+}
+.swimlane-lane-bg {
+  fill: none;
+  stroke: var(--pk-line);
+  stroke-width: 1px;
+}
+.swimlane-lane-name {
+  fill: var(--pk-text-2);
+  font-size: 11px;
+}
+.swimlane-bar {
+  fill: var(--pk-surface);
+  stroke: var(--pk-line-strong);
+  stroke-width: 1px;
+}
+.swimlane-label {
+  stroke: none;
+}
+.swimlane-label-queued {
+  fill: var(--color-status-idle);
+  background: var(--color-status-idle);
+}
+.swimlane-label-working {
+  fill: var(--color-status-running);
+  background: var(--color-status-running);
+}
+.swimlane-label-waiting {
+  fill: var(--color-status-blocked);
+  background: var(--color-status-blocked);
+}
+.swimlane-label-stalled {
+  fill: var(--pk-error);
+  background: var(--pk-error);
+}
+.swimlane-connector {
+  fill: none;
+  stroke: var(--pk-text-2);
+  stroke-width: 1px;
+}
+.swimlane-arrow {
+  fill: var(--pk-text-2);
+}
+.swimlane-break-gap {
+  stroke: var(--pk-canvas);
+  stroke-width: 8px;
+}
+.swimlane-break-line {
+  stroke: var(--pk-text-3);
+  stroke-width: 1px;
+  fill: none;
+}
+.swimlane-break-text,
+.swimlane-tick text {
+  fill: var(--pk-text-3);
+  font-size: 10px;
+}
+.swimlane-axis,
+.swimlane-tick line {
+  stroke: var(--pk-text-3);
+  stroke-width: 1px;
+}
+.swimlane-flag {
+  stroke: var(--pk-canvas);
+  stroke-width: 1px;
+}
+path.swimlane-flag-loop {
+  fill: var(--color-status-blocked);
+}
+path.swimlane-flag-flip-flop {
+  fill: var(--color-status-deferred);
+}
+path.swimlane-flag-regression,
+path.swimlane-flag-unusual,
+path.swimlane-flag-dead-end {
+  fill: var(--pk-error);
+}
+.swimlane-legend,
+.swimlane-loops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: var(--text-caption);
+  color: var(--pk-text-2);
+}
+.swimlane-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.swimlane-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+}
+.swimlane-flags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-caption);
+  color: var(--pk-text-2);
+}
+.swimlane-flag-kind {
+  font-weight: 600;
+}
+span.swimlane-flag-dead-end,
+span.swimlane-flag-regression,
+span.swimlane-flag-unusual {
+  color: var(--pk-error-text);
+}
+.swimlane-steps-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.swimlane-steps {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-caption);
+  color: var(--pk-text-2);
+}
+.swimlane-steps th {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: var(--text-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pk-text-4);
+  border-bottom: 1px solid var(--pk-line-strong);
+}
+.swimlane-steps td {
+  padding: 5px 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--pk-line);
+  overflow-wrap: anywhere;
+}
+.swimlane-steps tr[data-unusual='true'] td {
+  color: var(--pk-error-text);
+}
+/* A label bar wide enough for it carries its name and time; the canvas-coloured stroke keeps the text readable on every label colour. */
+.swimlane-label-text {
+  fill: var(--pk-text);
+  stroke: var(--pk-canvas);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}

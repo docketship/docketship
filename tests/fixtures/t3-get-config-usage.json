@@ -1,0 +1,75 @@
+{
+  "providers": [
+    {
+      "instanceId": "claudeAgent_work",
+      "driver": "claudeAgent",
+      "displayName": "Work account",
+      "status": "ready",
+      "usageLimits": {
+        "checkedAt": "2026-11-13T13:19:42.994Z",
+        "windows": [
+          {
+            "id": "five_hour",
+            "kind": "session",
+            "label": "Session",
+            "windowDurationMins": 300,
+            "usedPercent": 9,
+            "resetsAt": "2026-11-13T15:50:00.274Z"
+          },
+          {
+            "id": "seven_day",
+            "kind": "weekly",
+            "label": "Weekly",
+            "windowDurationMins": 10080,
+            "usedPercent": 15,
+            "resetsAt": "2026-11-19T20:00:00.274Z"
+          },
+          {
+            "id": "seven_day_fable",
+            "kind": "weekly",
+            "label": "Weekly · Fable",
+            "windowDurationMins": 10080,
+            "usedPercent": 0,
+            "resetsAt": "2026-11-19T20:00:00.000Z"
+          }
+        ]
+      },
+      "auth": {
+        "status": "authenticated",
+        "email": "work@example.com",
+        "workspaceId": "ws-work",
+        "type": "Claude Team",
+        "label": "Claude Team Subscription"
+      }
+    },
+    {
+      "instanceId": "claudeAgent_2",
+      "driver": "claudeAgent",
+      "displayName": "JV2",
+      "status": "error",
+      "auth": {
+        "status": "authenticated",
+        "email": "personal@example.com",
+        "workspaceId": "ws-personal",
+        "type": "Claude Ultra",
+        "label": "Claude Ultra Subscription"
+      }
+    },
+    {
+      "instanceId": "claudeAgent_jv2",
+      "driver": "claudeAgent",
+      "displayName": "JV2",
+      "status": "error",
+      "auth": {
+        "status": "unauthenticated"
+      },
+      "message": "Not signed in. Run claude auth login as person@example.com"
+    },
+    {
+      "instanceId": "codex",
+      "driver": "codex",
+      "displayName": "Codex",
+      "status": "disabled"
+    }
+  ]
+}

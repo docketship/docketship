@@ -1,0 +1,51 @@
+stateDiagram-v2
+  Ready --> InReview: [event] closing PR opens
+  InReview --> Ready: [event] PR closes unmerged
+  InReview --> ClosedDone: [owner] merge, merge-now
+  InReview --> ClosedDone: [hub] auto-merge (policy)
+  InReview --> ClosedItems: [owner] merge, owner items remain
+  Ready --> ClosedDone: [owner] close
+  Ready --> ClosedDone: [person] issue closed as completed
+  Ready --> ClosedDropped: [owner] close as dropped
+  Ready --> ClosedDropped: [person] closed not planned or duplicate
+  Ready --> ClosedDropped: [thread] dropped marker
+  ClosedDone --> Stopped: [owner] reopen
+  ClosedDropped --> Stopped: [owner] reopen
+  ClosedItems --> Stopped: [owner] reopen
+  ClosedItems --> ClosedDone: [owner] accept-item, file-follow-up
+  Ready --> Define: [person] Done when removed or lint line
+  Define --> Ready: [owner] define (thread writes Done when)
+  Ready --> Repro: [person] defect label, no Repro comment
+  Repro --> Ready: [owner] repro (thread posts Repro)
+  Ready --> Review: [thread] needs-review marker
+  Ready --> Review: [person] needs-review label
+  Review --> Ready: [owner] review (thread clears it)
+  Ready --> Answer: [thread] needs-input marker or Parked bullet
+  Ready --> Answer: [hub] fix retries exhausted, budget park
+  Answer --> Ready: [owner] answer, answer-with-text (thread rewrites marker)
+  Answer --> Ready: [hub] label sync drops needs-decision
+  Ready --> Approve: [event] storyDefault proposed or approval label
+  Approve --> Ready: [owner] approve (adds approved label)
+  Approve --> Ready: [person] approved label added
+  Ready --> Stopped: [thread] active marker, ended with no PR
+  Stopped --> Ready: [thread] marker set to ready
+  Stopped --> DoneClaimed: [thread] last thread settled saying done
+  Ready --> DoneClaimed: [thread] last thread settled saying done
+  DoneClaimed --> ClosedDone: [owner] close
+  Ready --> Blocked: [person] open blocked_by edge
+  Ready --> Blocked: [thread] blocked marker with open ref
+  Blocked --> Ready: [event] blockers close or edge removed
+  Blocked --> Ready: [owner] unblock
+  Ready --> Deferred: [thread] deferred marker with until
+  Deferred --> Ready: [hub] local midnight after until
+  Deferred --> Stopped: [owner] undefer
+  Ready --> HeldOnHold: [person] on-hold label added
+  HeldOnHold --> Ready: [owner] release (removes label)
+  Ready --> HeldMarker: [thread] blocked marker, no refs
+  HeldMarker --> Stopped: [owner] release
+  Ready --> HeldData: [hub] data finding (cycle, no epic, ...)
+  HeldData --> Ready: [owner] fix (thread clears the finding)
+  Ready --> HeldExternal: [person] policy hold label added
+  HeldExternal --> Ready: [person] outside reviewer changes label
+  Ready --> HeldUntrusted: [person] untrusted author files issue
+  HeldUntrusted --> Ready: [person] trusted login adds approved

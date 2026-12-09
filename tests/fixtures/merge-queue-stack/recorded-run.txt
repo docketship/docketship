@@ -1,0 +1,32 @@
+# docketship#4611: recorded run of the merge-queue call for a stacked PR.
+# Date: 2026-11-27. Repo: acme-org/docketship-stack-queue-probe (private repo in an Enterprise org; the real org name is replaced by acme-org for the leak scan; throwaway, deleted after the run).
+# Base `main` carries a ruleset with one `merge_queue` rule (squash, min 1 entry). Each stack is two PRs: position 1 targets `main`, position 2 targets position 1's branch.
+# Run 1 sent the calls by hand with `gh`. Run 2 ran the lane's own `createMerger().mergeAtHead` (src/github-writes/merge-pr.ts) with the real `gh` on a second stack.
+
+## Run 1: stack #3, PR 1 (position 1 of 2), calls by hand
+$ gh pr merge 1 --auto --match-head-commit 373e148e8f5b5db869e82885dfd171153333fa7e
+GraphQL: Auto-merge is not supported for stacked pull requests. (enablePullRequestAutoMerge)
+$ echo '{"merge_action":"merge_queue"}' | gh api repos/acme-org/docketship-stack-queue-probe/pulls/1/merge-async -X PUT --input -
+HTTP/2.0 202 Accepted
+{"status":"pending","details":{"message":"Merge request enqueued.","uuid":"1715546f-334a-444f-9758-bc88fc76005c","merge_method":"default","merge_action":"merge_queue","expected_head_sha":"373e148e8f5b5db869e82885dfd171153333fa7e","bypass_rules":false}}
+$ gh api repos/acme-org/docketship-stack-queue-probe/pulls/1/merge-async/1715546f-334a-444f-9758-bc88fc76005c
+status: enqueued (Pull request was added to the merge queue.)
+$ gh api repos/acme-org/docketship-stack-queue-probe/pulls/1
+state: closed, merged: true, merge_commit_sha: 443cc5e9418da6bb7c8953fa3efc453e260c0f50
+$ gh api repos/acme-org/docketship-stack-queue-probe/pulls/2
+state: open, base: main, merged: false (position 2 retargeted to main after position 1 merged)
+
+## Run 2: stack #8, PR 6 (position 1 of 2), the lane's own code
+$ node lane-queue.mjs acme-org/docketship-stack-queue-probe 6
+stack: position 1 of 2
+lane result: {"ok":true,"closedIssues":[],"queued":true}
+poll 1: state=open merged=false
+poll 2: state=open merged=false
+poll 3: state=open merged=false
+poll 4: state=open merged=false
+poll 5: state=open merged=false
+poll 6: state=open merged=false
+poll 7: state=closed merged=true
+
+## Result
+result: queue call status enqueued, pr merged true

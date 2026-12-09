@@ -1,0 +1,67 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": [
+    "gitleaks",
+    "jq"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "relay/src/index.ts",
+        "src/frame/page/main.ts",
+        "src/frame/page/app.css",
+        "launchd/*.ts",
+        "scripts/*.ts",
+        "tests/helpers/test-cache-reporter.ts",
+        "tests/helpers/test-cache-setup.ts"
+      ],
+      "project": [
+        "src/**",
+        "relay/src/**",
+        "launchd/**",
+        "scripts/**",
+        "tests/**"
+      ],
+      "ignore": [
+        "relay/pulumi/**",
+        "tests/fixtures/design/fonts/**"
+      ],
+      "ignoreDependencies": [
+        "@feathersjs/express",
+        "@feathersjs/feathers",
+        "@feathersjs/socketio",
+        "feathers-rpc",
+        "swagger-ui-dist"
+      ]
+    },
+    "packages/contracts": {
+      "project": [
+        "src/**",
+        "scripts/**"
+      ]
+    },
+    "packages/core": {
+      "entry": [
+        "scripts/**"
+      ],
+      "project": [
+        "src/**",
+        "scripts/**"
+      ]
+    },
+    "packages/hub": {
+      "project": [
+        "src/**",
+        "scripts/**"
+      ],
+      "ignoreDependencies": [
+        "swagger-ui-dist"
+      ]
+    },
+    "packages/agent": {
+      "project": [
+        "src/**"
+      ]
+    }
+  }
+}

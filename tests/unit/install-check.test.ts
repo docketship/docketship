@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { launchdState, machineProblems, parseEnvFile, serviceProblems, standIns, systemdState } from '../../scripts/install-check.ts'
+import { renderSystemdUnit as renderAgentUnit, renderLaunchdPlist as renderAgentPlist } from '../../src/onboard/agent-service.js'
+import { renderLaunchdPlist as renderHubPlist, renderSystemdUnit as renderHubUnit } from '../../src/onboard/hub-service.js'
+
+// docketship#5160: the clean-install matrix (`.github/workflows/clean-install.yml`) runs `scripts/install-check.ts` as each fresh user. These tests cover its parsing; the
+// service-file cases render real files with the renderers setup uses, so a renderer change that the checker cannot read fails here, not on a costly dispatch.
+
+const HOME = '/home/ci-hub'
+const VERSION = '0.1.1'
+const FIXED_CLI = `${HOME}/.local/share/docketship/${VERSION}/node_modules/docketship/dist/cli.js`
+const NPX_CLI = `${HOME}/.npm/_npx/0123abcd/node_modules/docketship/dist/cli.js`
+const PATH_DIRS = ['/usr/bin', `${HOME}/.local/bin`]
+const want = { homes: [HOME], version: VERSION }
+
+describe('serviceProblems', () => {
+  it('passes a systemd hub unit and agent unit that run the fixed copy with ~/.local/bin on PATH', () => {
+    const hub = renderHubUnit({ nodePath: '/usr/bin/node', cliPath: FIXED_CLI, port: 8977, home: HOME, uid: 1001, host: '0.0.0.0', pathDirs: PATH_DIRS })
+    const agent = renderAgentUnit({ nodePath: '/usr/bin/node', cliPath: FIXED_CLI, hubUrl: 'http://127.0.0.1:8977', home: HOME, uid: 1001, pathDirs: PATH_DIRS })
+    expect(serviceProblems(hub, want)).toEqual([])
+    expect(serviceProblems(agent, want)).toEqual([])
+  })
+
+  it('passes a launchd plist that runs the fixed copy', () => {
+    const hub = renderHubPlist({ nodePath: '/opt/node/bin/node', cliPath: FIXED_CLI, port: 8977, home: HOME, uid: 501, pathDirs: PATH_DIRS })
+    const agent = renderAgentPlist({ nodePath: '/opt/node/bin/node', cliPath: FIXED_CLI, hubUrl: 'http://127.0.0.1:8977', home: HOME, uid: 501, pathDirs: PATH_DIRS })
+    expect(serviceProblems(hub, want)).toEqual([])
+    expect(serviceProblems(agent, want)).toEqual([])
+  })
+
+  it('names a unit that still runs the npx cache copy', () => {
+    const hub = renderHubUnit({ nodePath: '/usr/bin/node', cliPath: NPX_CLI, port: 8977, home: HOME, uid: 1001, pathDirs: PATH_DIRS })
+    expect(serviceProblems(hub, want)).toEqual([`the service runs ${NPX_CLI}, not ${FIXED_CLI}`])
+  })
+
+  it('accepts the fixed copy under any of the spellings of HOME (macOS /var and /private/var)', () => {
+    const real = '/private/var/folders/x/clean-home'
+    const plist = renderHubPlist({ nodePath: '/n/node', cliPath: `${real}/.local/share/docketship/${VERSION}/node_modules/docketship/dist/cli.js`, port: 8977, home: '/var/folders/x/clean-home', uid: 501 })
+    expect(serviceProblems(plist, { homes: ['/var/folders/x/clean-home', real], version: VERSION })).toEqual([])
+  })
+
+  it('names a file with no PATH line and a file it cannot read a program from', () => {
+    const unit = `[Service]\nExecStart="/usr/bin/node" "${FIXED_CLI}" "hub" "serve"\n`
+    expect(serviceProblems(unit, want)).toEqual([`the service sets no PATH, so it cannot find ${HOME}/.local/bin`])
+    expect(serviceProblems('[Service]\n', want)).toEqual(['the service file names no docketship cli.js', `the service sets no PATH, so it cannot find ${HOME}/.local/bin`])
+  })
+
+  it('names a PATH without ~/.local/bin', () => {
+    const unit = `[Service]\nExecStart="/usr/bin/node" "${FIXED_CLI}" "hub" "serve"\nEnvironment=PATH=/usr/bin:/bin\n`
+    expect(serviceProblems(unit, want)).toEqual([`the service PATH /usr/bin:/bin lacks ${HOME}/.local/bin`])
+  })
+})
+
+describe('parseEnvFile', () => {
+  it('reads KEY=VALUE lines, drops one pair of quotes and skips comments', () => {
+    expect(parseEnvFile('# docketship\nDOCKETSHIP_HUB_TOKEN="abc"\nDOCKETSHIP_HUB_URL=http://127.0.0.1:8977\n\nnot a line\n')).toEqual({ DOCKETSHIP_HUB_TOKEN: 'abc', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977' })
+  })
+})
+
+describe('systemdState', () => {
+  it('reads ActiveState and NRestarts from systemctl show', () => {
+    expect(systemdState('ActiveState=active\nNRestarts=0\n')).toEqual({ active: true, restarts: 0 })
+    expect(systemdState('NRestarts=3\nActiveState=activating\n')).toEqual({ active: false, restarts: 3 })
+    expect(systemdState('')).toEqual({ active: false, restarts: undefined })
+  })
+})
+
+describe('launchdState', () => {
+  it('reads the state and the run count from launchctl print', () => {
+    const print = 'gui/501/com.docketship.docketship-hub = {\n\tactive count = 1\n\tstate = running\n\n\tprogram = /n/node\n\truns = 1\n\tpid = 4242\n}\n'
+    expect(launchdState(print)).toEqual({ running: true, runs: 1 })
+    expect(launchdState('state = spawn scheduled\nruns = 4\n')).toEqual({ running: false, runs: 4 })
+  })
+})
+
+describe('machineProblems', () => {
+  const page = (ids: string[]) => ({ machines: ids.map((id) => ({ id, label: id, connected: true })) })
+
+  it('passes a machine with a bound agent token that is connected and on the setup page', () => {
+    expect(machineProblems({ machineId: 'runner', connected: true, tokens: 1 }, page(['runner']), 'runner')).toEqual([])
+  })
+
+  it('names each missing part', () => {
+    expect(machineProblems({ machineId: 'runner', connected: false, tokens: 0 }, page([]), 'runner')).toEqual([
+      'GET /api/machines/runner holds no agent token a pairing code redeemed',
+      "the machine's agent is not connected",
+      'GET /api/setup-page lists no machine runner',
+    ])
+  })
+
+  it('names an answer that is not a machine (a 404 body)', () => {
+    expect(machineProblems({ error: 'not found' }, { machines: 'x' }, 'runner')).toEqual(['GET /api/machines/runner answered no machine', 'GET /api/setup-page answered no machines list'])
+  })
+})
+
+describe('standIns', () => {
+  it('writes t3, claude and a gh wrapper; tailscale only when asked', () => {
+    const files = standIns({ agent: true, tailscale: false, login: 'ci-user' })
+    expect(Object.keys(files).sort()).toEqual(['claude', 'gh', 't3'])
+    expect(files.t3).toContain('{"token":"stand-in","sessionId":"s"}')
+    expect(files.gh).toContain('ci-user')
+    expect(files.gh).toContain('exec "$real" "$@"')
+  })
+
+  it('leaves out t3 and claude for a hub-only machine and adds tailscale on macOS', () => {
+    const files = standIns({ agent: false, tailscale: true, login: 'ci-user' })
+    expect(Object.keys(files).sort()).toEqual(['gh', 'tailscale'])
+    expect(files.tailscale).toContain('"BackendState":"Running"')
+    expect(files.tailscale).toContain('ci-mac.tailnet.example.')
+  })
+})

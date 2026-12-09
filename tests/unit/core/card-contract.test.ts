@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { cardContractProblems } from '../../../src/core/card-contract.js'
+import type { Decision } from '../../../src/core/model.js'
+
+const base: Decision = {
+  question: 'Merge the PR now?',
+  why: 'The PR touches a held path.',
+  options: [{ op: 'merge', label: 'Merge', outcome: 'merge the PR now' }],
+  pick: 'merge',
+  questions: [{ question: 'Merge?', header: 'Decision', multiSelect: false, options: [{ label: 'Merge (Recommended)', description: 'CI is green.' }, { label: 'Hold', description: 'Wait.' }] }],
+}
+const with_ = (over: Partial<Decision>): Decision => ({ ...base, ...over })
+
+describe('cardContractProblems', () => {
+  it('passes a clean card', () => expect(cardContractProblems(base)).toEqual([]))
+  it('flags two (Recommended) options in one question', () => {
+    const d = with_({ questions: [{ question: 'Q', header: 'D', multiSelect: false, options: [{ label: 'A (Recommended)', description: '' }, { label: 'B (Recommended)', description: '' }] }] })
+    expect(cardContractProblems(d).join()).toMatch(/more than one/)
+  })
+  it('flags a recommendation that leads with another option than the marked one', () => {
+    expect(cardContractProblems(with_({ recommendation: 'Hold. Wait for the owner.' })).join()).toMatch(/different option/)
+  })
+  it('flags a marked option whose op differs from the card pick', () => {
+    const d = with_({ pick: 'review', questions: [{ question: 'Q', header: 'D', multiSelect: false, options: [{ label: 'Merge (Recommended)', description: '', op: 'merge' }, { label: 'Hold', description: '' }] }] })
+    expect(cardContractProblems(d).join()).toMatch(/different actions/)
+  })
+  it.each(['The thread gave no recommendation; this card\'s default is to merge.', 'The facts settle no pick.'])('flags the stand-in %s', (recommendation) => {
+    expect(cardContractProblems(with_({ recommendation })).join()).toMatch(/stand-in/)
+  })
+  it.each(['mech-eng. Check the unit', 'HIGH: Check the unit', 'spend. Approve the budget'])('flags the class tag in %s', (question) => {
+    expect(cardContractProblems(with_({ question })).join()).toMatch(/class tag/)
+  })
+  it('does not flag a sentence that merely starts with a word of a class tag', () => {
+    expect(cardContractProblems(with_({ question: 'Spend the budget on the build?' }))).toEqual([])
+  })
+  it('flags the Answer boilerplate', () => {
+    expect(cardContractProblems(with_({ why: 'It needs input. Answer: a thread takes your answer and carries on; Close: close the issue.' })).join()).toMatch(/boilerplate/)
+  })
+  it('flags an empty question', () => expect(cardContractProblems(with_({ question: '  ' })).join()).toMatch(/empty question/))
+  it('skips the pick rules for a task card', () => {
+    expect(cardContractProblems({ question: 'Run the script', why: 'Only you can.', options: [], task: { step: 'Run the script' } })).toEqual([])
+  })
+
+  // docketship#3791: an option that names an op the row does not offer starts a thread instead of the action.
+  it('flags a decision option whose op the row does not offer', () => {
+    const d = with_({ options: [{ op: 'merge', label: 'Merge', outcome: 'merge the PR now' }, { op: 'close-pr', label: 'Close PR', outcome: 'the PR closes' }] })
+    expect(cardContractProblems(d, [{ op: 'merge' }]).join()).toMatch(/close-pr.*not offered/)
+    expect(cardContractProblems(d, [{ op: 'merge' }, { op: 'close-pr' }])).toEqual([])
+  })
+  it('flags a question option whose op the row does not offer', () => {
+    const d = with_({ questions: [{ question: 'Merge?', header: 'Decision', multiSelect: false, options: [{ label: 'Merge PR 1156 (Recommended)', description: 'CI is green.', op: 'merge' }, { label: 'Hold', description: 'Wait.' }] }] })
+    expect(cardContractProblems(d, [{ op: 'fix' }]).join()).toMatch(/merge.*not offered/)
+    expect(cardContractProblems(d, [{ op: 'merge' }])).toEqual([])
+  })
+})

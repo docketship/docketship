@@ -1,0 +1,27 @@
+stateDiagram-v2
+  [*] --> Facts
+  Facts --> ClosedItems: 1 closed by state or by a done or dropped marker, with review items
+  Facts --> ClosedDropped: 2 closed as dropped (dropped marker, NOT_PLANNED or DUPLICATE) with no review items
+  Facts --> ClosedDone: 3 closed as done with no review items
+  Facts --> Deferred: 4 a deferred marker with a valid until and now before local midnight after until
+  Facts --> HeldUntrusted: 5 the author is not the owner, a collaborator or a trusted author, and no trusted actor added approved
+  Facts --> HeldExternal: 6 a policy hold matches a label and its unless label is absent, or an uncleared approvals gate with blocksStart matches the labels
+  Facts --> HeldOnHold: 7 labels has on-hold
+  Facts --> HeldData: 8 data findings is not empty
+  Facts --> HeldMarker: 9 a blocked marker with no refs
+  Facts --> Blocked: 10 a blocked marker whose refs include an open one
+  Facts --> Blocked: 11 blocked by edges include an open ref
+  Facts --> Approve: 12 the Owner inputs section has an unanswered item and no closing PR exists
+  Facts --> Answer: 13 closing PRs is not empty and the needs-decision label is present
+  Facts --> InReview: 14 closing PRs is not empty and the marker is not a ready marker with the wake-undelivered reason
+  Facts --> Approve: 15 story default is proposed or an approval label matches, and neither approved nor agent-in-progress is present
+  Facts --> Answer: 16 a needs-input marker, the needs-decision label, a Parked bullet or an open question
+  Facts --> Review: 17 a needs-review marker or label
+  Facts --> Repro: 18 labels has defect and no repro comment is posted
+  Facts --> Define: 19 no Done when section or lint lines are present
+  Facts --> Stopped: 20 marker status is active
+  Facts --> Ready: 21 no earlier row matched
+  Ready --> InReview: base state is Ready or Stopped, the last thread settled saying done, no launch followed a Ready story, and closing PRs is not empty
+  Stopped --> InReview: base state is Ready or Stopped, the last thread settled saying done, no launch followed a Ready story, and closing PRs is not empty
+  Ready --> DoneClaimed: base state is Ready or Stopped, the last thread settled saying done, and no launch followed a Ready story
+  Stopped --> DoneClaimed: base state is Ready or Stopped, the last thread settled saying done, and no launch followed a Ready story

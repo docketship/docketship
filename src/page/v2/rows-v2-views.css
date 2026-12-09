@@ -1,0 +1,45 @@
+/* The /v2 Rows GROUP control and the Epic, Deps and Flow bodies (reqts/mockups/v2-subpages/rows-views.html). */
+.v2-root .v2-seg { display: inline-flex; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 3px; font-size: 10px; letter-spacing: 0.06em; color: var(--v2-muted); align-self: center; }
+.v2-root .v2-seg button { font: inherit; font-size: 10px; letter-spacing: 0.06em; color: inherit; background: none; border: 0; padding: 5px 12px; border-radius: 999px; line-height: 14px; cursor: pointer; }
+.v2-root .v2-seg button[aria-pressed="true"], .v2-root .v2-seg button[aria-selected="true"] { background: var(--v2-text); color: var(--v2-on-fill); font-weight: 600; }
+.v2-root .v2-tag { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+.v2-root .v2-ehead { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; }
+.v2-root .v2-ehead a, .v2-root .v2-erow a { color: inherit; text-decoration: none; }
+.v2-root .v2-ehead a:hover, .v2-root .v2-erow a:hover { text-decoration: underline; }
+.v2-root .v2-handle { font-family: 'Space Mono', monospace; font-weight: 700; color: var(--v2-text); border-color: var(--v2-text); font-size: 11px; padding: 2px 9px; }
+.v2-root .v2-ebar { height: 4px; border-radius: 2px; background: var(--v2-track); display: flex; overflow: hidden; margin-bottom: 2px; }
+.v2-root .v2-erow { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2-dagwrap { overflow-x: auto; max-width: 100%; }
+.v2-root .v2-dc { position: absolute; border: 1px solid var(--v2-text); border-radius: 12px; padding: 8px 12px; background: var(--v2-ground); box-sizing: border-box; cursor: pointer; overflow: hidden; }
+.v2-root .v2-dc[data-blocked="true"] { border-color: var(--v2-amber-text); }
+.v2-root .v2-dc[data-selected="true"], .v2-root .v2-dc[data-chain] { background: var(--v2-hover); }
+/* docketship#5471: each column keeps at least 112px and the board scrolls sideways, at every width, in place of squeezing 7 columns into whatever the page leaves. */
+.v2-root .v2-fboard { display: grid; grid-template-columns: repeat(7, minmax(112px, 1fr)); gap: 12px; overflow-x: auto; }
+.v2-root .v2-fcol { border: 1px solid var(--v2-hairline); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.v2-root .v2-fh { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--v2-hairline); padding: 0 0 6px; display: flex; justify-content: space-between; align-items: baseline; cursor: pointer; text-align: left; }
+.v2-root .v2-fcard { border: 1px solid var(--v2-hairline); border-radius: 8px; padding: 7px 9px; background: var(--v2-ground); min-width: 0; font: inherit; color: inherit; text-align: left; }
+.v2-root .v2-fcard-warn { border-color: var(--v2-amber-text); }
+.v2-root .v2-fcell .v2-tag { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.v2-root .v2-fcell { display: flex; justify-content: space-between; align-items: baseline; cursor: pointer; }
+.v2-root .v2-ell2 { font-size: 12px; line-height: 16px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* The v1 Flow and Stuck tab content, restyled with the v2 colors. */
+.v2-root .v2-flowtab { font-size: 12px; color: var(--v2-muted); }
+.v2-root .v2-flowtab .flow-tab { display: flex; flex-direction: column; gap: 8px; }
+.v2-root .v2-flowtab .flow-heading { margin: 10px 0 0; font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); text-transform: uppercase; font-weight: 400; }
+.v2-root .v2-flowtab .flow-note { margin: 0; }
+.v2-root .v2-flowtab ol, .v2-root .v2-flowtab ul { margin: 0; padding: 0 0 0 18px; }
+.v2-root .v2-flowtab .flow-needs { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.v2-root .v2-flowtab .flow-diagram-scroll, .v2-root .v2-flowtab .flow-table-scroll { max-width: 100%; overflow-x: auto; }
+.v2-root .v2-flowtab .flow-diagram { display: block; max-width: none; }
+.v2-root .v2-flowtab .flow-box rect { fill: var(--v2-ground); stroke: var(--v2-text); stroke-width: 1px; }
+.v2-root .v2-flowtab .flow-box text { fill: var(--v2-text); }
+.v2-root .v2-flowtab .flow-edge { fill: none; stroke: var(--v2-text); stroke-opacity: 0.55; }
+.v2-root .v2-flowtab .flow-edge-unusual { stroke: var(--v2-red-text); stroke-opacity: 0.9; stroke-dasharray: 5 4; }
+.v2-root .v2-flowtab .flow-arrow { fill: var(--v2-text); }
+.v2-root .v2-flowtab .flow-arrow-unusual { fill: var(--v2-red-text); }
+.v2-root .v2-flowtab .flow-edge-label-bg { fill: var(--v2-ground); fill-opacity: 0.9; }
+.v2-root .v2-flowtab .flow-edge-label-text { fill: var(--v2-muted); }
+.v2-root .v2-flowtab .flow-table { border-collapse: collapse; }
+.v2-root .v2-flowtab .flow-table th, .v2-root .v2-flowtab .flow-table td { text-align: left; padding: 6px 12px 6px 0; vertical-align: top; border-top: 1px solid var(--v2-hairline); }
+.v2-root .v2-flowtab .flow-table th { font-size: 10px; letter-spacing: 0.05em; color: var(--v2-faint); font-weight: 400; text-transform: uppercase; border-top: 0; }
+.v2-root .v2-flowtab .flow-stuck-filter { margin: 0; display: flex; align-items: center; gap: 8px; }

@@ -1,0 +1,12 @@
+Unblock story docketship:BRIEF:BRIEF-1 "Each action renders its first message from a template file". Its blocked reason: "INBOX-11 (#30) is open". The GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103.
+
+Do not build the story, push, or open a pull request in this thread.
+1. Investigate the blocker: a `blocked_by` dependency (is that story done or merged?), `unapproved` (what approval is missing?), or a named reason (does it still hold?). Run a command for every claim.
+2. Post your findings as a plain chat message before you ask anything: the blocker, what you checked, the command, what it showed. This message contains no question.
+3. If the findings show the blocker is gone, clear it yourself. Otherwise end the turn with one AskUserQuestion call (up to four questions, each with real options) whose answers settle the story as ready, active, or blocked with a sharper reason.
+4. Finish by setting the status with one command:
+- ready (the blocker is gone): docketship issue-status example-owner/docketship 103 ready
+- active (work on it can start now): docketship issue-status example-owner/docketship 103 active
+- still blocked: docketship issue-status example-owner/docketship 103 blocked "<the new, sharper reason>" --ref owner/repo#N. Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.
+
+[[contract]]

@@ -1,0 +1,88 @@
+{
+  "t3code": "337c5858c33bc7f8f6dfd391a2c279fa0f7e4d17",
+  "calls": [
+    {
+      "method": "environment",
+      "output": {
+        "serverVersion": "0.1.8-nightly.20261105.4218",
+        "orchestrationProtocolVersion": 2,
+        "environmentId": "<uuid>"
+      }
+    },
+    {
+      "method": "createProject",
+      "input": {
+        "commandId": "<uuid>",
+        "projectId": "<uuid>",
+        "title": "picker contract",
+        "workspaceRoot": "<tmp>",
+        "createdAt": "<date>"
+      },
+      "output": {
+        "id": "<uuid>",
+        "workspaceRoot": "<tmp>"
+      }
+    },
+    {
+      "method": "shell",
+      "output": {
+        "projects": [
+          {
+            "id": "<uuid>",
+            "title": "picker contract",
+            "workspaceRoot": "<tmp>"
+          }
+        ],
+        "threads": [
+          {
+            "id": "dk.c3Rvcnk6Y29udHJhY3Q6RTpFLTE.<uuid>",
+            "projectId": "<uuid>",
+            "worktreePath": "<tmp>",
+            "branch": "story/E-1-contract-thread",
+            "archivedAt": null,
+            "settledAt": null,
+            "lineage": {
+              "relationshipToParent": null,
+              "parentThreadId": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "assertProtocol"
+    },
+    {
+      "method": "launchThread",
+      "input": {
+        "commandId": "<uuid>",
+        "threadId": "dk.c3Rvcnk6Y29udHJhY3Q6RTpFLTE.<uuid>",
+        "projectId": "<uuid>",
+        "title": "Contract thread",
+        "modelSelection": {
+          "instanceId": "claudeAgent",
+          "model": "claude-haiku-4-5-20251001"
+        },
+        "runtimeMode": "approval-required",
+        "interactionMode": "plan",
+        "worktreePath": "<tmp>",
+        "branch": "story/E-1-contract-thread",
+        "messageId": "<uuid>",
+        "text": "<brief>"
+      },
+      "output": {
+        "threadId": "dk.c3Rvcnk6Y29udHJhY3Q6RTpFLTE.<uuid>"
+      }
+    },
+    {
+      "method": "deleteThread",
+      "input": {
+        "commandId": "<uuid>",
+        "threadId": "dk.c3Rvcnk6Y29udHJhY3Q6RTpFLTE.<uuid>"
+      },
+      "output": {
+        "sequence": "<n>"
+      }
+    }
+  ]
+}

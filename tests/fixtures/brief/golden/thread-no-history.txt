@@ -1,0 +1,18 @@
+Thread on this story row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.
+Context
+Subject: story docketship:BRIEF:BRIEF-1 "Each action renders its first message from a template file"
+URL: https://github.com/example-owner/docketship/issues/103
+State: ready
+Intent: thread (Ada pressed "Thread on this" on this row; do what they ask next)
+Neighbors:
+- Epic: example-owner/docketship#102
+History: no settled threads on this row or its neighbors.
+Exit contract (end the turn after one):
+- ready: docketship issue-status example-owner/docketship 103 ready
+- active: docketship issue-status example-owner/docketship 103 active
+- blocked: docketship issue-status example-owner/docketship 103 blocked "<what blocks it>"
+- deferred: docketship issue-status --until <YYYY-MM-DD> example-owner/docketship 103 deferred
+
+[[work-rules]]
+
+[[contract]]

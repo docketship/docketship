@@ -1,0 +1,1 @@
+- Rebasing: rebasing this thread's own story or fix branch onto its base, resolving the conflicts so both sides' behavior survives, and `git push --force-with-lease` need no question. A merge hold stops the merge and leaves the rebase alone. A conflict whose resolution would drop one side's behavior goes under `## Parked` with both versions. Never force-push `develop` or `main`.

@@ -1,0 +1,38 @@
+Discussion thread on this story card. Ada opened it from the card to ask questions before they decide. Investigate and answer only: no edits, commits, pushes, merges, label changes or state changes, and no new issues or PRs. Read the card's facts below, then read what they link to.
+
+The card's question:
+Which retry cap does Login retry use?
+
+Why this is Ada's call:
+The story is marked as needing your input before work continues.
+
+The brief the thread wrote for this card:
+- What: Pick the retry cap for Login retry.
+- Why owner: The cap changes what users see, and no spec sets it.
+- Evidence: CI is green at 6bb6a3f; no test covers the cap.
+- Recommendation: Cap it at 3, because the API allows 5 requests a minute.
+- Options: Cap at 3 (Recommended): the story builds with 3. Cap at 5: the story builds with 5.
+
+What the hub holds about this row:
+- The hub holds no facts beyond the card.
+
+Read first:
+- Issue: https://github.com/example-owner/docketship/issues/103
+
+Your first reply sums up the decision in at most five lines (what is asked, what each option does, Claude's recommendation) and ends with this question, word for word: "What else do you need to know to decide this?". After that, answer Ada's follow-up questions from the issue, the PR, the diff and the code. When a fact cannot be checked from them, say so.
+
+When Ada picks an option, post their decision as one comment naming the option and then settle:
+`gh issue comment 103 --repo example-owner/docketship --body "Ada decided: <option>"`
+That comment is the only write this thread makes. Then end the final message with this block, verbatim:
+____________________
+YOU CAN SETTLE THIS ISSUE NOW.
+____________________
+
+Context
+Subject: story docketship:BRIEF:BRIEF-1 "Each action renders its first message from a template file"
+URL: https://github.com/example-owner/docketship/issues/103
+State: needs-input
+Intent: discuss (Ada pressed Discuss in T3 on this card; investigate and answer their questions, change nothing)
+Neighbors:
+- Epic: example-owner/docketship#102
+History: no settled threads on this row or its neighbors.

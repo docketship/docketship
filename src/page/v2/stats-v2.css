@@ -1,0 +1,25 @@
+/* docketship#5082: the /v2 Stats page's window control and its reflow below the mockup's 1440px (the 768 and 390 mockups come in a follow-up). The layout is the approved mockup's (`reqts/mockups/v2-subpages/stats.html`). */
+.v2-root .v2-stat-window { display: block; height: 18px; min-height: 0; width: auto; box-shadow: none; outline-offset: 4px; font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; appearance: none; -webkit-appearance: none; cursor: pointer; line-height: 18px; }
+.v2-root .v2-stat-window option { color: var(--v2-text); background: var(--v2-ground); }
+.v2-root .v2-stat-controls { flex-wrap: wrap; }
+.v2-root .v2-stat-step button:hover, .v2-root .v2-stat-main button.v2-cap:hover { text-decoration: underline; }
+@media (max-width: 1100px) {
+  .v2-root .v2-stat-main { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 900px) {
+  .v2-root:has(.v2-stat-main) [role="banner"] { flex-wrap: wrap; gap: 8px 20px !important; }
+}
+/* docketship#5461: the full grid needs 664px for its fixed columns plus the page and panel padding, so the compact grid starts at 900px (the STEP column keeps 100px or more above it). The five dropped columns show in the step drawer. */
+.v2-root .v2-stat-metrics { display: none; }
+@media (max-width: 900px) {
+  .v2-root .v2-stat-metrics { display: flex; }
+  /* A narrow row keeps the step, its failure rate and its threads; the counts and durations drop out. */
+  .v2-root .v2-stat-row, .v2-root .v2-stat-head { grid-template-columns: minmax(0, 1fr) 130px 96px !important; }
+  .v2-root .v2-stat-row > :nth-child(2), .v2-root .v2-stat-row > :nth-child(3), .v2-root .v2-stat-row > :nth-child(4), .v2-root .v2-stat-row > :nth-child(6), .v2-root .v2-stat-row > :nth-child(7),
+  .v2-root .v2-stat-head > :nth-child(2), .v2-root .v2-stat-head > :nth-child(3), .v2-root .v2-stat-head > :nth-child(4), .v2-root .v2-stat-head > :nth-child(6), .v2-root .v2-stat-head > :nth-child(7) { display: none; }
+}
+@media (max-width: 700px) {
+  .v2-root:has(.v2-stat-main) { padding: 24px 16px 40px !important; }
+}
+
+.v2-root .v2-stat-row:hover { background: var(--v2-hover); margin: 0 -10px; padding: 0 10px; border-radius: 6px; }

@@ -1,0 +1,651 @@
+[
+  {
+    "key": "epic:linear.app/eng#1",
+    "repo": "linear.app/eng",
+    "number": 1,
+    "kind": "epic",
+    "title": "EPIC: Checkout works offline",
+    "url": "https://linear.app/example/issue/ENG-1",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-11T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [
+      "epic"
+    ],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": true,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "The cart survives a dropped connection.\n\n## Done when\n\n- test: the offline suite passes\n\n## Parked\n\n- An epic question is not read.\n"
+      }
+    ],
+    "children": [
+      {
+        "ref": "linear.app/eng#2",
+        "state": "open"
+      },
+      {
+        "ref": "linear.app/eng#3",
+        "state": "closed"
+      }
+    ],
+    "epicChildren": {
+      "problems": [
+        "the ## Stories check was not run on a Linear epic"
+      ]
+    },
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#2",
+    "repo": "linear.app/eng",
+    "number": 2,
+    "kind": "story",
+    "title": "The cart is saved locally",
+    "url": "https://linear.app/example/issue/ENG-2",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-12T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [
+      "approved"
+    ],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": true,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [
+      {
+        "login": null,
+        "createdAt": "2026-11-09T08:00:00.000Z",
+        "isBot": false
+      },
+      {
+        "login": null,
+        "createdAt": "2026-11-09T09:00:00.000Z",
+        "isBot": true
+      }
+    ],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "## Done when\n\n- test: a reload keeps the cart\n"
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "Saved locally on reload works in the Slack thread too."
+      }
+    ],
+    "children": [],
+    "askFacts": {
+      "outcome": "",
+      "doneWhen": [
+        {
+          "tag": "test",
+          "text": "a reload keeps the cart",
+          "kind": "build"
+        }
+      ]
+    },
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": "epic:linear.app/eng#1",
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#3",
+    "repo": "linear.app/eng",
+    "number": 3,
+    "kind": "story",
+    "title": "The banner says the shop is offline",
+    "url": "https://linear.app/example/issue/ENG-3",
+    "state": "closed",
+    "stateReason": "COMPLETED",
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-13T09:00:00.000Z",
+    "closedAt": "2026-11-12T17:00:00.000Z",
+    "labels": [],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": true,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "## Done when\n\n- test: the banner renders\n"
+      }
+    ],
+    "children": [],
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": "epic:linear.app/eng#1",
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#4",
+    "repo": "linear.app/eng",
+    "number": 4,
+    "kind": "story",
+    "title": "A native offline app",
+    "url": "https://linear.app/example/issue/ENG-4",
+    "state": "closed",
+    "stateReason": "NOT_PLANNED",
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-14T09:00:00.000Z",
+    "closedAt": "2026-11-13T17:00:00.000Z",
+    "labels": [],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": false,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [],
+    "children": [],
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#5",
+    "repo": "linear.app/eng",
+    "number": 5,
+    "kind": "story",
+    "title": "The cart is lost on reload",
+    "url": "https://linear.app/example/issue/ENG-5",
+    "state": "closed",
+    "stateReason": "DUPLICATE",
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-15T09:00:00.000Z",
+    "closedAt": "2026-11-14T17:00:00.000Z",
+    "labels": [
+      "bug"
+    ],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": false,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": true,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [
+      {
+        "login": null,
+        "createdAt": "2026-11-04T10:00:00.000Z",
+        "isBot": false
+      }
+    ],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "Same as ENG-2."
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "**Repro:** `tests/cart.test.ts` fails with `cart is empty after reload`."
+      }
+    ],
+    "children": [],
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#6",
+    "repo": "linear.app/eng",
+    "number": 6,
+    "kind": "story",
+    "title": "Queued orders are sent on reconnect",
+    "url": "https://linear.app/example/issue/ENG-6",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-16T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [],
+    "marker": null,
+    "blockedBy": [
+      {
+        "ref": "linear.app/eng#2",
+        "state": "open"
+      }
+    ],
+    "markerRefs": [],
+    "hasDoneWhen": true,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": {
+      "state": "waiting",
+      "waitsOn": "checks",
+      "ref": null,
+      "text": null
+    },
+    "run": {
+      "step": {
+        "when": {
+          "kind": "after-merge",
+          "pr": 12,
+          "base": "develop"
+        },
+        "where": {
+          "machine": "build-box",
+          "repo": "acme/app",
+          "ref": "develop",
+          "dir": "."
+        },
+        "command": "pnpm run migrate",
+        "changes": "the orders table"
+      },
+      "prState": null
+    },
+    "openOwnerItems": 0,
+    "recentComments": [
+      {
+        "login": null,
+        "createdAt": "2026-11-10T09:00:00.000Z",
+        "isBot": false
+      },
+      {
+        "login": null,
+        "createdAt": "2026-11-10T09:30:00.000Z",
+        "isBot": true
+      }
+    ],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "## Done when\n\n- test: a queued order posts once\n"
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "<!-- docketship:run {\"when\":{\"kind\":\"after-merge\",\"pr\":12,\"base\":\"develop\"},\"where\":{\"machine\":\"build-box\",\"repo\":\"acme/app\",\"dir\":\".\"},\"command\":\"pnpm run migrate\",\"changes\":\"the orders table\"} -->"
+      }
+    ],
+    "children": [],
+    "askFacts": {
+      "outcome": "",
+      "doneWhen": [
+        {
+          "tag": "test",
+          "text": "a queued order posts once",
+          "kind": "build"
+        }
+      ]
+    },
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#7",
+    "repo": "linear.app/eng",
+    "number": 7,
+    "kind": "story",
+    "title": "Offline orders expire",
+    "url": "https://linear.app/example/issue/ENG-7",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-17T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [
+      "needs-decision"
+    ],
+    "marker": {
+      "status": "blocked",
+      "rawStatus": "blocked",
+      "reason": "WAITING ON eng#6",
+      "until": null,
+      "confirmedAt": "2026-11-11T08:00:00.000Z",
+      "refs": [
+        "linear.app/eng#6",
+        "linear.app/eng#3",
+        "acme/app#9"
+      ]
+    },
+    "markerBy": {
+      "login": null,
+      "at": "2026-11-12T08:00:00.000Z"
+    },
+    "blockedBy": [],
+    "markerRefs": [
+      {
+        "ref": "linear.app/eng#6",
+        "state": "open"
+      },
+      {
+        "ref": "linear.app/eng#3",
+        "state": "closed"
+      },
+      {
+        "ref": "acme/app#9",
+        "state": "unread"
+      }
+    ],
+    "hasDoneWhen": false,
+    "lint": [],
+    "parked": [
+      "How long does a queued order live?",
+      "Does an offline order keep its price?"
+    ],
+    "answered": [
+      "Is a draft an order? No."
+    ],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "brief": {
+      "head": "abc1234",
+      "parts": {
+        "what": "How long does a queued order live?",
+        "why": "the product sets the limit.",
+        "evidence": "the sync endpoint keeps a batch for 7 days.",
+        "recommendation": "24 hours.",
+        "options": "24 hours; 7 days."
+      },
+      "at": "2026-11-10T11:00:00.000Z"
+    },
+    "openOwnerItems": 0,
+    "recentComments": [
+      {
+        "login": null,
+        "createdAt": "2026-11-10T10:00:00.000Z",
+        "isBot": false
+      },
+      {
+        "login": null,
+        "createdAt": "2026-11-11T08:00:00.000Z",
+        "isBot": false
+      },
+      {
+        "login": null,
+        "createdAt": "2026-11-13T08:00:00.000Z",
+        "isBot": false
+      }
+    ],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "## Parked\n\n- How long does a queued order live?\n\n## Answered\n\n- Is a draft an order?\n  - No.\n"
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "<!-- docketship:brief {\"head\":\"abc1234\"} -->\n## For the owner\n\n- What: How long does a queued order live?\n- Why owner: the product sets the limit.\n- Evidence: the sync endpoint keeps a batch for 7 days.\n- Recommendation: 24 hours.\n- Options: 24 hours; 7 days."
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "<!-- docketship:status {\"status\":\"blocked\",\"reason\":\"WAITING ON eng#6\",\"refs\":[\"linear.app/eng#6\",\"linear.app/eng#3\",\"acme/app#9\"],\"confirmedAt\":\"2026-11-11T08:00:00.000Z\"} -->\nStory status: blocked. Docketship keeps this comment up to date; change it with `docketship issue-status`."
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "**Parked:** Does an offline order keep its price?"
+      }
+    ],
+    "children": [],
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#8",
+    "repo": "linear.app/eng",
+    "number": 8,
+    "kind": "story",
+    "title": "Support reports a blank page",
+    "url": "https://linear.app/example/issue/ENG-8",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-18T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": false,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [],
+    "children": [],
+    "author": {
+      "login": null,
+      "isBot": true,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#9",
+    "repo": "linear.app/eng",
+    "number": 9,
+    "kind": "story",
+    "title": "The sync endpoint accepts a batch",
+    "url": "https://linear.app/example/issue/ENG-9",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-19T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [],
+    "marker": null,
+    "blockedBy": [
+      {
+        "ref": "linear.app/ops#4",
+        "state": "closed"
+      }
+    ],
+    "markerRefs": [],
+    "hasDoneWhen": true,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "## Done when\n\n- test: a batch of 10 posts\n"
+      }
+    ],
+    "children": [],
+    "askFacts": {
+      "outcome": "",
+      "doneWhen": [
+        {
+          "tag": "test",
+          "text": "a batch of 10 posts",
+          "kind": "build"
+        }
+      ]
+    },
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  },
+  {
+    "key": "story:linear.app/eng#10",
+    "repo": "linear.app/eng",
+    "number": 10,
+    "kind": "story",
+    "title": "A queued order shows its age",
+    "url": "https://linear.app/example/issue/ENG-10",
+    "state": "open",
+    "stateReason": null,
+    "createdAt": "2026-11-01T09:00:00.000Z",
+    "updatedAt": "2026-11-20T09:00:00.000Z",
+    "closedAt": null,
+    "labels": [
+      "approved",
+      "on-hold"
+    ],
+    "marker": null,
+    "blockedBy": [],
+    "markerRefs": [],
+    "hasDoneWhen": false,
+    "lint": [],
+    "parked": [],
+    "questions": [],
+    "reviewItems": [],
+    "reproPosted": false,
+    "report": null,
+    "openOwnerItems": 0,
+    "recentComments": [
+      {
+        "login": null,
+        "createdAt": "2026-11-15T08:00:00.000Z",
+        "isBot": false
+      }
+    ],
+    "outsideText": [
+      {
+        "login": null,
+        "association": null,
+        "kind": "body",
+        "text": "No done-when yet.\n\n## Owner inputs\n\n- STRIPE_KEY: the live key\n"
+      },
+      {
+        "login": null,
+        "association": null,
+        "kind": "comment",
+        "text": "**Answer:** STRIPE_KEY: added to the secret card."
+      }
+    ],
+    "children": [],
+    "ownerInputs": [
+      {
+        "text": "STRIPE_KEY: the live key",
+        "answered": true
+      }
+    ],
+    "askFacts": {
+      "outcome": "No done-when yet.",
+      "doneWhen": []
+    },
+    "author": {
+      "login": null,
+      "isBot": false,
+      "association": null
+    },
+    "epic": null,
+    "dataFindings": [],
+    "closingPrs": []
+  }
+]

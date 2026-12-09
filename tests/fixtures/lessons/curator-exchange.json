@@ -1,0 +1,27 @@
+{
+  "note": "A recorded exchange with the configured model command (docketship#4222): the input is recordings[0] of curator-recordings.json, and stdout is a reply that wraps its JSON in a code fence with a sentence before it, as `claude -p` answers. Replayed by tests/unit/curator-model.test.ts; no test starts the command.",
+  "command": [
+    "claude",
+    "-p",
+    "--model",
+    "claude-sonnet-5-5"
+  ],
+  "input": {
+    "repo": "acme/app",
+    "digest": "user: no, run vitest with --maxWorkers=2, a bare run starts one worker per core\ntool Bash failed: AssertionError: brief golden start-issue.txt differs\nuser: regenerate the goldens with -u and read the diff",
+    "facts": {
+      "reviewComments": [],
+      "failingChecks": [
+        "unit: tests/unit/brief-goldens.test.ts failed"
+      ]
+    },
+    "carried": [
+      {
+        "id": "L-41",
+        "title": "Run vitest with two workers"
+      }
+    ],
+    "candidates": []
+  },
+  "stdout": "Here is the delta.\n```json\n{\"add\":[{\"title\":\"Regenerate brief goldens\",\"text\":\"Regenerate the brief goldens with -u and read the diff after editing a template\",\"repo\":\"acme/app\",\"paths\":[\"src/templates/**\"]}],\"harmed\":[{\"id\":\"L-41\",\"reason\":\"the thread ran vitest bare after the lesson and was corrected\"}]}\n```\n"
+}

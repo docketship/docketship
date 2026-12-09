@@ -1,0 +1,2676 @@
+[
+  {
+    "key": "epic:example/prediction#2246",
+    "kind": "epic",
+    "title": "EPIC: Worktree disk use: worktrees on one machine share one cached Python environment",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.ZXBpYzpQaGFzaWNBSS9wcmVkaWN0aW9uIzIyNDY.61f2b4d4-4aa2-49ed-b49c-1891e143511b"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 201 characters (over 100); it holds a code span): \"run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "verify",
+        "detail": "held for Owner Name: the epic has an unaccepted owner: Done-when item"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 201 characters (over 100); it holds a code span): \"run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "epic:docketship/docketship#2344",
+    "kind": "epic",
+    "title": "EPIC: One-command install: a T3 user installs docketship with one command, sets limits, points it at a repo and presses Go",
+    "repo": "docketship/docketship",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.ZXBpYzpkb2NrZXRzaGlwL2RvY2tldHNoaXAjMjM0NA.cadc121a-f82d-481b-be23-49e925fdff42"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 203 characters (over 100); it holds a code span): \"run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "verify",
+        "detail": "held for Owner Name: the epic has an unaccepted owner: Done-when item"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 203 characters (over 100); it holds a code span): \"run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "epic:docketship/docketship#2746",
+    "kind": "epic",
+    "title": "EPIC: Memory targets: the hub and the agents stay inside their memory targets",
+    "repo": "docketship/docketship",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "asking",
+        "thread": {
+          "threadId": "dk.ZXBpYzpkb2NrZXRzaGlwL2RvY2tldHNoaXAjMjc0Ng.8d492a9d-4364-4dff-9daf-2d56becebe88"
+        },
+        "question": "Owner-only: service-restart\n\nMay Claude restart the live hub and agent on this Mac onto the latest code with the new memory settings?\n\nWhy: the memory fixes are merged, but the running hub (946 MB, target 740 MB) and agent (358 MB, target 280 MB) still use their old settings, and each needs a fresh start plus a reading 25 minutes later to count. Claude recommends yes: a restart is the only way to take the 25-minute readings. Claude would wait until two pending fixes (the hub's memory setting and the service-file update) merge so one restart covers everything, then rewrite the two service files, restart both, and read each process at 25 minutes. Each restart drops the picker page and the agent link for under a minute. Undo: Claude restores the previous service files, which it copies first. The other Mac was offline and is not touched.\n\nDetails: https://github.com/docketship/docketship/issues/2746#issuecomment-7104957151",
+        "questions": [
+          {
+            "question": "Owner-only: service-restart\n\nMay Claude restart the live hub and agent on this Mac onto the latest code with the new memory settings?\n\nWhy: the memory fixes are merged, but the running hub (946 MB, target 740 MB) and agent (358 MB, target 280 MB) still use their old settings, and each needs a fresh start plus a reading 25 minutes later to count. Claude recommends yes: a restart is the only way to take the 25-minute readings. Claude would wait until two pending fixes (the hub's memory setting and the service-file update) merge so one restart covers everything, then rewrite the two service files, restart both, and read each process at 25 minutes. Each restart drops the picker page and the agent link for under a minute. Undo: Claude restores the previous service files, which it copies first. The other Mac was offline and is not touched.\n\nDetails: https://github.com/docketship/docketship/issues/2746#issuecomment-7104957151",
+            "header": "Restart live",
+            "multiSelect": false,
+            "options": [
+              {
+                "label": "Yes, restart both once the two fixes merge (Recommended)",
+                "description": "Claude restarts the hub and agent once, after both pending fixes merge, then reads each at 25 minutes. Reason: one restart gets every merged memory fix running."
+              },
+              {
+                "label": "Restart the agent now, the hub later",
+                "description": "Claude restarts only the agent today and the hub after its fix merges. Cost: the hub needs a second restart."
+              },
+              {
+                "label": "No, leave both running",
+                "description": "Claude changes nothing on the running services, and the epic's readings stay unchecked."
+              }
+            ]
+          }
+        ]
+      },
+      "facts": {
+        "kind": "ready"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Asking: Owner-only: service-restart\n\nMay Claude restart the live hub and agent on this Mac onto the latest code with the new memory settings?\n\nWhy: the memory fixes are merged, but the running hub (946 MB, target 740 MB) and agent (358 MB, target 280 MB) still use their old settings, and each needs a fresh start plus a reading 25 minutes later to count. Claude recommends yes: a restart is the only way to take the 25-minute readings. Claude would wait until two pending fixes (the hub's memory setting and the service-file update) merge so one restart covers everything, then rewrite the two service files, restart both, and read each process at 25 minutes. Each restart drops the picker page and the agent link for under a minute. Undo: Claude restores the previous service files, which it copies first. The other Mac was offline and is not touched.\n\nDetails: https://github.com/docketship/docketship/issues/2746#issuecomment-7104957151",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "epic:docketship/docketship#3900",
+    "kind": "epic",
+    "title": "EPIC: Redis off: no hub or bridge process opens a Redis connection, so Venus's Redis stops",
+    "repo": "docketship/docketship",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.ZXBpYzpkb2NrZXRzaGlwL2RvY2tldHNoaXAjMzkwMA.dc579d53-a955-4ab0-9bd1-529c5c18fc5a"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "stop the picker-redis LaunchAgent on Venus, re-run the connection count, and close #3900 (stopping a production service and closing an epic are Owner Name's)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 166 characters (over 100)): \"stop the picker-redis LaunchAgent on Venus, re-run the connection count, and close #3900 (stopping a production service and closing an epic are Owner Name's)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "verify",
+        "detail": "3 stories closed: #3899, #3901, #3890",
+        "autoClose": true
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: stop the picker-redis LaunchAgent on Venus, re-run the connection count, and close #3900 (stopping a production service and closing an epic are Owner Name's)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 166 characters (over 100)): \"stop the picker-redis LaunchAgent on Venus, re-run the connection count, and close #3900 (stopping a production service and closing an epic are Owner Name's)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1149",
+    "kind": "pr",
+    "title": "fix(ci): changes diffs against the last deployed commit, so a lost deploy run is deployed by the next run (#946)",
+    "repo": "example/prediction",
+    "fixNote": "Fix ended WAITING ON james: merge hold on PR #1149, which edits `.github/workflows/pipeline.yml` (Owner's Merge button on the PR is the approval)",
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMxMTQ5.3069b423-ca05-4bb5-838d-f31ce5a1c2c1"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "merge hold on PR #1149, which edits `.github/workflows/pipeline.yml` (Owner's Merge button on the PR is the approval)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 117 characters (over 100); it holds a code span): \"merge hold on PR #1149, which edits `.github/workflows/pipeline.yml` (Owner's Merge button on the PR is the approval)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "^[[1m== guards: repo-wide checks^[[0m"
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "label": "Red since the merge ask: checks failing; no Fix: Fix ended WAITING ON james: merge hold on PR #1149, which edits `.github/workflows/pipeline.yml` (Owner's Merge button on the PR is the approval)",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "open-pr",
+      "need": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1156",
+    "kind": "pr",
+    "title": "fix(ci): a deploy refuses a commit older than the one its environment runs (#959)",
+    "repo": "example/prediction",
+    "fixNote": "3 Fix launches spent",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "^[[1m== guards: repo-wide checks^[[0m"
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1424",
+    "kind": "pr",
+    "title": "fix(ci): drift check ignores no-change refresh steps and creates its label (#1371)",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMxNDI0.ec72a5e5-de55-41ab-92f9-073fe0a58336"
+        },
+        "ending": {
+          "kind": "errored",
+          "status": "failed",
+          "error": "Claude API unknown."
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "/bin/sh: workflow_dispatch: command not found"
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Run failed: Claude API unknown.",
+      "actions": [
+        {
+          "op": "start-new"
+        },
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "start-new"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1601",
+    "kind": "pr",
+    "title": "ci: pull-request runs of the backend test job run the coverage map's selection (#975)",
+    "repo": "example/prediction",
+    "fixNote": "3 Fix launches spent",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "==================================== ERRORS ===================================="
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1608",
+    "kind": "pr",
+    "title": "feat(infra): declare the example.com zone in platform/prod and script the cutover",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-review",
+        "holds": [
+          "touches infra/**"
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "review",
+      "label": "Review: touches infra/**",
+      "actions": [
+        {
+          "op": "merge",
+          "confirm": "Merge this PR? It is held: touches infra/**"
+        },
+        {
+          "op": "review"
+        },
+        {
+          "op": "mark-reviewed"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        }
+      ],
+      "primary": "review"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1625",
+    "kind": "pr",
+    "title": "feat(infra): acme-dev-db and acme-prod-db declare Postgres 18.6, and every test and CI Postgres runs 18",
+    "repo": "example/prediction",
+    "fixNote": "Fix ended WAITING ON james: merge hold on example/prediction#1625, because it touches `infra/**` and story 1351 carries `risk/irreversible`. Owner…",
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMxNjI1.e878ce40-0c48-4e8e-9fa5-fc4f8583b9fa"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "merge hold on example/prediction#1625, because it touches `infra/**` and story 1351 carries `risk/irreversible`. Owner's Merge button on the PR row approves it, and Claude cannot merge it.",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 113 characters (over 100); it holds a code span): \"merge hold on example/prediction#1625, because it touches `infra/**` and story 1351 carries `risk/irreversible`.\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks",
+          "conflict"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "exited 1, expected 0"
+          }
+        ],
+        "base": "develop"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "label": "Red since the merge ask: checks failing, merge conflict; no Fix: Fix ended WAITING ON james: merge hold on example/prediction#1625, because it touches `infra/**` and story 1351 carries `risk/irreversible`. Owner…",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "open-pr",
+      "need": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1764",
+    "kind": "pr",
+    "title": "feat(progress-map): the maturity map lists the five epics opened since 2026-10-28",
+    "repo": "example/prediction",
+    "fixNote": "Fix settled with no push",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "false"
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1821",
+    "kind": "pr",
+    "title": "fix(ci): key acme-build's concurrency group on the commit sha, not the ref",
+    "repo": "example/prediction",
+    "fixNote": "3 Fix launches spent",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "Repo checks",
+            "line": null
+          },
+          {
+            "name": "gate",
+            "line": null
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1939",
+    "kind": "pr",
+    "title": "test(bot): importing the real plugin runtime keeps the stub test/setup.ts installs (#1440)",
+    "repo": "example/prediction",
+    "fixNote": "Fix settled with no push",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "undefined"
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#1943",
+    "kind": "pr",
+    "title": "fix(ci): the test job's timeout-minutes is 15, above the 10.3-minute p95 of its runtime (#1929)",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-review",
+        "holds": [
+          "touches infra/**"
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "review",
+      "label": "Review: touches infra/**",
+      "actions": [
+        {
+          "op": "merge",
+          "confirm": "Merge this PR? It is held: touches infra/**"
+        },
+        {
+          "op": "review"
+        },
+        {
+          "op": "mark-reviewed"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "review"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2005",
+    "kind": "pr",
+    "title": "ci(scripts): preflight deletes each line a PR adds and fails when the PR's own tests stay green (#1399)",
+    "repo": "example/prediction",
+    "fixNote": "3 Fix launches spent",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "Repo checks",
+            "line": null
+          },
+          {
+            "name": "gate",
+            "line": null
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2100",
+    "kind": "pr",
+    "title": "fix(modular): channel_width_mm is the solid.stl channel area over the cell height, 0.64 mm (refs #2086)",
+    "repo": "example/prediction",
+    "fixNote": "Fix ended WAITING ON person: answers to Q1 to Q4 on PR 2100, then a human adds `domain-reviewed` to #2086",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "hygiene",
+            "line": null
+          },
+          {
+            "name": "docketship/done-when",
+            "line": "/bin/sh: flux: command not found"
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2103",
+    "kind": "pr",
+    "title": "feat(hxresearch): L2L DOE solid side faces are cyclicAMI pairs made by createPatch after splitMeshRegions (refs #1666)",
+    "repo": "example/prediction",
+    "fixNote": "3 Fix launches spent",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks",
+          "conflict"
+        ],
+        "failing": [
+          {
+            "name": "hygiene",
+            "line": null
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ],
+        "base": "develop"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing, merge conflict (reminder sent 2026-11-20)",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2109",
+    "kind": "pr",
+    "title": "fix(l2l): flow area is the channel's 0.99 mm2, not the fluid STL's volume over 5 mm",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMyMTA5.31031b7b-d3a5-4f18-baf7-b458c405e369"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "a mechanical engineer confirms the 0.99 mm2 channel area and `domain-reviewed` goes on #2080 (Claude cannot give a physics sign-off)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 132 characters (over 100); it holds a code span): \"a mechanical engineer confirms the 0.99 mm2 channel area and `domain-reviewed` goes on #2080 (Claude cannot give a physics sign-off)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "hygiene",
+            "line": null
+          },
+          {
+            "name": "docketship/done-when",
+            "line": "exited by signal or timeout, expected 0"
+          }
+        ]
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: a mechanical engineer confirms the 0.99 mm2 channel area and `domain-reviewed` goes on #2080 (Claude cannot give a physics sign-off) (reminder sent 2026-11-20)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 132 characters (over 100); it holds a code span): \"a mechanical engineer confirms the 0.99 mm2 channel area and `domain-reviewed` goes on #2080 (Claude cannot give a physics sign-off)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2129",
+    "kind": "pr",
+    "title": "fix(ci): the MechE guide check needs the heading on a line of its own (refs #2108)",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMyMTI5.d0e7a15d-94be-44af-96b4-66e7233dacce"
+        },
+        "ending": {
+          "kind": "errored",
+          "status": "failed",
+          "error": "Claude sent nothing for 10 minutes. The API or a gateway in front of it is not responding."
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "comment-present",
+            "line": null
+          },
+          {
+            "name": "Repo checks",
+            "line": null
+          },
+          {
+            "name": "gate",
+            "line": null
+          }
+        ]
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Run failed: Claude sent nothing for 10 minutes. The API or a gateway in front of it is not responding.",
+      "actions": [
+        {
+          "op": "start-new"
+        },
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "start-new"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2224",
+    "kind": "pr",
+    "title": "fix(api): a non-numeric CDU sub-component input returns a 422 naming the field, not a 500 from /solve",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMyMjI0.a2b6f0b6-7c51-467e-85c9-1b9875aa8262"
+        },
+        "ending": {
+          "kind": "errored",
+          "status": "failed",
+          "error": "Claude sent nothing for 10 minutes. The API or a gateway in front of it is not responding."
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Run failed: Claude sent nothing for 10 minutes. The API or a gateway in front of it is not responding.",
+      "actions": [
+        {
+          "op": "start-new"
+        },
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "start-new"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2236",
+    "kind": "pr",
+    "title": "fix(api): seeded L2L CFD templates carry Dh 1.0376 and 1.0356 mm, and a seed run rewrites existing rows",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyMDg5.d80885a3-d071-4ca6-844f-a56ec46292ac"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 186 characters (over 100); it holds a code span): \"answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "hygiene",
+            "line": null
+          },
+          {
+            "name": "docketship/done-when",
+            "line": "psql: error: connection to server on socket \"/tmp/.s.PGSQL.5432\" failed: No such file or directory"
+          },
+          {
+            "name": "meche-review",
+            "line": null
+          },
+          {
+            "name": "moscow-review",
+            "line": null
+          }
+        ]
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 186 characters (over 100); it holds a code span): \"answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2353",
+    "kind": "pr",
+    "title": "perf(scripts): pr-preflight keys backend and db on every PATH entry",
+    "repo": "example/prediction",
+    "fixNote": "Fix settled with no push",
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "placeholder <body-file> has no value before the merge"
+          }
+        ]
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Red: checks failing",
+      "actions": [
+        {
+          "op": "fix"
+        },
+        {
+          "op": "close-pr",
+          "confirm": "Close this PR? Its change will not land."
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "fix"
+    }
+  },
+  {
+    "key": "pr:example/prediction#2406",
+    "kind": "pr",
+    "title": "fix(ci): every break-glass CodeBuild build stopped at DOWNLOAD_SOURCE on GitHub action steps; the buildspecs now install pnpm, Node and Python with shell commands",
+    "repo": "example/prediction",
+    "fixNote": "Fix ended WAITING ON james: merge hold on infra/codebuild/buildspecs/** and scripts/buildspec/generate-buildspecs.ts (Owner's Merge button on the P…",
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.cHI6UGhhc2ljQUkvcHJlZGljdGlvbiMyNDA2.a57a4d85-d80d-4aed-a767-0e6bdae51624"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "merge hold on infra/codebuild/buildspecs/** and scripts/buildspec/generate-buildspecs.ts (Owner's Merge button on the PR row is the approval; Repo checks must also finish green)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 177 characters (over 100)): \"merge hold on infra/codebuild/buildspecs/** and scripts/buildspec/generate-buildspecs.ts (Owner's Merge button on the PR row is the approval; Repo checks must also finish green)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "red",
+        "why": [
+          "checks",
+          "conflict"
+        ],
+        "failing": [
+          {
+            "name": "docketship/done-when",
+            "line": "/bin/sh: break-glass-test-e2e: command not found"
+          }
+        ],
+        "base": "develop"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "label": "Red since the merge ask: checks failing, merge conflict; no Fix: Fix ended WAITING ON james: merge hold on infra/codebuild/buildspecs/** and scripts/buildspec/generate-buildspecs.ts (Owner's Merge button on the P…",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "open-pr"
+        },
+        {
+          "op": "open-issue"
+        }
+      ],
+      "primary": "open-pr",
+      "need": "fix"
+    }
+  },
+  {
+    "key": "story:example/prediction#1245",
+    "kind": "story",
+    "title": "Every air-to-liquid assessment returns no scaled design, because the workflow asks the scaling engine for an unknown \"osf\" geometry",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMxMjQ1.21995951-efa6-41f9-a7c4-25f3bad93763"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "answer the area-basis question under `## Parked` in issue 1245 (the story's `## Won't` reserves that choice for Owner Name or a MechE reviewer)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 150 characters (over 100); it holds a code span): \"answer the area-basis question under `## Parked` in issue 1245 (the story's `## Won't` reserves that choice for Owner Name or a MechE reviewer)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "`packages/compute/physics/u_routing.py:78-104` predicts Q for a 600 x 2000 mm panel with a 50 mm deep OSF core (fin pitch 2.0 mm, height 8.0 mm, fin 0.2 mm), then divides by the 1.2 m² panel face: `u = q_w / (a_face * lmtd)`."
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: answer the area-basis question under `## Parked` in issue 1245 (the story's `## Won't` reserves that choice for Owner Name or a MechE reviewer)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 150 characters (over 100); it holds a code span): \"answer the area-basis question under `## Parked` in issue 1245 (the story's `## Won't` reserves that choice for Owner Name or a MechE reviewer)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#1730",
+    "kind": "story",
+    "title": "Refreshing the coverage map lets narrowed PR runs of the backend test job skip most test files",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMxNzMw.e91a2b22-d886-4222-9758-a00bb7804053"
+        },
+        "ending": {
+          "kind": "silent"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "closed",
+        "how": "done",
+        "reviewItems": []
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "review",
+      "label": "Done, not yet seen",
+      "actions": [
+        {
+          "op": "dismiss"
+        },
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "open"
+    }
+  },
+  {
+    "key": "story:example/prediction#1779",
+    "kind": "story",
+    "title": "pr-preflight selects nine suites for a ledger.json edit, and concurrent preflights share one machine",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "needs-decision label"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "needs-decision label",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#1839",
+    "kind": "story",
+    "title": "scripts/test.sh waits 30 s for postgres and 120 s for the API, and both overran at load above 100",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "needs-decision label"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "needs-decision label",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#1924",
+    "kind": "story",
+    "title": "Pipecraft opens the release PR with a token that may start no pull_request workflow, so the prod skew check can miss the first open",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMxOTI0.41011120-fd5d-43d8-b4aa-7f6036ce33b1"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "create the `PROMOTE_PR_TOKEN` secret with `gh secret set PROMOTE_PR_TOKEN --repo example/prediction` (Claude has no access to create a token on Owner's account)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 161 characters (over 100); it holds a code span): \"create the `PROMOTE_PR_TOKEN` secret with `gh secret set PROMOTE_PR_TOKEN --repo example/prediction` (Claude has no access to create a token on Owner's account)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: secret"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: create the `PROMOTE_PR_TOKEN` secret with `gh secret set PROMOTE_PR_TOKEN --repo example/prediction` (Claude has no access to create a token on Owner's account)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 161 characters (over 100); it holds a code span): \"create the `PROMOTE_PR_TOKEN` secret with `gh secret set PROMOTE_PR_TOKEN --repo example/prediction` (Claude has no access to create a token on Owner's account)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#2011",
+    "kind": "story",
+    "title": "Drop the unused secret-read grant from the releases-admin task role",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "asking",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyMDEx.539f8735-9463-4b04-a143-42e1094af5c2"
+        },
+        "question": "Owner-only: spec-approval\n\nStory: https://github.com/example/prediction/issues/2011\n\nWhat and why:\nThe one-off task that sets up the release service's database (infra/platform/releases-policies.ts, function releasesBootstrapPolicy) can read three database passwords from the secret store, and nothing in the task uses that permission (a search of services/releases/src for secretsmanager returns no hit). The task also runs database migrations, so any code a migration pulls in could read the three passwords with the task's own credentials. Claude would remove the permission.\n\nIf yes:\nClaude adds the approved label to #2011 and stops. A later build thread writes a failing test first, removes the permission, and opens a PR. A person reviews that PR before the change applies to AWS.\n\nIf no:\nThe label stays off. The task keeps the unused permission until the story is approved.\n\nWho it affects:\nOnly the one-off setup and migration task of the release service. The running service and its other tasks are untouched.\n\nUndo:\nRevert the PR and apply the infrastructure again; the permission returns.\n\nCost:\nNo spend. Review time on one small IAM change.\n\nClaude recommends:\nApprove. The change is small and the Done-when is testable: (1) a test in infra/tests/releases-policies.test.ts asserts the task role has no inline policy or one that names no secret; (2) a dev infrastructure preview shows the policy removed and no other change. Build order matters: the issue says PR #2009 already merged and renamed the task to releases-admin, but Claude checked and PR #2009 (https://github.com/example/prediction/pull/2009) is still open, and develop still names the task releases-bootstrap. The build thread adds a 'blocked by #1988' link when it starts, so it waits for #2009 to merge.\n\nConflicts with:\nStory #1988 / PR #2009 (https://github.com/example/prediction/issues/1988): it edits the same three files (infra/platform/releases-policies.ts, infra/platform/releases.ts, infra/tests/releases-policies.test.ts) and creates the releases-admin task this story edits, so this story waits for it. PR #1091 (https://github.com/example/prediction/pull/1091, story #898) edits the same three files; expect a small merge conflict, no behavior clash. The issue has no Related section, and the related-story CLI failed on a data error (expected array, received null at entry 91), so Claude found these by searching open PRs and issues.",
+        "questions": [
+          {
+            "question": "Owner-only: spec-approval\n\nStory: https://github.com/example/prediction/issues/2011\n\nWhat and why:\nThe one-off task that sets up the release service's database (infra/platform/releases-policies.ts, function releasesBootstrapPolicy) can read three database passwords from the secret store, and nothing in the task uses that permission (a search of services/releases/src for secretsmanager returns no hit). The task also runs database migrations, so any code a migration pulls in could read the three passwords with the task's own credentials. Claude would remove the permission.\n\nIf yes:\nClaude adds the approved label to #2011 and stops. A later build thread writes a failing test first, removes the permission, and opens a PR. A person reviews that PR before the change applies to AWS.\n\nIf no:\nThe label stays off. The task keeps the unused permission until the story is approved.\n\nWho it affects:\nOnly the one-off setup and migration task of the release service. The running service and its other tasks are untouched.\n\nUndo:\nRevert the PR and apply the infrastructure again; the permission returns.\n\nCost:\nNo spend. Review time on one small IAM change.\n\nClaude recommends:\nApprove. The change is small and the Done-when is testable: (1) a test in infra/tests/releases-policies.test.ts asserts the task role has no inline policy or one that names no secret; (2) a dev infrastructure preview shows the policy removed and no other change. Build order matters: the issue says PR #2009 already merged and renamed the task to releases-admin, but Claude checked and PR #2009 (https://github.com/example/prediction/pull/2009) is still open, and develop still names the task releases-bootstrap. The build thread adds a 'blocked by #1988' link when it starts, so it waits for #2009 to merge.\n\nConflicts with:\nStory #1988 / PR #2009 (https://github.com/example/prediction/issues/1988): it edits the same three files (infra/platform/releases-policies.ts, infra/platform/releases.ts, infra/tests/releases-policies.test.ts) and creates the releases-admin task this story edits, so this story waits for it. PR #1091 (https://github.com/example/prediction/pull/1091, story #898) edits the same three files; expect a small merge conflict, no behavior clash. The issue has no Related section, and the related-story CLI failed on a data error (expected array, received null at entry 91), so Claude found these by searching open PRs and issues.",
+            "header": "HIGH: IAM",
+            "multiSelect": false,
+            "options": [
+              {
+                "label": "Approve the story (Recommended)",
+                "description": "Claude adds the approved label to #2011 and stops; the spec is small and testable, and the wrong 'already merged' line is handled by the build thread's blocked-by link."
+              },
+              {
+                "label": "Not yet",
+                "description": "Claude leaves the label off and, if Owner names a change, edits only that in the issue body (for example the false 'PR #2009 merged' sentence), then stops."
+              }
+            ]
+          }
+        ]
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "approve",
+        "detail": "approve?"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Asking: Owner-only: spec-approval\n\nStory: https://github.com/example/prediction/issues/2011\n\nWhat and why:\nThe one-off task that sets up the release service's database (infra/platform/releases-policies.ts, function releasesBootstrapPolicy) can read three database passwords from the secret store, and nothing in the task uses that permission (a search of services/releases/src for secretsmanager returns no hit). The task also runs database migrations, so any code a migration pulls in could read the three passwords with the task's own credentials. Claude would remove the permission.\n\nIf yes:\nClaude adds the approved label to #2011 and stops. A later build thread writes a failing test first, removes the permission, and opens a PR. A person reviews that PR before the change applies to AWS.\n\nIf no:\nThe label stays off. The task keeps the unused permission until the story is approved.\n\nWho it affects:\nOnly the one-off setup and migration task of the release service. The running service and its other tasks are untouched.\n\nUndo:\nRevert the PR and apply the infrastructure again; the permission returns.\n\nCost:\nNo spend. Review time on one small IAM change.\n\nClaude recommends:\nApprove. The change is small and the Done-when is testable: (1) a test in infra/tests/releases-policies.test.ts asserts the task role has no inline policy or one that names no secret; (2) a dev infrastructure preview shows the policy removed and no other change. Build order matters: the issue says PR #2009 already merged and renamed the task to releases-admin, but Claude checked and PR #2009 (https://github.com/example/prediction/pull/2009) is still open, and develop still names the task releases-bootstrap. The build thread adds a 'blocked by #1988' link when it starts, so it waits for #2009 to merge.\n\nConflicts with:\nStory #1988 / PR #2009 (https://github.com/example/prediction/issues/1988): it edits the same three files (infra/platform/releases-policies.ts, infra/platform/releases.ts, infra/tests/releases-policies.test.ts) and creates the releases-admin task this story edits, so this story waits for it. PR #1091 (https://github.com/example/prediction/pull/1091, story #898) edits the same three files; expect a small merge conflict, no behavior clash. The issue has no Related section, and the related-story CLI failed on a data error (expected array, received null at entry 91), so Claude found these by searching open PRs and issues.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#2029",
+    "kind": "story",
+    "title": "STORY: packages/ui carries the F2 Flux palette in light and dark",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyMDI5.d85b1d58-75bb-421e-87b2-b997812b7f16"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "paste a light and a dark hex for each of the seven colors (background, foreground, muted-foreground, border, primary, primary-foreground, ring) as a comment on issue 2029 (only Owner Name has the F2 Flux palette)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 219 characters (over 100)): \"paste a light and a dark hex for each of the seven colors (background, foreground, muted-foreground, border, primary, primary-foreground, ring) as a comment on issue 2029 (only Owner Name has the F2 Flux palette)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "What are the F2 Flux light and dark colors?"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: paste a light and a dark hex for each of the seven colors (background, foreground, muted-foreground, border, primary, primary-foreground, ring) as a comment on issue 2029 (only Owner Name has the F2 Flux palette)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 219 characters (over 100)): \"paste a light and a dark hex for each of the seven colors (background, foreground, muted-foreground, border, primary, primary-foreground, ring) as a comment on issue 2029 (only Owner Name has the F2 Flux palette)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#2080",
+    "kind": "story",
+    "title": "L2L flow area 1.4928 mm2 includes the gap between the solid and its bounding box; each channel averages 0.99 mm2",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: mech-eng. Does a thermal engineer confirm that 0.99 mm2 is the real cross-section of one L2L microchannel? The PR #2109 hygiene check fails only on this: #2080 carries `domain/physics` without `domain-reviewed`. The earlier `ui` summary failure was a stale PR body and is fixed. Claude recommends: have the mechanical engineers review PR #2109 and add `domain-reviewed` to #2080, because every other check is green at head 09704cf0a and the review comment \"Questions for the mechanical engineer\" is already posted. Default Claude takes: change no code and wait."
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner-only: mech-eng. Does a thermal engineer confirm that 0.99 mm2 is the real cross-section of one L2L microchannel? The PR #2109 hygiene check fails only on this: #2080 carries `domain/physics` without `domain-reviewed`. The earlier `ui` summary failure was a stale PR body and is fixed. Claude recommends: have the mechanical engineers review PR #2109 and add `domain-reviewed` to #2080, because every other check is green at head 09704cf0a and the review comment \"Questions for the mechanical engineer\" is already posted. Default Claude takes: change no code and wait.",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#2089",
+    "kind": "story",
+    "title": "L2L product templates, manifold engine and L2L page still serve Dh 0.4541 and 0.4274 mm",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyMDg5.d80885a3-d071-4ca6-844f-a56ec46292ac"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 186 characters (over 100); it holds a code span): \"answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Has a mechanical engineer reviewed the new L2L channel diameters?"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 186 characters (over 100); it holds a code span): \"answer whether a mechanical engineer has reviewed the new L2L channel diameters (only Owner Name knows if a review happened outside GitHub, and no agent may add `domain-reviewed`)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#209",
+    "kind": "story",
+    "title": "Rebuild the nTop workstation in a Pulumi-declared stack; today its only state is a gitignored file on one laptop",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: irreversible. Owner: copy the projects off the Datalab volume to `s3://acme-model-artifacts/ntop/projects/`, open one on the new workstation (`https://203.0.113.7:8443`; set the password with `infra/ntop-aws/scripts/set-password.sh`), then ask someone with Datalab write access to terminate `i-050d0f597d1a65def` and release `18.218.179.67`. Claude cannot do either (the `acme` profile is read-only and the volume is in that account). Claude recommends copying first: terminating loses the only copy. The PC launcher key is in `/home/owner/.ntop-pc-launcher-key.json` for copying to the PC; delete the file afterward."
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner-only: irreversible. Owner: copy the projects off the Datalab volume to `s3://acme-model-artifacts/ntop/projects/`, open one on the new workstation (`https://203.0.113.7:8443`; set the password with `infra/ntop-aws/scripts/set-password.sh`), then ask someone with Datalab write access to terminate `i-050d0f597d1a65def` and release `18.218.179.67`. Claude cannot do either (the `acme` profile is read-only and the volume is in that account). Claude recommends copying first: terminating loses the only copy. The PC launcher key is in `/home/owner/.ntop-pc-launcher-key.json` for copying to the PC; delete the file afterward.",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#2194",
+    "kind": "story",
+    "title": "fix(api): the L2L optimizer assumes 0.5 kg/s per side when a request gives no flow rates",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "needs-decision label"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "needs-decision label",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#2280",
+    "kind": "story",
+    "title": "Dev acme-bot is killed with OutOfMemoryError about every 3 minutes since 2026-11-18 17:57, so dev runs 0 of 1 bot tasks",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Can Owner Name write a workspace-scoped Anthropic key into the dev bot's secret now?"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Can Owner Name write a workspace-scoped Anthropic key into the dev bot's secret now?",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#2290",
+    "kind": "story",
+    "title": "A test writes a fake python3 over Homebrew's python3.14, so every python3 on the Mac loops",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyMjkw.da6a8f54-e851-428f-898e-a0badc72c0bd"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "run `brew reinstall python@3.14 python@3.11` on the Mac, then `file -L /opt/homebrew/bin/python3 /usr/local/opt/python@3.11/bin/python3.11` (Claude cannot run it; the story's `## Won't` reserves it for Owner)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 208 characters (over 100); it holds a code span): \"run `brew reinstall python@3.14 python@3.11` on the Mac, then `file -L /opt/homebrew/bin/python3 /usr/local/opt/python@3.11/bin/python3.11` (Claude cannot run it; the story's `## Won't` reserves it for Owner)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: owner-done-when"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: run `brew reinstall python@3.14 python@3.11` on the Mac, then `file -L /opt/homebrew/bin/python3 /usr/local/opt/python@3.11/bin/python3.11` (Claude cannot run it; the story's `## Won't` reserves it for Owner)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 208 characters (over 100); it holds a code span): \"run `brew reinstall python@3.14 python@3.11` on the Mac, then `file -L /opt/homebrew/bin/python3 /usr/local/opt/python@3.11/bin/python3.11` (Claude cannot run it; the story's `## Won't` reserves it for Owner)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#2322",
+    "kind": "story",
+    "title": "moscow-review passes on the docketship ai-review comment that names the PR's current head",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyMzIy.e8fdd09e-6cb3-4fc7-89cd-5f93dea9ba79"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "approve and merge PR #2326, which edits a merge-gate workflow (the agent may not merge hold-path changes)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 105 characters (over 100)): \"approve and merge PR #2326, which edits a merge-gate workflow (the agent may not merge hold-path changes)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: pr-review"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: approve and merge PR #2326, which edits a merge-gate workflow (the agent may not merge hold-path changes)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 105 characters (over 100)): \"approve and merge PR #2326, which edits a merge-gate workflow (the agent may not merge hold-path changes)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#2354",
+    "kind": "story",
+    "title": "BLT minimum wall is 0.3 mm in the catalogue and 0.5 mm in the fallback and seven tests",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "needs-decision label"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "needs-decision label",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:example/prediction#2423",
+    "kind": "story",
+    "title": "fix(api-client): the generated client reads a JSON error body of a binary route as a Blob",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiMyNDIz.8ecadd69-1b0c-4b74-9e2e-0168638fe90f"
+        },
+        "ending": {
+          "kind": "errored",
+          "status": "failed",
+          "error": "Claude sent nothing for 10 minutes. The API or a gateway in front of it is not responding."
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "define",
+        "detail": "story missing a \"## Related\" section: run story related and list each candidate as agrees or conflicts"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Run failed: Claude sent nothing for 10 minutes. The API or a gateway in front of it is not responding.",
+      "actions": [
+        {
+          "op": "start-new"
+        },
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "start-new"
+    }
+  },
+  {
+    "key": "story:example/prediction#589",
+    "kind": "story",
+    "title": "Run the test and Acme-org deploy jobs on AWS CodeBuild when GitHub Actions cannot start them",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "asking",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiM1ODk.53ae20e6-235a-42ef-9c50-e3fc28f37e32"
+        },
+        "question": "Owner-only: owner-done-when\n\nWhich status should the break-glass CI story take while its live AWS checks remain? Context: PR https://github.com/example/prediction/pull/2344 is clean and all its checks pass, with merge held for Owner Name. In AWS, only 2 of the 8 CodeBuild projects exist, and the prod deploy role is missing. Claude recommends Active: nothing more is left for Claude to build; the rest is Owner Name's apply and live-build steps. The full findings are in the brief on https://github.com/example/prediction/issues/589.",
+        "questions": [
+          {
+            "question": "Owner-only: owner-done-when\n\nWhich status should the break-glass CI story take while its live AWS checks remain? Context: PR https://github.com/example/prediction/pull/2344 is clean and all its checks pass, with merge held for Owner Name. In AWS, only 2 of the 8 CodeBuild projects exist, and the prod deploy role is missing. Claude recommends Active: nothing more is left for Claude to build; the rest is Owner Name's apply and live-build steps. The full findings are in the brief on https://github.com/example/prediction/issues/589.",
+            "header": "Story status",
+            "multiSelect": false,
+            "options": [
+              {
+                "label": "Active (Recommended)",
+                "description": "Matches the facts: four owner-run Done-when lines are still open, so the story stays open; Claude builds nothing more."
+              },
+              {
+                "label": "Blocked on the runbook PR",
+                "description": "Story reads blocked until PR 2344 merges; the block lifts at merge, before the live steps are done."
+              },
+              {
+                "label": "Ready",
+                "description": "Marks the story ready, though four owner-run Done-when lines are still unmet."
+              },
+              {
+                "label": "Deferred",
+                "description": "Parks the story until a date Owner Name names; the runbook sits unused until then."
+              }
+            ]
+          }
+        ]
+      },
+      "facts": {
+        "kind": "ready"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Asking: Owner-only: owner-done-when\n\nWhich status should the break-glass CI story take while its live AWS checks remain? Context: PR https://github.com/example/prediction/pull/2344 is clean and all its checks pass, with merge held for Owner Name. In AWS, only 2 of the 8 CodeBuild projects exist, and the prod deploy role is missing. Claude recommends Active: nothing more is left for Claude to build; the rest is Owner Name's apply and live-build steps. The full findings are in the brief on https://github.com/example/prediction/issues/589.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#700",
+    "kind": "story",
+    "title": "Collect the ME team's STAR-CCM+ and SolidWorks CFD runs into the repository, so surrogates can anchor on them",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiM3MDA.7027fc65-1e1c-42a5-be67-26934801c3ae"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "post the CHT1-CHT23 per-case results and the ME team's run list on issue #700, or name their S3 bucket and folder (the files are not in the repository, the mounted drives or any bucket Claude can list)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 201 characters (over 100)): \"post the CHT1-CHT23 per-case results and the ME team's run list on issue #700, or name their S3 bucket and folder (the files are not in the repository, the mounted drives or any bucket Claude can list)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Can Owner supply the CHT1-CHT23 per-case results and the ME team's run list?"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: post the CHT1-CHT23 per-case results and the ME team's run list on issue #700, or name their S3 bucket and folder (the files are not in the repository, the mounted drives or any bucket Claude can list)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 201 characters (over 100)): \"post the CHT1-CHT23 per-case results and the ME team's run list on issue #700, or name their S3 bucket and folder (the files are not in the repository, the mounted drives or any bucket Claude can list)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#764",
+    "kind": "story",
+    "title": "L2L launchers start run_overnight.sh, so a spot reclaim loses only the cases in flight",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "asking",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiM3NjQ.2c46d8e8-4432-4f26-baad-16d9857cd1d3"
+        },
+        "question": "Story 764 (L2L launchers on spot) is blocked: the dev AWS account still has no key pair, firewall rule or instance role, though the bucket acme-dev-cfd-data now exists. May Claude create a key pair, an SSH-from-Owner's-IP firewall rule and an S3-write role limited to that bucket, run one campaign, then delete them by id?",
+        "questions": [
+          {
+            "question": "Story 764 (L2L launchers on spot) is blocked: the dev AWS account still has no key pair, firewall rule or instance role, though the bucket acme-dev-cfd-data now exists. May Claude create a key pair, an SSH-from-Owner's-IP firewall rule and an S3-write role limited to that bucket, run one campaign, then delete them by id?",
+            "header": "Dev AWS",
+            "multiSelect": false,
+            "options": [
+              {
+                "label": "Yes, create them (Recommended)",
+                "description": "Every piece is small and deletable by id, the role writes only to the dev CFD bucket, and the earlier approval already caps spend at 0.80 USD per hour for one c7a.8xlarge."
+              },
+              {
+                "label": "No, Owner supplies them",
+                "description": "Claude creates nothing; Owner points to existing dev resources or runs the campaign from another account, and the live-run item stays open."
+              }
+            ]
+          }
+        ]
+      },
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: architecture. May Claude create a key pair, firewall rule and S3-writing role in the dev AWS account?"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Asking: Story 764 (L2L launchers on spot) is blocked: the dev AWS account still has no key pair, firewall rule or instance role, though the bucket acme-dev-cfd-data now exists. May Claude create a key pair, an SSH-from-Owner's-IP firewall rule and an S3-write role limited to that bucket, run one campaign, then delete them by id?",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#885",
+    "kind": "story",
+    "title": "STORY: the nine legacy Product Registry rows get SKU Standards codes so Flux's registry holds them",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiM4ODU.9d573179-550d-4178-bc7f-1b48952a7ec7"
+        },
+        "ending": {
+          "kind": "waiting-on",
+          "pr": null,
+          "text": "name the Flux database and table that map each legacy ID's hash to a design, or approve posting the Kiya comment (Claude cannot find the lookup in the repo and Notion is not authorized here)",
+          "wait": {
+            "kind": "james"
+          },
+          "limit": "the question's first sentence breaks the headline limits (the sentence is 190 characters (over 100)): \"name the Flux database and table that map each legacy ID's hash to a design, or approve posting the Kiya comment (Claude cannot find the lookup in the repo and Notion is not authorized here)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+          "source": "prose"
+        },
+        "draining": false,
+        "unseen": true
+      },
+      "facts": {
+        "kind": "held",
+        "why": {
+          "code": "marker",
+          "text": "Needs a path from each legacy ID's six-character hash to its Flux design (table and database), or Kiya's answers; Notion and Docs are not authorized here. Low priority: none of the nine is sold.",
+          "by": "owner-login",
+          "at": "2026-11-21T13:36:07Z"
+        }
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner Name: name the Flux database and table that map each legacy ID's hash to a design, or approve posting the Kiya comment (Claude cannot find the lookup in the repo and Notion is not authorized here)",
+      "expect": "the question's first sentence breaks the headline limits (the sentence is 190 characters (over 100)): \"name the Flux database and table that map each legacy ID's hash to a design, or approve posting the Kiya comment (Claude cannot find the lookup in the repo and Notion is not authorized here)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:example/prediction#939",
+    "kind": "story",
+    "title": "GET /api/2p/refrigerants serves six hand-written per-refrigerant MAPE figures",
+    "repo": "example/prediction",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "asking",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6UGhhc2ljQUkvcHJlZGljdGlvbiM5Mzk.6793a265-0aab-47a8-8b41-78d7ccaf981c"
+        },
+        "question": "Owner-only: physical-action\n\nClaude is waiting on two result files from the original 2P model training run. Owner is asking the people who ran it. Where will the files be delivered? Claude recommends saving them on this Mac in the story's data/v070-inputs folder (/home/owner/Sites/acme/prediction/.worktrees/48-939-get-api-2p-refrigerants-serves-six-hand/packages/compute/physics/2P/data/v070-inputs/): no bucket write access is needed, and Claude starts the rebuild as soon as Owner confirms. Details: https://github.com/example/prediction/issues/939",
+        "questions": [
+          {
+            "question": "Owner-only: physical-action\n\nClaude is waiting on two result files from the original 2P model training run. Owner is asking the people who ran it. Where will the files be delivered? Claude recommends saving them on this Mac in the story's data/v070-inputs folder (/home/owner/Sites/acme/prediction/.worktrees/48-939-get-api-2p-refrigerants-serves-six-hand/packages/compute/physics/2P/data/v070-inputs/): no bucket write access is needed, and Claude starts the rebuild as soon as Owner confirms. Details: https://github.com/example/prediction/issues/939",
+            "header": "Files",
+            "multiSelect": false,
+            "options": [
+              {
+                "label": "Save the files on this Mac (Recommended)",
+                "description": "The trainers send both files and Owner saves them in the story's data/v070-inputs folder. Claude then rebuilds the 26,226 rows, checks the split against the recorded metadata, and builds the PR."
+              },
+              {
+                "label": "Trainers upload to the shared model bucket",
+                "description": "The trainers or Owner upload both files to the acme-model-artifacts bucket. Claude reads them with the acme-shared profile, then rebuilds and verifies."
+              },
+              {
+                "label": "The trainers cannot find the files",
+                "description": "Claude scores the model on new off-grid points and labels the figures as an off-grid check, not the held-out set. This changes Owner's 2026-11-18 decision."
+              }
+            ]
+          }
+        ]
+      },
+      "facts": {
+        "kind": "held",
+        "why": {
+          "code": "marker",
+          "text": "Waiting on two CFD result files from the v0.7.0 training run",
+          "by": "owner-login",
+          "at": "2026-11-20T01:32:41Z"
+        }
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Asking: Owner-only: physical-action\n\nClaude is waiting on two result files from the original 2P model training run. Owner is asking the people who ran it. Where will the files be delivered? Claude recommends saving them on this Mac in the story's data/v070-inputs folder (/home/owner/Sites/acme/prediction/.worktrees/48-939-get-api-2p-refrigerants-serves-six-hand/packages/compute/physics/2P/data/v070-inputs/): no bucket write access is needed, and Claude starts the rebuild as soon as Owner confirms. Details: https://github.com/example/prediction/issues/939",
+      "actions": [
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        }
+      ],
+      "primary": "reply"
+    }
+  },
+  {
+    "key": "story:docketship/docketship#3865",
+    "kind": "story",
+    "title": "self-heal: fix-exhausted keeps waiting on a person in acmeai/prediction",
+    "repo": "docketship/docketship",
+    "fixNote": null,
+    "state": {
+      "kind": "busy",
+      "work": {
+        "kind": "ended",
+        "thread": {
+          "threadId": "dk.c3Rvcnk6ZG9ja2V0c2hpcC9kb2NrZXRzaGlwIzM4NjU.9b526fc4-dd10-4953-9f1c-65ee79160d65"
+        },
+        "ending": {
+          "kind": "errored",
+          "status": "failed",
+          "error": "Claude API unknown."
+        },
+        "draining": false
+      },
+      "facts": {
+        "kind": "ready"
+      }
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "fix",
+      "label": "Retried once, stuck again (Run failed: Claude API unknown.): retry or drop",
+      "actions": [
+        {
+          "op": "start-new"
+        },
+        {
+          "op": "open"
+        },
+        {
+          "op": "reply"
+        },
+        {
+          "op": "settle"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Drop this story? Its issue closes."
+        }
+      ],
+      "primary": "start-new"
+    }
+  },
+  {
+    "key": "story:docketship/docketship#4011",
+    "kind": "story",
+    "title": "refactor(hub): the hub's spec serves the ten path groups of topology.md, or the table lists every group it serves",
+    "repo": "docketship/docketship",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: architecture"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner-only: architecture",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  },
+  {
+    "key": "story:docketship/docketship#4012",
+    "kind": "story",
+    "title": "refactor(t3): the t3-feed peer feed and the local bridge URL fallback are deleted",
+    "repo": "docketship/docketship",
+    "fixNote": null,
+    "state": {
+      "kind": "idle",
+      "facts": {
+        "kind": "needs-owner",
+        "need": "answer",
+        "detail": "Owner-only: architecture"
+      },
+      "t3": "ok"
+    },
+    "presentation": {
+      "section": "needs-you",
+      "need": "answer",
+      "label": "Owner-only: architecture",
+      "actions": [
+        {
+          "op": "answer"
+        },
+        {
+          "op": "answer-with-text"
+        },
+        {
+          "op": "thread-on-this"
+        },
+        {
+          "op": "discuss"
+        },
+        {
+          "op": "open-issue"
+        },
+        {
+          "op": "open-epic"
+        },
+        {
+          "op": "close",
+          "confirm": "Close this issue?"
+        }
+      ],
+      "primary": "answer"
+    }
+  }
+]

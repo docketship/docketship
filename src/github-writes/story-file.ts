@@ -1,0 +1,170 @@
+// Story #4312: the one function that files a story. A story needs an epic and a `## Related` section, and the hub holds a story without them in Draft until a
+// cleanup thread repairs it. Every filer (the `story file` command, the hub's flag, heal, touchpoint and walkthrough filers, the review follow-up, the daily
+// verify) calls `fileStory`, so the two steps run at the moment the issue is created instead of living in thread prose.
+import { z } from 'zod'
+import type { GhRunOptions, GitHubPort } from '../ports/index.js'
+import { findIssueUrl } from './issue-ref.js'
+import { findRelated } from '../cli/commands/story-related-cli.js'
+
+interface FileStoryInput {
+  repo: string
+  /** The epic's issue number. The story is created as its sub-issue. */
+  parent: number
+  title: string
+  body: string
+  labels?: readonly string[]
+}
+
+interface FiledStory {
+  number: number
+  url: string
+}
+
+/** A story the filer refuses before it creates anything: no epic, a full epic, or a body with no `## Done when`. */
+export class StoryFileError extends Error {
+  override name = 'StoryFileError'
+}
+
+/** docketship#4590: the issue exists, and its link or its `## Related` write failed. A second filing would duplicate it, so the message and `url` name it. */
+export class StoryIncompleteError extends Error {
+  override name = 'StoryIncompleteError'
+  constructor(readonly url: string, message: string) {
+    super(message)
+  }
+}
+
+/** The most sub-issues GitHub links under one issue. */
+const MAX_SUB_ISSUES = 100
+
+const ParentSchema = z.object({ sub_issues_summary: z.object({ total: z.number() }).optional() })
+const ChildSchema = z.object({ id: z.number().int() })
+
+const DONE_WHEN = /^#{2,}\s*Done when\b/im
+const RELATED = /^#{2,}\s*Related\b/im
+
+type Gh = Pick<GitHubPort, 'run'>
+
+/** Story #4517: the label of a story that names one failing test. Two open stories under it never name the same test file. */
+const RED_CHECK_LABEL = 'mechanical/red-check'
+const TEST_FILE = /[\w./-]+\.(?:test|spec)\.[cm]?[jt]sx?/g
+
+/** The test files a body names, as repo paths (a leading `./` stripped), in first-seen order. */
+const testFilesNamed = (body: string): string[] => [...new Set([...body.matchAll(TEST_FILE)].map((m) => m[0].replace(/^\.\//, '')))]
+
+/**
+ * The open `mechanical/red-check` story whose body names a test file `body` names, with that file; null when none does. A failed lookup returns null: the
+ * story files, because a refused filing loses the follow-up, and a duplicate costs one close.
+ */
+async function openRedCheckNaming(gh: Gh, repo: string, body: string, opts?: GhRunOptions): Promise<{ url: string; file: string } | null> {
+  const files = testFilesNamed(body)
+  if (files.length === 0) return null
+  try {
+    const open = JSON.parse((await gh.run(['issue', 'list', '--repo', repo, '--label', RED_CHECK_LABEL, '--state', 'open', '--limit', '200', '--json', 'number,url,body'], opts)).stdout) as Array<{ url: string; body: string | null }>
+    for (const issue of open) {
+      const file = testFilesNamed(issue.body ?? '').find((named) => files.includes(named))
+      if (file !== undefined) return { url: issue.url, file }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? 'unknown error'
+
+const readIssue = async (gh: Gh, repo: string, number: number, opts?: GhRunOptions): Promise<unknown> => JSON.parse((await gh.run(['api', `repos/${repo}/issues/${number}`], opts)).stdout)
+
+const subIssuesHeld = async (gh: Gh, repo: string, number: number, opts?: GhRunOptions): Promise<number> => ParentSchema.parse(await readIssue(gh, repo, number, opts)).sub_issues_summary?.total ?? 0
+
+/** docketship#4597: whether GitHub can link one more sub-issue under issue `number`. */
+export const hasRoom = async (gh: Gh, repo: string, number: number, opts?: GhRunOptions): Promise<boolean> => (await subIssuesHeld(gh, repo, number, opts)) < MAX_SUB_ISSUES
+
+/** One `## Related` bullet per lookup line. The filer reads no candidate, so it judges none: each carries `unjudged` where a thread writes agrees or conflicts. */
+function relatedSection(lookup: string): string {
+  const bullets = lookup
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      const none = /^no candidates found; search run: (.*)$/.exec(line)
+      if (none !== null) return `- none found: ${none[1]}`
+      const hit = /^(PR )?#(\d+) (?:open|closed(?: \d{4}-\d{2}-\d{2})?) "(.*)": (.*)$/.exec(line) ?? /^(PR )#(\d+) "(.*)": (.*)$/.exec(line)
+      if (hit !== null) return `- ${hit[1] ?? ''}#${hit[2]}: ${hit[3]} (${hit[4]}). unjudged`
+      return `- ${line}`
+    })
+  return `## Related\n\n${bullets.join('\n')}\n`
+}
+
+/**
+ * Creates the story, links it under `parent`, then writes `## Related` from the `story related` lookup unless the body already has one. The link is its own
+ * call because `gh issue create --parent` prints no URL when the link fails. A full parent, and (#4517) a `mechanical/red-check` story when an open one already names the same test file, are refused before the create.
+ * `opts` rides on every call but the `story related` lookup: the hub passes `{ repo }` to file as the App, and a caller that files on the login passes none.
+ */
+export async function fileStory(gh: Gh, input: FileStoryInput, now: Date, opts?: GhRunOptions): Promise<FiledStory> {
+  if (!Number.isInteger(input.parent) || input.parent <= 0) throw new StoryFileError(`a story files under an epic: --parent needs the epic's issue number, got ${String(input.parent)}`)
+  if (!DONE_WHEN.test(input.body)) throw new StoryFileError('a story body needs a "## Done when" section; nothing was created')
+  const held = await subIssuesHeld(gh, input.repo, input.parent, opts)
+  if (held >= MAX_SUB_ISSUES) throw new StoryFileError(`epic #${input.parent} already holds ${held} sub-issues, the most GitHub links under one parent; nothing was created. File under another open epic`)
+  if (input.labels?.includes(RED_CHECK_LABEL) === true) {
+    const open = await openRedCheckNaming(gh, input.repo, input.body, opts)
+    if (open !== null) throw new StoryFileError(`an open ${RED_CHECK_LABEL} story already names ${open.file}: ${open.url}; nothing was created`)
+  }
+  const labels = (input.labels ?? []).flatMap((label) => ['--label', label])
+  const { stdout } = await gh.run(['issue', 'create', '--repo', input.repo, '--title', input.title, '--body', input.body, ...labels], opts)
+  const url = findIssueUrl(stdout)
+  const number = url === null ? NaN : Number(/\/issues\/(\d+)/.exec(url)?.[1])
+  if (url === null || !Number.isInteger(number)) throw new Error(`gh issue create for "${input.title}" printed no issue URL (stdout: ${JSON.stringify(stdout.trim())})`)
+  // The issue exists from here on, so every failure below names its URL.
+  let unlinked: string | null = null
+  try {
+    const { id } = ChildSchema.parse(await readIssue(gh, input.repo, number, opts))
+    await gh.run(['api', `repos/${input.repo}/issues/${input.parent}/sub_issues`, '-X', 'POST', '-F', `sub_issue_id=${id}`], opts)
+  } catch (error) {
+    unlinked = errorText(error)
+  }
+  let unwritten: string | null = null
+  if (!RELATED.test(input.body)) {
+    try {
+      await writeRelated(gh, input, number, now, opts)
+    } catch (error) {
+      unwritten = errorText(error)
+    }
+  }
+  const related = unwritten === null ? '' : ` Its ## Related section was not written (${unwritten}).`
+  if (unlinked !== null) {
+    throw new StoryIncompleteError(url, `created ${url}, which has no parent: the link under #${input.parent} failed (${unlinked}). Filing again would create a second issue; link this one with: gh issue edit ${number} --repo ${input.repo} --parent <epic number>.${related}`)
+  }
+  if (unwritten !== null) throw new StoryIncompleteError(url, `created ${url} under #${input.parent}. Filing again would create a second issue.${related}`)
+  return { number, url }
+}
+
+async function writeRelated(gh: Gh, input: FileStoryInput, number: number, now: Date, opts?: GhRunOptions): Promise<void> {
+  let section: string
+  try {
+    section = relatedSection(await findRelated(gh, input.repo, number, now))
+  } catch (error) {
+    // A failed lookup does not fail the filing. The cleanup thread repairs a section like this one.
+    section = `## Related\n\n- lookup failed: ${errorText(error)}\n`
+  }
+  const body = `${input.body.endsWith('\n') ? input.body : `${input.body}\n`}\n${section}`
+  await gh.run(['api', `repos/${input.repo}/issues/${number}`, '-X', 'PATCH', '-f', `body=${body}`], opts)
+}
+
+export interface EpicSpec {
+  /** The whole title, `EPIC: <Short name>: <outcome>`. A filer finds its epic by this exact title. */
+  title: string
+  outcome: string
+  doneWhen: string
+}
+
+/** The number of the lowest open epic titled `spec.title` that has room; one is created (labels `epic` and `thread-filed`) when no open one has. */
+export async function ensureEpic(gh: Gh, repo: string, spec: EpicSpec, opts?: GhRunOptions): Promise<number> {
+  const listed = JSON.parse((await gh.run(['issue', 'list', '--repo', repo, '--label', 'epic', '--state', 'all', '--search', `${spec.title} in:title`, '--json', 'number,title,state', '--limit', '50'], opts)).stdout) as Array<{ number: number; title: string; state: string }>
+  const open = listed.filter((issue) => issue.title === spec.title && issue.state.toLowerCase() === 'open').sort((a, b) => a.number - b.number)
+  for (const { number } of open) if (await hasRoom(gh, repo, number, opts)) return number
+  await gh.run(['label', 'create', 'thread-filed', '--repo', repo, '--force'], opts).catch(() => undefined)
+  const body = `${spec.outcome}\n\n## Done when\n\n${spec.doneWhen}\n`
+  const { stdout } = await gh.run(['issue', 'create', '--repo', repo, '--title', spec.title, '--body', body, '--label', 'epic', '--label', 'thread-filed'], opts)
+  const number = Number(/\/issues\/(\d+)/.exec(findIssueUrl(stdout) ?? '')?.[1])
+  if (!Number.isInteger(number)) throw new Error(`gh issue create for the epic "${spec.title}" printed no issue URL (stdout: ${JSON.stringify(stdout.trim())})`)
+  return number
+}
