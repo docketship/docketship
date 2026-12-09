@@ -13,7 +13,7 @@ const NODE = '/usr/local/bin/node'
 const CLI = '/usr/local/lib/node_modules/docketship/dist/cli.js'
 /** The probe keys a hub box lacks: no T3 Code and no Claude Code. */
 const NO_AGENT_TOOLS = ['t3 --version', 'claude --version']
-const FULL_ENV = { DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }
+const FULL_ENV = { DOCKETSHIP_HUB_TOKEN: 'b', DOCKETSHIP_API_TOKEN: 'named-api-token', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }
 
 interface Rig {
   deps: SetupDeps
@@ -85,6 +85,7 @@ function rig(over: Partial<SetupDeps> = {}, broken: string[] = []): Rig {
     readText: () => undefined,
     installHub: async (spec) => { calls.push(`install-hub ${spec.port}`); record(planHub(spec)); return { ok: true, detail: 'loaded the hub job' } },
     installAgent: async (spec) => { calls.push(`install-agent ${spec.hubUrl}`); record(planAgent(spec)); return { ok: true, detail: 'loaded the agent job' } },
+    mintApiToken: async () => { calls.push('mint-api'); return { ok: true, token: 'minted-api-token' } },
     setOwnerPassword: async () => { calls.push('password'); return { ok: true } },
     confirm: async () => false,
     openUrl: () => {},
@@ -205,7 +206,7 @@ describe('plain setup on an unmarked machine (#5197)', () => {
   it('installs the hub and the agent as before and never marks the machine hub-only', async () => {
     const r = rig()
     expect(await setupMachine([], r.deps)).toBe(0)
-    expect(r.calls).toEqual(['mint', 'write', 'config', 'install-hub 8977', 'install-agent http://127.0.0.1:8977', 'password', 'write'])
+    expect(r.calls).toEqual(['mint', 'write', 'config', 'install-hub 8977', 'install-agent http://127.0.0.1:8977', 'mint-api', 'write', 'password', 'write'])
     expect(r.marks).toEqual([])
     expect(r.out.join('\n')).not.toContain('docketship join')
   })

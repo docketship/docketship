@@ -273,7 +273,8 @@ function liveProbes(packageRoot: string | undefined): DoctorProbes {
         const rows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
         return rows.length === 0 ? null : rows.map((row) => row.name)
       }),
-    hubToken: (ports().env.get('DOCKETSHIP_HUB_TOKEN') ?? '') === '' ? 'unset' : 'set',
+    // docketship#3: `agent run` reads a named API token first and the shared token second, so either one counts.
+    hubToken: (ports().env.get('DOCKETSHIP_API_TOKEN') ?? '') !== '' || (ports().env.get('DOCKETSHIP_HUB_TOKEN') ?? '') !== '' ? 'set' : 'unset',
   }
 }
 

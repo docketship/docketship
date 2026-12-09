@@ -241,6 +241,7 @@ describe('realSetupDeps: the hub port (docketship#5198)', () => {
       installHub: stop('install-hub'),
       installAgent: stop('install-agent'),
       installSkills: stop('skills'),
+      mintApiToken: stop('mint-api'),
       setOwnerPassword: stop('password'),
       confirm: async () => false,
       openUrl: () => { reached.push('open') },

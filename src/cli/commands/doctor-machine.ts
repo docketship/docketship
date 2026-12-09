@@ -17,7 +17,7 @@ export interface DoctorProbes {
   t3DbPath: string
   /** The column names of one T3 projection table, null when the table is absent. Throws when the database cannot be opened. */
   t3Columns(table: string): string[] | null
-  /** Whether `DOCKETSHIP_HUB_TOKEN` is set (the bearer `agent run` reads); the value never travels here. */
+  /** Whether `DOCKETSHIP_API_TOKEN` or the deprecated `DOCKETSHIP_HUB_TOKEN` is set (the bearer `agent run` reads); the value never travels here. */
   hubToken: 'set' | 'unset'
   /** What the config holds: flags, and the scheme of `stateStore.url` (`sqlite`); no secret, path or URL travels here. Absent: the config did not load. */
   config?: { githubApp: boolean; stateStore: string | undefined; relay: boolean }
@@ -75,8 +75,8 @@ export async function runMachineChecks(probes: DoctorProbes, out: (line: string)
   else if (config.stateStore !== undefined) fail('state-store', 'the configured URL names a store the hub cannot open (sqlite: and memory: only)', 'set stateStore.url in the config to sqlite:<path>, or run `docketship setup`')
   else fail('state-store', 'not configured', 'run `docketship setup`, or set stateStore.url in the config')
 
-  if (probes.hubToken === 'set') out('ok agent-link DOCKETSHIP_HUB_TOKEN is set')
-  else out('skip agent-link: DOCKETSHIP_HUB_TOKEN is unset (only a Mac that runs `docketship agent run` needs it)')
+  if (probes.hubToken === 'set') out('ok agent-link DOCKETSHIP_API_TOKEN or DOCKETSHIP_HUB_TOKEN is set')
+  else out('skip agent-link: neither DOCKETSHIP_API_TOKEN nor DOCKETSHIP_HUB_TOKEN is set (only a Mac that runs `docketship agent run` needs one)')
 
   out(config?.relay === true ? 'ok relay configured' : 'skip relay: none configured (optional)')
   return failed

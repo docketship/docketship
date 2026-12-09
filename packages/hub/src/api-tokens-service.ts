@@ -11,7 +11,8 @@ const tokenIdOf = (params: Params): string => {
 }
 
 export class ApiTokensService {
-  constructor(private readonly tokens: ApiTokens) {}
+  /** `onRevoked` runs after a token is deleted: the agent link ends the sockets that token opened (docketship#3). */
+  constructor(private readonly tokens: ApiTokens, private readonly onRevoked: (id: string) => void = () => undefined) {}
 
   async find(): Promise<{ tokens: ApiTokenView[] }> {
     return { tokens: await this.tokens.list() }
@@ -28,6 +29,7 @@ export class ApiTokensService {
   async revoke(_data: unknown, params: Params): Promise<{ id: string; revoked: true }> {
     const id = tokenIdOf(params)
     if (id === '' || !(await this.tokens.revoke(id))) throw new NotFound(`No API token ${id}`)
+    this.onRevoked(id)
     return { id, revoked: true }
   }
 }

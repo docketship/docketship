@@ -115,6 +115,7 @@ async function setup(m: Machine, cliPath: string, opts: { store?: FixedInstallSt
     now: () => 0,
     sleep: async () => undefined,
     readText: () => undefined,
+    mintApiToken: async () => ({ ok: true, token: 'minted-api-token' }),
     setOwnerPassword: async () => ({ ok: true }),
     confirm: async () => false,
     openUrl: () => {},
