@@ -61,7 +61,7 @@ function rig(over: Partial<UpdateDeps> = {}, failing: string[] = [], child: 'rea
   return { deps, events, files, ran, out, err }
 }
 
-const INSTALL = 'npm install -g docketship@alpha'
+const INSTALL = 'npm install -g docketship@latest'
 const HOME = '/Users/dev'
 const NODE = '/usr/local/bin/node'
 const CLI = '/opt/docketship/dist/cli.js'
@@ -78,7 +78,7 @@ const hubIn = { nodePath: NODE, cliPath: CLI, port: 7788, home: HOME, uid: 501 }
 const withoutFlags = (content: string, flags: readonly string[]): string => flags.reduce((text, flag) => text.replace(`\t\t<string>${flag}</string>\n`, '').replace(` "${flag}"`, ''), content)
 
 describe('updateMachine', () => {
-  it('installs docketship@alpha, then restarts the hub and agent launchd jobs on macOS', async () => {
+  it('installs docketship@latest, then restarts the hub and agent launchd jobs on macOS', async () => {
     const r = rig()
     expect(await updateMachine([], r.deps)).toBe(0)
     expect(r.ran).toEqual([INSTALL, CHILD, 'launchctl kickstart -k gui/501/com.docketship.docketship-hub', 'launchctl kickstart -k gui/501/com.docketship.docketship-agent'])

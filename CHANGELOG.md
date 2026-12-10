@@ -2,6 +2,13 @@
 
 All notable changes are listed here, newest first.
 
+## 0.1.4
+
+- Fix `docketship update` to install `docketship@latest` from npm instead of the unused `alpha` dist-tag.
+- Stamp `package.json`'s real release version into `docketship --version` and the hub footer badge at build time.
+- Format `docketship --help` as a clean multi-line command list and document `--harness t3|claude-code` on `agent run`.
+- Add CI `gate` rollup check for live auto-updates (#14) and `CODE_OF_CONDUCT.md`.
+
 ## 0.1.3
 
 - Unify hub authentication on named per-machine API tokens (`DOCKETSHIP_API_TOKEN`) minted automatically by `docketship setup` and `docketship join` and accepted by `docketship agent run` and `/agent-link` (#6).

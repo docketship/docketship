@@ -13,5 +13,8 @@ export const PICKER_VERSION: string = typeof __PICKER_VERSION__ === "string" ? _
 /** LIVE-RELOAD (#79): which build this bridge runs. `dev` when nothing stamped one. */
 export const BUILD_ID: string = typeof __PICKER_BUILD_ID__ === "string" ? __PICKER_BUILD_ID__ : "dev";
 
-/** The public release this build belongs to. `docketship --version` and the page footer show it; the pipecraft tag above is the build stamp beside it. */
-export const ALPHA_VERSION = '0.1.0-alpha'
+/** Replaced by tsup's `define` (`tsup.config.ts`) with `package.json`'s version; undeclared in tests and under tsx. */
+declare const __DOCKETSHIP_PKG_VERSION__: string | undefined;
+
+/** The public release version from `package.json`. `docketship --version` and the page footer show it; the git tag above is the build stamp beside it. */
+export const ALPHA_VERSION: string = typeof __DOCKETSHIP_PKG_VERSION__ === 'string' ? __DOCKETSHIP_PKG_VERSION__ : '0.1.4'

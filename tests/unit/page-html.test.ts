@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pageHtml } from '../../src/page/html.js'
+import { ALPHA_VERSION } from '../../src/version.js'
 
 describe('pageHtml', () => {
   it('titles the all-projects page when project is null', () => {
@@ -29,19 +30,18 @@ describe('pageHtml', () => {
       return match?.[1] ?? ''
     }
 
-    it('names docketship, the alpha version, the stamped tag as the build wrote it, and the build id', async () => {
-      expect(await badgeText('v0.20.0+1')).toBe('docketship 0.1.0-alpha · v0.20.0+1 · abc1234')
+    it('names docketship, the package version, the stamped tag as the build wrote it, and the build id', async () => {
+      expect(await badgeText('v0.20.0+1')).toBe(`docketship ${ALPHA_VERSION} · v0.20.0+1 · abc1234`)
     })
 
     it('shows an unstamped build as dev', async () => {
-      expect(await badgeText()).toBe('docketship 0.1.0-alpha · dev · abc1234')
+      expect(await badgeText()).toBe(`docketship ${ALPHA_VERSION} · dev · abc1234`)
     })
 
-    // #3304: the hub page footer carries the version and the word alpha.
-    it('contains the version and alpha', async () => {
+    // #3304: the hub page footer carries the package version.
+    it('contains the package version', async () => {
       const text = await badgeText('v0.20.0+1')
-      expect(text).toContain('0.1.0-alpha')
-      expect(text).toMatch(/alpha/)
+      expect(text).toContain(ALPHA_VERSION)
     })
   })
 
