@@ -4,7 +4,7 @@ This tutorial takes you from a Mac with T3 Code to one story that docketship bui
 
 Steps 2 to 4 walk the setup page (`/v2/setup`), which has eight sections: **Who**, **This machine**, **Limits**, **Models**, **Repos**, **Repo setup**, **Events** and **First view**. [getting-started.md](getting-started.md) lists what each machine needs and what `setup` does in detail. [concepts.md](concepts.md) names every row state and button.
 
-Docketship is an alpha. It supports macOS with one to three Macs, T3 Code and Claude Code on every Mac that runs threads, and GitHub.
+Docketship is an alpha. The primary setup is macOS (1 to 3 Macs) with T3 Code, Claude Code, and GitHub; Linux systemd hosts also work for headless hubs and agents.
 
 ## 1. Install docketship
 
@@ -18,7 +18,7 @@ npx docketship setup
 
 Open the setup page URL and sign in with the owner login and the password that run printed. The **Who** section shows the GitHub login the hub reads through.
 
-The hub reads each tracked repo through the `gh` login on its machine every 15 minutes. A GitHub App is optional: with one, GitHub's events reach the hub within seconds. Use any repo you will let docketship work in:
+The hub reads each tracked repo through the `gh` login on its machine every 15 minutes. A GitHub App is optional: it gives the hub read-only App tokens (higher API rate limits) and pairs with the optional relay ([relay.md](relay.md)) for instant webhook delivery. Use any repo you will let docketship work in:
 
 ```bash
 npx docketship github-app register --homepage https://github.com/<owner>/<repo>
@@ -40,7 +40,7 @@ The code works once and expires after 15 minutes. `join` installs an agent on th
 
 ## 3. Set limits
 
-The **Limits** section offers three presets (Light, Standard, Busy), and Advanced limits shows the numbers below, each with its default. The **Models** section picks the model and effort for each lane; keep its defaults too.
+The **Limits** section offers three presets (Light, Standard, Busy), and Advanced limits shows the numbers below, each with its default. The **Models** section picks the model and effort for each task lane (such as coding, triage, or review); keep its defaults too.
 
 | Limit | Default | What it caps |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Keep the defaults for the first story. The Settings page (`/settings` on the hub
 
 ## 4. Pick a repo
 
-The **Repos** section lists the repos you own or belong to. Tick the repo for your first story and press Track N repos, which adds the repo to docketship's registry and turns autostart on for it. The **Repo setup** section then offers to create the `epic` label on it. The **Events** section shows how GitHub reaches the hub; with no GitHub App the hub polls, so keep polling. When the first seven sections are done, press Open Needs me in the **First view** section. The sample story adds one new file, so any repo with a commit on its default branch works.
+The **Repos** section lists the repos you own or belong to. Tick the repo for your first story and press Track N repos, which adds the repo to docketship's registry and turns autostart on for it. The **Repo setup** section then offers to create the `epic` label on it. The **Events** section shows how GitHub reaches the hub; with no GitHub App the hub polls, so keep polling. When the first seven sections are done, press Open Needs me in the **First view** section (to open the **Needs you** inbox). The sample story adds one new file, so any repo with a commit on its default branch works.
 
 A new repo's pull requests wait for you to press Merge. `docketship policy <owner>/<repo>` prints the repo's policy and the layer that set each key.
 
@@ -84,7 +84,11 @@ The repo holds a one-line greeting file, so a first story has something small to
 Epic: <owner>/<repo>#<epic number>
 ```
 
-Each section has a job: `## Done when` is a checkable list, `## Won't` bounds the work, and `## Related` names the stories that touch the same files. [writing-stories.md](writing-stories.md) explains each one. `docketship done-check --lint <body-file>` checks a story body before you file it.
+Each section has a job: `## Done when` is a checkable list, `## Won't` bounds the work, and `## Related` names the stories that touch the same files. [writing-stories.md](writing-stories.md) explains each one. Save the body to a file, lint it with `docketship done-check --lint story.md`, and file it linked to the epic:
+
+```bash
+docketship story file <owner>/<repo> --parent <epic number> --title "Add docketship-hello.md greeting file" --body-file story.md
+```
 
 ## 6. Watch it run
 
@@ -96,9 +100,9 @@ A question the thread cannot settle reaches you as a card on the page: it names 
 
 ## 7. Review the PR
 
-Docketship watches the pull request. When CI is green and every `Done when` item holds, the row reads `Ready to merge` with a Merge button; a repo whose policy sets `risk` to `low` and `auto_merge` to `true` merges it without you. A merge hold reads `Review: <holds>`. Open the pull request from the card, read the diff (one new file), and press Merge.
+Docketship watches the pull request. Once CI is green, `docketship done-check` runs the story's `cmd:` check against the PR branch and posts a `docketship/done-when` status. When every check passes, the row reads `Ready to merge` with a Merge button (or merges automatically in repos with `risk: low` and `auto_merge: true`). A merge hold reads `Review: <holds>`. Open the pull request from the card, read the diff (one new file), and press Merge.
 
-After the merge the row reads Done. Docketship runs the story's `cmd:` item at the merge commit and posts the result as a comment on the pull request.
+After the merge, the row reads Done and the story issue closes.
 
 The sample leaves `docketship-hello.md` in your repo. Delete the file when you no longer want it.
 

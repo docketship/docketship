@@ -3,13 +3,13 @@
   "owner": { "login": "your-github-login", "name": "Your Name" },
   "port": 8977,
   "default": {
-    "modelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-5" },
+    "modelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-4-6" },
     "runtimeMode": "full-access",
     "interactionMode": "default"
   },
   "projects": {
     "/path/to/your/repo": {
-      "modelSelection": { "instanceId": "claudeAgent", "model": "claude-fable-5-1" },
+      "modelSelection": { "instanceId": "claudeAgent", "model": "claude-opus-4-6" },
       "runtimeMode": "full-access",
       "interactionMode": "default"
     }

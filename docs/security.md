@@ -1,15 +1,24 @@
-# Which credential reaches which route
+# Security and route credentials
 
-Generated from `packages/hub/src/auth-routes.ts` by `pnpm --filter @docketship/hub gen:security`. A test fails when the file and the table differ.
+Generated from `packages/hub/src/auth-routes.ts` by `pnpm --filter @docketship/hub gen:security`.
+
+## Network and sign-in
+
+- **macOS (Tailscale HTTPS):** `docketship setup` binds the hub to `127.0.0.1` and publishes it over private `tailscale serve` HTTPS. You sign in with your GitHub login and one-time owner password, and can enroll a WebAuthn passkey in Settings.
+- **Linux (LAN HTTP fallback):** when Tailscale is not signed in, setup binds `--host 0.0.0.0` over HTTP on the local LAN. Password sign-in works there; passkeys require HTTPS.
+- **GitHub permissions:** by default the hub polls GitHub with your signed-in `gh` CLI. Registering the optional GitHub App (`docketship github-app register`) gives the hub read-only tokens (Metadata, Contents, Issues, Pull requests, Checks, Commit statuses) for higher rate limits; writes (labels, comments, merges) always use your `gh` login.
+- **Local T3 token:** each agent running T3 Code stores a local T3 session token (`DOCKETSHIP_TOKEN`) in `~/.config/docketship/env` (mode `0600`). The agent uses it only to call T3's loopback HTTP API on the same machine.
+
+## Hub `/api` credentials
 
 The hub accepts four kinds of credential on `/api`:
 
-- **Session**: the browser cookie from the sign-in page. It reaches every page route, and only a session mints an API token, revokes a session or a machine, or issues a pairing code.
+- **Session**: the browser cookie from the sign-in page (password or passkey). It reaches every page route, and only a session mints an API token, revokes a session or a machine, or issues a pairing code.
 - **API read**: a named API token with scope `read`. It reaches the `find` and `get` routes.
-- **API write**: a named API token with scope `write`. It reaches the same reads and the verbs and writes a script presses. It never reaches the installation token route or the routes that mint or revoke a credential.
-- **Machine**: the token a pairing code redeems to. It opens `/agent-link`, the repo installation token route, and the few routes a joined machine's command-line tools call.
+- **API write**: a named API token with scope `write` (`DOCKETSHIP_API_TOKEN`). It reaches the same reads plus the action verbs a CLI or script calls. It never reaches the installation token route or the routes that mint or revoke a credential.
+- **Machine**: the token a pairing code redeems to. It opens `/agent-link`, the repo installation token route, and the few routes a joined machine's CLI calls.
 
-The hub's shared bearer (`DOCKETSHIP_HUB_TOKEN` in the hub machine's env file) reaches every route. It is deprecated: scripts use a named API token from Settings (`DOCKETSHIP_API_TOKEN` in `~/.config/docketship/env`), and the shared bearer stops working one minor version after named tokens ship.
+The hub's shared bearer (`DOCKETSHIP_HUB_TOKEN` in the hub machine's env file) reaches every route. It is deprecated for CLI and script use: prefer a named API token (`DOCKETSHIP_API_TOKEN` in `~/.config/docketship/env`).
 
 A row with no `yes` is open to the shared bearer alone.
 

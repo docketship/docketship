@@ -20,10 +20,7 @@ An epic is a GitHub issue labelled `epic` that groups stories and carries no beh
 EPIC: CSV export: a shop owner can take the widget list into a spreadsheet
 ```
 
-A story belongs to an epic through GitHub's sub-issue link: create the story as a sub-issue of the epic. A story with no epic parent reads as a data problem ("no epic") and the row offers Fix. The epic body follows the same skeleton as a story (an opening sentence, `## Done when`, `## Won't`) plus two sections:
-
-- `## Phase`: one label on the epic issue, `phase:explore`, `phase:build` or `phase:tail`. The page draws the phase.
-- `## Stories`: one line per story.
+A story belongs to an epic through GitHub's sub-issue link: file the story with `docketship story file <owner/repo> --parent <epic>`. A story with no epic parent reads as a data problem ("no epic") and the row offers Fix. The epic body follows the same skeleton as a story (an opening sentence, `## Done when`, `## Won't`) and carries a phase label (`phase:explore`, `phase:build`, or `phase:tail`). Sub-issue links are the record of which stories belong to the epic; you do not need to maintain a manual `## Stories` list.
 
 A label `proposed` on an epic makes its row read Proposed, with an Activate button. When the last story under an epic closes, the epic row reads "All stories closed" and its Verify button starts a thread that checks the epic's own Done-when. You close the epic.
 
@@ -44,7 +41,7 @@ The widget list page gets an Export CSV button, so a shop owner can open the who
 - Excel (`.xlsx`) output.
 ```
 
-One story gets one branch (`story/` plus the epic code, the issue number and a slug) and one pull request. The briefs name `develop` as the branch to build on and to open the pull request against.
+One story gets one branch (`story/` plus the epic code, the issue number and a slug) and one pull request. By default, briefs branch from and target `develop`; set `baseBranch` in `config.json` for repos that use `main`.
 
 ## Done-when tags
 
@@ -106,7 +103,7 @@ merge_hold:
 
 | Key | Value | Meaning |
 | --- | --- | --- |
-| `risk` | `low`, `some`, `high` | `low` is the only value that lets a pull request merge without you. `some` and `high` hold every pull request for you and set `story_default` to `proposed`; `high` also ships pull requests as drafts. A repo that sets no `risk` reads `some` in the `--scope` output and in the hub, while the `keys` block prints `low` from the package layer. |
+| `risk` | `low`, `some`, `high` | `low` is the only value that lets a pull request merge without you. `some` and `high` hold every pull request for you and set `story_default` to `proposed`; `high` also ships pull requests as drafts. |
 | `auto_merge` | `true`, `false` | Lets the hub merge a green pull request. Default `false`. |
 | `scope_risk` | `story: low\|some\|high` | Overrides `risk` for a story's pull request. |
 | `merge_hold` | `hold`, `hold_paths`, `labels` | Holds a pull request for you. `hold` holds regular expressions matched, ignoring case, against the PR's title, body and head branch. `hold_paths` holds globs matched against changed files. `labels` holds story labels. |
@@ -130,7 +127,7 @@ merge_hold:
 
 ### Merge floors
 
-A pull request waits for you, whatever `auto_merge` says, when any of these holds: the PR carries the `needs-review` label, a `merge_hold` entry matches, `risk` is not `low`, the PR promotes `develop` into `main`, or the PR has no CI checks. The row then reads `Review: <reasons>`. Its Merge button asks for confirmation, and it stays disabled while the pull request has no checks.
+A pull request waits for you, whatever `auto_merge` says, when any of these holds: the PR carries the `needs-review` label, a `merge_hold` entry matches, an `approvals:` gate is uncleared, `risk` is not `low`, the PR promotes `develop` into `main`, or the PR has no CI checks. The row then reads `Review: <reasons>`. Its Merge button asks for confirmation, and it stays disabled while the pull request has no checks.
 
 With `auto_merge: true` and no hold, a green pull request reads `Auto-merges at <time>`, `merge_window` after it opened. The hub merges it then. Merge now skips the wait.
 
@@ -167,14 +164,15 @@ Needs you is the queue of rows that wait on the owner. The home page shows it as
 | stopped | A marker says the story is active and no thread runs. | Start |
 | fix | A pull request or environment is red, or a thread errored, stalled or failed to launch. | Fix, Start new, Retry |
 
-The card's counts line shows answers, reviews, approvals and checks (verify and close rows), each linking to the rows of that kind. It leaves fix rows out. The `/needs` page sorts every row into four buckets, in review order:
+The Home **Needs you** card counts open answers, reviews, approvals, and checks (verify and close rows), leaving fix rows out. The `/needs` page sorts every open decision into five buckets, in review order:
 
 | Bucket | Rows in it |
 | --- | --- |
 | Do now | The row holds up two or more open stories, or the thread tagged it `HIGH:`. |
-| Quick | A yes, a close or a confirm, such as a green small pull request or a question with a recommendation. |
-| Deep | Infrastructure, security or design work, a command to run by hand, a red or large pull request, or a card with no brief. |
-| Not yours | The row waits on someone else, such as an outside reviewer. |
+| Quick | A yes, a close, or a confirm, such as a green small pull request or a question with a recommendation. |
+| Deep | Infrastructure, security, or design work, a red or large pull request, or a card with no brief. |
+| Hands-on | A manual step outside the page (adding a secret, flipping an admin setting, checking a live deploy), then reporting back. |
+| Not yours | The row waits on someone else, such as an external approval gate or outside reviewer. |
 
 A thread that hands you a decision writes a brief first: What (one sentence), Why owner, Evidence, Recommendation (one option is marked `(Recommended)`), Options, and Run when you must run a command. The card shows the brief, and pressing an option sends your answer to the thread.
 
@@ -209,13 +207,13 @@ A thread that ends with no recognised line is nudged to end again, at most twice
 
 ## Row states
 
-Each story, epic, pull request and thread is a row. A row shows one state, and its primary button is the first button listed. The `⋯` menu on each row lists every button the row has, including Open issue, Open epic, Snooze, Close, Thread on this (a thread that picks its mode from the row: diagnose, design or build) and Discuss in T3 (a read-only thread for questions before you decide). The tables follow `reqts/row-actions-ux.md`.
+Each story, epic, pull request, and thread is a row. A row shows one state, and its primary button is the first button listed. The `⋯` menu on each row lists every button the row has, including Open issue, Open epic, Snooze, Close, Thread on this (a thread that picks its mode from the row: diagnose, design, or build), and Discuss in T3 (a read-only thread for questions before you decide).
 
 ### Story rows with no live thread
 
 | Row reads | Meaning | Buttons |
 | --- | --- | --- |
-| `Ready` | The story has a Done-when and nothing blocks it. The priority page adds a note that says why autostart has not started it: `autostart off`, `not approved`, `autostart paused`, `load hold`, `slots full` or `hourly budget spent`. | Start, Snooze |
+| `Ready` | The story has a Done-when and nothing blocks it. The dashboard adds a note when autostart is holding it (`autostart off`, `not approved`, `autostart paused`, `load hold`, `slots full`, or `hourly budget spent`). | Start, Snooze |
 | `Draft: <problem>` | The `## Done when` section is missing or the lint found a problem. | Define, Snooze |
 | `Repro: <detail>` | A story labelled `defect` has no failing-test comment yet. | Repro, Snooze |
 | `Approve?` | The story waits for the `approved` label. | Approve |

@@ -20,19 +20,19 @@ Try it locally with zero credentials first: `npx docketship sandbox up`.
 
 - **macOS** (1 to 3 Macs, one always-on host for the hub) or **Linux** systemd hosts for headless `--hub-only` hubs and agents ([docs/getting-started.md](docs/getting-started.md)).
 - **Tailscale** on each machine so the hub serves over private `tailscale serve` HTTPS.
-- **T3 Code** (0.0.44+, orchestration protocol 2) and **Claude Code**, or standalone **Claude Code** (`--harness claude-code`).
+- **T3 Code** (0.0.44+, orchestration protocol 2) and **Claude Code** (primary setup). An early standalone Claude Code adapter (`--harness claude-code`) is also available behind the pluggable harness interface.
 - **GitHub** (`gh` signed in) and **Node 24+**.
 
 ### Install
 
 ```bash
-npx docketship setup                        # T3 Code + Claude Code
-npx docketship setup --harness claude-code  # Claude Code only (no T3 Code required)
+npx docketship setup                        # T3 Code + Claude Code (recommended)
+npx docketship setup --harness claude-code  # experimental: Claude Code without T3 Code
 ```
 
 1. **Run `npx docketship setup`** on your always-on machine (`--dry-run` previews every file first). It installs the hub and agent services, installs the Docketship Claude skill and instructions, sets a one-time password, and publishes the hub over `tailscale serve`.
 2. **Sign in at the setup URL** with your GitHub login and one-time password. The hub polls your repos via `gh` every 15 minutes out of the box.
-3. **Optional (instant webhooks):** run `npx docketship github-app register`, install the app on your repos, and restart the hub.
+3. **Optional (GitHub App & instant webhooks):** run `npx docketship github-app register` to give the hub read-only GitHub App tokens (higher rate limits), and restart the hub. For instant webhook updates instead of 15-minute polling, also deploy the optional Cloudflare Worker relay ([docs/relay.md](docs/relay.md)).
 4. **Complete `/v2/setup`:** the page walks through eight sections (**Who**, **This machine**, **Limits**, **Models**, **Repos**, **Repo setup**, **Events**, and **First view**). Select tracked repos in the **Repos** section, set slot caps in the **Limits** section, and open **Needs you** from the **First view** section.
 5. **File a story:** open the hub URL (in T3 Code's Browser panel or any tailnet browser), ask Claude to file a story with `docketship story file`, and press **Start** or add the `approved` label.
 
@@ -149,6 +149,7 @@ Check the resolved policy for any repo with `docketship policy <owner>/<repo> --
 - **Quick:** a fast approve, close, or confirm you can clear in one click.
 - **Deep:** requires reading code, reviewing a held diff, or making a design call.
 - **Hands-on:** a manual step outside the page (adding a secret, flipping an admin setting, checking a live deploy), then reporting back.
+- **Not yours:** blocked on another person or team (such as an external approval gate).
 
 ![Docketship Needs you decision card showing CI status, diff stats, summary, suggested option with one-click Send, and Discuss in T3.](docs/images/needs-you.png)
 
@@ -171,7 +172,7 @@ Running 6 to 12 coding threads at once melts a laptop if you only cap thread cou
 
 ## Local-first & safe by default
 
-- **Runs on your own hardware:** state lives in local SQLite files under `~/.local/state/docketship/` with no hosted server, Redis, or external database.
+- **Runs on your own hardware:** state lives in local SQLite files under `~/.local/state/docketship/` with no hosted server or external database.
 - **Tailnet-only access:** the hub binds to `127.0.0.1` and serves over `tailscale serve` HTTPS with passkey login and scoped API tokens ([docs/security.md](docs/security.md)).
 - **Read-only on T3's DB:** the T3 agent opens `statev2.sqlite` read-only and sends actions only through T3's local API ([docs/t3-code.md](docs/t3-code.md)).
 - **Bounded spend per story:** every story carries hard launch, turn, and wall-clock limits so a stuck loop parks itself instead of burning tokens overnight.
@@ -198,7 +199,7 @@ pnpm check         # typecheck + lint (I/O, module boundaries, knip) + affected 
   - Additional coding-agent harnesses behind `src/harness/` (hardening `claude-code`, adding Codex / OpenCode / ACP adapters)
   - Additional issue trackers behind the tracker port (a Linear read spike is already at `src/adapters/linear-tracker.ts`)
   - Linux / Windows onboarding polish and portable loop configs
-  - `/v2` UI workflows, mobile `Needs you` triage, and `done-check` runners
+  - Web UI workflows, mobile `Needs you` triage, and `done-check` runners
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR flow and [the maintainer runbook](docs/contributing/maintainer-runbook.md) for running from source.
 
