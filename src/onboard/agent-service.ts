@@ -2,6 +2,7 @@
 // The service runs `<node> <node flags> <docketship cli> agent run --hub <url>`. The hub token and the T3 token come from `~/.config/docketship/env`, so no secret sits in the service file.
 // docketship#5177: both files set PATH (`src/onboard/service-path.ts`), so the agent finds `t3`, `gh` and `claude` where setup found them.
 // docketship#5178: setup repoints both files at a fixed copy of docketship, so a file whose program path or PATH differs from the planned one is stale; the Linux unit restarts on install so a running agent picks up a rewritten file.
+import type { SetupHarness } from './preflight.js'
 import { servicePath, servicePathIn, systemdPathLine } from './service-path.js'
 
 export interface AgentServiceInput {
@@ -13,6 +14,8 @@ export interface AgentServiceInput {
   uid: number
   /** docketship#5177: the directories where setup found node, gh, t3 and claude; the PATH lists them after the node directory and before the system directories. */
   pathDirs?: readonly string[]
+  /** When `'claude-code'`, passes `--harness claude-code` so the agent runs Claude Code directly without T3. */
+  harness?: SetupHarness
 }
 
 interface ServiceFile {
@@ -39,7 +42,16 @@ export const xml = (value: string): string => value.replace(/&/g, '&amp;').repla
 /** docketship#4034: the node flags `launchd/com.docketship.docketship-agent.plist.template` (which install-agent.sh renders) starts the agent with. Without them a joined machine's agent runs with node's default heap and young generation, about 380 MB against 210 MB (#2066). A test fails when the two lists differ. */
 export const AGENT_NODE_FLAGS = ['--max-old-space-size=192', '--max-semi-space-size=1', '--expose-gc'] as const
 
-const agentArgs = (input: AgentServiceInput): string[] => [input.nodePath, ...AGENT_NODE_FLAGS, input.cliPath, 'agent', 'run', '--hub', input.hubUrl]
+const agentArgs = (input: AgentServiceInput): string[] => [
+  input.nodePath,
+  ...AGENT_NODE_FLAGS,
+  input.cliPath,
+  'agent',
+  'run',
+  '--hub',
+  input.hubUrl,
+  ...(input.harness === 'claude-code' ? ['--harness', 'claude-code'] : []),
+]
 
 /** docketship#3305: a launchd job logs under `~/Library/Logs/docketship/`, where Console.app lists it. */
 export const logDirOf = (home: string): string => `${home}/Library/Logs/docketship`
@@ -89,11 +101,17 @@ export function serviceCliPathIn(content: string): string | undefined {
   return unit === null ? undefined : (unit[1] ?? '').replace(/\\(.)/g, '$1').replace(/%%/g, '%')
 }
 
-/** docketship#5177, #5178: what an agent service file on disk lacks against the planned one: its `program path`, its `PATH`. Empty: setup leaves the file alone. */
+/** The harness passed to `agent run` in a launchd plist or systemd unit (`'claude-code'` or default `'t3'`). */
+function serviceHarnessIn(content: string): SetupHarness {
+  return /<string>--harness<\/string>\s*<string>claude-code<\/string>|"--harness" "claude-code"/.test(content) ? 'claude-code' : 't3'
+}
+
+/** docketship#5177, #5178: what an agent service file on disk lacks against the planned one: its `program path`, its `PATH`, or its `harness`. Empty: setup leaves the file alone. */
 export function agentServiceDrift(existing: string, planned: string): string[] {
   const drift: string[] = []
   if (serviceCliPathIn(existing) !== serviceCliPathIn(planned)) drift.push('program path')
   if (servicePathIn(existing) !== servicePathIn(planned)) drift.push('PATH')
+  if (serviceHarnessIn(existing) !== serviceHarnessIn(planned)) drift.push('harness')
   return drift
 }
 

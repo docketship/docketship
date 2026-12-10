@@ -1,6 +1,6 @@
 {
   "name": "docketship",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Keeps your GitHub work moving with T3 Code threads while you are away",
   "license": "MIT",
   "repository": {
@@ -60,7 +60,7 @@
     "test:affected": "node --experimental-strip-types scripts/select-tests.ts",
     "test:unit": "vitest run --maxWorkers=2 --project unit-fast",
     "check": "pnpm typecheck && pnpm lint && pnpm test:affected",
-    "dev:sandbox": "node dist/cli.js hub sandbox",
+    "dev:sandbox": "node dist/cli.js sandbox up",
     "test:contract": "vitest run --config vitest.contract.config.ts",
     "test:sweep-tmp": "node --experimental-strip-types --no-warnings scripts/sweep-test-tmp.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p relay/tsconfig.json",

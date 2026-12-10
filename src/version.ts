@@ -17,4 +17,4 @@ export const BUILD_ID: string = typeof __PICKER_BUILD_ID__ === "string" ? __PICK
 declare const __DOCKETSHIP_PKG_VERSION__: string | undefined;
 
 /** The public release version from `package.json`. `docketship --version` and the page footer show it; the git tag above is the build stamp beside it. */
-export const ALPHA_VERSION: string = typeof __DOCKETSHIP_PKG_VERSION__ === 'string' ? __DOCKETSHIP_PKG_VERSION__ : '0.1.4'
+export const ALPHA_VERSION: string = typeof __DOCKETSHIP_PKG_VERSION__ === 'string' ? __DOCKETSHIP_PKG_VERSION__ : '0.1.5'

@@ -18,9 +18,14 @@ interface PreflightResult {
   agentMissing: string[]
 }
 
+/** Which session harness the installed agent runs: T3 Code (default) or direct Claude Code without T3. */
+export type SetupHarness = 't3' | 'claude-code'
+
 /** docketship#5197: what the checks cover. `agent: false` skips the T3 Code and Claude Code probes, for a machine that runs the hub alone. */
 export interface PreflightOptions {
   agent: boolean
+  /** When `'claude-code'`, skips the T3 Code CLI probe while still requiring Claude Code. */
+  harness?: SetupHarness
 }
 
 /** docketship#5197: a hub box is often reached over SSH, where `gh auth login` still works: it prints a one-time code to enter in a browser on any machine. */
@@ -73,7 +78,7 @@ export async function runPreflight(platform: NodeJS.Platform, probe: Probe, opti
   if (tailnetHost === undefined && !linux) {
     missing.push('Tailscale is not installed or not signed in. Install it with: brew install --cask tailscale. Then sign in with: tailscale up')
   }
-  if (options.agent && !(await probe('t3', ['--version'])).ok) {
+  if (options.agent && (options.harness ?? 't3') === 't3' && !(await probe('t3', ['--version'])).ok) {
     agentMissing.push('T3 Code is not installed, or its `t3` command is not on PATH. Install T3 Code from https://t3.codes, then open a new terminal.')
   }
   if (options.agent && !(await probe('claude', ['--version'])).ok) {

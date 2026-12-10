@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import type { AgentServicePlan } from './agent-service.js'
 import { resolveFixedInstall, type FixedInstall, type FixedInstallStore } from './fixed-install.js'
 import { LAUNCHD_LABEL as HUB_LABEL, SYSTEMD_UNIT as HUB_UNIT } from './hub-service.js'
-import { runPreflight, tailscaleOptionalLine, type Probe } from './preflight.js'
+import { runPreflight, tailscaleOptionalLine, type Probe, type SetupHarness } from './preflight.js'
 import { foundDirs } from './service-path.js'
 
 type Outcome<T> = ({ ok: true } & T) | { ok: false; message: string }
@@ -32,7 +32,7 @@ const GITHUB_APP_OPTIONAL = 'Optional: `docketship github-app register` register
 /** docketship#3886: the line that restarts the hub service once `github-app register` has written the `githubApp` block. */
 const hubRestartLine = (platform: NodeJS.Platform): string =>
   platform === 'darwin' ? `launchctl kickstart -k gui/$(id -u)/${HUB_LABEL}` : `systemctl --user restart ${HUB_UNIT.replace(/\.service$/, '')}`
-const SETUP_USAGE = 'setup [--port <n>] [--hub-only] [--dry-run] [--yes]'
+const SETUP_USAGE = 'setup [--port <n>] [--harness t3|claude-code] [--hub-only] [--dry-run] [--yes]'
 /** docketship#5215: the setup page setup prints and opens, on the hub at `origin` (reqts/v2-setup.md). */
 const setupUrl = (origin: string): string => `${origin}/v2/setup`
 /** docketship#5197: how a T3 machine joins a hub-only machine. Section 2 of the setup page issues the pairing code (`setup-page` `pair`, good for 15 minutes) and `join` redeems it. */
@@ -53,11 +53,12 @@ export interface HubSpec {
   pathDirs: string[]
 }
 
-/** What setup asks the agent service to run: the docketship cli.js, the hub URL and the found directories the PATH lists. */
+/** What setup asks the agent service to run: the docketship cli.js, the hub URL, the found directories the PATH lists, and the session harness. */
 export interface AgentSpec {
   cliPath: string
   hubUrl: string
   pathDirs: string[]
+  harness?: SetupHarness
 }
 
 /** docketship#5177: the address `hub serve --host` binds without Tailscale, so the LAN and the loopback agent both reach the hub. */
@@ -176,11 +177,12 @@ export interface SetupDeps {
   err(line: string): void
 }
 
-function parseArgs(args: string[]): { ok: true; port: number | undefined; dryRun: boolean; yes: boolean; hubOnly: boolean } | { ok: false } {
+function parseArgs(args: string[]): { ok: true; port: number | undefined; dryRun: boolean; yes: boolean; hubOnly: boolean; harness: SetupHarness } | { ok: false } {
   let port: number | undefined
   let dryRun = false
   let yes = false
   let hubOnly = false
+  let harness: SetupHarness | undefined
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === '--dry-run') dryRun = true
@@ -189,9 +191,13 @@ function parseArgs(args: string[]): { ok: true; port: number | undefined; dryRun
     else if (arg === '--port' && /^\d+$/.test(args[i + 1] ?? '') && port === undefined) {
       port = Number(args[++i])
       if (port < 1 || port > 65535) return { ok: false }
+    } else if (arg === '--harness' && harness === undefined) {
+      const value = args[++i]
+      if (value !== 't3' && value !== 'claude-code') return { ok: false }
+      harness = value
     } else return { ok: false }
   }
-  return { ok: true, port, dryRun, yes, hubOnly }
+  return { ok: true, port, dryRun, yes, hubOnly, harness: harness ?? 't3' }
 }
 
 /** The loopback URL's port, or undefined for any other URL. */
@@ -300,7 +306,7 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
   }
   const linux = deps.platform === 'linux'
   const marked = deps.hubOnlyMarked()
-  const checks = await runPreflight(deps.platform, deps.probe, { agent: !parsed.hubOnly })
+  const checks = await runPreflight(deps.platform, deps.probe, { agent: !parsed.hubOnly, harness: parsed.harness })
   // docketship#5197: a machine marked hub-only stays hub-only until T3 Code and Claude Code are both on PATH.
   const hubOnly = parsed.hubOnly || (marked && checks.agentMissing.length > 0)
   const user = linux ? deps.userName() : ''
@@ -343,7 +349,7 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
   const serviceCli = fixed?.cliPath ?? deps.cliPath
   const fixedPresent = fixed?.present === true
   const hubSpec: HubSpec = { cliPath: serviceCli, port, host: lanUrl === undefined ? undefined : ALL_ADDRESSES, pathDirs }
-  const agentSpec: AgentSpec = { cliPath: serviceCli, hubUrl, pathDirs }
+  const agentSpec: AgentSpec = { cliPath: serviceCli, hubUrl, pathDirs, ...(parsed.harness === 'claude-code' ? { harness: 'claude-code' as const } : {}) }
   const hubPlan = deps.planHub(hubSpec)
   const agentPlan = hubOnly ? undefined : deps.planAgent(agentSpec)
   if (!hubPlan.ok) {
@@ -367,11 +373,14 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
       deps.out(portTakenLine(port))
       deps.out('Without --dry-run, setup stops here.')
     }
-    deps.out(`Checks passed: ${tailnetHost === undefined ? '' : `Tailscale (${tailnetHost}), `}${hubOnly ? '' : 'T3 Code, Claude Code, '}GitHub CLI (${owner}).`)
+    const agentCheckLabel = hubOnly ? '' : parsed.harness === 'claude-code' ? 'Claude Code, ' : 'T3 Code, Claude Code, '
+    const t3TokenLabel = hubOnly || parsed.harness === 'claude-code' ? '' : 'the T3 token, '
+    deps.out(`Checks passed: ${tailnetHost === undefined ? '' : `Tailscale (${tailnetHost}), `}${agentCheckLabel}GitHub CLI (${owner}).`)
     if (hubOnly) deps.out('Hub-only: this machine would run the hub alone, with no agent service and no skills.')
+    else if (parsed.harness === 'claude-code') deps.out('Harness: claude-code (runs Claude Code directly without T3 Code).')
     if (tailnetHost === undefined) deps.out(lanUrl === undefined ? `Tailscale is not signed in and this machine has no LAN address: the hub would listen on ${hubUrl} only.` : `Tailscale is not signed in: the hub would listen on every address (--host ${ALL_ADDRESSES}) and other machines on the LAN would reach it at ${lanUrl}.`)
     deps.out('Files and commands, in order:')
-    deps.out(`  write ${deps.paths.env} (the hub token, ${hubOnly ? '' : 'the T3 token, '}the hub URL and the state store URL)`)
+    deps.out(`  write ${deps.paths.env} (the hub token, ${t3TokenLabel}the hub URL and the state store URL)`)
     deps.out(`  write ${deps.paths.config} (owner ${owner}${hubOnly ? '; hubOnly true' : ''}${tailnetOrigin === undefined ? '' : `; hub.origin ${tailnetOrigin} after a yes to the tailnet question`})`)
     if (fixed !== undefined) deps.out(fixedPresent ? `  keep ${fixed.dir} (it already holds docketship ${fixed.version})` : `  copy ${fixed.from} to ${join(fixed.dir, 'node_modules')} (docketship ${fixed.version} and its dependencies, out of npm's npx cache)`)
     describePlan('hub', hubPlan, deps.out)
@@ -406,7 +415,7 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
   if (missing(env.DOCKETSHIP_HUB_TOKEN)) entries.DOCKETSHIP_HUB_TOKEN = deps.generateHubToken()
   if (missing(env.DOCKETSHIP_STATE_URL)) entries.DOCKETSHIP_STATE_URL = deps.stateStoreUrl()
   if (urlChanged) entries.DOCKETSHIP_HUB_URL = hubUrl
-  const needT3Token = !hubOnly && missing(env.DOCKETSHIP_TOKEN)
+  const needT3Token = !hubOnly && parsed.harness === 't3' && missing(env.DOCKETSHIP_TOKEN)
   const needConfig = !deps.configPresent()
   const needPassword = env[PASSWORD_SET_KEY] !== '1'
   // docketship#3: the named token is this machine's CLI and agent credential; the shared hub token stays the hub's own startup config.
@@ -462,7 +471,7 @@ async function runSetup(args: string[], deps: SetupDeps, oldCopies: string[]): P
     if (!agent.ok) {
       deps.err(`The agent service did not install: ${agent.message}`)
       busFailed(agent.message)
-      deps.err(`The hub is running. Start the agent by hand with: docketship agent run --hub ${hubUrl}`)
+      deps.err(`The hub is running. Start the agent by hand with: docketship agent run --hub ${hubUrl}${parsed.harness === 'claude-code' ? ' --harness claude-code' : ''}`)
       return 1
     }
     details.push(agent.detail)

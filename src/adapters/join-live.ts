@@ -123,9 +123,9 @@ export function realJoinDeps(out: (line: string) => void, err: (line: string) =>
     redeem: (hubUrl, code, machineName) => redeemPairing(hubUrl, code, machineName),
     writeEnv: (entries) => mergeEnvFile(ENV_FILE, entries),
     writeConfig: () => writeConfigIfAbsent(join(DEFAULT_CONFIG_DIR, 'config.json')),
-    installAgent: async (hubUrl, serviceCli) => {
+    installAgent: async (hubUrl, serviceCli, harness) => {
       // docketship#5177: the unit's PATH lists where node, gh, t3 and claude are found, as `setup` writes it.
-      const plan = planAgentService(process.platform, { nodePath: process.execPath, cliPath: serviceCli, hubUrl, home, uid: process.getuid?.() ?? 0, pathDirs: foundDirs((name) => locateOnPath(name, process.env.PATH)) })
+      const plan = planAgentService(process.platform, { nodePath: process.execPath, cliPath: serviceCli, hubUrl, home, uid: process.getuid?.() ?? 0, pathDirs: foundDirs((name) => locateOnPath(name, process.env.PATH)), ...(harness === undefined ? {} : { harness }) })
       if (!plan.ok) return plan
       const applied = await applyServicePlan(plan, home)
       if (!applied.ok) return applied
