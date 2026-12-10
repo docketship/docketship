@@ -26,7 +26,7 @@ import { BusyLabel, failureOf, startedNote, startThread, useBusy, type AskWhy } 
 import { clock, DASH, FRAME, hiddenNeedsOf, MONO, Panel, st, StatusLine, useRead, useV2Theme, V2Frame, MoreLinks } from './frame.js'
 import { Skeleton } from './skeleton.js'
 import { useOrders } from './use-orders.js'
-import { forgetReads } from './read-cache.js'
+import { markReadsStale, useCachedRead } from './read-cache.js'
 import { threadOf, useStalledVerbs, type Kickstart, type RowVerb, type StalledVerbs } from './use-stalled-verbs.js'
 import './home-v2.css'
 
@@ -411,7 +411,7 @@ function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = fa
   // The titles above hold the same reasons; a touch or keyboard user sees this line (#5474).
   const whys = Array.from(new Set([refusal, talkRefusal].filter((why): why is string => why !== null)))
   return (
-    <div data-testid="v2-stalled-row" title={thread === null ? undefined : 'Click to open its live thread.'} onClick={rowClick} className="v2-st" style={st(`border-top: 1px solid var(--v2-hairline)${thread === null ? '' : '; cursor: pointer'}`)}>
+    <div data-testid="v2-stalled-row" {...(held ? { 'data-settled': 'true' } : {})} title={thread === null ? undefined : 'Click to open its live thread.'} onClick={rowClick} className="v2-st" style={st(`border-top: 1px solid var(--v2-hairline)${thread === null ? '' : '; cursor: pointer'}${held ? '; opacity: 0.52' : ''}`)}>
       <StalledText row={row} />
       {/* Live, 2026-12-04: a press the row cannot take is no dead end. A thread already on the PR opens; else the PR opens on GitHub; only a row with neither greys. */}
       {unavailable && !working && !marked && thread !== null ? (
@@ -502,7 +502,7 @@ function InvestigateModal({ request, busy, onConfirm, onCancel }: { request: Inv
  */
 export function StalledRows({ rows, kickstart, discuss, reload, onHeld, hubRows, lines = NO_LINES, empty = 'No stalled epics' }: { rows: StalledRowView[]; kickstart: Kickstart | undefined; discuss: (brief: string) => unknown; reload?: () => void; /** Reports how many sent epic rows the panel holds on screen after the read dropped them, so the header counts them. A held release row is not counted. */ onHeld?: (count: number) => void; hubRows?: readonly WhyHubRow[]; lines?: readonly WhyLine[]; /** What the panel says with no row to show. */ empty?: string }): JSX.Element {
   const verbs = useStalledVerbs(kickstart, hubRows, lines)
-  const [held, setHeld] = useState<Array<{ row: StalledRowView; at: number }>>([])
+  const [held, setHeld] = useState<Array<{ row: StalledRowView; at: number; index: number }>>([])
   const [now, setNow] = useState(() => browserNow())
   const live = new Set(rows.map((row) => row.key.toLowerCase()))
   const kept = held.filter((h) => !live.has(h.row.key.toLowerCase()) && now - h.at < SENT_HELD_MS)
@@ -516,9 +516,14 @@ export function StalledRows({ rows, kickstart, discuss, reload, onHeld, hubRows,
   useEffect(() => {
     onHeld?.(keptEpics)
   }, [keptEpics, onHeld])
-  const shown = [...kept.map((h) => h.row), ...rows]
+  // reqts/picker-stable-layout.md: keep held rows at their original index instead of prepending them to the top.
+  const shown = [...rows]
+  for (const item of [...kept].sort((a, b) => a.index - b.index)) {
+    const at = Math.max(0, Math.min(shown.length, item.index))
+    shown.splice(at, 0, item.row)
+  }
   if (shown.length === 0) return <div style={st(EMPTY)}>{empty}</div>
-  return <>{shown.map((row) => <StalledRow key={row.key} row={row} kickstart={kickstart} verbs={verbs} hubRows={hubRows ?? NO_ROWS} discuss={discuss} reload={reload} held={!live.has(row.key.toLowerCase())} onSent={() => setHeld((at) => [...at.filter((h) => h.row.key !== row.key), { row, at: browserNow() }])} />)}</>
+  return <>{shown.map((row, index) => <StalledRow key={row.key} row={row} kickstart={kickstart} verbs={verbs} hubRows={hubRows ?? NO_ROWS} discuss={discuss} reload={reload} held={!live.has(row.key.toLowerCase())} onSent={() => setHeld((at) => [...at.filter((h) => h.row.key !== row.key), { row, at: browserNow(), index }])} />)}</>
 }
 
 
@@ -577,7 +582,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
   // The count v1 shows under its repo selector: the owner queue of the repos the filter hides.
   const hiddenNeeds = attention === null ? 0 : hiddenNeedsOf(ownerQueue(attention.filter((r) => !repoFilter.includes(r.repo))))
   const envLoader = useCallback(() => loadEnv(envRepos), [loadEnv, envRepos])
-  const envRead = useRead(envLoader, envPollMs, `env:${envRepos ?? '*'}`)
+  const envRead = useCachedRead(`env:${envRepos ?? '*'}`, envLoader, { pollMs: envPollMs, keepPrevious: true })
   const runwayRead = useRead(loadRunway, envPollMs, 'runway')
   const scorecardRead = useRead(loadScorecard, envPollMs, 'scorecard:all')
   const laneLoader = useMemo(() => (mergeLane === undefined ? undefined : () => mergeLane.load()), [mergeLane])
@@ -595,7 +600,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
     if (autoState === null) return
     void autoBusyState.run(async () => {
       await autostart.setPaused(!autoState.paused)
-      forgetReads()
+      markReadsStale()
       setAutoNow(await autostart.load())
       // The newest read wins: a poll that started before the write is dropped when it lands, so it cannot put the old state back.
       void autoRead.reload()
@@ -627,7 +632,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
     const repos = heldByBugKey.split('\n')
     return async (): Promise<Record<string, readonly ListedBug[]>> => Object.fromEntries((await Promise.all(repos.map(async (repo) => [repo, (await loadBugs(repo).catch(() => null))?.listed] as const))).filter((entry): entry is readonly [string, ListedBug[]] => entry[1] !== undefined))
   }, [heldByBugKey, loadBugs])
-  const bugsRead = useRead(bugsLoader, envPollMs, `bugs:${heldByBugKey.split('\n').join(',')}`)
+  const bugsRead = useCachedRead(`bugs:${heldByBugKey.split('\n').join(',')}`, bugsLoader, { pollMs: envPollMs, keepPrevious: true })
   const whyInput = useMemo(() => whyLiveInput(viewOrders, viewRows ?? []), [viewOrders, viewRows])
   const whyLines = useMemo(() => whyLive(whyInput.epics, whyInput.items), [whyInput])
   // A held release comes from the environment read, so it shows even while no epic order has been read.
@@ -638,7 +643,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
   const bugsReload = bugsRead.reload
   // A release kickstart changes the environment's `releases` and the bug list a hold names, so those reload with the rows.
   const afterPress = useCallback((): void => {
-    forgetReads()
+    markReadsStale()
     void rowsReload()
     void envReload()
     void bugsReload()
@@ -659,7 +664,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
   {(bubble) => (
     <>
       <div style={st(TITLE)}>NEEDS YOU{bubble}</div>
-      {needs === null ? (viewAttention === null && attentionRead.status === 'loading' ? <Skeleton label="needs you" rows={4} rowHeight={22} gap={10} /> : <div style={st(EMPTY)}>{viewAttention === null ? DASH : `Nothing waits on ${owner}`}</div>) : (
+      {needs === null ? (viewAttention === null && attentionRead.status === 'loading' ? <Skeleton label="needs you" rows={7} rowHeight={32} gap={12} /> : <div style={st(EMPTY)}>{viewAttention === null ? DASH : `Nothing waits on ${owner}`}</div>) : (
         <>
           <div style={st('display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))')}>
             <div title={`${needs.waiting} items wait on ${owner} in all.`}><div style={st(`font-family: ${MONO}; font-size: 26px; line-height: 30px`)}>{needs.waiting}</div><div style={st('font-size: 10px; letter-spacing: 0.04em; color: var(--v2-muted)')}>WAITING</div></div>
@@ -727,7 +732,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
         {stalled === null || stalled.rows.length <= STALLED_SHOWN ? null : <button type="button" className="v2-cap" aria-expanded={stalledOpen} title={stalledOpen ? `Closes the list to the first ${STALLED_SHOWN} stalled epics.` : 'Lists every stalled epic here, each with its cause and buttons.'} onClick={() => setStalledOpen((open) => !open)} style={st('margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 11px; letter-spacing: 0.04em; color: var(--v2-muted); white-space: nowrap; cursor: pointer')}>{stalledOpen ? 'SHOW FEWER ‹' : `+${stalled.rows.length - STALLED_SHOWN} MORE ›`}</button>}
       </div>
       {unreadLine}
-      {stalled === null ? (rowsRead.status === 'loading' || envLoading ? <Skeleton label="stalled" rows={3} rowHeight={40} gap={16} /> : null) : <StalledRows key={repoFilter.key} rows={stalledOpen ? stalled.rows : stalled.rows.slice(0, STALLED_SHOWN)} kickstart={kickstart} discuss={discuss} reload={afterPress} onHeld={setHeldCount} hubRows={viewRows ?? undefined} lines={whyLines} empty={ordersComplete ? 'No stalled epics' : DASH} />}
+      {stalled === null ? (rowsRead.status === 'loading' || envLoading ? <Skeleton label="stalled" rows={4} rowHeight={58} gap={1} /> : null) : <StalledRows key={repoFilter.key} rows={stalledOpen ? stalled.rows : stalled.rows.slice(0, STALLED_SHOWN)} kickstart={kickstart} discuss={discuss} reload={afterPress} onHeld={setHeldCount} hubRows={viewRows ?? undefined} lines={whyLines} empty={ordersComplete ? 'No stalled epics' : DASH} />}
     </>
   )}
 </Panel>

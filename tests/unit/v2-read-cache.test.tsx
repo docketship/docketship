@@ -83,8 +83,8 @@ describe('page read cache', () => {
     expect(readEntry<number[]>('lessons')).toEqual({ data: [1, 2], asOf: 9 })
   })
 
-  // Review of #5425: a press on one page changes what another page reads, so a press clears every cached read, not only its page's.
-  it("clears every cached read when a press lands, another page's included, so the next draw reads again", async () => {
+  // reqts/picker-stable-layout.md: a press marks every cached read stale (`asOf = 0`) instead of deleting data, so the next draw paints instantly and re-reads in the background.
+  it("marks every cached read stale when a press lands, another page's included, so the next draw paints cached data and reads again", async () => {
     writeEntry('orders', { stories: {} }, Date.now())
     const lessons = [pageLesson(1, { state: 'proposed' })]
     const list = vi.fn<LessonsApi['list']>().mockResolvedValueOnce(lessons).mockImplementation(() => new Promise(() => undefined))
@@ -93,9 +93,8 @@ describe('page read cache', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Accept L-1' }))
     await waitFor(() => expect(api.accept).toHaveBeenCalledWith('L-1'))
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
-    expect(readEntry('lessons')).toBeUndefined()
-    expect(localStorage.getItem('docketship:read:lessons')).toBeNull()
-    expect(readEntry('orders')).toBeUndefined()
+    expect(readEntry('lessons')?.asOf).toBe(0)
+    expect(readEntry('orders')?.asOf).toBe(0)
   })
 
   it('a write sweeps out entries another build wrote and entries older than 24 hours, and keeps a young one of this build', () => {
