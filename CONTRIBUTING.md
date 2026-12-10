@@ -1,6 +1,6 @@
 # Contributing
 
-docketship is an alpha. Issues and pull requests are welcome.
+Docketship is an alpha. Issues and pull requests are welcome.
 
 ## Set up
 

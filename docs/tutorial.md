@@ -4,7 +4,7 @@ This tutorial takes you from a Mac with T3 Code to one story that docketship bui
 
 Steps 2 to 4 walk the setup page (`/v2/setup`), which has eight sections: **Who**, **This machine**, **Limits**, **Models**, **Repos**, **Repo setup**, **Events** and **First view**. [getting-started.md](getting-started.md) lists what each machine needs and what `setup` does in detail. [concepts.md](concepts.md) names every row state and button.
 
-docketship is an alpha. It supports macOS with one to three Macs, T3 Code and Claude Code on every Mac that runs threads, and GitHub.
+Docketship is an alpha. It supports macOS with one to three Macs, T3 Code and Claude Code on every Mac that runs threads, and GitHub.
 
 ## 1. Install docketship
 
@@ -90,15 +90,15 @@ Each section has a job: `## Done when` is a checkable list, `## Won't` bounds th
 
 The hub reads GitHub every 15 minutes, or at once when the relay is on ([relay.md](relay.md)). The story then appears as a Ready row.
 
-Autostart starts only stories that carry the `approved` label, which the sample does not. Press Start on the story's row. docketship opens a thread in T3 Code on a new `story/...` branch in a worktree under the repo's `.worktrees/` folder. The thread triages the change, writes a failing check first, adds `docketship-hello.md`, and opens a pull request. The row moves through Running to PR open and links the pull request.
+Autostart starts only stories that carry the `approved` label, which the sample does not. Press Start on the story's row. Docketship opens a thread in T3 Code on a new `story/...` branch in a worktree under the repo's `.worktrees/` folder. The thread triages the change, writes a failing check first, adds `docketship-hello.md`, and opens a pull request. The row moves through Running to PR open and links the pull request.
 
 A question the thread cannot settle reaches you as a card on the page: it names the story, states the question and offers options, one marked recommended. Press an option, and the thread resumes.
 
 ## 7. Review the PR
 
-docketship watches the pull request. When CI is green and every `Done when` item holds, the row reads `Ready to merge` with a Merge button; a repo whose policy sets `risk` to `low` and `auto_merge` to `true` merges it without you. A merge hold reads `Review: <holds>`. Open the pull request from the card, read the diff (one new file), and press Merge.
+Docketship watches the pull request. When CI is green and every `Done when` item holds, the row reads `Ready to merge` with a Merge button; a repo whose policy sets `risk` to `low` and `auto_merge` to `true` merges it without you. A merge hold reads `Review: <holds>`. Open the pull request from the card, read the diff (one new file), and press Merge.
 
-After the merge the row reads Done. docketship runs the story's `cmd:` item at the merge commit and posts the result as a comment on the pull request.
+After the merge the row reads Done. Docketship runs the story's `cmd:` item at the merge commit and posts the result as a comment on the pull request.
 
 The sample leaves `docketship-hello.md` in your repo. Delete the file when you no longer want it.
 

@@ -6,7 +6,7 @@ Open a private advisory: <https://github.com/docketship/docketship/security/advi
 
 ## Supported versions
 
-docketship is in alpha. Only the newest `0.1.0-alpha` release receives security fixes; there is no backport to an older alpha.
+Docketship is in alpha. Only the newest `0.1.0-alpha` release receives security fixes; there is no backport to an older alpha.
 
 ## Trust model
 
@@ -15,7 +15,7 @@ docketship is in alpha. Only the newest `0.1.0-alpha` release receives security 
 - The credentials are the browser session cookie, the shared hub bearer token (`DOCKETSHIP_HUB_TOKEN`) and one token per agent machine. Each lives in `~/.config/docketship/env` or the browser's cookie jar, and none is logged.
 - An agent machine runs shell commands the hub sends (worktree create and remove, `cmd:` checks from a story's Done-when). Anyone who holds a machine token or the hub bearer token can make that machine run commands, so treat both as secrets.
 - A story body with a `cmd:` line runs on the agent. Write `cmd:` lines only in repos whose issue authors you trust.
-- docketship reads and writes GitHub through a GitHub App the owner registers during setup, and starts threads in the owner's local T3 Code.
+- Docketship reads and writes GitHub through a GitHub App the owner registers during setup, and starts threads in the owner's local T3 Code.
 
 ## Out of scope
 

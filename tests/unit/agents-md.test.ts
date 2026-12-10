@@ -5,7 +5,7 @@ const read = (p: string): string => readFileSync(new URL(`../../${p}`, import.me
 
 describe('AGENTS.md', () => {
   it('holds the repo rules and CLAUDE.md imports it', () => {
-    expect(read('AGENTS.md')).toContain('# docketship')
+    expect(read('AGENTS.md')).toContain('# Docketship')
     expect(read('CLAUDE.md').trim()).toBe('@AGENTS.md')
   })
   it('the brief contract names AGENTS.md', () => {

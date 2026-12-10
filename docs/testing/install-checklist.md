@@ -24,7 +24,7 @@ This checklist is a by-hand install test on a fresh macOS VM and a fresh Linux V
 
 ## Windows through WSL2
 
-docketship runs on Windows through WSL2 only (`reqts/onboarding-t3-users.md`). The workflow's `wsl2` leg runs the Linux path inside Ubuntu 24.04 on WSL2. When the hosted runner cannot boot systemd inside WSL2, that leg runs `setup --dry-run` and preflight only and prints a warning. After such a run, check the WSL2 install by hand on a Windows 11 machine:
+Docketship runs on Windows through WSL2 only (`reqts/onboarding-t3-users.md`). The workflow's `wsl2` leg runs the Linux path inside Ubuntu 24.04 on WSL2. When the hosted runner cannot boot systemd inside WSL2, that leg runs `setup --dry-run` and preflight only and prints a warning. After such a run, check the WSL2 install by hand on a Windows 11 machine:
 
 1. In Ubuntu 24.04 on WSL2, put `[boot]` and `systemd=true` in `/etc/wsl.conf`, run `wsl --shutdown` from Windows, and open Ubuntu again. `ps -p 1 -o comm=` prints `systemd`.
 2. Inside WSL2, follow steps 1, 3, 4, 5 and 9 above with the Linux commands.

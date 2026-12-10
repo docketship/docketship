@@ -1,6 +1,6 @@
 # FAQ
 
-Short answers, each with a link to the guide that owns the detail. docketship is an alpha, so commands and settings can change between releases.
+Short answers, each with a link to the guide that owns the detail. Docketship is an alpha, so commands and settings can change between releases.
 
 ## Which database does docketship use?
 
@@ -8,11 +8,11 @@ One sqlite file. `docketship setup` points the hub at `~/.local/state/docketship
 
 ## How much does docketship cost?
 
-docketship is MIT-licensed, installs from npm and runs on your own Macs; it ships no hosted service. Each thread runs a model through T3 Code (Claude Code by default), so threads spend your model usage. By default one Mac runs 4 threads at once, keeps 2 of those slots free for threads you start yourself, and autostarts at most 20 stories an hour; the Limits card on the setup page changes each number. Tailscale, GitHub and (only if you deploy a relay) Cloudflare bill under their own plans. See [configuration.md](configuration.md).
+Docketship is MIT-licensed, installs from npm and runs on your own Macs; it ships no hosted service. Each thread runs a model through T3 Code (Claude Code by default), so threads spend your model usage. By default one Mac runs 4 threads at once, keeps 2 of those slots free for threads you start yourself, and autostarts at most 20 stories an hour; the Limits card on the setup page changes each number. Tailscale, GitHub and (only if you deploy a relay) Cloudflare bill under their own plans. See [configuration.md](configuration.md).
 
 ## Which GitHub permissions does docketship use?
 
-docketship reads GitHub through a GitHub App that you register for your own install. The App has read-only access to Metadata, Contents, Issues, Pull requests, Checks and Commit statuses. Writes (labels, comments, issue edits, merges) run on your signed-in `gh` login, which needs the `repo` scope. See [security.md](security.md).
+Docketship reads GitHub through a GitHub App that you register for your own install. The App has read-only access to Metadata, Contents, Issues, Pull requests, Checks and Commit statuses. Writes (labels, comments, issue edits, merges) run on your signed-in `gh` login, which needs the `repo` scope. See [security.md](security.md).
 
 ## Does docketship work without T3 Code?
 

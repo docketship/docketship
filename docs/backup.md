@@ -1,6 +1,6 @@
 # Back up docketship
 
-docketship keeps its settings and secrets in `~/.config/docketship/` and the hub's state in `~/.local/state/docketship/`. Read this page before you move the hub to another Mac or run `docketship uninstall --purge`.
+Docketship keeps its settings and secrets in `~/.config/docketship/` and the hub's state in `~/.local/state/docketship/`. Read this page before you move the hub to another Mac or run `docketship uninstall --purge`.
 
 The three places below hold state that GitHub does not keep. Back all three up first.
 
