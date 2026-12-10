@@ -32,7 +32,7 @@ export function reportCliError(error: unknown, io: { stderr(line: string): void;
 export async function main(argv: string[]): Promise<void> {
   const cmd = parseArgs(argv)
   if (cmd.command === 'version') {
-    console.log(`${ALPHA_VERSION} (${PICKER_VERSION})`)
+    console.log(PICKER_VERSION === 'dev' || PICKER_VERSION === `v${ALPHA_VERSION}` ? ALPHA_VERSION : `${ALPHA_VERSION} (${PICKER_VERSION})`)
     return
   }
   if (cmd.command === 'help') {

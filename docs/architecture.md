@@ -99,7 +99,7 @@ Each row below is an outbound call, with the code that makes it and the conditio
 | Your relay | A sign-in request and a WebSocket that carries the webhook events | Only when `config.json` has a `relay` block and a relay session exists | `src/github-app/relay-session.ts:85`, `packages/hub/src/serve-live.ts:370` |
 | Sentry | Page errors and console warnings, relayed through the hub's `/sentry-tunnel` | Only when `DOCKETSHIP_SENTRY_DSN` is set for the hub. The published package is built with an empty DSN, and the page does not start Sentry without one | `src/page/sentry.ts:10`, `packages/hub/src/serve-live.ts:446`, `package.json:71` |
 | T3 Connect (`relay.t3.codes` unless `t3Connect.origin` says otherwise) | A request for the environments linked to your T3 Connect account | Only when `docketship explain` runs with a `t3Connect` block in `config.json` | `src/config/config.ts:97`, `src/cli/commands/explain-cli.ts:237` |
-| npm registry | `npm install -g docketship@alpha` | Only when you run `docketship update` | `src/onboard/update.ts:19` |
+| npm registry | `npm install -g docketship@latest` | Only when you run `docketship update` | `src/onboard/update.ts:27` |
 | TypeSafe (`api.typesafe.ai`) | The title and body of a story, to pick a model tier | Only when `TYPESAFE_API_KEY` is set in the environment or the env file | `src/model-select/tier.ts:23`, `src/model-select/select.ts:69` |
 | OpenRouter (`openrouter.ai`) | A bearer-token request for the key's remaining credit, and a public model-price list | Only when `OPENROUTER_API_KEY` or an OpenCode OpenRouter key exists on that Mac | `src/model-select/openrouter-key.ts:38`, `:60` |
 

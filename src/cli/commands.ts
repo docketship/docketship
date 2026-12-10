@@ -306,7 +306,7 @@ export const COMMANDS: CliCommand[] = [
   },
   {
     name: 'agent',
-    usage: 'agent run --hub <url>',
+    usage: 'agent run --hub <url> [--harness t3|claude-code]',
     run: async (argv) => (await import('../../packages/agent/src/cli-main.ts')).agentMain(argv),
   },
   {
@@ -398,7 +398,18 @@ export const COMMANDS: CliCommand[] = [
   },
 ]
 
-/** The text `docketship help` and a bare `docketship` print: the usage of each command that is not hidden (every command with `all`), then `--version`. */
+/** The text `docketship help` and a bare `docketship` print: a readable command list (every command with `all`), plus global options. */
 export function helpText(all = false): string {
-  return `usage: ${[...COMMANDS.filter((entry) => all || entry.hidden !== true).map((entry) => entry.usage), '--version'].join(' | ')}`
+  const entries = COMMANDS.filter((entry) => all || entry.hidden !== true)
+  const lines = [
+    'usage: docketship <command> [options]',
+    '',
+    all ? 'All commands:' : 'Commands:',
+    ...entries.map((entry) => `  ${entry.usage}`),
+    '',
+    'Options:',
+    '  --help [--all]   Show commands (--all includes internal commands)',
+    '  --version        Print the docketship version',
+  ]
+  return lines.join('\n')
 }
