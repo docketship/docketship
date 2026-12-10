@@ -4,6 +4,10 @@
 @keyframes v2-hitstop-tint { 0% { background-color: var(--v2-track); } 100% { background-color: transparent; } }
 /* The More chevron's turn lives here (not inline) so prefers-reduced-motion can switch it off. */
 .v2-root .v2-chevron { transition: transform 120ms; }
+/* reqts/picker-stable-layout.md: keep a busy/done button at least as wide as its idle label without adding hidden DOM text. */
+.v2-root .v2-busy-stack { display: inline-grid; align-items: center; justify-items: center; }
+.v2-root .v2-busy-stack > span { grid-area: 1 / 1; }
+.v2-root .v2-busy-stack::before { content: attr(data-idle); grid-area: 1 / 1; visibility: hidden; height: 0; overflow: hidden; white-space: nowrap; }
 
 /* The press transform, the hover transitions, the chevron's turn and the busy ring's spin stop under prefers-reduced-motion (the rules they override are in home-v2.css). The busy ring would freeze into a broken C-arc, so it becomes a still dotted ring. */
 @media (prefers-reduced-motion: reduce) {

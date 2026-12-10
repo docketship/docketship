@@ -107,11 +107,11 @@ export function useBusy(doneMs: number = DONE_MS, timeoutMs: number = BUSY_TIMEO
   return { phase: state.phase, error: state.error, run, reset }
 }
 
-/** A button's content: the spinner and `busyText` while busy, the `doneText` with a check after success, otherwise `children`. */
+/** A button's content: the spinner and `busyText` while busy, the `doneText` with a check after success, otherwise `children`. String labels hold their idle width via `data-idle` so adjacent controls never shift. */
 export function BusyLabel({ phase, busyText, doneText = 'Done', children }: { phase: BusyPhase; busyText: string; doneText?: string; children: string | JSX.Element }): JSX.Element {
-  if (phase === 'busy') return <><span className="v2-spin" aria-hidden="true" />{busyText}</>
-  if (phase === 'done') return <span className="v2-hitstop">{`${doneText} ✓`}</span>
-  return <>{children}</>
+  const content = phase === 'busy' ? <><span className="v2-spin" aria-hidden="true" />{busyText}</> : phase === 'done' ? <span className="v2-hitstop">{`${doneText} ✓`}</span> : children
+  if (typeof children === 'string') return <span className="v2-busy-stack" data-idle={children}><span>{content}</span></span>
+  return <>{content}</>
 }
 
 /** The failure text beside a button, red; nothing unless the press failed. */

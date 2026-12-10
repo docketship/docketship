@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type JSX, type ReactNode } from 'react'
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type JSX, type ReactNode } from 'react'
 import { browserNow } from '../../adapters/browser.js'
 import { ALL_REPOS, includesRepo, repoFilterLabel, selectNoRepos, toggleRepo } from '../repo-filter.js'
 import { ownerQueue, type AttentionRow } from '../../core/attention.js'
@@ -254,7 +254,7 @@ function RepoFilter({ known, filter, onChange, hiddenNeeds = 0 }: { known: reado
   const label = known.length === 0 ? 'Repos…' : repoFilterLabel(filter, known)
   return (
     <span ref={ref} style={st('position: relative')}>
-      <button type="button" className="v2-hit" aria-haspopup="true" aria-expanded={open} aria-label={`Repos: ${label}${total > 0 ? `, ${total} hidden need you` : ''}`} onClick={() => setOpen((o) => !o)} style={st('font: inherit; font-size: 12px; letter-spacing: 0.05em; color: var(--v2-muted); background: none; border: 0; padding: 0')}>{`${label.toUpperCase()} ▾`}</button>
+      <button type="button" className="v2-hit" aria-haspopup="true" aria-expanded={open} aria-label={`Repos: ${label}${total > 0 ? `, ${total} hidden need you` : ''}`} onClick={() => setOpen((o) => !o)} style={st('font: inherit; font-size: 12px; letter-spacing: 0.05em; color: var(--v2-muted); background: none; border: 0; padding: 0; white-space: nowrap; text-align: right')}>{`${label.toUpperCase()} ▾`}</button>
       {open ? null : <HiddenNeedsNotice hiddenNeeds={hiddenNeeds} testId="v2-hidden-needs" style="position: absolute; right: 0; top: 20px; font-size: 10px; letter-spacing: 0.02em; white-space: nowrap; color: var(--v2-amber-text)" />}
       {open ? (
         <div role="group" aria-label="Repos in view" style={st('position: absolute; z-index: 5; right: 0; top: 22px; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; background: var(--v2-ground); border: var(--v2-outline-w) solid var(--v2-outline); border-radius: 12px; font-size: 12px; white-space: nowrap')}>
@@ -411,9 +411,17 @@ export function MoreLinks({ active }: { active: V2PageId | null }): JSX.Element 
   )
 }
 
-/** The root, header and theme colors of a /v2 page; the page's own sections are the children. The header is docketship#5089's: the mark, the nav on the right, MORE with the theme switch, and a hamburger at 760px and below. */
+/** Shared repo list across routes in `V2App` so navigating or reloading never flashes `REPOS… ▾` while a page's own fetch is in flight. */
+export const KnownReposContext = createContext<{ repos: readonly string[]; remember: (repos: readonly string[]) => void } | null>(null)
+
+/** The root, header and theme colors of a /v2 page; the page's own sections are the children. The header is docketship#5089's: the mark, the nav on the left, MORE with the theme switch, a fixed-width repo filter on the right, and a hamburger at 760px and below. */
 export function V2Frame({ active, choice, onPick, knownRepos, repoFilter, variant = 'home', moreMenu, loadBuild = loadLiveBuild, hiddenNeeds = 0, repoScope, emergencies, children }: V2FrameProps): JSX.Element {
   useFonts()
+  const sharedRepos = useContext(KnownReposContext)
+  useEffect(() => {
+    if (knownRepos.length > 0) sharedRepos?.remember(knownRepos)
+  }, [knownRepos, sharedRepos])
+  const effectiveRepos = knownRepos.length > 0 ? knownRepos : (sharedRepos?.repos ?? knownRepos)
   const moreLabel = active === null ? undefined : MORE_PAGE_LABEL[active]
   const build = useRead<string | null>(loadBuild, 60_000).data ?? null
   const [more, setMore] = useState(false)
@@ -438,37 +446,34 @@ export function V2Frame({ active, choice, onPick, knownRepos, repoFilter, varian
       <style>{v2ThemeCss()}</style>
       <div role="banner" style={st('display: flex; align-items: center; gap: 28px')}>
         <a href={navHref('home')} style={st('font-size: 26px; font-weight: 500; white-space: nowrap; color: inherit; text-decoration: none')}><LogoMark style={st('height: 1.2em; width: auto; margin: -0.47em 0.3em 0 0; vertical-align: -0.168em')} />docketship</a>
-        {/* Right side: one row, every item centred on the same line. Wide screens show the nav; at 760px and below
-            (home-v2.css) the nav gives way to a hamburger whose panel holds every page and the theme switch. */}
-        <span style={st('margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 12px; line-height: 18px; letter-spacing: 0.05em; color: var(--v2-muted)')}>
-          <nav aria-label="Pages" className="v2-nav" style={st('display: flex; align-items: center; gap: 20px')}>
-            {NAV.map(([id, label]) => <a key={id} href={navHref(id)} aria-current={active === id ? 'page' : undefined} style={active === id ? st('color: var(--v2-text); font-weight: 600') : undefined}>{label}</a>)}
-            {/* The menu hangs from MORE itself, its right edge on MORE's right edge. */}
-            <span ref={moreRef} style={st('position: relative; display: inline-flex')}>
-              <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} style={st(`${MENU_BUTTON}; color: ${more || moreLabel !== undefined ? 'var(--v2-text)' : 'inherit'}${moreLabel === undefined ? '' : '; font-weight: 600'}; gap: 4px`)}>
-                {moreLabel === undefined ? 'MORE' : `MORE · ${moreLabel}`}{CHEVRON(more)}
-              </button>
-              {more ? <span style={st(MENU_PANEL)}>{moreMenu}<span style={st('display: flex; align-items: center; gap: 12px')}>{themeSwitchOf(false)}{build === null ? null : <span data-testid="v2-build" title="The build this page is served from" style={st('font-size: 10px; color: var(--v2-muted)')}>{`Build ${build.slice(0, 7)}`}</span>}</span></span> : null}
-            </span>
-          </nav>
-          <span className="v2-repo-desk" style={st('display: inline-flex; align-items: center')}>
-            {repoScope === undefined ? <RepoFilter known={knownRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} /> : <RepoScope note={repoScope} hiddenNeeds={hiddenNeeds} />}
+        {/* Nav stays anchored after the wordmark so MORE · <PAGE> and repo-filter label changes never shift nav links horizontally. */}
+        <nav aria-label="Pages" className="v2-nav" style={st('display: flex; align-items: center; gap: 20px; font-size: 12px; line-height: 18px; letter-spacing: 0.05em; color: var(--v2-muted)')}>
+          {NAV.map(([id, label]) => <a key={id} href={navHref(id)} aria-current={active === id ? 'page' : undefined} style={active === id ? st('color: var(--v2-text); font-weight: 600') : undefined}>{label}</a>)}
+          {/* The menu hangs from MORE itself, its right edge on MORE's right edge. */}
+          <span ref={moreRef} style={st('position: relative; display: inline-flex')}>
+            <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} style={st(`${MENU_BUTTON}; color: ${more || moreLabel !== undefined ? 'var(--v2-text)' : 'inherit'}${moreLabel === undefined ? '' : '; font-weight: 600'}; gap: 4px; white-space: nowrap`)}>
+              {moreLabel === undefined ? 'MORE' : `MORE · ${moreLabel}`}{CHEVRON(more)}
+            </button>
+            {more ? <span style={st(MENU_PANEL)}>{moreMenu}<span style={st('display: flex; align-items: center; gap: 12px')}>{themeSwitchOf(false)}{build === null ? null : <span data-testid="v2-build" title="The build this page is served from" style={st('font-size: 10px; color: var(--v2-muted)')}>{`Build ${build.slice(0, 7)}`}</span>}</span></span> : null}
           </span>
-          <span ref={burgerRef} className="v2-burger" style={st('position: relative; display: none')}>
-            <button type="button" aria-label="Menu" aria-expanded={burger} aria-haspopup="true" onClick={() => setBurger((b) => !b)} style={st(`${MENU_BUTTON}; color: var(--v2-text); justify-content: center; width: 44px; height: 44px; margin: -8px -10px -8px 0`)}>{burger ? CLOSE_ICON : BURGER_ICON}</button>
-            {burger ? (
-              // The phone menu: a full-width sheet under the header, 44px+ tap rows, sections for pages, repos and theme.
-              <nav aria-label="Pages menu" className="v2-burger-panel">
-                <span className="v2-burger-head">Pages</span>
-                {BURGER_PAGES.map(([id, label]) => <a key={id} href={navHref(id)} className="v2-burger-row" aria-current={active === id ? 'page' : undefined} style={active === id ? st('font-weight: 600') : undefined}>{label}</a>)}
-                {BURGER_MORE.map(([href, label]) => <a key={href} href={href} className="v2-burger-row" aria-current={active !== null && href === navHref(active) ? 'page' : undefined} style={active !== null && href === navHref(active) ? st('font-weight: 600') : undefined}>{label}</a>)}
-                <span className="v2-burger-head">Repos</span>
-                <RepoSection known={knownRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} {...(repoScope === undefined ? {} : { scope: repoScope })} />
-                <span className="v2-burger-head">Theme</span>
-                {themeSwitchOf(true)}
-              </nav>
-            ) : null}
-          </span>
+        </nav>
+        <span className="v2-repo-desk" style={st('margin-left: auto; min-width: 120px; display: inline-flex; align-items: center; justify-content: flex-end; white-space: nowrap; font-size: 12px; line-height: 18px; letter-spacing: 0.05em; color: var(--v2-muted)')}>
+          {repoScope === undefined ? <RepoFilter known={effectiveRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} /> : <RepoScope note={repoScope} hiddenNeeds={hiddenNeeds} />}
+        </span>
+        <span ref={burgerRef} className="v2-burger" style={st('margin-left: auto; position: relative; display: none; font-size: 12px; line-height: 18px; letter-spacing: 0.05em; color: var(--v2-muted)')}>
+          <button type="button" aria-label="Menu" aria-expanded={burger} aria-haspopup="true" onClick={() => setBurger((b) => !b)} style={st(`${MENU_BUTTON}; color: var(--v2-text); justify-content: center; width: 44px; height: 44px; margin: -8px -10px -8px 0`)}>{burger ? CLOSE_ICON : BURGER_ICON}</button>
+          {burger ? (
+            // The phone menu: a full-width sheet under the header, 44px+ tap rows, sections for pages, repos and theme.
+            <nav aria-label="Pages menu" className="v2-burger-panel">
+              <span className="v2-burger-head">Pages</span>
+              {BURGER_PAGES.map(([id, label]) => <a key={id} href={navHref(id)} className="v2-burger-row" aria-current={active === id ? 'page' : undefined} style={active === id ? st('font-weight: 600') : undefined}>{label}</a>)}
+              {BURGER_MORE.map(([href, label]) => <a key={href} href={href} className="v2-burger-row" aria-current={active !== null && href === navHref(active) ? 'page' : undefined} style={active !== null && href === navHref(active) ? st('font-weight: 600') : undefined}>{label}</a>)}
+              <span className="v2-burger-head">Repos</span>
+              <RepoSection known={effectiveRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} {...(repoScope === undefined ? {} : { scope: repoScope })} />
+              <span className="v2-burger-head">Theme</span>
+              {themeSwitchOf(true)}
+            </nav>
+          ) : null}
         </span>
       </div>
       {emergencies === undefined ? null : <EmergencyBand items={emergencies} />}

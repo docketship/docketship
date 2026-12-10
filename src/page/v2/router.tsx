@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { browserNow } from '../../adapters/browser.js'
 import type { PageRowsPayload } from '../../core/page-rows-types.js'
 import { errorMessage } from '../../util/errors.js'
 import { pageHubConfig } from '../api.js'
@@ -14,7 +15,9 @@ import type { PriorityApi } from '../priority-types.js'
 import { parseRowUrlFilter } from '../row-url-filter.js'
 import { createSeenSender } from '../seen-sender.js'
 import type { ViewsApi } from '../views-api.js'
-import { FRAME, MoreLinks, StatusLine, st, useV2Theme, V2Frame } from './frame.js'
+import { FRAME, KnownReposContext, MoreLinks, StatusLine, st, useV2Theme, V2Frame } from './frame.js'
+import { readEntry, writeEntry } from './read-cache.js'
+import { knownRepoNames } from '../repo-filter.js'
 import { useRepoFilter } from '../use-repo-filter.js'
 import { HomeV2, type HomeV2Props } from './home-v2.js'
 import { LessonsV2, type LessonsV2Props } from './lessons-v2.js'
@@ -226,6 +229,17 @@ function UnknownPage({ path, storage }: { path: string; storage: Storage | undef
 /** The /v2 app: the page the address names, swapped in place as the address changes. */
 export function V2App({ home, rows, priority, stats, setup, lessons, mergeLane, scorecard, needs, settings }: V2AppProps): JSX.Element {
   const [at, setAt] = useState<Place>(place)
+  const [sharedRepos, setSharedRepos] = useState<readonly string[]>(() => readEntry<string[]>('known-repos')?.data ?? [])
+  const rememberRepos = useCallback((next: readonly string[]): void => {
+    const clean = knownRepoNames(next)
+    if (clean.length === 0) return
+    setSharedRepos((before) => {
+      if (before.length === clean.length && before.every((r, i) => r === clean[i])) return before
+      writeEntry('known-repos', clean, browserNow())
+      return clean
+    })
+  }, [])
+  const sharedReposValue = useMemo(() => ({ repos: sharedRepos, remember: rememberRepos }), [sharedRepos, rememberRepos])
   useEffect(() => {
     const onPop = (): void => setAt(place())
     const onClick = (event: MouseEvent): void => {
@@ -255,27 +269,28 @@ export function V2App({ home, rows, priority, stats, setup, lessons, mergeLane, 
   useEffect(() => {
     document.title = titleOf(found)
   }, [found])
-  if (found === null) return <UnknownPage path={at.pathname} storage={home.storage} />
+  const wrap = (node: JSX.Element): JSX.Element => <KnownReposContext.Provider value={sharedReposValue}>{node}</KnownReposContext.Provider>
+  if (found === null) return wrap(<UnknownPage path={at.pathname} storage={home.storage} />)
   const page = found
-  if (page === 'rows') return <RowsRoute {...rows} askWhy={home.askWhy} themeStorage={home.storage} search={at.search} />
+  if (page === 'rows') return wrap(<RowsRoute {...rows} askWhy={home.askWhy} themeStorage={home.storage} search={at.search} />)
   if (page === 'priority') {
     // The Priority page takes the same row reads and presses as the Rows page, so a story's ⋯ lists the actions the hub presents for it.
-    return <PriorityV2 api={priority} rows={rows.api} askWhy={home.askWhy} initialRepo={new URLSearchParams(at.search).get('repo')} storage={home.storage} />
+    return wrap(<PriorityV2 api={priority} rows={rows.api} askWhy={home.askWhy} initialRepo={new URLSearchParams(at.search).get('repo')} storage={home.storage} />)
   }
-  if (page === 'stats') return <StatsV2 {...stats} askWhy={home.askWhy} storage={home.storage} />
+  if (page === 'stats') return wrap(<StatsV2 {...stats} askWhy={home.askWhy} storage={home.storage} />)
   if (page === 'setup') {
-    return setup === undefined ? (
+    return wrap(setup === undefined ? (
       <V2Notice active={null} state="SETUP" lead="SETUP" storage={home.storage}>
         <p role="alert" style={st('margin: 0 0 12px')}>The page shell names no hub, so setup has nothing to read.</p>
         <a href="/">Home</a>
       </V2Notice>
-    ) : <SetupV2 {...setup} {...(home.storage === undefined ? {} : { storage: home.storage })} />
+    ) : <SetupV2 {...setup} {...(home.storage === undefined ? {} : { storage: home.storage })} />)
   }
-  if (page === 'lessons') return <LessonsV2 {...lessons} askWhy={home.askWhy} storage={home.storage} />
-  if (page === 'merge-lane') return <MergeLaneV2 {...mergeLane} askWhy={home.askWhy} storage={home.storage} />
-  if (page === 'scorecard') return <ScorecardV2 {...scorecard} repo={new URLSearchParams(at.search).get('repo')} askWhy={home.askWhy} storage={home.storage} />
+  if (page === 'lessons') return wrap(<LessonsV2 {...lessons} askWhy={home.askWhy} storage={home.storage} />)
+  if (page === 'merge-lane') return wrap(<MergeLaneV2 {...mergeLane} askWhy={home.askWhy} storage={home.storage} />)
+  if (page === 'scorecard') return wrap(<ScorecardV2 {...scorecard} repo={new URLSearchParams(at.search).get('repo')} askWhy={home.askWhy} storage={home.storage} />)
   // The link's query is the Needs page's scope, read when the page mounts, so a new query (Clear repo, back, forward) mounts it again.
-  if (page === 'needs') return <NeedsV2 key={at.search} {...needs} askWhy={home.askWhy} storage={home.storage} />
-  if (page === 'settings') return <SettingsV2 {...settings} askWhy={home.askWhy} storage={home.storage} />
-  return <HomeV2 {...home} />
+  if (page === 'needs') return wrap(<NeedsV2 key={at.search} {...needs} askWhy={home.askWhy} storage={home.storage} />)
+  if (page === 'settings') return wrap(<SettingsV2 {...settings} askWhy={home.askWhy} storage={home.storage} />)
+  return wrap(<HomeV2 {...home} />)
 }

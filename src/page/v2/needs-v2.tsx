@@ -31,7 +31,7 @@ import { FRAME, hiddenNeedsOf, MONO, MoreLinks, Panel, st, StatusLine, useV2Them
 import { Skeleton } from './skeleton.js'
 import { AGE_LABELS } from '../../core/needs-board.js'
 import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
-import { forgetReads, FRESH_MS, readEntry, writeEntry } from './read-cache.js'
+import { FRESH_MS, markReadsStale, readEntry, writeEntry } from './read-cache.js'
 import { startVisiblePoll } from './visible-poll.js'
 import { RememberOpenProvider, useRememberedOpen } from './remembered-open.js'
 import './rows-v2.css'
@@ -346,7 +346,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
   const [rows, setRows] = useState<AttentionRow[] | null>(() => readEntry<AttentionRow[]>('attention')?.data ?? null)
   const act = useCallback<NeedsV2Props['act']>(async (...args) => {
     const result = await press(...args)
-    forgetReads()
+    markReadsStale()
     return result
   }, [press])
   const [clearedRows, setClearedRows] = useState<AttentionRow[]>([])

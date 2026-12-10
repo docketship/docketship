@@ -208,6 +208,52 @@ export const VIEW_CHIPS: readonly { id: ViewId; label: string }[] = [
   { id: 'one-epic', label: 'ONE EPIC' },
 ]
 
+/** A row the user acted on, held dimmed at its original slot until refresh or filter change so rows below do not jump under the cursor. */
+export interface SettledRow {
+  entry: RowEntry
+  section: RowsV2SectionId
+  index: number
+  label: string
+}
+
+const NON_SETTLING_OPS: ReadonlySet<ActionOp> = new Set<ActionOp>(['open', 'open-pr', 'open-blocker', 'discuss', 'thread-on-this'])
+
+/** True when `op` moves or removes the row from its section, so holding a dimmed placeholder prevents the list from jumping. */
+export const isSettlingOp = (op: ActionOp): boolean => !NON_SETTLING_OPS.has(op)
+
+/** The settled badge shown in a held row's actions cell after its press lands. */
+export function settledLabelFor(op: ActionOp): string {
+  if (op === 'start' || op === 'start-now' || op === 'start-new' || op === 'retry' || op === 'start-attempts') return 'Started ✓'
+  if (op === 'merge' || op === 'merge-now') return 'Merged ✓'
+  if (op === 'approve') return 'Approved ✓'
+  if (op === 'snooze') return 'Snoozed ✓'
+  if (op === 'unsnooze') return 'Unsnoozed ✓'
+  if (op === 'close' || op === 'close-pr') return 'Closed ✓'
+  if (op === 'settle') return 'Marked done ✓'
+  if (op === 'fix' || op === 'resolve-conflict') return 'Fixing ✓'
+  if (op === 'stop') return 'Stopped ✓'
+  return 'Done ✓'
+}
+
+export interface RenderedRow {
+  entry: RowEntry
+  settledLabel: string | null
+}
+
+/** Merges settled placeholders that left `section` back at their original indexes, sorted ascending by index so earlier slots stay stable. */
+export function mergeSettledEntries(entries: readonly RowEntry[], settled: ReadonlyMap<string, SettledRow>, section: RowsV2SectionId): RenderedRow[] {
+  const present = new Set(entries.map((e) => e.row.key))
+  const result: RenderedRow[] = entries.map((entry) => ({ entry, settledLabel: null }))
+  const missing = [...settled.values()]
+    .filter((s) => s.section === section && !present.has(s.entry.row.key))
+    .sort((a, b) => a.index - b.index)
+  for (const item of missing) {
+    const at = Math.max(0, Math.min(result.length, item.index))
+    result.splice(at, 0, { entry: item.entry, settledLabel: item.label })
+  }
+  return result
+}
+
 /** The groups of nodes that block each other in a loop: the strongly connected components of the blocker graph with more than one member, or one that blocks itself. Members and groups are sorted. A blocker that is not a key of `blockers` is ignored. */
 export function dependencyCycles(blockers: ReadonlyMap<string, readonly string[]>): string[][] {
   const index = new Map<string, number>()

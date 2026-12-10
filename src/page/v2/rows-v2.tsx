@@ -33,16 +33,19 @@ import { usePickerPage, type UsePickerPage } from '../use-picker-page.js'
 import type { ViewsApi } from '../views-api.js'
 import { BusyError, BusyLabel, startThread, useBusy, type AskWhy, type Busy } from './busy.js'
 import { FRAME, hiddenNeedsOf, MONO, Panel, st, StatusLine, useRead, useV2Theme, V2Frame, type EmergencyItem, type HiddenNeeds } from './frame.js'
-import { forgetReads } from './read-cache.js'
+import { markReadsStale } from './read-cache.js'
 import {
   ageCell,
   BLOCKED_SHOWN,
   buttonLabel,
+  isSettlingOp,
+  mergeSettledEntries,
   noteCell,
   NEEDS_TEXT_OPS,
   repoCaption,
   rowButtons,
   rowsV2View,
+  settledLabelFor,
   signalMarks,
   staleTip,
   stateCell,
@@ -53,6 +56,7 @@ import {
   viewSections,
   type ListedEntry,
   type RowsV2SectionId,
+  type SettledRow,
 } from './rows-v2-model.js'
 import { loadStoryLifecycle } from '../story-lifecycle-api.js'
 import { useRememberedOpen } from './remembered-open.js'
@@ -314,6 +318,9 @@ function RowMenu({ row, inFlight, now, startAttempts, onAct, onSnooze, onSnoozeD
 interface LineProps {
   entry: RowEntry
   section: RowsV2SectionId
+  rowIndex?: number
+  settledLabel?: string | null
+  onSettled?: (settled: SettledRow) => void
   page: UsePickerPage
   now: string
   rowLog: boolean
@@ -321,11 +328,29 @@ interface LineProps {
 }
 
 /** One row of the table: id and repo, title and latest note, signal, state, age, and the buttons. */
-function RowLine({ entry, section, page, now, rowLog, expand }: LineProps): JSX.Element {
+function RowLine({ entry, section, rowIndex = 0, settledLabel = null, onSettled, page, now, rowLog, expand }: LineProps): JSX.Element {
   const { row } = entry
   const [confirmingOp, setConfirmingOp] = useState<ActionOp | null>(null)
   const [chooser, setChooser] = useState<{ left: number | null } | null>(null)
   const { first, discuss, menu } = rowButtons(row)
+  const recordSettled = useCallback((op: ActionOp): void => {
+    if (onSettled !== undefined && isSettlingOp(op)) onSettled({ entry, section, index: rowIndex, label: settledLabelFor(op) })
+  }, [entry, onSettled, rowIndex, section])
+  const actRow = useCallback<UsePickerPage['act']>(async (target, op, args) => {
+    const ok = await page.act(target, op, args)
+    if (ok) recordSettled(op)
+    return ok
+  }, [page, recordSettled])
+  const snoozeChoiceRow = useCallback<UsePickerPage['snoozeChoice']>(async (target, choice) => {
+    const ok = await page.snoozeChoice(target, choice)
+    if (ok) recordSettled('snooze')
+    return ok
+  }, [page, recordSettled])
+  const snoozeDateRow = useCallback<UsePickerPage['snoozeDate']>(async (target, yyyyMmDd) => {
+    const ok = await page.snoozeDate(target, yyyyMmDd)
+    if (ok) recordSettled('snooze')
+    return ok
+  }, [page, recordSettled])
   // `docketship drive` reads the row's whole action list here, the ⋯ menu's actions included, because the menu renders only once it is open.
   const menuActions = JSON.stringify(menu.map((a) => ({ op: a.op, text: buttonLabel(row, a.op), disabled: a.disabled !== undefined })))
   const marks = signalMarks(row, page.view.acks, page.view.health, now)
@@ -358,7 +383,7 @@ function RowLine({ entry, section, page, now, rowLog, expand }: LineProps): JSX.
   const confirmingFirst = first !== null && confirmingOp === first.op
   return (
     <>
-      <div className="v2-row" data-testid="v2-row" data-key={row.key} data-section={sectionIdOf(row)} data-menu-actions={menuActions} title={tip === null ? undefined : `${tip}. Click the row to expand it.`} onClick={(e) => onRowClick(e.target)} style={st(`${GRID}; min-height: 58px; border-top: 1px solid var(--v2-hairline)`)}>
+      <div className={settledLabel === null ? 'v2-row' : 'v2-row v2-row-settled'} data-testid="v2-row" data-key={row.key} data-section={sectionIdOf(row)} {...(settledLabel === null ? {} : { 'data-settled': 'true' })} data-menu-actions={menuActions} title={tip === null ? undefined : `${tip}. Click the row to expand it.`} onClick={(e) => onRowClick(e.target)} style={st(`${GRID}; min-height: 58px; border-top: 1px solid var(--v2-hairline)`)}>
         <span style={st('min-width: 0')}>
           <span className="v2-ell" data-cell="id" title={row.key} style={st(`font-family: ${MONO}; font-size: 12px`)}>{displayId(row)}</span>
           <span className="v2-cap v2-ell" title={row.repo}>{row.epicCode == null ? null : <><span data-testid="v2-epic-code" title={epicChipTitle(row)}>{row.epicCode}</span>{' · '}</>}{repoCaption(row)}</span>
@@ -374,15 +399,21 @@ function RowLine({ entry, section, page, now, rowLog, expand }: LineProps): JSX.
         <span data-cell="state" title={row.presentation.label} style={st('font-size: 12px')}>{stateCell(row)}</span>
         <span style={st(`font-family: ${MONO}; font-size: 12px; text-align: right${age.hot ? '; color: var(--v2-amber-text)' : ''}`)}>{age.text}</span>
         <span data-cell="actions" style={st('display: flex; gap: 6px; justify-content: flex-end; align-items: center')}>
-          {first === null ? null : (
+          {settledLabel !== null ? (
+            <span className="v2-cap" data-testid="v2-settled-label" style={st('font-weight: 600; color: var(--v2-muted); white-space: nowrap')}>{settledLabel}</span>
+          ) : (
             <>
-              {page.startEnvironments !== null && ENVIRONMENT_OPS.has(first.op) && first.disabled === undefined ? <StartEnvironmentPick row={row} environments={page.startEnvironments} disabled={inFlight} /> : null}
-              <RowAction row={row} action={first} inFlight={inFlight} act={act} pill={pill} confirming={confirmingFirst} onConfirming={(on) => setConfirmingOp(on ? first.op : null)} onAct={page.act} />
-              {confirmingFirst ? <button type="button" className="v2-ghost" onClick={(e) => { e.stopPropagation(); setConfirmingOp(null) }}>Cancel</button> : null}
+              {first === null ? null : (
+                <>
+                  {page.startEnvironments !== null && ENVIRONMENT_OPS.has(first.op) && first.disabled === undefined ? <StartEnvironmentPick row={row} environments={page.startEnvironments} disabled={inFlight} /> : null}
+                  <RowAction row={row} action={first} inFlight={inFlight} act={act} pill={pill} confirming={confirmingFirst} onConfirming={(on) => setConfirmingOp(on ? first.op : null)} onAct={actRow} />
+                  {confirmingFirst ? <button type="button" className="v2-ghost" onClick={(e) => { e.stopPropagation(); setConfirmingOp(null) }}>Cancel</button> : null}
+                </>
+              )}
+              {discuss === null || confirmingFirst ? null : <RowAction row={row} action={discuss} inFlight={inFlight} act={act} pill={false} confirming={false} onConfirming={() => undefined} onAct={actRow} />}
+              <RowMenu row={row} inFlight={inFlight} now={now} startAttempts={page.startAttempts} onAct={actRow} onSnooze={snoozeChoiceRow} onSnoozeDate={snoozeDateRow} onStartAttempts={(left) => setChooser({ left })} onOpenPanel={() => { expand.open(row.key); setFocusTick((n) => n + 1) }} />
             </>
           )}
-          {discuss === null || confirmingFirst ? null : <RowAction row={row} action={discuss} inFlight={inFlight} act={act} pill={false} confirming={false} onConfirming={() => undefined} onAct={page.act} />}
-          <RowMenu row={row} inFlight={inFlight} now={now} startAttempts={page.startAttempts} onAct={page.act} onSnooze={page.snoozeChoice} onSnoozeDate={page.snoozeDate} onStartAttempts={(left) => setChooser({ left })} onOpenPanel={() => { expand.open(row.key); setFocusTick((n) => n + 1) }} />
         </span>
       </div>
       {attemptEntries.length === 0 ? null : (
@@ -578,6 +609,19 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
   const [note, setNote] = useState<ReactNode>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [moreGroups, setMoreGroups] = useState<ReadonlySet<string>>(new Set())
+  // reqts/picker-stable-layout.md: acted rows stay dimmed at their original index until Refresh or filter/view change.
+  const [settled, setSettled] = useState<ReadonlyMap<string, SettledRow>>(() => new Map())
+  const recordSettled = useCallback((item: SettledRow): void => {
+    setSettled((prev) => {
+      const next = new Map(prev)
+      next.set(item.entry.row.key, item)
+      return next
+    })
+  }, [])
+  const clearSettled = useCallback((): void => setSettled((prev) => (prev.size === 0 ? prev : new Map())), [])
+  useEffect(() => {
+    clearSettled()
+  }, [repoFilter.key, view.filter, view.view, view.groupBy, oldestFirst, clearSettled])
   const discuss = (brief: string) => startThread(askWhy, brief, setNote)
 
   // docketship#5458: the page's URL filter lives in the view, so its chip can drop it.
@@ -679,7 +723,7 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
   const pauseOrResume = (): void => {
     if (autostartState === null) return
     // The page's own read answers after the press, so the poll that follows replaces what the press showed.
-    void autostartBusy.run(() => autostart.setPaused(!autostartState.paused).then(() => { forgetReads(); autoRead.reload() }))
+    void autostartBusy.run(() => autostart.setPaused(!autostartState.paused).then(() => { markReadsStale(); autoRead.reload() }))
   }
   const viewChip = (v: { id: ViewId; label: string }): JSX.Element => <button key={v.id} type="button" className="v2-chip" aria-pressed={chosenView === v.id} title={`Show the ${v.label.toLowerCase()} view`} onClick={() => chooseView(v.id)}>{v.label}</button>
   // A closed group still shows the chip that is pressed, so the toolbar never hides the view the rows are in.
@@ -730,8 +774,10 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
         <button type="button" className="v2-chip" title="Back to the three sections" onClick={() => chooseView(null)}>DEFAULT</button>
         <button type="button" className="v2-chip" aria-pressed={needsMe && chosenView === null && stateMode} title="Show only rows that wait on the owner" onClick={() => { if (chosenView !== null || !stateMode) { chooseView(null); setNeedsMe(true) } else setNeedsMe((n) => !n) }}>NEEDS ME</button>
         {PRIMARY_VIEWS.map(viewChip)}
-        <button type="button" className="v2-chip" aria-expanded={moreViewsShown} aria-label="More views" title="Fires, Stale and One epic" onClick={() => setMoreViewsOpen(!moreViewsShown)}>{moreViewsShown ? 'MORE ▾' : 'MORE ▸'}</button>
-        {moreViewsShown ? MORE_VIEWS.map(viewChip) : null}
+        <span className="v2-toolbar-pop">
+          <button type="button" className="v2-chip" aria-expanded={moreViewsShown} aria-label="More views" title="Fires, Stale and One epic" onClick={() => setMoreViewsOpen(!moreViewsShown)}>{moreViewsShown ? 'MORE ▾' : 'MORE ▸'}</button>
+          {moreViewsShown ? <div className="v2-toolbar-panel">{MORE_VIEWS.map(viewChip)}</div> : null}
+        </span>
         {chosenView === 'one-epic' ? (
           <select className="v2-filter" aria-label="Epic" style={st('width: auto; max-width: 220px; padding: 5px 12px; font-size: 12px')} value={view.viewEpic ?? ''} onChange={(e) => page.setViewEpic(e.target.value === '' ? null : e.target.value)}>
             {view.viewEpic === null ? <option value="">Pick an epic</option> : null}
@@ -747,31 +793,39 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
             <button type="button" className="v2-chip" onClick={() => setNaming(null)}>CANCEL</button>
           </span>
         )}
-        {(saved?.views.length ?? 0) === 0 ? null : <button type="button" className="v2-chip" aria-expanded={savedViewsShown} aria-label={`Saved views (${saved?.views.length ?? 0})`} onClick={() => setSavedViewsOpen(!savedViewsShown)}>{savedViewsShown ? 'SAVED ▾' : 'SAVED ▸'}</button>}
-        {(savedViewsShown ? saved?.views ?? [] : []).map((v) => {
-          const id = `${v.source}:${v.name}`
-          if (deleting === id) {
-            return (
-              <span key={id} style={st('display: inline-flex; gap: 6px; align-items: center; font-size: 12px')}>
-                <span>{`Delete ${v.name.toUpperCase()}?`}</span>
-                <button type="button" className="v2-pill" onClick={() => { setDeleting(null); void saved?.remove(v.name, v.source) }}>Yes, delete</button>
-                <button type="button" className="v2-ghost" onClick={() => setDeleting(null)}>No</button>
-              </span>
-            )
-          }
-          return (
-            <span key={id} style={st('display: inline-flex; align-items: center; gap: 2px')}>
-              <button type="button" className="v2-chip" title="Apply this saved view" onClick={() => applyViewOf(v)}>{v.name.toUpperCase()}</button>
-              {v.source === 'shared' && !saved?.canPublish ? null : <button type="button" className="v2-hit" aria-label={`Delete view ${v.name}`} title={v.source === 'shared' ? 'Remove this view from the workspace default config' : 'Delete this saved view'} onClick={() => setDeleting(id)} style={st('border: 0; background: none; padding: 0 4px; font: inherit; font-size: 13px; line-height: 18px; cursor: pointer; color: var(--v2-faint)')}>×</button>}
-            </span>
-          )
-        })}
+        {(saved?.views.length ?? 0) === 0 ? null : (
+          <span className="v2-toolbar-pop">
+            <button type="button" className="v2-chip" aria-expanded={savedViewsShown} aria-label={`Saved views (${saved?.views.length ?? 0})`} onClick={() => setSavedViewsOpen(!savedViewsShown)}>{savedViewsShown ? 'SAVED ▾' : 'SAVED ▸'}</button>
+            {savedViewsShown ? (
+              <div className="v2-toolbar-panel">
+                {(saved?.views ?? []).map((v) => {
+                  const id = `${v.source}:${v.name}`
+                  if (deleting === id) {
+                    return (
+                      <span key={id} style={st('display: inline-flex; gap: 6px; align-items: center; font-size: 12px')}>
+                        <span>{`Delete ${v.name.toUpperCase()}?`}</span>
+                        <button type="button" className="v2-pill" onClick={() => { setDeleting(null); void saved?.remove(v.name, v.source) }}>Yes, delete</button>
+                        <button type="button" className="v2-ghost" onClick={() => setDeleting(null)}>No</button>
+                      </span>
+                    )
+                  }
+                  return (
+                    <span key={id} style={st('display: inline-flex; align-items: center; gap: 2px')}>
+                      <button type="button" className="v2-chip" title="Apply this saved view" onClick={() => applyViewOf(v)}>{v.name.toUpperCase()}</button>
+                      {v.source === 'shared' && !saved?.canPublish ? null : <button type="button" className="v2-hit" aria-label={`Delete view ${v.name}`} title={v.source === 'shared' ? 'Remove this view from the workspace default config' : 'Delete this saved view'} onClick={() => setDeleting(id)} style={st('border: 0; background: none; padding: 0 4px; font: inherit; font-size: 13px; line-height: 18px; cursor: pointer; color: var(--v2-faint)')}>×</button>}
+                    </span>
+                  )
+                })}
+              </div>
+            ) : null}
+          </span>
+        )}
         <GroupControl groupBy={view.groupBy} flow={view.view === 'flow'} onGroup={chooseGroup} onFlow={chooseFlow} />
         {saved?.error == null ? null : <span role="alert" style={st('font-size: 11px; color: var(--v2-red-text)')}>{saved.error}</span>}
         <span style={st('flex-grow: 1')} />
         <HealV2 />
         <span className="v2-cap" data-testid="v2-updated">{updatedText(view.health.asOf, nowIso)}</span>
-        <button type="button" className="v2-ghost" style={st('display: inline-flex; gap: 6px; align-items: center')} title="Reload rows from the hub now" data-testid="v2-refresh" disabled={refreshBusy.phase === 'busy'} aria-busy={refreshBusy.phase === 'busy' ? 'true' : undefined} onClick={() => void refreshBusy.run(() => page.refresh())}><BusyLabel phase={refreshBusy.phase} busyText="Refreshing…" doneText="Refreshed"><>{REFRESH}Refresh</></BusyLabel></button>
+        <button type="button" className="v2-ghost" style={st('display: inline-flex; gap: 6px; align-items: center')} title="Reload rows from the hub now" data-testid="v2-refresh" disabled={refreshBusy.phase === 'busy'} aria-busy={refreshBusy.phase === 'busy' ? 'true' : undefined} onClick={() => void refreshBusy.run(() => page.refresh().then(clearSettled))}><BusyLabel phase={refreshBusy.phase} busyText="Refreshing…" doneText="Refreshed"><>{REFRESH}Refresh</></BusyLabel></button>
         <BusyError phase={refreshBusy.phase} error={refreshBusy.error} />
       </div>
 
@@ -817,8 +871,9 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
               {view.view === 'flow' ? <FlowBoard repo={flowRepo} scope={flowScope} {...(loadLifecycle === undefined ? {} : { load: loadLifecycle })} /> : view.groupBy === 'epic' ? <EpicBody blocks={view.allBlocks} sort={view.sort} keep={keepRow} includeRepo={includeRepo} narrowed={narrowed} /> : view.groupBy === 'deps' ? <DepsBody rows={view.allBlocks.flatMap((b) => b.rows).filter(keepRow)} /> : null}
               {!stateMode || viewGroups !== null ? null : model.sections.filter((s) => solo === null || s.id === solo).map((section, index) => {
                 const first = index === 0
+                const merged = mergeSettledEntries(section.entries, settled, section.id)
                 const cap = section.id === 'blocked' ? (allBlocked || solo === 'blocked' ? Infinity : BLOCKED_SHOWN) : solo === section.id ? Infinity : SHOW_OTHER
-                const shown = section.entries.slice(0, cap)
+                const shown = merged.slice(0, cap)
                 const total = stripped[section.id]
                 return (
                   <Fragment key={section.id}>
@@ -835,7 +890,7 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
                       </div>
                     )}
                     {first ? <ColumnHeads /> : null}
-                    {shown.length === 0 ? <div style={st('font-size: 12px; color: var(--v2-faint); border-top: 1px solid var(--v2-hairline); padding: 14px 0')}>{section.entries.length === 0 && total > 0 ? <>No row matches the filter.{first ? <> <button type="button" className="v2-ghost" onClick={() => page.setFilter('')}>Clear filter</button></> : null}</> : <EmptyHint id={section.id} absent={absent} onShowAllRepos={first ? () => repoFilter.setFilter(ALL_REPOS) : null} />}</div> : shown.map((entry) => <RowLine key={entry.row.key} entry={entry} section={section.id} page={page} now={nowIso} rowLog={view.rowLog} expand={expand} />)}
+                    {shown.length === 0 ? <div style={st('font-size: 12px; color: var(--v2-faint); border-top: 1px solid var(--v2-hairline); padding: 14px 0')}>{section.entries.length === 0 && total > 0 ? <>No row matches the filter.{first ? <> <button type="button" className="v2-ghost" onClick={() => page.setFilter('')}>Clear filter</button></> : null}</> : <EmptyHint id={section.id} absent={absent} onShowAllRepos={first ? () => repoFilter.setFilter(ALL_REPOS) : null} />}</div> : shown.map((item, rowIndex) => <RowLine key={item.entry.row.key} entry={item.entry} section={section.id} rowIndex={rowIndex} settledLabel={item.settledLabel} onSettled={recordSettled} page={page} now={nowIso} rowLog={view.rowLog} expand={expand} />)}
                     {section.id === 'blocked' && solo === null ? (
                       <div style={st('display: flex; justify-content: space-between; border-top: 1px solid var(--v2-hairline); padding-top: 12px')}>
                         {section.entries.length > BLOCKED_SHOWN ? <button type="button" className="v2-cap" style={st(linkStyle)} onClick={() => setAllBlocked((a) => !a)}>{allBlocked ? '‹ SHOW FEWER' : `SHOW ${section.entries.length - BLOCKED_SHOWN} MORE ›`}</button> : <span />}
