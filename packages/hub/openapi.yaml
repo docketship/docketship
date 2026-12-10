@@ -20250,6 +20250,7 @@ paths:
       operationId: repos.token
       summary: An App installation token for an allowlisted repo
       security:
+        - apiToken: []
         - machineToken: []
         - bearerAuth: []
       parameters:
