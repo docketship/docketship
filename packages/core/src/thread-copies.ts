@@ -1,6 +1,7 @@
 // Private copies of the src/core helpers the thread machine reads (docketship#2053). packages/core imports no value from src/, so each helper is copied here and
 // tests/unit/thread-table/thread-private-copies.test.ts pins every copy to its original. Pure: no I/O, no clock read.
 import type { AutomationRecord, Budgets, CancelledUserInput, Ending, IssueFacts, LaunchRecord, MessageFacts, PrSnapshot, RunFacts, ThreadFacts } from '../../../src/core/model.ts'
+import type { MessageSteps } from '../../../src/core/message-steps.ts'
 
 // --- src/core/model.ts ---
 
@@ -228,3 +229,37 @@ export function parseWait(text: string, thread: ThreadFacts, input: { repo?: str
   return null
 }
 
+// --- src/core/message-steps.ts (docketship#24) ---
+
+const STEP_FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
+const STEP_SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal'])
+const STEP_LINK = /https?:\/\/[^\s`<>()[\]]*[^\s`<>()[\].,;:!?]/g
+// A path starts at a `/` that follows no word character, colon, dot or slash, so `and/or` and the path of a URL never match.
+const STEP_PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
+
+const uniqueSteps = (items: readonly string[]): string[] => [...new Set(items)]
+
+/** src/core/message-steps.ts messageSteps: the steps of a message, or null when it holds no fenced shell block, absolute path or link. */
+export function messageSteps(body: string): MessageSteps | null {
+  const commands: string[] = []
+  const prose: string[] = []
+  let fence: { close: string; take: boolean; lines: string[] } | null = null
+  for (const line of body.split('\n')) {
+    if (fence !== null) {
+      if (line.trim().startsWith(fence.close)) {
+        const block = fence.lines.join('\n').trim()
+        if (fence.take && block !== '') commands.push(block)
+        fence = null
+      } else fence.lines.push(line.trimEnd())
+      continue
+    }
+    const open = STEP_FENCE.exec(line)
+    if (open !== null) { fence = { close: open[1]!, take: STEP_SHELL_LANGS.has((open[2] ?? '').toLowerCase()), lines: [] }; continue }
+    prose.push(line)
+  }
+  const text = prose.join('\n')
+  const links = uniqueSteps(text.match(STEP_LINK) ?? [])
+  const withoutLinks = text.replace(STEP_LINK, ' ')
+  const paths = uniqueSteps([...withoutLinks.matchAll(STEP_PATH)].map((m) => m[1]!.replace(/\.+$/, '')).filter((p) => p.split('/').length > 2 || /\.\w+$/.test(p)))
+  return commands.length === 0 && paths.length === 0 && links.length === 0 ? null : { commands, paths, links }
+}
