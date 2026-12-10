@@ -24,7 +24,7 @@ import type {
 } from './model.js'
 import { configBlockOf, isConfigFault } from './config-block.js'
 import { internalStepOf } from './internal-failure.js'
-import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING } from './model.js'
+import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, OWNER_WAIT_LINE } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
 import { quotaOf } from './quota-error.js'
 import { isOutageError } from './outage-retry.js'
@@ -267,7 +267,6 @@ export function lastActivityAt(thread: ThreadFacts, byId: Pick<ReadonlyMap<strin
 
 const WAIT_CHECKS = /^\s*WAITING ON CHECKS:\s*(.+)$/
 const WAIT_REF = /^\s*WAITING ON (?:MERGE\s+)?((?:[\w.-]+\/[\w.-]+)?#\d+)(?:\s*:\s*(.*))?\s*$/
-const WAIT_JAMES = /^\s*WAITING ON (?:OWNER|JAMES):\s*(.+)$/
 const WAIT_PERSON = /^\s*WAITING ON PERSON\s+@([\w-]+(?:\[bot\])?):\s*(.+)$/i
 const WAIT_UNTIL = /^\s*WAITING ON UNTIL\s+(\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?):\s*(.+)$/
 /** Also read by tests/helpers/model-table-run.ts (#1098), so the nightly probe and the bridge agree on the banner. */
@@ -306,6 +305,14 @@ function findPr(source: PrSource, repo: string, number: number): (Pick<PrSnapsho
   return source.prs?.find((p) => p.number === number && p.repo.toLowerCase() === lower)
 }
 
+// docketship#22: "403" next to a docketship or hub word, or a "write failed" phrase naming docketship: the thread says its brief or status write did not land.
+const WRITE_FAILURE_RE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
+
+/** True when a message body reports that a docketship write failed (a 403 from the hub, say). */
+function reportsWriteFailure(body: string): boolean {
+  return WRITE_FAILURE_RE.test(body)
+}
+
 function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?: string }): Extract<Ending, { kind: 'waiting-on' }> | null {
   const line = lastWaitingLine(text)
   if (/^\s*WAITING ON #children(?:\s*:\s*(.*))?\s*$/i.test(line)) return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
@@ -323,11 +330,12 @@ function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?:
   }
   const ref = line ? WAIT_REF.exec(line) : null
   if (ref?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: (ref[2] ?? '').trim(), wait: { kind: 'merge', ref: ref[1], trigger: 'close' } }
-  const james = WAIT_JAMES.exec(line)
-  if (james?.[1] !== undefined) {
-    const text = james[1].trim()
-    const limit = questionLimitViolation(text)
-    return { kind: 'waiting-on', pr: null, text, wait: { kind: 'james' }, ...(limit === null ? {} : { limit }) }
+  const owned = OWNER_WAIT_LINE.exec(line)
+  if (owned?.[1] !== undefined) {
+    const question = owned[1].trim()
+    // docketship#22: a message body above the line that reports a failed docketship write holds the only copy of the owner's commands; the limit nudge would send the thread to cut it, so no limit is set.
+    const limit = reportsWriteFailure(text.replace(line, '')) ? null : questionLimitViolation(question)
+    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }) }
   }
   const person = WAIT_PERSON.exec(line)
   if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
@@ -417,7 +425,7 @@ export function classifyEnding(thread: ThreadFacts, run: RunFacts | null, input:
       ? { kind: 'person', login: waitsOn }
       : ref !== ''
         ? { kind: 'merge', ref, trigger: 'close' }
-        : { kind: 'james' }
+        : { kind: OWNER_WAIT }
     return { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, source: 'report' }
   }
   // The one-release prose fallback, tagged so the bridge logs which path it used (#1075).

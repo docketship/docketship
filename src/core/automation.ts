@@ -19,7 +19,7 @@ import type {
   SubjectKey,
   ThreadFacts,
 } from './model.js'
-import { DEFAULT_REPO_POLICY, isLiveRun, isSettledRun, NO_STORIES_HEADING } from './model.js'
+import { DEFAULT_REPO_POLICY, isLiveRun, isSettledRun, NO_STORIES_HEADING, OWNER_WAIT } from './model.js'
 import { closedAsOf, openBaseOf, supersededHold } from './facts.js'
 import { reportsPassedVerification } from './epic-verified.js'
 import { attemptHoldOf, isAttemptSubject, storyOfSubject } from './attempt-launch.js'
@@ -643,17 +643,17 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   const heldConflict = rebasePr !== undefined && conflictMergeHoldRebasable(row.state)
   const heldRebase = heldConflict && heldRebaseDue(row, rebasePr, input)
   const rebaseRow = rebasePr !== undefined && (conflictAsked(row.state) || conflictWaitRebasable(row.state) || heldRebase)
-  // docketship#3256: a WAITING ON JAMES question whose first sentence breaks the 1b limits (`ending.limit`, set by #3252) gets one nudge that
+  // docketship#3256: a WAITING ON OWNER question whose first sentence breaks the 1b limits (`ending.limit`, set by #3252) gets one nudge that
   // carries that text. Same gates as the untyped nudge: once per assistant message id, under the cap, and only when the story's progress fingerprint moved.
   // A thread waiting on the owner that was nudged once and then answered gets no further limit or brief nudge: the ask stands, and a nudge only makes the thread repeat it.
-  const ownerAnswered = ending.kind === 'waiting-on' && ending.wait.kind === 'james' && threadFacts !== undefined && ownerRepliedSinceNudge(threadFacts, ownOf(input, threadId))
-  const limitText = ending.kind === 'waiting-on' && ending.wait.kind === 'james' ? ending.limit : undefined
+  const ownerAnswered = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && threadFacts !== undefined && ownerRepliedSinceNudge(threadFacts, ownOf(input, threadId))
+  const limitText = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT ? ending.limit : undefined
   if (limitText !== undefined && !rebaseRow && !heldConflict && !ownerAnswered && facts.kind !== 'closed' && threadFacts && latest && !latest.streaming && !work.draining && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !ownPrSettling && !pushed('nudge')) {
     const prior = nudgeCountOf(threadFacts, ownOf(input, threadId))
     const messageId = newestAssistantMessage(threadFacts, false)?.id
     const answered = messageId !== undefined && hasRecord(ownOf(input, threadId), 'nudge', threadId, messageId)
     if (prior < input.budgets.nudgeCap && !answered && nudgeProgressed) {
-      push('nudge', { rule: 'nudge', threadId, subject, count: prior + 1, ...(messageId === undefined ? {} : { messageId }), fingerprint: nudgeFingerprint, text: `Your last reply ended with a WAITING ON OWNER line, and ${limitText} Send the rewritten line as this turn's last line.` })
+      push('nudge', { rule: 'nudge', threadId, subject, count: prior + 1, ...(messageId === undefined ? {} : { messageId }), fingerprint: nudgeFingerprint, text: `Your last reply ended with a WAITING ON OWNER line, and ${limitText} Keep commands, paths, and links in the message body above the line, so the rewrite cuts none of them. Send the rewritten line as this turn's last line.` })
     }
   }
   // docketship#5286: a PR row has no `settle-blocked`, so a thread there that waits on a ref the snapshot no longer lists open gets one message once the runner reads the ref closed. Once per thread and ref.
@@ -739,7 +739,7 @@ function settleBlockedReason(ending: Ending, subject: SubjectKey, input: DueInpu
     case 'person':
     case 'until': return issue === undefined || issue.state !== 'open' || !validExternalWait(wait) ? 'the story is not open, or the login or date is malformed' : 'already settled once for this thread'
     case 'checks': return 'the check wait has no durable dependency yet'
-    case 'james': return 'a james wait is deliberately left open: the step is one only ' + ownerName() + ' can take'
+    case OWNER_WAIT: return 'an owner wait is deliberately left open: the step is one only ' + ownerName() + ' can take'
     default: return 'the wait kind is unknown'
   }
 }
@@ -812,7 +812,7 @@ function openPrNamingStory(input: DueInput, storyKey: SubjectKey): { pr: PrSnaps
 function passedVerifyOf(row: Row, input: DueInput): LaunchRecord | null {
   if (row.state.kind !== 'busy') return null
   const work = row.state.work
-  if (work.kind !== 'ended' || work.draining || work.ending.kind !== 'waiting-on' || work.ending.wait.kind !== 'james' || !reportsPassedVerification(work.ending.text)) return null
+  if (work.kind !== 'ended' || work.draining || work.ending.kind !== 'waiting-on' || work.ending.wait.kind !== OWNER_WAIT || !reportsPassedVerification(work.ending.text)) return null
   return input.launches.find((l) => l.threadId === work.thread.threadId && l.subjectKey === row.key && l.kind === 'verify') ?? null
 }
 
