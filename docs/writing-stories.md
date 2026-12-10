@@ -48,6 +48,7 @@ The `## Done when` heading starts a list of items. Each item is a bullet that be
 | `test:` | A test can prove the story. Name the observable it asserts. | The thread writes the test first, watches it fail, then builds. `done-check` does not run it. |
 | `cmd:` | A command can prove the story. | `done-check` runs the command at the pull request's head commit. |
 | `owner:` | Only the owner can check it: a secret, a restart, spend, a production merge, an epic closure, a spec approval, or a step the `## Won't` section reserves for the owner. | A person. The item reads `- [x]` once a comment or an `## Answers` line records the owner doing it. |
+| `journey:` | A repo defines repeatable end-to-end journeys under `verify/features/` (configured via `journeys:` in `.github/docketship.yml`). | `done-check` runs the named `<feature>/<name>` journey against the pull request. |
 
 A thread writes an `owner:` item only for those cases. A check that Claude can run is a `cmd:` or `test:` item. An `owner:` item names what the owner opens and where, as a URL or a file link.
 
@@ -56,7 +57,7 @@ A thread writes an `owner:` item only for those cases. A check that Claude can r
 `done-check` treats the item as follows:
 
 - The command is the first backtick span after the tag that has a space in it, starts with `./`, `../`, `/`, `~/` or `$(`, or is a single word with no file extension. A lone `CLAUDE.md` is read as a filename and skipped.
-- A later span is a second command, and `done-check` runs it too, when both of these hold. The text before it ends in `and`, `then` or `&&` (or is only a comma or semicolon right after a command). The span is `true`, `false`, a lone `./script`, or several words that start with a script path or a known program such as `pnpm`, `git` or `rg`. Each command runs in its own shell at the repo root, so a `cd` does not carry over. The item passes only when every command passes, and `exits N` goes inside that command's backticks. A command of the item, the first one too (#4182), that changes cloud infrastructure (`pulumi up`, `terraform apply`, a mutating `aws` call) or writes to a database in a way its text shows (#4309: `psql -c "DELETE ..."`, `prisma migrate deploy`, `alembic upgrade`, `dropdb`) makes the whole item unrunnable. A script that writes through its own code, such as `python scripts/repair.py --repair`, shows nothing in its text and still runs. Write quoted output after another word, such as "prints".
+- A later span is a second command, and `done-check` runs it too, when both of these hold. The text before it ends in `and`, `then` or `&&` (or is only a comma or semicolon right after a command). The span is `true`, `false`, a lone `./script`, or several words that start with a script path or a known program such as `pnpm`, `git` or `rg`. Each command runs in its own shell at the repo root, so a `cd` does not carry over. The item passes only when every command passes, and `exits N` goes inside that command's backticks. Any command in the item (including the first) that changes cloud infrastructure (`pulumi up`, `terraform apply`, a mutating `aws` call) or writes to a database (`psql -c "DELETE ..."`, `prisma migrate deploy`, `alembic upgrade`, `dropdb`) makes the whole item unrunnable. A script that writes through its own code, such as `python scripts/repair.py --repair`, shows nothing in its text and still runs. Write quoted output after another word, such as "prints".
 - The exit code is checked first. A command must exit 0, or `N` when the command ends in `exits N` inside its backticks (`` `grep -q TODO src/widgets.ts exits 1` `` asserts that no TODO remains).
 - A whole number is checked too. When the item reads `` `rg -c TODO src/widgets.ts` prints `2` ``, the last non-blank line the command writes to stdout must be `2`. The words between the two spans are `prints`, `prints only`, `prints exactly`, `exits 0 and prints` or `then prints`.
 - `done-check` compares no other text after a command: a value that is not a whole number (`` prints `0 failed` ``), a range (`` prints `1` or more ``), a number followed by a unit (`` prints only `26` values ``), a first line of more output (`` prints `0` and then `5 passed` ``) and the other branch of an "or" are for readers.
@@ -111,7 +112,7 @@ The hub adds three more findings to a story's row, which then reads Draft with a
 
 - A `cmd:` item whose first word is an HTTP method (`GET`), starts with a capital letter, is digits alone (the quoted output `0 failed`), or is a bare filename: "Done-when cmd item N runs `X`, which is not a command".
 - A `**Done when**` bold line where the heading `## Done when` belongs.
-- A story filed on or after 2026-10-30 with no `## Related` section.
+- A story with no `## Related` section.
 
 ## Won't
 
@@ -119,20 +120,20 @@ The hub adds three more findings to a story's row, which then reads Draft with a
 
 ## Related
 
-Before you file or edit a story, run `docketship story related acme/widgets <number>`. The command prints the other stories under the same epic, the open and recently closed stories that cite the same repo paths, and the open pull requests that change them. Read each candidate and write it under `## Related` as one line:
+Check open stories and pull requests under the same epic for shared files before filing. For an existing story, run `docketship story related acme/widgets <number>` to list other stories under the epic, stories that cite the same repo paths, and open pull requests that touch them. Write each finding under `## Related` as one line:
 
 - `- #38: both stories read widgets through src/widgets/list.ts. agrees`
 - `- #39: both stories change the widget list route. conflicts: this one waits on #39's pagination change, so it carries a blocked-by link to #39.`
-- `- none found: the command listed no story or pull request that shares a path.`
+- `- none found: no open story or pull request shares a path.`
 
-A conflict also belongs under `## Open questions`.
+Note any unresolved conflict under `## Parked` in the issue body so it reaches **Needs you**.
 
 ## Epic and blocked by
 
-The `Epic:` line tells a reader which epic the story serves. The hub finds the epic through GitHub's sub-issue link, so create the story as a sub-issue of the epic:
+The `Epic:` line tells a reader which epic the story serves. The hub finds the epic through GitHub's sub-issue link, so file the story linked to its epic with `docketship story file` (note: `gh issue create` has no `--parent` flag):
 
 ```bash
-gh issue create --repo acme/widgets --parent 40 --title "Export the widget list as CSV" --body-file story.md
+docketship story file acme/widgets --parent 40 --title "Export the widget list as CSV" --body-file story.md
 ```
 
 A story with no epic parent reads as a data problem ("no epic") on its row.

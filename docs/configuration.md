@@ -2,25 +2,24 @@
 
 Docketship reads its settings from a few JSON files in `~/.config/docketship/`, from a repo policy file, and from environment variables; `docketship setup` writes the ones you need, so most installs never open one. The three `config.json` keys you might edit are `default` (the model and permission mode a new thread starts with), `projects` (the same settings for one repo) and `maxThreads` (how many threads run at once). Every other key switches on a feature you add later or moves a path.
 
-Terms used below. The hub is the docketship server on your always-on Mac; it holds the work state and serves the picker page. An agent is the small docketship process on each Mac that runs T3 Code threads and reports to the hub. A relay is an optional service that forwards GitHub webhooks to the hub (see [relay.md](relay.md)). Repo policy is the set of per-repo rules (risk level, auto-merge, autostart) described in "Repo policy" below.
+Terms used below. The hub is the Docketship server on your always-on machine; it holds the work state and serves the dashboard. An agent is the small Docketship process on each machine that runs threads and reports to the hub. A relay is an optional service that forwards GitHub webhooks to the hub (see [relay.md](relay.md)). Repo policy is the set of per-repo rules (risk level, auto-merge, approvals, autostart) described in "Repo policy" below.
 
 ## File locations
 
 | Path | What it holds |
 |---|---|
-| `~/.config/docketship/config.json` | The main config (`ConfigSchema` in `src/config/config.ts`). |
-| `~/.config/docketship/env` | The env file: `KEY=VALUE` lines read by the hub, the agent and the command line tools. |
+| `~/.config/docketship/config.json` | The main config file. |
+| `~/.config/docketship/env` | The env file: `KEY=VALUE` lines read by the hub, the agent, and the CLI. |
 | `~/.config/docketship/projects.json` | The project registry, one entry per repo (`registryPath`). |
-| `~/.config/docketship/local.json` | This Mac's personal settings: checkout directories and saved views (`localConfigPath`). |
-| `~/.config/docketship/prefs.json` | Picker page preferences (`prefsPath`). |
-| `~/.config/docketship/templates/` | Your own copies of the briefs docketship sends to threads (`templatesDir`). |
-| `~/.config/docketship/github-app.pem` | The private key of your GitHub App (`githubApp.privateKeyPath`). |
-| `~/.config/docketship/relay-session` | The relay login session (`relay.sessionPath`). |
-| `~/.config/docketship/hub/relay-session` | The hub's own relay session, kept in a subdirectory (`HUB_RELAY_SESSION_PATH` in `src/config/config.ts`). |
-| `~/.local/state/docketship/` | The state directory (`stateDir`): `picker.db`, `hub.sqlite`, `hub-journal/` and `clones/`. |
+| `~/.config/docketship/local.json` | This machine's personal settings: checkout directories and saved views (`localConfigPath`). |
+| `~/.config/docketship/prefs.json` | Dashboard preferences (`prefsPath`). |
+| `~/.config/docketship/templates/` | Your own copies of the briefs Docketship sends to threads (`templatesDir`). |
+| `~/.config/docketship/github-app.pem` | The private key of your optional GitHub App (`githubApp.privateKeyPath`). |
+| `~/.config/docketship/hub/relay-session` | The hub's relay login session (`docketship hub relay-login`). |
+| `~/.local/state/docketship/` | The state directory (`stateDir`): `hub-state.sqlite`, `hub.sqlite`, `hub-journal/`, and `clones/`. |
 | `.github/docketship.yml` in each repo | That repo's committed policy overrides. |
 
-The config directory is fixed: `DEFAULT_CONFIG_DIR` in `src/config/config.ts` is `~/.config/docketship` and no variable moves it. A command that takes `--config <path>` reads a different `config.json`.
+The config directory is fixed at `~/.config/docketship`; no environment variable moves it. Commands that accept `--config <path>` read a different `config.json`.
 
 ## Which setting wins
 
@@ -46,7 +45,7 @@ A minimal file, adapted from `config.example.json`:
   "t3Url": "http://127.0.0.1:3773",
   "owner": { "login": "your-github-login", "name": "Your Name" },
   "default": {
-    "modelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-5" },
+    "modelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-4-6" },
     "runtimeMode": "approval-required",
     "interactionMode": "default"
   }
@@ -67,12 +66,12 @@ A minimal file, adapted from `config.example.json`:
 | `hub` | object (strict) | none | The hub's own address. See "hub". |
 | `hubOnly` | boolean | false | `true` on a machine that runs the hub and no agent. `docketship setup --hub-only` sets it; the hub's setup page then shows this machine as HUB ONLY · NO AGENT and puts the pairing step first. A plain `docketship setup` sets it back to `false` once T3 Code and Claude Code are on PATH and it installs the agent. |
 | `port` | integer 0 to 65535 | `8977` | The hub's default port. The tailnet access check reads it. |
-| `prefsPath` | string | `~/.config/docketship/prefs.json` | File for picker page preferences. The hub also reads an `env` file from the same directory for OpenRouter keys. |
+| `prefsPath` | string | `~/.config/docketship/prefs.json` | File for dashboard preferences. The hub also reads an `env` file from the same directory for OpenRouter keys. |
 | `templatesDir` | string | `templates/` in the config directory | Where your own copies of the brief templates live (`<action>.md`). |
 | `registryPath` | string | none for most commands; the hub uses `~/.config/docketship/projects.json` | The project registry file. A path that does not exist reads as no registry. |
-| `localConfigPath` | string | `~/.config/docketship/local.json` (filled in by `loadConfig`) | This Mac's personal settings file. |
+| `localConfigPath` | string | `~/.config/docketship/local.json` | This machine's personal settings file. |
 | `defaultConfigPath` | string | none | A workspace default config file (see "Workspace default config"). |
-| `stateDir` | string | `~/.local/state/docketship` | Where `picker.db`, `hub.sqlite`, `hub-journal/` and `clones/` live. |
+| `stateDir` | string | `~/.local/state/docketship` | Where `hub-state.sqlite`, `hub.sqlite`, `hub-journal/`, and `clones/` live. |
 | `default` | object | required | Thread settings for a new thread. See "Thread settings". |
 | `projects` | object | `{}` | Thread settings per repo, keyed by checkout path. See "Thread settings". |
 | `providers` | array | `[]` | The models you can pick, per provider instance. See "providers". T3's own provider cache replaces this list when the cache is not empty. |
@@ -84,12 +83,12 @@ A minimal file, adapted from `config.example.json`:
 | `answerPass` | object (strict) | none; every question reaches you | A command that answers routine thread questions. See "Command blocks". |
 | `curator` | object (strict) | none; no settled thread proposes lessons | A command that reads one settled thread's PR facts and prints lessons to propose. See "Command blocks". |
 | `leakDenylistPeer` | string (an `ssh` host) | not set; no comparison | `docketship audit-daily` reads `~/.config/docketship/leak-denylist.txt` on this host over `ssh -o BatchMode=yes` and adds a `## Leak denylists` line to its digest: `match`, `split` with both sha256 values, or `not compared` with the reason. No term is printed. A host name that holds a term is withheld. |
-| `designJudge` | object (strict) | `claude -p --model claude-sonnet-5-5` with the Read tool on the screenshot directory | The command `docketship design judge` runs. See "Command blocks". |
-| `designLoop` | object (strict) | `claude -p --model claude-sonnet-5-5 --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep` | The command `docketship design loop` runs. See "Command blocks". |
+| `designJudge` | object (strict) | built-in `claude -p` command with Read access on the screenshot directory | The command `docketship design judge` runs. See "Command blocks". |
+| `designLoop` | object (strict) | built-in `claude -p` command with edit tools | The command `docketship design loop` runs. See "Command blocks". |
 | `t3CacheDir` | string | `~/.t3/caches` | Where docketship reads T3's provider cache. |
 | `allowedHosts` | array of strings | `[]` | Host names the loopback guard also accepts, for example a Tailscale `serve` name. Tailnet names only; never a Funnel name. |
-| `workGraph` | boolean | `true` | Accepted by the schema. `rg` finds no code in `src/` or `packages/` that reads it. |
-| `reconcileMinutes` | positive number | schema comment says 15 | Accepted by the schema. `rg` finds no code in `src/` or `packages/` that reads it. |
+| `workGraph` | boolean | `true` | Reserved for compatibility; ignored at runtime. |
+| `reconcileMinutes` | positive number | 15 | Reserved for compatibility; ignored at runtime. |
 | `githubApp` | object | none | Your GitHub App. See "githubApp". |
 | `relay` | object | none | Your relay. See "relay". |
 | `usage` | object (strict) | none | Display names for usage readings. See "usage". |
@@ -157,9 +156,9 @@ Each entry lists one provider instance and its models.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `instanceId` | string | required | The T3 provider instance id. |
-| `label` | string | required | The name shown in the picker. |
+| `label` | string | required | The name shown in the UI. |
 | `models[].model` | string | required | The model id. At least one model per instance. |
-| `models[].label` | string | required | The name shown in the picker. |
+| `models[].label` | string | required | The name shown in the UI. |
 | `models[].reasoning.optionId` | string | none | The option key a launch sends (`effort` on `claudeAgent`, `variant` on `opencode`). |
 | `models[].reasoning.levels[]` | `{ id, label }` | none | The reasoning levels in T3's order. |
 | `models[].reasoning.defaultLevel` | string | none | The level used when none is chosen. |
@@ -193,7 +192,7 @@ The Auto model pick; the Settings page saves the same shape to `model-select.jso
 | `command` | array of strings, at least one | see the top-level table | The program and its arguments. Docketship writes a brief to its standard input. |
 | `timeoutMs` | positive integer | none | How long the command may run. |
 
-For `answerPass` the hub's answer pass runs the command with the pass's brief on stdin and reads one JSON decision from stdout, for example `["claude", "-p", "--model", "claude-sonnet-5-5"]`. For `curator` the hub runs the command once per settled thread that has a review comment or a failing check, with the prompt (`curatorPrompt`) on stdin, and reads one JSON object with `add` and `harmed` from stdout. A hub whose config has no `curator.command` prints `curator: off` at start and runs no curator. `launchd/install-hub.sh` writes `curator.command` (`claude -p --model claude-sonnet-5-5`) into a config that lacks it, and leaves a config that has the key alone. For `designJudge` the command runs once per persona and screenshot and prints one JSON verdict. For `designLoop` the command runs once per round in the checkout and edits that repo's source.
+For `answerPass`, the hub sends the question brief on stdin and reads one JSON decision from stdout (for example `["claude", "-p", "--model", "claude-sonnet-4-6"]`). For `curator`, the hub runs the command once per settled thread that has a review comment or failing check and reads one JSON object with `add` and `harmed` from stdout; a hub without `curator.command` prints `curator: off` at startup. For `designJudge`, the command runs once per persona and screenshot and prints one JSON verdict. For `designLoop`, the command runs once per round in the checkout and edits the repo's source.
 
 ### githubApp
 
@@ -202,7 +201,7 @@ For `answerPass` the hub's answer pass runs the command with the pass's brief on
 | `githubApp.appId` | positive integer | required | The App id from your GitHub App's settings page. |
 | `githubApp.privateKeyPath` | string | `~/.config/docketship/github-app.pem` | The App's private key file. |
 
-The hub needs this block: `hub serve` stops with `no GitHub App` when it is missing. Without a `githubApp`, the local tools read GitHub through the `gh` login.
+This block is optional. When omitted, the hub polls tracked repos every 15 minutes through your signed-in `gh` login. Registering an App (`docketship github-app register`) adds this block automatically and gives the hub read-only App tokens with higher API rate limits.
 
 ### relay
 
@@ -210,19 +209,19 @@ The hub needs this block: `hub serve` stops with `no GitHub App` when it is miss
 |---|---|---|---|
 | `relay.url` | URL | required | Address of your relay. |
 | `relay.clientId` | string | required | Your GitHub App's client id. |
-| `relay.sessionPath` | string | `~/.config/docketship/relay-session` | Where `docketship relay-login` saves the session. |
+| `relay.sessionPath` | string | `~/.config/docketship/hub/relay-session` | Where `docketship hub relay-login` saves the hub's relay session. |
 
 ### usage
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `usage.aliases` | object of strings | `{}` | Maps an account key (a 16-character hex id) to the name its usage readings carry instead of `Account N`. The hub reads it; an agent does not. |
+| `usage.aliases` | object of strings | `{}` | Maps an account key (a 16-character hex id) to the display name its usage readings carry instead of `Account N`. The hub reads it; an agent does not. |
 
 ### stateStore
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `stateStore.url` | string | none | The state store: `sqlite:<path>` for a sqlite file at a custom path, or `memory:` for tests. A `redis://` or `rediss://` URL fails at start with `unsupported state store scheme`. Do not paste this key into an issue or chat. |
+| `stateStore.url` | string | none | Custom SQLite path for the state store (`sqlite:<path>`), or `memory:` for tests. Do not paste secrets or private paths into public issues. |
 
 ## projects.json
 
@@ -262,10 +261,23 @@ The hub reads `.github/docketship.yml` through the GitHub contents API, so no cl
 | `holds` | array of `{ labels, unless?, waiting_on }` | none | A story with any of `labels` and without the `unless` label waits on `waiting_on` (an outside reviewer) and never starts. |
 | `answer_pass.owner_only` | array of strings | the built-in list (`OWNER_ONLY_DEFAULT` in `src/core/answer-pass.ts`) | Kinds of question the answer pass never answers, so they reach you. A kind name or a phrase. |
 | `trusted_authors` | array of strings | none | GitHub logins trusted to file a story beside the repo owner and the GitHub associations OWNER, MEMBER and COLLABORATOR. A story from anyone else is held until a trusted login adds `approved`. |
-| `fix.skip_checks` | array of strings | `moscow-review`, `hygiene`, `comment-present`, `gate` | Failing check names a Fix thread cannot clear (a label or a comment a person adds), matched without regard to case. A red head whose failing checks are all listed, with no conflict, gets no Fix, retry, escalated Fix or update-branch, and its row reads `Waiting on <reviewer>`. `gate` alone does not count. `[]` turns the skip off. See `reqts/fix-skips-process-checks.md`. |
+| `fix.skip_checks` | array of strings | `moscow-review`, `hygiene`, `comment-present`, `gate` | Failing check names a Fix thread cannot clear (a label or comment a person adds), matched case-insensitively. A red head whose failing checks are all listed gets no Fix thread and reads `Waiting on <reviewer>`. `[]` turns the skip off. |
 | `tracker` | string | none | `github <owner>/<repo>`. |
-| `merge_method` | object | squash | In `.github/docketship.yml` only: the `gh pr merge` method (`merge`, `squash` or `rebase`) by the PR's base branch. A base branch not listed squashes. A base branch whose rules include a merge queue ignores it: docketship runs `gh pr merge --auto` and the queue picks the method (`reqts/merge-queue-enqueue.md`). |
-| `recurring` | array of entries | none | In `.github/docketship.yml` only: work that recurs (docketship#4090). Each entry has `id` (a lower-case slug that names the label `recurring:<id>`), `cron` (five UTC fields: minute hour day-of-month month day-of-week; no timezone key), `title`, `labels` (default none) and `body`. A `body` with no `## Done when` section, a bad `cron` or a repeated `id` makes the whole file invalid. At each due instant the hub files one story, under the epic "Recurring stories" (created when none is open) with a `## Related` section, with the label `recurring:<id>` and the entry's labels, unless an open issue already carries `recurring:<id>`; a hub that was down across several instants files one story for the newest. Removing an entry cancels its deadline. |
+| `approvals` | array of gate objects | none | Deterministic approval gates routed to external teams or reviewers (for example design or product sign-off). Each gate defines `id`, `when_hint`, `when` (`stage: story\|pr`, `paths`, `labels`), `reviewers`, `cleared_by` (`approval`, `label:<name>`, or `comment`), and optional `nudge_after`. A repo file can add new gate ids and tighten existing gates, never weaken lower-layer gates. |
+| `journeys` | object | none | Configures a repo's end-to-end journey verification (`features_dir`, `runner`). |
+| `merge_batch` | `{ max }` | none | Enables the opt-in Merge Lane to batch-test and bisect up to `max` green PRs together on a candidate branch before updating the base branch. |
+| `checks` | `{ batch }` | none | Check names the Merge Lane waits on when testing a candidate batch. |
+| `promotion_branch` | string | none | Base branch for promotion PRs (such as `main`); promotion PRs always wait for explicit human approval. |
+| `after_pr` | `checks` or `review` | `checks` | What a thread waits for after opening a PR. |
+| `review_standard` | string | none | Optional review checklist guidance included in briefs. |
+| `reviewer_nudge` | boolean | `true` | Nudges reviewers on held PRs when configured. |
+| `verify` | object | none | Optional verification gate checked before closing a story. |
+| `pre_merge` | object | none | Optional pre-merge check configuration. |
+| `merge_freeze` | boolean or window | none | Pauses automatic merges while active. |
+| `sandbox` | string | `none` | Sandbox verification mode for the repo. |
+| `lesson_promote_after` | duration | none | Delay before promoting curated lessons. |
+| `merge_method` | object | squash | In `.github/docketship.yml` only: `gh pr merge` method (`merge`, `squash`, or `rebase`) per base branch. Base branches with a GitHub Merge Queue use `gh pr merge --auto`. |
+| `recurring` | array of entries | none | In `.github/docketship.yml` only: scheduled recurring stories. Each entry defines `id` (lowercase slug for label `recurring:<id>`), `cron` (five UTC fields), `title`, optional `labels`, and `body` (must include `## Done when`). |
 
 A `.github/docketship.yml` example:
 
@@ -298,20 +310,20 @@ recurring:
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `projects.<name>.dir` | string | the registry entry's `dir` | The repo's checkout on this Mac. When the directory does not exist, docketship uses its own clone under `<stateDir>/clones/`. A leading `~/` is expanded. |
-| `projects.<name>.parent` | string | `fable` | The model name the repo's parent thread uses (`parentModelName` in `src/config/model-policy.ts`). |
-| `projects.<name>.cap`, `.loop`, `.args` | number, boolean, array of strings | none | Accepted by the schema. `rg` finds no code in `src/` or `packages/` that reads them. |
-| `views` | array | `[]` | Saved picker views: `name`, `view`, `viewEpic`, `groupBy` (`state`, `epic` or `deps`), `sort` and `filter`. |
+| `projects.<name>.dir` | string | the registry entry's `dir` | The repo's checkout on this machine. When the directory does not exist, Docketship uses its own clone under `<stateDir>/clones/`. A leading `~/` is expanded. |
+| `projects.<name>.parent` | string | none | Optional parent model name override for the repo's threads. |
+| `projects.<name>.cap`, `.loop`, `.args` | number, boolean, array of strings | none | Reserved for compatibility; ignored at runtime. |
+| `views` | array | `[]` | Saved dashboard views: `name`, `view`, `viewEpic`, `groupBy` (`state`, `epic`, or `deps`), `sort`, and `filter`. |
 | `environments.<id>.projects.<name>.dir` | string | none | The repo's checkout path on the remote environment `<id>`. |
 
 ## Workspace default config
 
-`defaultConfigPath` names a JSON file, usually kept in a config repo that several people share. It is strict and has three keys (`src/policy/default-config.ts`).
+`defaultConfigPath` names a JSON file, usually kept in a config repo shared across a team. It is strict and has three keys:
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `policy` | object | `{}` | Default values for the repo policy keys above. |
-| `views` | array | `[]` | Saved views every member's picker lists. |
+| `views` | array | `[]` | Saved views shown in the dashboard. |
 | `members` | array of `{ login, role }` | `[]` | The workspace's people by GitHub login; `role` is `maintainer` or `member`. A login not listed is a guest. |
 
 With no `defaultConfigPath`, policy resolves from the package defaults and each `projects.json` entry only.
@@ -325,9 +337,9 @@ Each variable is read from the process environment first and from `~/.config/doc
 | Variable | Default | What it does |
 |---|---|---|
 | `DOCKETSHIP_HUB_URL` | none | The hub's address. The agent and every command line tool that talks to the hub need it. `docketship setup` writes it. |
-| `DOCKETSHIP_HUB_TOKEN` | none | The hub's shared bearer token. The hub refuses to start without it, and each agent sends it. Deprecated: it stops working one minor version after named API tokens ship. |
+| `DOCKETSHIP_HUB_TOKEN` | none | The hub's local startup secret. Deprecated for CLI and script use; prefer `DOCKETSHIP_API_TOKEN`. |
 | `DOCKETSHIP_API_TOKEN` | none | A named `write` API token. `docketship setup` mints one for the hub machine and `docketship join` mints one named after the joining machine; Settings also creates them. The CLIs and `docketship agent run` prefer it over `DOCKETSHIP_HUB_TOKEN`, and revoking it in Settings cuts that machine off. |
-| `DOCKETSHIP_TOKEN` | none | The T3 Code session token this Mac's agent uses to talk to T3. `docketship setup` mints one. |
+| `DOCKETSHIP_TOKEN` | none | The T3 Code session token this machine's agent uses to talk to T3. `docketship setup` mints one when using T3 Code. |
 | `DOCKETSHIP_AGENT_VERSION` | `dev` | The version string the agent reports to the hub. |
 | `DOCKETSHIP_PASSWORD_SET` | none | Setup writes `1` after it sets the owner password, so a second run does not ask again. |
 | `DOCKETSHIP_HUB_CORS_ORIGINS` | none | Comma-separated page origins that may read the hub. A set value replaces the default list. |
@@ -336,7 +348,7 @@ Each variable is read from the process environment first and from `~/.config/doc
 
 | Variable | Default | What it does |
 |---|---|---|
-| `DOCKETSHIP_STATE_URL` | none | The state store as `sqlite:<path>`, used when `stateStore.url` is not set. `docketship setup` writes `DOCKETSHIP_STATE_URL=sqlite:~/.local/state/docketship/hub-state.sqlite` into the env file. An env file written by an earlier release names this variable differently; [backup.md](backup.md) lists the rename. |
+| `DOCKETSHIP_STATE_URL` | none | The state store as `sqlite:<path>`, used when `stateStore.url` is not set. `docketship setup` writes `DOCKETSHIP_STATE_URL=sqlite:~/.local/state/docketship/hub-state.sqlite` into the env file. |
 
 ### Relay (setup only)
 
@@ -390,11 +402,11 @@ Docketship sets these in child processes. Nothing reads them as a setting.
 
 ### Other variables
 
-`OPENROUTER_API_KEY` is read from the hub's process environment and from the `env` file beside `prefsPath`, as the key docketship checks for OpenRouter budget (`src/model-select/openrouter-key.ts`). The variables named by `tokenEnv`, `feedTokenEnv`, `accessTokenEnv` and `dpopKeyEnv` in `config.json` are read from the process environment.
+`OPENROUTER_API_KEY` is read from the hub's process environment and from the `env` file beside `prefsPath` when checking OpenRouter budget. The variables named by `tokenEnv`, `accessTokenEnv`, and `dpopKeyEnv` in `config.json` are read from the process environment.
 
 ## Sentry
 
-Sentry error reporting is off by default. It turns on only when a DSN is set (a DSN is the address Sentry gives a project to send events to). Only the picker page in the browser reports; no server process loads the Sentry SDK.
+Sentry error reporting is off by default. It turns on only when a DSN is set (a DSN is the address Sentry gives a project to send events to). Only the browser dashboard reports; no server process loads the Sentry SDK.
 
 Set the DSN in the hub's environment or env file:
 
@@ -402,10 +414,6 @@ Set the DSN in the hub's environment or env file:
 DOCKETSHIP_SENTRY_DSN=https://<key>@<host>/<project-id>
 ```
 
-The hub puts the DSN in the page it serves, so a DSN needs no rebuild of the page (`packages/hub/src/serve-live.ts`). A DSN baked in at build time through the `SENTRY_DSN` build variable is the fallback; the published package is built with it empty (`prepack` in `package.json`). With neither, `initSentry` in `src/page/sentry.ts` returns without starting Sentry.
+The hub passes the DSN to the page it serves, so enabling Sentry needs no rebuild. A DSN baked in at build time through `SENTRY_DSN` is the fallback; published packages ship with it empty. With neither set, Sentry does not initialize.
 
-With a DSN set, the page sends `console.warn` and `console.error` calls as logs, each page event as a breadcrumb and a log line, and an error message for the failure events `press-failed`, `row-churn`, `request-failed` and the unanswered banner (`src/page/picker-log.ts`). Fields named `token`, `cookie`, `set-cookie`, `authorization`, `password` or `secret` are dropped before any of that. A browser content blocker can block sends to Sentry's own host, so a page the hub serves posts through the hub's `/sentry-tunnel` route, which forwards only to the project of the hub's own DSN.
-
-## Test-only variables
-
-No `DOCKETSHIP_` variable was skipped. The name `DOCKETSHIP_COMMENT` appears in `packages/hub/src/github.ts` as a constant that holds a regular expression for docketship's own comment markers; no process reads it from the environment.
+With a DSN set, the dashboard forwards warnings, errors, and action failures through the hub's `/sentry-tunnel` route, stripping fields named `token`, `cookie`, `set-cookie`, `authorization`, `password`, or `secret` before sending.
