@@ -1,6 +1,6 @@
 # Configuration
 
-docketship reads its settings from a few JSON files in `~/.config/docketship/`, from a repo policy file, and from environment variables; `docketship setup` writes the ones you need, so most installs never open one. The three `config.json` keys you might edit are `default` (the model and permission mode a new thread starts with), `projects` (the same settings for one repo) and `maxThreads` (how many threads run at once). Every other key switches on a feature you add later or moves a path.
+Docketship reads its settings from a few JSON files in `~/.config/docketship/`, from a repo policy file, and from environment variables; `docketship setup` writes the ones you need, so most installs never open one. The three `config.json` keys you might edit are `default` (the model and permission mode a new thread starts with), `projects` (the same settings for one repo) and `maxThreads` (how many threads run at once). Every other key switches on a feature you add later or moves a path.
 
 Terms used below. The hub is the docketship server on your always-on Mac; it holds the work state and serves the picker page. An agent is the small docketship process on each Mac that runs T3 Code threads and reports to the hub. A relay is an optional service that forwards GitHub webhooks to the hub (see [relay.md](relay.md)). Repo policy is the set of per-repo rules (risk level, auto-merge, autostart) described in "Repo policy" below.
 
@@ -126,7 +126,7 @@ Each entry describes one remote T3 Code environment. The local one (`t3Url`) has
 | `id` | string, `[a-z0-9-]+` | required | Short name of the machine. |
 | `label` | string | required | The name shown on thread buttons. |
 | `t3Url` | URL | required | That machine's T3 server address. |
-| `tokenEnv` | string | required | Name of the environment variable that holds the machine's T3 token. docketship reads the token from the variable, never from the file. An entry whose variable is unset or empty is skipped with one warning. |
+| `tokenEnv` | string | required | Name of the environment variable that holds the machine's T3 token. Docketship reads the token from the variable, never from the file. An entry whose variable is unset or empty is skipped with one warning. |
 | `instanceMap` | object of strings | none | Maps a provider instance id that docketship chose to the id that machine's T3 uses. An id with no entry passes through. |
 
 ### t3Connect
@@ -190,7 +190,7 @@ The Auto model pick; the Settings page saves the same shape to `model-select.jso
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `command` | array of strings, at least one | see the top-level table | The program and its arguments. docketship writes a brief to its standard input. |
+| `command` | array of strings, at least one | see the top-level table | The program and its arguments. Docketship writes a brief to its standard input. |
 | `timeoutMs` | positive integer | none | How long the command may run. |
 
 For `answerPass` the hub's answer pass runs the command with the pass's brief on stdin and reads one JSON decision from stdout, for example `["claude", "-p", "--model", "claude-sonnet-5-5"]`. For `curator` the hub runs the command once per settled thread that has a review comment or a failing check, with the prompt (`curatorPrompt`) on stdin, and reads one JSON object with `add` and `harmed` from stdout. A hub whose config has no `curator.command` prints `curator: off` at start and runs no curator. `launchd/install-hub.sh` writes `curator.command` (`claude -p --model claude-sonnet-5-5`) into a config that lacks it, and leaves a config that has the key alone. For `designJudge` the command runs once per persona and screenshot and prints one JSON verdict. For `designLoop` the command runs once per round in the checkout and edits that repo's source.
@@ -381,7 +381,7 @@ A thread runs helper subcommands of the bundled `cli.js`. Each variable below re
 
 ### Variables docketship sets
 
-docketship sets these in child processes. Nothing reads them as a setting.
+Docketship sets these in child processes. Nothing reads them as a setting.
 
 | Variable | Set by | Value |
 |---|---|---|

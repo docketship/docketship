@@ -1,4 +1,4 @@
-# docketship architecture map
+# Docketship architecture map
 
 This directory maps every docketship module: what goes in, what comes out, in which format, how well documented and how clear it is, and what can be deleted. It also holds OpenAPI files for the HTTP boundaries, state diagrams for issues, PRs, threads and rows, and a test inventory. Reviewers wrote it from `develop` at `4e7740e7` on 2026-11-03 for James's module-by-module review (issue #1820). Every claim cites `file:line`; a script checked all 1,988 citations resolve to an existing file and line.
 

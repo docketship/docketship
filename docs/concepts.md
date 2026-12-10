@@ -1,6 +1,6 @@
 # Concepts
 
-docketship reads your GitHub issues, starts Claude Code threads in T3 Code on the stories that are ready, checks each finished pull request against the story's Done-when lines, and merges the work that repo policy allows. The work that needs a person reaches you as a card on the page or as a T3 thread.
+Docketship reads your GitHub issues, starts Claude Code threads in T3 Code on the stories that are ready, checks each finished pull request against the story's Done-when lines, and merges the work that repo policy allows. The work that needs a person reaches you as a card on the page or as a T3 thread.
 
 Two programs run on your Macs. The hub is one always-on process that reads GitHub, derives every row you see and serves the page over your tailnet. An agent runs on each Mac that works threads; it reports that Mac's T3 threads to the hub and carries out the hub's commands (create a worktree, send a message, settle a thread). `npx docketship setup` installs both.
 

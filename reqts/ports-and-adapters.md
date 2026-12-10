@@ -18,7 +18,7 @@ Production code reaches GitHub, git, T3, its own stored state, the clock and the
 | `GitHubPort` | `gh <args>` (async and sync) and HTTP to GitHub, the relay and smee. |
 | `GitPort` | `git <args>` (async and sync). |
 | `T3Port` | HTTP to a T3 server, T3's sqlite (`openDb`), and the T3 desktop app (`app.open`, `app.devtools`). |
-| `StatePort` | docketship's own sqlite files (`picker.db`, the ledger). |
+| `StatePort` | Docketship's own sqlite files (`picker.db`, the ledger). |
 | `Clock` | `now()` in epoch milliseconds and `setTimeout`. |
 | `Env` | environment variables, the home directory, other local programs (`tailscale`, `claude-swap`, `open`, `osascript`, `defaults`) and HTTP to every other host. |
 

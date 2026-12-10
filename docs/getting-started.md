@@ -2,7 +2,7 @@
 
 This guide takes you from a Mac with T3 Code to a running hub, a signed-in setup page and a watched repo. [tutorial.md](tutorial.md) then takes you through one story from filing to merge.
 
-docketship is an alpha. It supports macOS with one to three Macs, one of them always on, Tailscale on every Mac, T3 Code and Claude Code on every Mac that runs threads, and GitHub. [FAQ](faq.md) lists what it does not support.
+Docketship is an alpha. It supports macOS with one to three Macs, one of them always on, Tailscale on every Mac, T3 Code and Claude Code on every Mac that runs threads, and GitHub. [FAQ](faq.md) lists what it does not support.
 
 ## Before you start
 
@@ -17,7 +17,7 @@ Run each check on the Mac that stays on (the hub host):
 | Claude Code | `claude --version` | `npm install -g @anthropic-ai/claude-code` |
 | `gh`, signed in | `gh auth status` | `brew install gh`, then `gh auth login` |
 
-`docketship setup` runs these checks itself and prints the install line for any that fails, before it writes a file. docketship talks to T3 Code through orchestration protocol version 2; [t3-code.md](t3-code.md) names the T3 Code versions that speak it.
+`docketship setup` runs these checks itself and prints the install line for any that fails, before it writes a file. Docketship talks to T3 Code through orchestration protocol version 2; [t3-code.md](t3-code.md) names the T3 Code versions that speak it.
 
 ## Install the hub and an agent
 
@@ -62,7 +62,7 @@ The command serves one page on `127.0.0.1` with a button that registers an App n
    - The **This machine** section lists the hub's machine and each paired machine. A hub with no agent shows this section as **Machines**.
    - The **Limits** section holds three presets (Light, Standard, Busy). Advanced limits shows each number with its default.
    - The **Models** section lists the model and effort for each lane, from the models T3 Code reports.
-   - The **Repos** section lists the repos you own or belong to. Tick the ones docketship may start stories in and press Track N repos. docketship adds each ticked repo to its registry and turns autostart on for it.
+   - The **Repos** section lists the repos you own or belong to. Tick the ones docketship may start stories in and press Track N repos. Docketship adds each ticked repo to its registry and turns autostart on for it.
    - The **Repo setup** section creates the `epic` label and a first epic on a tracked repo.
    - The **Events** section shows whether GitHub's events reach the hub. With no GitHub App, the hub polls through the `gh` login.
    - The **First view** section stays off until the first seven are done. Then press Open Needs me.

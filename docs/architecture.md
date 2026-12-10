@@ -1,8 +1,8 @@
 # Architecture
 
-docketship is two small services and a database. This page names each part, shows who talks to whom, and lists every call that leaves your machine. It is a tour for people who install and run docketship; the module map for people who change it is in [docs/architecture/README.md](architecture/README.md).
+Docketship is two small services and a database. This page names each part, shows who talks to whom, and lists every call that leaves your machine. It is a tour for people who install and run docketship; the module map for people who change it is in [docs/architecture/README.md](architecture/README.md).
 
-T3 Code is the desktop app where you work with Claude Code threads on a repo. docketship runs beside it. It reads GitHub issues and pull requests, decides which work needs you, and starts, settles or messages T3 threads on your behalf.
+T3 Code is the desktop app where you work with Claude Code threads on a repo. Docketship runs beside it. It reads GitHub issues and pull requests, decides which work needs you, and starts, settles or messages T3 threads on your behalf.
 
 ## The parts
 
@@ -12,7 +12,7 @@ T3 Code is the desktop app where you work with Claude Code threads on a repo. do
 | Agent | One per Mac that runs threads | Reads that Mac's T3 threads and reports them to the hub, then runs the hub's commands against the local T3 | `packages/agent` |
 | Relay | Zero or one, optional | A Cloudflare Worker that receives your GitHub App's webhooks and pushes each one to the hub | `relay/` |
 | Store | One, behind the hub | Holds the hub's state: rows, launch ledgers, thread records, preferences | SQLite files under the state directory |
-| T3 Code | One per Mac that runs threads | Owns the threads, projects and worktrees. docketship talks to the T3 server on the same Mac | not part of docketship |
+| T3 Code | One per Mac that runs threads | Owns the threads, projects and worktrees. Docketship talks to the T3 server on the same Mac | not part of docketship |
 | Claude Code | Inside T3 | Does the work in each thread. T3 starts it; docketship never runs it for a thread | not part of docketship |
 
 ### Hub
@@ -53,7 +53,7 @@ T3 Code runs a local server on each Mac. The agent finds it through `~/.t3/userd
 
 ### Claude Code
 
-Claude Code runs inside T3 threads. docketship writes the first message of a thread (the brief), picks the model and the permission mode, and later reads the thread's messages and questions. Setup also links docketship's skills into `~/.claude/skills` (`src/skills/install.ts:1`).
+Claude Code runs inside T3 threads. Docketship writes the first message of a thread (the brief), picks the model and the permission mode, and later reads the thread's messages and questions. Setup also links docketship's skills into `~/.claude/skills` (`src/skills/install.ts:1`).
 
 ## Connections
 
@@ -103,7 +103,7 @@ Each row below is an outbound call, with the code that makes it and the conditio
 | TypeSafe (`api.typesafe.ai`) | The title and body of a story, to pick a model tier | Only when `TYPESAFE_API_KEY` is set in the environment or the env file | `src/model-select/tier.ts:23`, `src/model-select/select.ts:69` |
 | OpenRouter (`openrouter.ai`) | A bearer-token request for the key's remaining credit, and a public model-price list | Only when `OPENROUTER_API_KEY` or an OpenCode OpenRouter key exists on that Mac | `src/model-select/openrouter-key.ts:38`, `:60` |
 
-Claude Code talks to Anthropic from inside T3, and a thread runs `git` and `gh` as you. docketship does not proxy those calls.
+Claude Code talks to Anthropic from inside T3, and a thread runs `git` and `gh` as you. Docketship does not proxy those calls.
 
 [docs/security.md](security.md) covers who can reach the hub and what the tokens allow. [docs/configuration.md](configuration.md) lists the keys and variables above.
 
