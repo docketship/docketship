@@ -39,7 +39,8 @@ It runs locally on your own machines with no hosted service. T3 Code is the prim
 ### Install
 
 ```bash
-npx docketship setup
+npx docketship setup                        # with T3 Code + Claude Code
+npx docketship setup --harness claude-code  # with Claude Code only (no T3 Code required)
 ```
 
 1. **Run `npx docketship setup`** on your always-on Mac (pass `--dry-run` first to preview every file and command). It checks your prerequisites, installs the hub and agent services, installs the docketship agent instructions/skills for Claude, sets a one-time owner password, and publishes the hub over `tailscale serve`.
@@ -195,7 +196,7 @@ Running 6–12 coding threads at once will melt a laptop if you only gate on thr
 
 ## Contributing
 
-docketship is MIT-licensed and built by running docketship on itself. You can clone and boot a full local sandbox in under a minute with zero GitHub/T3/Tailscale credentials:
+docketship is MIT-licensed and built by running docketship on itself. You can boot a local sandbox with fake GitHub/agent state and zero external credentials right from npm (`npx docketship sandbox up`), or from a clone:
 
 ```bash
 pnpm install

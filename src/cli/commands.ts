@@ -329,7 +329,7 @@ export const COMMANDS: CliCommand[] = [
   },
   {
     name: 'setup',
-    usage: 'setup [--port <n>] [--hub-only] [--dry-run] [--yes]',
+    usage: 'setup [--port <n>] [--harness t3|claude-code] [--hub-only] [--dry-run] [--yes]',
     run: async (argv) => (await import('./setup.js')).setupCommand(argv),
   },
   {
@@ -361,7 +361,7 @@ export const COMMANDS: CliCommand[] = [
   },
   {
     name: 'join',
-    usage: 'join <pairing code>',
+    usage: 'join <pairing code> [--harness t3|claude-code]',
     run: async (argv) => (await import('./join.js')).joinCommand(argv),
   },
   {

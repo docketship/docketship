@@ -105,7 +105,7 @@ export function realSetupDeps(out: (line: string) => void, err: (line: string) =
   const cliPath = realCliPath()
   const uid = process.getuid?.() ?? 0
   const hubInput = (spec: HubSpec): HubServiceInput => ({ nodePath: process.execPath, cliPath: spec.cliPath, port: spec.port, host: spec.host, pathDirs: spec.pathDirs, home, uid })
-  const agentPlan = (spec: AgentSpec) => planAgentService(process.platform, { nodePath: process.execPath, cliPath: spec.cliPath, hubUrl: spec.hubUrl, pathDirs: spec.pathDirs, home, uid })
+  const agentPlan = (spec: AgentSpec) => planAgentService(process.platform, { nodePath: process.execPath, cliPath: spec.cliPath, hubUrl: spec.hubUrl, pathDirs: spec.pathDirs, home, uid, ...(spec.harness === undefined ? {} : { harness: spec.harness }) })
   return {
     platform: process.platform,
     existingEnv: () => withEnvFile({}, ENV_FILE),

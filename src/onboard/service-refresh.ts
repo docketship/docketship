@@ -114,7 +114,10 @@ export function planServiceRefresh(input: ServiceRefreshInput): ServiceRefresh {
       const parsed = parseArguments(args, ['agent', 'run'])
       const hubUrl = parsed !== undefined && parsed.tail[0] === '--hub' ? parsed.tail[1] : undefined
       if (parsed === undefined || hubUrl === undefined) return undefined
-      const plan = planAgentService(platform, { nodePath: parsed.nodePath, cliPath: parsed.cliPath, hubUrl, home, uid, ...(pathDirs === undefined ? {} : { pathDirs }) })
+      const harnessIdx = parsed.tail.indexOf('--harness')
+      const harnessRaw = harnessIdx >= 0 ? parsed.tail[harnessIdx + 1] : undefined
+      const harness = harnessRaw === 'claude-code' || harnessRaw === 't3' ? harnessRaw : undefined
+      const plan = planAgentService(platform, { nodePath: parsed.nodePath, cliPath: parsed.cliPath, hubUrl, home, uid, ...(pathDirs === undefined ? {} : { pathDirs }), ...(harness === undefined ? {} : { harness }) })
       const file = plan.ok ? plan.files[0] : undefined
       return file === undefined ? undefined : { parsed, content: file.content, mode: file.mode, next: AGENT_NODE_FLAGS }
     })

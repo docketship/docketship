@@ -6,6 +6,7 @@
 import { dirname } from 'node:path'
 import { decodePairingCode } from '../core/pairing-code.js'
 import { resolveFixedInstall, type FixedInstallStore } from './fixed-install.js'
+import type { SetupHarness } from './preflight.js'
 
 type Outcome<T> = ({ ok: true } & T) | { ok: false; message: string }
 
@@ -29,7 +30,7 @@ export interface JoinDeps {
   /** docketship#5222: writes `MINIMAL_CONFIG` to this machine's `config.json` when no file is there; a file already there is left byte for byte. */
   writeConfig(): { path: string; written: boolean }
   /** Writes the agent service that runs `cliPath` against `hubUrl` and starts it. */
-  installAgent(hubUrl: string, cliPath: string): Promise<Outcome<{ detail: string }>>
+  installAgent(hubUrl: string, cliPath: string, harness?: SetupHarness): Promise<Outcome<{ detail: string }>>
   /** The `docketship skills install` step: links the docketship skill and writes the instructions block into the user's CLAUDE.md. Resolves to the exit code; optional so a caller without a skills install skips the step. */
   installSkills?: (yes: boolean, packageRoot: string) => Promise<number>
   /** The docketship CLI this run executes; the service runs the same file, or its fixed copy when it sits in npm's npx cache. */
@@ -41,7 +42,8 @@ export interface JoinDeps {
 }
 
 /** Runs the join; the exit code is 0 when the agent service is installed. */
-export async function joinMachine(code: string, deps: JoinDeps): Promise<number> {
+export async function joinMachine(code: string, deps: JoinDeps, options?: { harness?: SetupHarness }): Promise<number> {
+  const harness: SetupHarness = options?.harness ?? 't3'
   if (deps.platform !== 'darwin' && deps.platform !== 'linux') {
     deps.err('docketship join installs the agent on macOS and Linux only.')
     return 1
@@ -69,7 +71,7 @@ export async function joinMachine(code: string, deps: JoinDeps): Promise<number>
   const entries: Record<string, string> = { DOCKETSHIP_HUB_URL: hubUrl }
   const held = deps.existingEnv().DOCKETSHIP_TOKEN
   let mintedSessionId: string | undefined
-  if (held === undefined || held === '') {
+  if (harness === 't3' && (held === undefined || held === '')) {
     const minted = await deps.mintT3Token()
     if (!minted.ok) {
       deps.err(`Could not mint this machine's T3 token: ${minted.message}`)
@@ -96,10 +98,10 @@ export async function joinMachine(code: string, deps: JoinDeps): Promise<number>
   // docketship#5222: the agent reads config.json at start, so the service starts after it exists.
   const config = deps.writeConfig()
   if (config.written) deps.out(`Wrote a starting config to ${config.path}.`)
-  const installed = await deps.installAgent(hubUrl, fixed?.cliPath ?? deps.cliPath)
+  const installed = await deps.installAgent(hubUrl, fixed?.cliPath ?? deps.cliPath, harness === 'claude-code' ? 'claude-code' : undefined)
   if (!installed.ok) {
     deps.err(`The hub accepted this machine, but the agent service did not install: ${installed.message}`)
-    deps.err(`The tokens are in the env file. Start the agent by hand with: docketship agent run --hub ${hubUrl}`)
+    deps.err(`The tokens are in the env file. Start the agent by hand with: docketship agent run --hub ${hubUrl}${harness === 'claude-code' ? ' --harness claude-code' : ''}`)
     return 1
   }
   if (deps.installSkills !== undefined) {

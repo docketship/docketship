@@ -2,6 +2,11 @@
 
 All notable changes are listed here, newest first.
 
+## 0.1.5
+
+- Add `--harness t3|claude-code` to `docketship setup` and `docketship join` so users can install and run Docketship with Claude Code alone (no T3 Code required).
+- Point `pnpm dev:sandbox` at `node dist/cli.js sandbox up` so it launches the full sandbox hub and V2 UI as documented.
+
 ## 0.1.4
 
 - Fix `docketship update` to install `docketship@latest` from npm instead of the unused `alpha` dist-tag.
