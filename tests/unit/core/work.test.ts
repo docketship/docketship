@@ -439,6 +439,16 @@ describe('classifyEnding', () => {
     expect(classifyEnding(guessed, done, { nudgeCapReached: false, prs: [{ repo: 'o/r', number: 1282, headRef: 'feat/1030-redis-github-sync' }], repo: 'o/r' })).toEqual({ kind: 'silent' })
   })
 
+  it('a long WAITING ON JAMES line after a reported docketship write failure carries no limit, and keeps the full line (docketship#22)', () => {
+    const line = `Should Claude ${'really '.repeat(20)}post the saved decision?`
+    const body = 'Every docketship write returned 403 from the hub, so the decision is not posted. Post it with the saved file at /tmp/decision.md.'
+    const ending = classify(say(`${body}\n\nWAITING ON JAMES: ${line}`))
+    expect(ending).toMatchObject({ kind: 'waiting-on', wait: { kind: 'james' }, text: line })
+    expect(ending).not.toHaveProperty('limit')
+    // the same long line with no failure report in the body still gets the limit
+    expect(classify(say(`Done for now.\n\nWAITING ON JAMES: ${line}`))).toHaveProperty('limit')
+  })
+
   it('a WAITING ON JAMES line whose first sentence breaks the 1b limits carries the sentence and its length (docketship#3252)', () => {
     const sentence = `Should Claude ${'really '.repeat(20)}merge the guard PR?`
     const ending = classify(say(`WAITING ON JAMES: ${sentence} Facts follow.`))
