@@ -52,3 +52,21 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm test:unit
+
+  # Rollup check expected by launchd/update.ts (`check_name=gate`) before deploying a develop commit.
+  gate:
+    name: gate
+    needs: [leak-scan, check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required jobs succeeded
+        env:
+          LEAK_SCAN_RESULT: ${{ needs.leak-scan.result }}
+          CHECK_RESULT: ${{ needs.check.result }}
+        run: |
+          if [ "$LEAK_SCAN_RESULT" != "success" ] || [ "$CHECK_RESULT" != "success" ]; then
+            echo "gate failed: leak-scan=$LEAK_SCAN_RESULT check=$CHECK_RESULT"
+            exit 1
+          fi
