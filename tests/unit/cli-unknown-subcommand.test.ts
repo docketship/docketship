@@ -31,7 +31,8 @@ describe('the docketship binary with an unknown subcommand', () => {
 
   it('still prints the version and exits 0 for --version', async () => {
     await main(['--version'])
-    expect(stdout.join('\n')).toBe(`${ALPHA_VERSION} (${PICKER_VERSION})`)
+    const expected = PICKER_VERSION === 'dev' || PICKER_VERSION === `v${ALPHA_VERSION}` ? ALPHA_VERSION : `${ALPHA_VERSION} (${PICKER_VERSION})`
+    expect(stdout.join('\n')).toBe(expected)
     expect(stderr.join('\n')).toBe('')
     expect(process.exitCode ?? 0).toBe(0)
   })

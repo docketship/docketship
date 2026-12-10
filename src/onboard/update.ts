@@ -24,7 +24,7 @@ export interface UpdateDeps {
 }
 
 const UPDATE_USAGE = 'update [--dry-run]'
-const NPM_INSTALL = { file: 'npm', args: ['install', '-g', 'docketship@alpha'] }
+const NPM_INSTALL = { file: 'npm', args: ['install', '-g', 'docketship@latest'] }
 /** The flag the old process passes to the newly installed binary; it is not in `UPDATE_USAGE` because a person has no reason to type it. */
 const REFRESH_FLAG = '--refresh-services'
 const REFRESH_CHILD = { file: 'docketship', args: ['update', REFRESH_FLAG] }

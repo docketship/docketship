@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig } from 'tsup'
 import { gitBuildId, gitTagVersion } from './src/build-id.js'
@@ -12,6 +12,7 @@ export default defineConfig((options) => {
   if (existsSync(outDir)) {
     for (const name of readdirSync(outDir)) if (/^chunk-.*\.js$/.test(name)) rmSync(join(outDir, name))
   }
+  const pkgVersion = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version
   return {
     entry: ['src/cli.ts'],
     format: ['esm'],
@@ -24,6 +25,7 @@ export default defineConfig((options) => {
     define: {
       __PICKER_BUILD_ID__: JSON.stringify(gitBuildId()),
       __PICKER_VERSION__: JSON.stringify(gitTagVersion()),
+      __DOCKETSHIP_PKG_VERSION__: JSON.stringify(pkgVersion),
     },
     // BRIEF-1 (#103): src/templates/templates.ts resolves its default templates beside the bundle, at <outDir>/templates/.
     // The old copy goes first, so a template deleted from src/ leaves the bundle too.

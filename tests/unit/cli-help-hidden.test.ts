@@ -10,7 +10,9 @@ describe('docketship --help (#3307)', () => {
     const help = helpText()
     const shown = COMMANDS.filter((c) => help.includes(c.usage)).map((c) => c.name)
     expect(shown.sort()).toEqual([...USER_COMMANDS].sort())
-    expect(help.endsWith(' | --version')).toBe(true)
+    expect(help).toContain('--version')
+    expect(help).toContain('--harness t3|claude-code')
+    expect(help.split('\n').length).toBeGreaterThan(USER_COMMANDS.length)
   })
 
   it('lists every command with --all', () => {

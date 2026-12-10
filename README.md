@@ -237,7 +237,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR flow and [the maintainer runbo
 
 ## Update and remove
 
-- `docketship update` runs `npm install -g docketship@alpha` and restarts the hub and agent services.
+- `docketship update` runs `npm install -g docketship@latest` and restarts the hub and agent services.
 - `docketship uninstall` reverses each install step (`--dry-run` previews first; `--purge` also removes config and state).
 
 ## License

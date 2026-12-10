@@ -44,7 +44,7 @@ On Linux, `docketship setup` writes systemd user units (`docketship-hub.service`
 
 ## How do I update docketship?
 
-Run `docketship update` on each Mac. It runs `npm install -g docketship@alpha`, then the newly installed `docketship` rewrites any service file whose node flags are stale and restarts the hub and agent services that Mac has; `--dry-run` lists the commands without running them. See [getting-started.md](getting-started.md).
+Run `docketship update` on each Mac. It runs `npm install -g docketship@latest`, then the newly installed `docketship` rewrites any service file whose node flags are stale and restarts the hub and agent services that Mac has; `--dry-run` lists the commands without running them. See [getting-started.md](getting-started.md).
 
 ## How do I uninstall docketship?
 
