@@ -5,7 +5,8 @@
 // - `session`: a browser cookie from `/login`. Every page route, plus minting API tokens and pairing codes.
 // - `api-read`: a named API token with scope `read`. The `find` and `get` routes.
 // - `api-write`: a named API token with scope `write`. The same reads, plus the verbs and writes a script presses.
-// - `machine`: the token a pairing code redeems to (`agent-link.ts`). The agent link (`/agent-link`, outside `/api`), the installation token, and the few routes a joined machine's CLIs call.
+// - `machine`: the token an older `join` redeems a pairing code to (`agent-link.ts`). The agent link (`/agent-link`, outside `/api`), the installation token, and the few routes a joined machine's CLIs call.
+//   docketship#3: a current `join` redeems to a named `write` token instead, which opens `/agent-link` too; docketship#21 gives it the installation token, so a story thread's App writes work.
 // The hub's shared bearer (`DOCKETSHIP_HUB_TOKEN` on the hub machine) is not a row column: it reaches every route until it ends, one minor version after named API tokens ship (`hub-credentials` spec).
 // A route that lists no kind is open to the shared bearer alone.
 import type { ServiceName } from './schemas.ts'
@@ -27,8 +28,8 @@ const WRITE: Kinds = ['session', 'api-write']
 const MACHINE_WRITE: Kinds = [...WRITE, 'machine']
 /** Credential-minting and credential-revoking routes: the owner's browser only. */
 const SESSION: Kinds = ['session']
-/** The installation token: the agent's credential alone. */
-const MACHINE: Kinds = ['machine']
+/** The installation token: a joined machine's credential. docketship#21: a `write` API token is what `join` writes since docketship#3, so it reaches the route; a read token and a session do not. */
+const INSTALLATION: Kinds = ['api-write', 'machine']
 /** The shared bearer alone. */
 const SHARED_ONLY: Kinds = []
 
@@ -102,7 +103,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   'threads/:id/replay/export': { find: READ },
   journal: { find: MACHINE_READ, review: WRITE },
   'threads/:id/replay': { find: READ },
-  'repos/:owner/:name': { token: MACHINE },
+  'repos/:owner/:name': { token: INSTALLATION },
   'repos/:owner/:name/issues': { find: MACHINE_READ, get: MACHINE_READ },
   'repos/:owner/:name/pulls': { find: MACHINE_READ, get: MACHINE_READ },
   'repos/:owner/:name/pulls/:number/checks': { find: MACHINE_READ },
@@ -180,8 +181,8 @@ The hub accepts four kinds of credential on \`/api\`:
 
 - **Session**: the browser cookie from the sign-in page (password or passkey). It reaches every page route, and only a session mints an API token, revokes a session or a machine, or issues a pairing code.
 - **API read**: a named API token with scope \`read\`. It reaches the \`find\` and \`get\` routes.
-- **API write**: a named API token with scope \`write\` (\`DOCKETSHIP_API_TOKEN\`). It reaches the same reads plus the action verbs a CLI or script calls. It never reaches the installation token route or the routes that mint or revoke a credential.
-- **Machine**: the token a pairing code redeems to. It opens \`/agent-link\`, the repo installation token route, and the few routes a joined machine's CLI calls.
+- **API write**: a named API token with scope \`write\` (\`DOCKETSHIP_API_TOKEN\`). It reaches the same reads, the action verbs and writes a CLI or script presses, and the repo installation token route. It never reaches the routes that mint or revoke a hub credential. \`docketship join\` writes one to a joined machine, and it opens \`/agent-link\`.
+- **Machine**: the token a pairing code redeemed to before \`join\` wrote a named write token. It opens \`/agent-link\`, the repo installation token route, and the few routes a joined machine's command-line tools call.
 
 The hub's shared bearer (\`DOCKETSHIP_HUB_TOKEN\` in the hub machine's env file) reaches every route. It is deprecated for CLI and script use: prefer a named API token (\`DOCKETSHIP_API_TOKEN\` in \`~/.config/docketship/env\`).
 

@@ -15,8 +15,8 @@ The hub accepts four kinds of credential on `/api`:
 
 - **Session**: the browser cookie from the sign-in page (password or passkey). It reaches every page route, and only a session mints an API token, revokes a session or a machine, or issues a pairing code.
 - **API read**: a named API token with scope `read`. It reaches the `find` and `get` routes.
-- **API write**: a named API token with scope `write` (`DOCKETSHIP_API_TOKEN`). It reaches the same reads plus the action verbs a CLI or script calls. It never reaches the installation token route or the routes that mint or revoke a credential.
-- **Machine**: the token a pairing code redeems to. It opens `/agent-link`, the repo installation token route, and the few routes a joined machine's CLI calls.
+- **API write**: a named API token with scope `write` (`DOCKETSHIP_API_TOKEN`). It reaches the same reads, the action verbs and writes a CLI or script presses, and the repo installation token route. It never reaches the routes that mint or revoke a hub credential. `docketship join` writes one to a joined machine, and it opens `/agent-link`.
+- **Machine**: the token a pairing code redeemed to before `join` wrote a named write token. It opens `/agent-link`, the repo installation token route, and the few routes a joined machine's command-line tools call.
 
 The hub's shared bearer (`DOCKETSHIP_HUB_TOKEN` in the hub machine's env file) reaches every route. It is deprecated for CLI and script use: prefer a named API token (`DOCKETSHIP_API_TOKEN` in `~/.config/docketship/env`).
 
@@ -89,7 +89,7 @@ A row with no `yes` is open to the shared bearer alone.
 | `repos/:owner/:name/pulls/:number/checks:find` | yes | yes | yes | yes |
 | `repos/:owner/:name/pulls:find` | yes | yes | yes | yes |
 | `repos/:owner/:name/pulls:get` | yes | yes | yes | yes |
-| `repos/:owner/:name:token` |  |  |  | yes |
+| `repos/:owner/:name:token` |  |  | yes | yes |
 | `row-log:find` | yes | yes | yes | yes |
 | `rows/:id/attempt-room:find` | yes | yes | yes |  |
 | `rows/:id/files:find` | yes | yes | yes |  |
