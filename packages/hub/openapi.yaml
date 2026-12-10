@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Docketship hub
-  version: 0.1.2
+  version: 0.1.5
   description: REST API of the hub. Generated from packages/hub/src/schemas.ts by packages/hub/scripts/gen-openapi.ts.
 servers:
   - url: /
