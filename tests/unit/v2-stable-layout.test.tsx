@@ -37,7 +37,7 @@ afterEach(() => {
 })
 
 describe('Track 1: stable header, repo filter, and shared knownRepos', () => {
-  it('keeps the nav floating right while reserving fixed widths on MORE and the desktop repo filter slot', () => {
+  it('keeps the nav floating right with natural MORE width and a 104px minimum desktop repo filter slot', () => {
     render(
       <V2Frame active="rows" choice="system" onPick={() => undefined} knownRepos={['acme/app', 'acme/lib']} repoFilter={repoFilterStub} moreMenu={<span>menu</span>}>
         body
@@ -52,8 +52,8 @@ describe('Track 1: stable header, repo filter, and shared knownRepos', () => {
     expect(rightGroup.style.marginLeft).toBe('auto')
     expect(nav.parentElement).toBe(rightGroup)
     expect(repoDesk.parentElement).toBe(rightGroup)
-    expect(moreSlot.style.minWidth).toBe('136px')
-    expect(repoDesk.style.minWidth).toBe('120px')
+    expect(moreSlot.style.minWidth).toBe('')
+    expect(repoDesk.style.minWidth).toBe('104px')
     expect(repoDesk.style.justifyContent).toBe('flex-end')
     expect(repoDesk.style.whiteSpace).toBe('nowrap')
   })
