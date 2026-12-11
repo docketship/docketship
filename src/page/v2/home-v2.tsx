@@ -774,7 +774,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
                     </div>
                     {/* Option A (reqts/mockups/fleet-parked-options-2026-12-02.html, approved 2026-12-02): one amber square per thread parked on the owner, under the slot strip. */}
                     {fleet.parked === 0 ? null : (
-                      <div data-testid="v2-parked-strip" title={`${fleet.parked} threads stopped on a question for ${owner}. They hold no slot.`} style={st('display: flex; align-items: center; gap: 8px')}>
+                      <div data-testid="v2-parked-strip" title={`${fleet.parked} threads stopped on a question for ${owner}. They hold no slot.`} style={st(`display: flex; align-items: center; gap: 8px; margin-bottom: ${fleet.machines.length <= 2 ? '10px' : '4px'}`)}>
                         <span style={st('display: flex; flex-wrap: wrap; gap: 3px; min-width: 0')}>
                           {Array.from({ length: fleet.parked }, (_, i) => <span key={`p${i}`} data-parked-square="" style={st('width: 12px; height: 12px; border-radius: 3px; background: #E5A24A')} />)}
                         </span>
@@ -789,7 +789,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
                         <span style={st(`font-family: ${MONO}; text-align: right${m.hot ? '; font-weight: 700; color: var(--v2-amber-text)' : ''}`)}>{m.cpuPct === null ? DASH : `${m.cpuPct}%${m.hot ? ' HOT' : ''}`}</span>
                       </div>
                     ))}
-                    <div className="v2-tri" style={st('display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--v2-hairline); padding-top: 6px')}>
+                    <div className="v2-tri" style={st('margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--v2-hairline); padding-top: 12px')}>
                       <div title={fleet.autostart === null ? 'Autostart launches ready stories into open slots.' : `Autostart is ${fleet.autostart.state === 'ON' ? 'on' : 'paused'}; ${fleet.autostart.ready} stories queued (startable now, or waiting on blockers that close without ${owner})`}>
                         <div style={st(`font-family: ${MONO}; font-size: 16px; line-height: 20px`)}>
                           {fleet.autostart === null ? DASH : (

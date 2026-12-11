@@ -253,4 +253,17 @@ describe('Track 4: non-shifting busy buttons, toolbar popovers, and matched skel
     expect(parseInt(needsSkel.style.height, 10)).toBeGreaterThanOrEqual(260)
     expect(parseInt(stalledSkel.style.height, 10)).toBeGreaterThanOrEqual(220)
   })
+
+  it('pins the Fleet footer (.v2-tri) to the bottom of the panel and adds breathing room below the parked strip for <= 2 machines', async () => {
+    const parkedEnv: EnvView = {
+      ...v2Env,
+      machines: v2Env.machines.slice(0, 2).map((m, i) => (i === 0 ? { ...m, slots: { total: 4, busy: 2, reserved: 0, waiting: 12 } } : m)),
+    }
+    render(<HomeV2 {...v2Props({ loadEnv: async () => parkedEnv })} />)
+    const fleet = screen.getByTestId('v2-fleet')
+    const strip = await within(fleet).findByTestId('v2-parked-strip')
+    const tri = fleet.querySelector('.v2-tri') as HTMLElement
+    expect(tri.style.marginTop).toBe('auto')
+    expect(parseInt(strip.style.marginBottom, 10)).toBeGreaterThanOrEqual(10)
+  })
 })
