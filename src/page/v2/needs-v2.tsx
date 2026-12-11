@@ -226,6 +226,18 @@ function RunBlock({ heading, pick, gate, where, text, changes, placeholder, outp
   )
 }
 
+/** docketship#24: a card with no brief shows what the thread's last message carried: each fenced command in a copyable block, then the absolute paths and links. */
+function LastMessageBlock({ steps }: { steps: NonNullable<Decision['lastMessage']> }): JSX.Element {
+  return (
+    <section data-last-message style={st('display: flex; flex-direction: column; gap: 8px')}>
+      <div style={st('font-weight: 600; font-size: 14px')}>From the thread&apos;s last message</div>
+      {steps.commands.map((text, i) => <RunBlock key={`${i}:${text}`} heading={null} gate={null} where={null} text={text} changes={null} placeholder="" outputLabel="" sendLabel="" owner={false} send={null} />)}
+      {steps.paths.length === 0 ? null : <ul data-last-message-paths style={st(`${mono12}; margin: 0; padding-left: 18px; overflow-wrap: anywhere`)}>{steps.paths.map((path) => <li key={path}>{path}</li>)}</ul>}
+      {steps.links.length === 0 ? null : <ul data-last-message-links style={st('margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere')}>{steps.links.map((href) => <li key={href}><a href={href} target="_blank" rel="noreferrer" style={st('color: inherit; text-decoration: underline')}>{href}</a></li>)}</ul>}
+    </section>
+  )
+}
+
 /** `Rich` text whose bare http(s) URLs open in a new tab; the punctuation after a URL stays outside its link. */
 const LinkedText = ({ text }: { text: string }): JSX.Element => <>{text.split(/(https?:\/\/[^\s`<>()]*[^\s`<>().,;:!?])/g).map((part, i) => (i % 2 === 1 ? <a key={i} href={part} target="_blank" rel="noreferrer" style={st('color: inherit; text-decoration: underline')}>{part}</a> : <Rich key={i} text={part} />))}</>
 
@@ -756,6 +768,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   return <RunBlock key={`${row.key}:owner-run`} heading="Run this" pick={runPick} gate={run.when === null ? null : { text: `When: ${run.when}`, open: true }} where={run.where === null ? null : `Where: ${run.where}`} text={text} changes={run.changes} placeholder={run.pasteBack === null ? 'Paste the output here' : `Paste back: ${run.pasteBack}`} outputLabel="Output of the commands" sendLabel="Send output" owner
                     send={textOp === null ? null : (output) => send(textOp, { text: `Ran:\n\n${fence}\n${text}\n${fence}\n\nOutput:\n\n${fence}\n${output.trim()}\n${fence}` })} />
                 })()}
+                {d?.lastMessage === undefined ? null : <LastMessageBlock key={`${row.key}:last-message`} steps={d.lastMessage} />}
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasRun || questions.length === 0 ? null : (
                   <section data-part="options"><Options questions={questions} rec={rec} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} /></section>
                 )}

@@ -612,7 +612,7 @@ export type Ending =
   | { kind: 'claims-done'; source?: EndingSource }
   /** `parked` marks a question that lives in the story's issue under `## Parked` (#751); the owner answers it there (#755). */
   | { kind: 'question'; text: string; parked?: true; source?: EndingSource }
-  | { kind: 'waiting-on'; /** The PR of a `checks` wait; null for every other kind. */ pr: PrRef | null; text: string; wait: Wait; source?: EndingSource; /** docketship#3252: set on a `james` wait whose text breaks the 1b question limits; names the sentence and its length. */ limit?: string }
+  | { kind: 'waiting-on'; /** The PR of a `checks` wait; null for every other kind. */ pr: PrRef | null; text: string; wait: Wait; source?: EndingSource; /** docketship#3252: set on a `james` wait whose text breaks the 1b question limits; names the sentence and its length. */ limit?: string; /** docketship#24: the fenced shell blocks, absolute paths and links of the thread's newest message, which a card with no brief shows. Absent when the message holds none. */ steps?: import('./message-steps.js').MessageSteps }
   | { kind: 'silent' }
   | { kind: 'missing' }
   | { kind: 'errored'; status: 'failed' | 'interrupted' | 'cancelled' | 'rolled_back'; /** docketship#4067: when the run that failed on a transient outage was requested; set only for an outage error (`isOutageError`). */ outageAt?: string; /** #817: set when the run failed on a provider quota error; `lane` is the lane that ran out, `resetAt` its reset instant if the error named one. */ reason?: 'quota'; lane?: 'claude' | 'openrouter'; resetAt?: string | null; /** #1012: the run's newest error text, so the row can say why instead of only that it failed. */ error?: string | null }
@@ -705,6 +705,8 @@ export interface Decision {
   brief?: BriefParts;
   /** docketship#3257: the Run step the thread wrote when it asks the owner to run something: the step, its resolved gate and the block the hub built. Absent when none exists. `ownerRun` (2026-11-13): the commands, where, when, changes and paste-back text of the brief's `Run:` part; absent when the brief names none or `run` carries the step. */
   run?: RunCard; ownerRun?: import('./owner-run.js').OwnerRun; /** docketship#4481: set on the card of a post-merge run that waits on the owner's deploy: the repo, PR and merge sha it waits on and the Run step's command. The card stays while its story is closed. */ deployWait?: { repo: string; pr: number; mergeSha: string; command?: string };
+  /** docketship#24: the commands, paths and links of the thread's last message, set on a waiting-on card with no current brief. */
+  lastMessage?: import('./message-steps.js').MessageSteps;
   /** docketship#3189: set instead of `brief` on a PR card with no current brief, e.g. `No brief for 6bb6a3f: Start review writes one`. */
   noBrief?: string;
   /** docketship#3574: Claude's recommendation on a held PR with no current brief, in the brief Recommendation's shape (the option's label first, then the reason). */
