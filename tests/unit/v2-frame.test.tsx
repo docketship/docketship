@@ -254,7 +254,7 @@ describe('useBusy timeout (#5462)', () => {
 })
 
 const banner = (): ReturnType<typeof within> => within(screen.getAllByRole('banner')[0] as HTMLElement)
-const MORE_PAGES: ReadonlyArray<readonly [string, string]> = [['Needs you', '/needs'], ['Merge lane', '/merge-lane'], ['Lessons', '/lessons'], ['Scorecard', '/scorecard'], ['Settings', '/settings']]
+const MORE_PAGES: ReadonlyArray<readonly [string, string]> = [['Merge lane', '/merge-lane'], ['Stats', '/stats'], ['Scorecard', '/scorecard'], ['Lessons', '/lessons'], ['Settings', '/settings']]
 
 describe('V2Frame navigation (#5467)', () => {
   it('links the docketship logo to Home', () => {
@@ -269,18 +269,18 @@ describe('V2Frame navigation (#5467)', () => {
     expect(main.contains(screen.getAllByRole('banner')[0] as HTMLElement)).toBe(false)
   })
 
-  it.each([['needs', 'MORE · NEEDS'], ['merge-lane', 'MORE · MERGE LANE'], ['scorecard', 'MORE · SCORECARD'], ['lessons', 'MORE · LESSONS'], ['settings', 'MORE · SETTINGS']] as const)('names %s beside MORE in the desktop header', (page, name) => {
+  it.each([['merge-lane', 'MORE · MERGE LANE'], ['stats', 'MORE · STATS'], ['scorecard', 'MORE · SCORECARD'], ['lessons', 'MORE · LESSONS'], ['settings', 'MORE · SETTINGS']] as const)('names %s beside MORE in the desktop header', (page, name) => {
     frame({}, page)
     expect(banner().getByRole('button', { name })).toBeTruthy()
   })
 
   it.each(MORE_PAGES)('lists %s in the phone menu, and marks the page on screen as current', (label, href) => {
-    frame({}, href === '/needs' ? 'needs' : 'rows')
+    frame({}, href === '/stats' ? 'stats' : 'rows')
     fireEvent.click(screen.getByRole('button', { name: 'Menu', hidden: true }))
     const panel = within(screen.getByRole('navigation', { name: 'Pages menu', hidden: true }))
     const link = panel.getByRole('link', { name: label, hidden: true })
     expect(link.getAttribute('href')).toBe(href)
-    expect(link.getAttribute('aria-current')).toBe(href === '/needs' ? 'page' : null)
+    expect(link.getAttribute('aria-current')).toBe(href === '/stats' ? 'page' : null)
   })
 
   it('shows "N hidden need you" in the phone menu\'s Repos section when the count is above 0', () => {

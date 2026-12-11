@@ -37,22 +37,25 @@ afterEach(() => {
 })
 
 describe('Track 1: stable header, repo filter, and shared knownRepos', () => {
-  it('reserves a fixed minimum width on the desktop repo filter slot and keeps nav left-anchored independently', () => {
+  it('keeps the nav floating right while reserving fixed widths on MORE and the desktop repo filter slot', () => {
     render(
       <V2Frame active="rows" choice="system" onPick={() => undefined} knownRepos={['acme/app', 'acme/lib']} repoFilter={repoFilterStub} moreMenu={<span>menu</span>}>
         body
       </V2Frame>,
     )
     const banner = screen.getByRole('banner')
+    const rightGroup = banner.querySelector('.v2-header-right') as HTMLElement
     const nav = within(banner).getByRole('navigation', { name: 'Pages' })
+    const moreSlot = banner.querySelector('.v2-more-slot') as HTMLElement
     const repoDesk = banner.querySelector('.v2-repo-desk') as HTMLElement
-    expect(repoDesk).not.toBeNull()
+    expect(rightGroup).not.toBeNull()
+    expect(rightGroup.style.marginLeft).toBe('auto')
+    expect(nav.parentElement).toBe(rightGroup)
+    expect(repoDesk.parentElement).toBe(rightGroup)
+    expect(moreSlot.style.minWidth).toBe('136px')
     expect(repoDesk.style.minWidth).toBe('120px')
     expect(repoDesk.style.justifyContent).toBe('flex-end')
     expect(repoDesk.style.whiteSpace).toBe('nowrap')
-    // Nav sits outside any right-aligned wrapper shared with repoDesk so repo label width changes never shift nav links.
-    expect(nav.parentElement).toBe(banner)
-    expect(repoDesk.style.marginLeft).toBe('auto')
   })
 
   it('keeps cached knownRepos across route switches in V2App instead of flashing REPOS…', async () => {
@@ -249,5 +252,18 @@ describe('Track 4: non-shifting busy buttons, toolbar popovers, and matched skel
     const stalledSkel = within(screen.getByTestId('v2-stalled')).getByTestId('v2-skeleton')
     expect(parseInt(needsSkel.style.height, 10)).toBeGreaterThanOrEqual(260)
     expect(parseInt(stalledSkel.style.height, 10)).toBeGreaterThanOrEqual(220)
+  })
+
+  it('pins the Fleet footer (.v2-tri) to the bottom of the panel and adds breathing room below the parked strip for <= 2 machines', async () => {
+    const parkedEnv: EnvView = {
+      ...v2Env,
+      machines: v2Env.machines.slice(0, 2).map((m, i) => (i === 0 ? { ...m, slots: { total: 4, busy: 2, reserved: 0, waiting: 12 } } : m)),
+    }
+    render(<HomeV2 {...v2Props({ loadEnv: async () => parkedEnv })} />)
+    const fleet = screen.getByTestId('v2-fleet')
+    const strip = await within(fleet).findByTestId('v2-parked-strip')
+    const tri = fleet.querySelector('.v2-tri') as HTMLElement
+    expect(tri.style.marginTop).toBe('auto')
+    expect(parseInt(strip.style.marginBottom, 10)).toBeGreaterThanOrEqual(10)
   })
 })
