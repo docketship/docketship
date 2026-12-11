@@ -113,6 +113,7 @@ unit/core/action-request.test.ts denylist the owner first name in a test of the 
 unit/core/answer-pass.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
 unit/core/ask.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
 unit/core/attempt-group.test.ts denylist the owner first name in the `{ kind: 'james' }` wait a test builds for an attempt ended on a wait (docketship#4217, #4246)
+unit/core/present-hub-403-ending.test.ts denylist the lowercase `james` wait kind (`src/core/present.ts:116`) in a thread that ends waiting on the owner (docketship#23)
 unit/core/present-approve-story-ask.test.ts denylist the lowercase `james` wait kind (`src/core/present.ts:116`) in a thread that ends waiting on the owner (docketship#5481)
 unit/core/automation.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
 unit/core/brief-options.test.ts denylist the owner first name in a test of the legacy `James:` tag, `WAITING ON JAMES` and `needs-james` readers (docketship#3294, #3385, #3361)
