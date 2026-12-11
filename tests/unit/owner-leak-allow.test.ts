@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseAllow } from '../../scripts/leak-scan.ts'
 
-// docketship#3293: `grep -rIl James src packages hooks` lists only files in `.leak-allow`, and `.leak-allow` lists no file that no longer names James.
+// docketship#3293, docketship#31: `grep -rIil James src packages hooks` (any letter case, as the local denylist matches) lists only files in `.leak-allow`, and `.leak-allow` lists no file that no longer names James.
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const SKIP = new Set(['node_modules', 'dist', '.git', '.worktrees'])
 
@@ -19,7 +19,7 @@ function* walk(dir: string): Generator<string> {
 
 const namesJames = (path: string): boolean => {
   const buf = readFileSync(path)
-  return !buf.subarray(0, 8000).includes(0) && buf.toString('utf8').includes('James')
+  return !buf.subarray(0, 8000).includes(0) && buf.toString('utf8').toLowerCase().includes('james')
 }
 
 const files = ['src', 'packages', 'hooks'].flatMap((dir) => [...walk(join(root, dir))]).filter(namesJames).map((f) => relative(root, f).split('\\').join('/')).sort()

@@ -1,5 +1,5 @@
 # docketship#3293: files the leak scan accepts although they name the owner's first name (a `denylist` hit from the export denylist, docketship#3310, #3544).
-# Format: `path rule-id reason`. `grep -rIl James src packages hooks commands` lists only paths below (tests/unit/owner-leak-allow.test.ts).
+# Format: `path rule-id reason`. `grep -rIil James src packages hooks commands` (any letter case) lists only paths below (tests/unit/owner-leak-allow.test.ts).
 # A path leaves this file in the story that rewrites its last occurrence: comments in docketship#3296, the `James:` tag and `needs-james` kind in docketship#3294 (the alias `James:` stays, so its readers stay listed).
 packages/hub/src/ask-service.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
 packages/hub/src/env-service.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
@@ -28,6 +28,26 @@ src/producer/issue-graph/classify.ts denylist comment names the owner; docketshi
 src/producer/picker/action.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
 src/producer/picker/review-actions.ts denylist comment names the owner; docketship#3296 rewrites source comments
 src/core/review-items.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+packages/core/src/thread-copies.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/core/src/thread-rows.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/journal-writers.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/owner-kind-rewrite.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/row-action-log.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/row-launch-verbs.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/row-thread-verbs.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/rows/page-rows.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+packages/hub/src/rows/row-log.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/cli/commands/fix-clear-cli.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/config/registry.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/core/attempt-group.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/core/card-text.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/core/design-judge.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/core/hold-stamp.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/core/stuck-automation.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/launch/autostart.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/launch/fix-ending.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/page/row-actions.tsx denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/policy/owner-only.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 # docketship#3296: placeholders and product features that name a tailnet or a URL shape, not a private host. An entry removes every finding of its rule in that file.
 launchd/install-agent.sh tailnet-host placeholder URL `https://<host>.<tailnet>.ts.net` in the install notes
 packages/agent/src/tailnet-addresses.ts tailnet-ip the documented 100.64.0.0/10 range that the function tests
