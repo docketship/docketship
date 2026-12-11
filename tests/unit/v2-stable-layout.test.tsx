@@ -37,22 +37,25 @@ afterEach(() => {
 })
 
 describe('Track 1: stable header, repo filter, and shared knownRepos', () => {
-  it('reserves a fixed minimum width on the desktop repo filter slot and keeps nav left-anchored independently', () => {
+  it('keeps the nav floating right while reserving fixed widths on MORE and the desktop repo filter slot', () => {
     render(
       <V2Frame active="rows" choice="system" onPick={() => undefined} knownRepos={['acme/app', 'acme/lib']} repoFilter={repoFilterStub} moreMenu={<span>menu</span>}>
         body
       </V2Frame>,
     )
     const banner = screen.getByRole('banner')
+    const rightGroup = banner.querySelector('.v2-header-right') as HTMLElement
     const nav = within(banner).getByRole('navigation', { name: 'Pages' })
+    const moreSlot = banner.querySelector('.v2-more-slot') as HTMLElement
     const repoDesk = banner.querySelector('.v2-repo-desk') as HTMLElement
-    expect(repoDesk).not.toBeNull()
+    expect(rightGroup).not.toBeNull()
+    expect(rightGroup.style.marginLeft).toBe('auto')
+    expect(nav.parentElement).toBe(rightGroup)
+    expect(repoDesk.parentElement).toBe(rightGroup)
+    expect(moreSlot.style.minWidth).toBe('136px')
     expect(repoDesk.style.minWidth).toBe('120px')
     expect(repoDesk.style.justifyContent).toBe('flex-end')
     expect(repoDesk.style.whiteSpace).toBe('nowrap')
-    // Nav sits outside any right-aligned wrapper shared with repoDesk so repo label width changes never shift nav links.
-    expect(nav.parentElement).toBe(banner)
-    expect(repoDesk.style.marginLeft).toBe('auto')
   })
 
   it('keeps cached knownRepos across route switches in V2App instead of flashing REPOS…', async () => {
