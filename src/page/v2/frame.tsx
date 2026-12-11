@@ -450,15 +450,15 @@ export function V2Frame({ active, choice, onPick, knownRepos, repoFilter, varian
         <span className="v2-header-right" style={st('margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 12px; line-height: 18px; letter-spacing: 0.05em; color: var(--v2-muted)')}>
           <nav aria-label="Pages" className="v2-nav" style={st('display: flex; align-items: center; gap: 20px')}>
             {NAV.map(([id, label]) => <a key={id} href={navHref(id)} aria-current={active === id ? 'page' : undefined} style={active === id ? st('color: var(--v2-text); font-weight: 600') : undefined}>{label}</a>)}
-            {/* The menu hangs from MORE itself, its right edge on MORE's right edge. Fixed min-width prevents MORE · <PAGE> from shifting nav links left. */}
-            <span ref={moreRef} className="v2-more-slot" style={st('position: relative; display: inline-flex; min-width: 136px; justify-content: flex-start')}>
+            {/* The menu hangs from MORE itself, its right edge on MORE's right edge. */}
+            <span ref={moreRef} className="v2-more-slot" style={st('position: relative; display: inline-flex')}>
               <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} style={st(`${MENU_BUTTON}; color: ${more || moreLabel !== undefined ? 'var(--v2-text)' : 'inherit'}${moreLabel === undefined ? '' : '; font-weight: 600'}; gap: 4px; white-space: nowrap`)}>
                 {moreLabel === undefined ? 'MORE' : `MORE · ${moreLabel}`}{CHEVRON(more)}
               </button>
               {more ? <span style={st(MENU_PANEL)}>{moreMenu}<span style={st('display: flex; align-items: center; gap: 12px')}>{themeSwitchOf(false)}{build === null ? null : <span data-testid="v2-build" title="The build this page is served from" style={st('font-size: 10px; color: var(--v2-muted)')}>{`Build ${build.slice(0, 7)}`}</span>}</span></span> : null}
             </span>
           </nav>
-          <span className="v2-repo-desk" style={st('min-width: 120px; display: inline-flex; align-items: center; justify-content: flex-end; white-space: nowrap')}>
+          <span className="v2-repo-desk" style={st('min-width: 104px; display: inline-flex; align-items: center; justify-content: flex-end; white-space: nowrap')}>
             {repoScope === undefined ? <RepoFilter known={effectiveRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} /> : <RepoScope note={repoScope} hiddenNeeds={hiddenNeeds} />}
           </span>
           <span ref={burgerRef} className="v2-burger" style={st('position: relative; display: none')}>
