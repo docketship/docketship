@@ -256,10 +256,11 @@ describe('HomeV2 theme', () => {
 
 // The owner, 2026-12-04: the Needs page had no link in Home's header menu.
 describe('HomeV2 MORE menu', () => {
-  it('links Needs you beside the theme switch', () => {
+  it('links Stats beside the theme switch and puts NEEDS in the top-level nav', () => {
     render(home())
-    expectMoreMenuHoldsTheme('Needs you')
-    expect(screen.getByRole('link', { name: 'Needs you' }).getAttribute('href')).toBe('/needs')
+    expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'NEEDS' }).getAttribute('href')).toBe('/needs')
+    expectMoreMenuHoldsTheme('Stats')
+    expect(screen.getByRole('link', { name: 'Stats' }).getAttribute('href')).toBe('/stats')
   })
 })
 
@@ -271,7 +272,7 @@ describe('HomeV2 phone menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu', hidden: true }))
     const panel = screen.getByRole('navigation', { name: 'Pages menu', hidden: true })
     const links = within(panel).getAllByRole('link', { hidden: true }).map((a) => a.textContent)
-    expect(links).toEqual(['Home', 'Rows', 'Priority', 'Stats', 'Needs you', 'Merge lane', 'Lessons', 'Scorecard', 'Settings', 'Docs', 'API'])
+    expect(links).toEqual(['Home', 'Needs you', 'Rows', 'Priority', 'Merge lane', 'Stats', 'Scorecard', 'Lessons', 'Settings', 'Docs', 'API'])
     expect(within(panel).queryByRole('group', { name: 'Repos in view', hidden: true })).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: /^Repos:/, hidden: true }))
     expect(within(panel).getByRole('group', { name: 'Repos in view', hidden: true })).toBeTruthy()

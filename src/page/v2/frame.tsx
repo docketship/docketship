@@ -348,7 +348,7 @@ export function navHref(page: V2PageId): string {
   return page === 'home' ? '/' : `/${page}`
 }
 
-const NAV: ReadonlyArray<readonly [V2PageId, string]> = [['home', 'HOME'], ['rows', 'ROWS'], ['priority', 'PRIORITY'], ['stats', 'STATS']]
+const NAV: ReadonlyArray<readonly [V2PageId, string]> = [['home', 'HOME'], ['needs', 'NEEDS'], ['rows', 'ROWS'], ['priority', 'PRIORITY']]
 
 /** The theme choice, stored in the page's prefs storage under its own key. */
 export function useV2Theme(storage: Storage | undefined): { store: Storage; choice: V2Choice; pick: (next: V2Choice) => void } {
@@ -394,11 +394,11 @@ export interface V2FrameProps {
 }
 
 /** The pages' links in the hamburger panel, by label. */
-const BURGER_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['home', 'Home'], ['rows', 'Rows'], ['priority', 'Priority'], ['stats', 'Stats']]
+const BURGER_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['home', 'Home'], ['needs', 'Needs you'], ['rows', 'Rows'], ['priority', 'Priority']]
 /** The pages that sit under MORE rather than in the nav, in the order every menu lists them (docketship#5467: one list, so no menu drops one). */
-const MORE_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['needs', 'Needs you'], ['merge-lane', 'Merge lane'], ['lessons', 'Lessons'], ['scorecard', 'Scorecard'], ['settings', 'Settings']]
+const MORE_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['merge-lane', 'Merge lane'], ['stats', 'Stats'], ['scorecard', 'Scorecard'], ['lessons', 'Lessons'], ['settings', 'Settings']]
 /** The header names the MORE page on screen beside MORE. */
-const MORE_PAGE_LABEL: Partial<Record<V2PageId, string>> = { needs: 'NEEDS', 'merge-lane': 'MERGE LANE', lessons: 'LESSONS', scorecard: 'SCORECARD', settings: 'SETTINGS' }
+const MORE_PAGE_LABEL: Partial<Record<V2PageId, string>> = { 'merge-lane': 'MERGE LANE', stats: 'STATS', scorecard: 'SCORECARD', lessons: 'LESSONS', settings: 'SETTINGS' }
 const BURGER_MORE: ReadonlyArray<readonly [string, string]> = [...MORE_PAGES.map(([id, label]) => [navHref(id), label] as const), ['/docs', 'Docs'], ['/api/docs', 'API']]
 
 /** The MORE menu's page links, Docs and API: what every page but Rows hands `V2Frame` as `moreMenu` (Rows lists the same pages inside its own menu). The page on screen is marked current. */

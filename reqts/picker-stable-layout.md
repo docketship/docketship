@@ -17,7 +17,7 @@ The V2 picker UI shifts controls and rows while the user interacts with it:
 
 ### Track 1: Stable header and shared `knownRepos`
 
-- In `V2Frame`, `<nav>` and `.v2-repo-desk` stay right-aligned inside the `margin-left: auto` header group. Fixed minimum widths on `.v2-more-slot` (`min-width: 136px`) and `.v2-repo-desk` (`min-width: 120px`, `justify-content: flex-end`, `white-space: nowrap`) prevent `MORE · <PAGE>`, `REPOS… ▾`, `ALL REPOS ▾`, and `3 OF 6 REPOS ▾` from shifting `HOME`, `ROWS`, `PRIORITY`, `STATS`, or `MORE`.
+- In `V2Frame`, `<nav>` and `.v2-repo-desk` stay right-aligned inside the `margin-left: auto` header group. Top-level nav items are `HOME`, `NEEDS`, `ROWS`, and `PRIORITY`; `MORE` holds `Merge lane`, `Stats`, `Scorecard`, `Lessons`, and `Settings`. Fixed minimum widths on `.v2-more-slot` (`min-width: 136px`) and `.v2-repo-desk` (`min-width: 120px`, `justify-content: flex-end`, `white-space: nowrap`) prevent `MORE · <PAGE>`, `REPOS… ▾`, `ALL REPOS ▾`, and `3 OF 6 REPOS ▾` from shifting top-level nav links.
 - `V2App` provides a `KnownReposContext` backed by `read-cache.ts` (`known-repos`). When any route observes a non-empty `knownRepos` list (or `priority.repos()` resolves), the context updates and persists it. A route whose local `knownRepos` is still empty falls back to the cached list so the header never flashes `REPOS… ▾` on navigation or reload. Standalone `<V2Frame>` mounts outside `V2App` keep their explicit `knownRepos` prop behavior.
 
 ### Track 2: In-place settled rows until refresh
