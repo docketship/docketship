@@ -50,8 +50,11 @@ export function checkForbiddenPath(filePath: string): string | null {
 export function checkEmail(email: string, denylist: readonly string[], allowPersonal = false): string | null {
   const lower = email.trim().toLowerCase()
   if (lower === '') return 'empty-email'
-  for (const term of denylist) {
-    if (term !== '' && lower.includes(term.toLowerCase())) return 'denylist-email'
+  // The address the guard asks contributors to use embeds their login, so a denylist naming that login must not reject it.
+  if (!lower.endsWith('@users.noreply.github.com')) {
+    for (const term of denylist) {
+      if (term !== '' && lower.includes(term.toLowerCase())) return 'denylist-email'
+    }
   }
   if (!allowPersonal) {
     const at = lower.lastIndexOf('@')

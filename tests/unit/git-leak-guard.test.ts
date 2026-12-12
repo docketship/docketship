@@ -37,6 +37,13 @@ describe('scripts/git-leak-guard.ts', () => {
     expect(checkEmail(personal, [], true)).toBeNull()
   })
 
+  // The guard tells contributors to commit as their GitHub noreply address, which embeds their login. A denylist that
+  // lists that login (a person adding their own name) must not reject the address the guard asks for.
+  it('accepts a GitHub noreply address even when its login is a denylist term', () => {
+    const noreply = ['12345+secretlogin', 'users.noreply.github.com'].join('@')
+    expect(checkEmail(noreply, ['secretlogin'])).toBeNull()
+  })
+
   it('blocks secrets, private paths, tailnet hosts, and denylist terms in commit messages', () => {
     expect(checkCommitMessage('feat: clean public change', ['secretorg'])).toEqual([])
     expect(checkCommitMessage('fix: mention secretorg in commit', ['secretorg'])).toContain('denylist')

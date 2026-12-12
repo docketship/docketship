@@ -5,3 +5,4 @@ reqts/ports-and-adapters.md
 reqts/state-table.md
 reqts/test-result-cache.md
 reqts/test-tmp-sweep.md
+reqts/brand-meta.md

@@ -13,6 +13,7 @@
  * #396: `synced` is true while a saved T3 theme report exists; `data-t3-synced` lets `ThemePicker` offer it as a Theme entry.
  */
 import { ALPHA_VERSION, BUILD_ID, PICKER_VERSION } from '../version.js'
+import { brandHead } from './brand-head.js'
 import { themeBootstrapScript } from './theme-bootstrap.js'
 import { knownThemeId } from '../core/theme-palettes.js'
 
@@ -48,6 +49,7 @@ export function pageHtml(
   synced = false,
   hub: PageHubConfig | 'same-origin' | null = null,
   sentryDsn: string | null = null,
+  origin: string | null = null,
 ): string {
   // #2358: a page the hub serves reads the hub at its own origin and authenticates with the session cookie, so the shell carries no URL and no token.
   // `sentryDsn` is the hub's `SENTRY_DSN`; the page starts Sentry with it (`main.tsx`).
@@ -63,13 +65,13 @@ export function pageHtml(
   const startTheme = knownThemeId(defaultTheme)
   const themeAttr = startTheme === null ? '' : ` data-default-theme="${startTheme}"`
   const syncedAttr = synced ? ' data-t3-synced' : ''
-  const title = project === null ? 'Picker · All projects' : `Picker · ${escapeHtml(project)}`
+  const title = project === null ? 'docketship' : `${project} · docketship`
   return `<!doctype html>
 <html lang="en" class="dark" data-theme="t3-code" data-appearance="dark"${hostAttr}${themeAttr}${syncedAttr}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
+${brandHead(title, origin)}
 <script>${themeBootstrapScript(hostAppearance, startTheme, synced)}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

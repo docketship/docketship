@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { MethodNotAllowed, NotFound, Unavailable } from '@feathersjs/errors'
 import { buildOpenApiDocument } from './openapi.ts'
+import { brandHead } from '../../../src/page/brand-head.ts'
 
 type Next = (error?: unknown) => void
 
@@ -17,8 +18,6 @@ export const DOCS_PATH = '/api/docs'
 const SWAGGER_FILES: Readonly<Record<string, string>> = {
   'swagger-ui-bundle.js': 'text/javascript; charset=utf-8',
   'swagger-ui.css': 'text/css; charset=utf-8',
-  'favicon-32x32.png': 'image/png',
-  'favicon-16x16.png': 'image/png',
 }
 
 const swaggerDirectory = (): string => dirname(createRequire(import.meta.url).resolve('swagger-ui-dist/package.json'))
@@ -29,8 +28,7 @@ const docsHtml = (): string => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docketship hub API</title>
-<link rel="icon" type="image/png" href="${DOCS_PATH}/favicon-32x32.png">
+${brandHead('API · docketship')}
 <link rel="stylesheet" href="${DOCS_PATH}/swagger-ui.css">
 </head>
 <body>
