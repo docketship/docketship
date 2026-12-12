@@ -71,6 +71,37 @@ describe('needs matrix rules', () => {
     expect(needsVerdict(row, {})).toMatchObject({ bucket: 'hands-on', rule: 'hands-on', bucketReason: `${tag} is a step the owner takes outside the page` })
   })
 
+  // docketship#41: the card flagged on #40 ("This should be Hands on") has no run, ownerRun, task or tag, and its label starts "Asking:".
+  const flagged40 = (): AttentionRow => {
+    const row = rowOf('story:docketship/docketship#3340')
+    const credential = 'The docketship app token lookup returns 403 ("A api-write credential does not reach repos/:owner/:name:token"), so Claude could not post it.'
+    const ask = "Will Alex post Claude's written review on pull request 3721 (https://github.com/acme/widgets/pull/3721)?"
+    row.presentation.label = `Asking: ${ask}\n\n${credential} The review names head 1692acd3b.`
+    row.presentation.need = 'answer'
+    row.presentation.primary = 'reply'
+    const d = row.presentation.decision as unknown as { question: string; questions: unknown[]; brief: Record<string, string> }
+    d.question = ask
+    d.questions = []
+    d.brief = { what: ask, why: '', evidence: '', recommendation: '' }
+    return row
+  }
+
+  it('hands-on: a card whose text says "Alex runs:" before a gh command is Hands-on, not Deep (#40)', () => {
+    const row = flagged40()
+    row.presentation.label += '\n\nTo post it, Alex runs:\ncd ~\ngh pr comment 3721 --repo acme/widgets --body-file /tmp/pr-3721-moscow.md'
+    expect(needsVerdict(row, {})).toMatchObject({ bucket: 'hands-on', rule: 'hands-on', bucketReason: 'asks the owner to run a command by hand' })
+  })
+
+  it('infra-work: a card that names a credential and asks for no command stays Deep', () => {
+    expect(needsVerdict(flagged40(), {})).toMatchObject({ bucket: 'deep', rule: 'infra-work' })
+  })
+
+  it('hands-on: "Claude runs:" is not an ask to the owner', () => {
+    const row = flagged40()
+    row.presentation.label += '\n\nClaude runs:\ngh pr comment 3721 --repo acme/widgets'
+    expect(needsVerdict(row, {})).toMatchObject({ bucket: 'deep', rule: 'infra-work' })
+  })
+
   it('hands-on: a card tagged spend stays out of Hands-on', () => {
     const row = rowOf('story:docketship/docketship#3340')
     ;(row.presentation.decision as unknown as { tag: string }).tag = 'spend'
