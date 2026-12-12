@@ -217,7 +217,7 @@ describe.skipIf(!runnable)('the v2 needs card in Chromium (#3189)', () => {
   it('at 390px renders BusyLabel option buttons at the same height as plain option buttons', async () => {
     const { page, close } = await openNeeds(390, decision())
     const heights = await page.locator('[data-options] .v2-nd-opt-send button').evaluateAll((els) =>
-      els.map((el) => ({ text: (el.textContent ?? '').trim(), height: Math.round(el.getBoundingClientRect().height) })),
+      els.map((el) => ({ text: el.getAttribute('aria-label') ?? (el.textContent ?? '').trim(), height: Math.round(el.getBoundingClientRect().height) })),
     )
     const startReview = heights.find((h) => h.text === 'Start review')
     const closePr = heights.find((h) => h.text === 'Close PR')
