@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { layoutCss } from '../../../src/page/layout-css.ts'
 import { pageHtml } from '../../../src/page/html.ts'
+import { brandFile } from './brand-files.ts'
 import { themeCss } from '../../../src/page/theme-css.ts'
 import { z } from 'zod'
 import type { StateStore } from '../../../src/state/state-store.ts'
@@ -257,7 +258,7 @@ export const isSameOrigin = (origin: string | undefined, host: string | undefine
   }
 }
 
-const send = (res: ServerResponse, status: number, type: string, body: string, headers: Record<string, string> = {}): void => {
+const send = (res: ServerResponse, status: number, type: string, body: string | Buffer, headers: Record<string, string> = {}): void => {
   res.statusCode = status
   res.setHeader('Content-Type', type)
   for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
@@ -438,7 +439,7 @@ export const pageMiddleware = (page: HubPage, token: string, sessions: PageSessi
         const password = form.get('password')
         if (password === null || !(await credentials.checkPassword(password))) {
           fail(key)
-          return send(res, 401, 'text/html; charset=utf-8', loginHtml({ failed: password !== null, passkey: passkeyHere(req) }), { 'Cache-Control': 'no-store' })
+          return send(res, 401, 'text/html; charset=utf-8', loginHtml({ failed: password !== null, passkey: passkeyHere(req), origin: page.origin }), { 'Cache-Control': 'no-store' })
         }
         res.setHeader('Set-Cookie', await signIn(req, 'password'))
         return send(res, 303, 'text/plain; charset=utf-8', '', { Location: '/', 'Cache-Control': 'no-store' })
@@ -510,9 +511,12 @@ export const pageMiddleware = (page: HubPage, token: string, sessions: PageSessi
         return send(res, status, 'text/plain; charset=utf-8', '')
       }
       if (!read) return next()
+      // Icons, the manifest and the preview image hold no data, and a browser reads the manifest without cookies, so no session is checked.
+      const brand = brandFile(path)
+      if (brand !== undefined) return send(res, 200, brand.type, req.method === 'HEAD' ? '' : brand.body, { 'Cache-Control': 'public, max-age=86400' })
       if (page.docs !== undefined) {
         // #3309: the docs hold no data, so no session is checked; the response carries no build id.
-        const docsAnswer = await docsResponse(page.docs, path)
+        const docsAnswer = await docsResponse(page.docs, path, page.origin ?? null)
         if (docsAnswer !== undefined) return send(res, docsAnswer.status, 'text/html; charset=utf-8', req.method === 'HEAD' ? '' : docsAnswer.html, { 'Cache-Control': 'no-cache' })
       }
       if (path === '/account/passkey') {
@@ -521,15 +525,15 @@ export const pageMiddleware = (page: HubPage, token: string, sessions: PageSessi
         return send(res, 200, 'application/json', JSON.stringify({ count: await credentials.passkeyCount(), configured: credentials.origin !== undefined }), { 'Cache-Control': 'no-store' })
       }
       if (path === '/account') {
-        if (!(await sessions.valid(req.headers.cookie))) return send(res, 401, 'text/html; charset=utf-8', loginHtml({ failed: false, passkey: passkeyHere(req) }), { 'Cache-Control': 'no-store' })
-        return send(res, 200, 'text/html; charset=utf-8', accountHtml({ passkey: passkeyHere(req), passkeyCount: await credentials.passkeyCount(), passwordSet: await credentials.hasPassword() }), { 'Cache-Control': 'no-store' })
+        if (!(await sessions.valid(req.headers.cookie))) return send(res, 401, 'text/html; charset=utf-8', loginHtml({ failed: false, passkey: passkeyHere(req), origin: page.origin }), { 'Cache-Control': 'no-store' })
+        return send(res, 200, 'text/html; charset=utf-8', accountHtml({ passkey: passkeyHere(req), passkeyCount: await credentials.passkeyCount(), passwordSet: await credentials.hasPassword(), origin: page.origin }), { 'Cache-Control': 'no-store' })
       }
       if (SHELL_PATHS.has(path)) {
-        if (!(await sessions.valid(req.headers.cookie))) return send(res, 401, 'text/html; charset=utf-8', loginHtml({ failed: false, passkey: passkeyHere(req) }), { 'Cache-Control': 'no-store' })
+        if (!(await sessions.valid(req.headers.cookie))) return send(res, 401, 'text/html; charset=utf-8', loginHtml({ failed: false, passkey: passkeyHere(req), origin: page.origin }), { 'Cache-Control': 'no-store' })
         // As the bridge's shell: the Mac's appearance only for a visit that reached the hub by a loopback name (T3's preview pane on this Mac); a tailnet visit's own device knows its scheme.
         const appearance = isLoopbackHost(req.headers.host) ? await readFact(() => page.facts?.hostAppearance(), null) : null
         const synced = (await readFact(() => page.facts?.syncedThemeCss(), '')) !== ''
-        return send(res, 200, 'text/html; charset=utf-8', pageHtml(null, appearance, page.buildId, undefined, null, synced, 'same-origin', page.sentryDsn ?? null), { 'Cache-Control': 'no-store' })
+        return send(res, 200, 'text/html; charset=utf-8', pageHtml(null, appearance, page.buildId, undefined, null, synced, 'same-origin', page.sentryDsn ?? null, page.origin ?? null), { 'Cache-Control': 'no-store' })
       }
       if (path === '/page.js') return send(res, 200, 'text/javascript; charset=utf-8', await page.script(), { 'Cache-Control': 'no-cache' })
       if (path === '/page.css') return send(res, 200, 'text/css; charset=utf-8', await page.style(), { 'Cache-Control': 'no-cache' })

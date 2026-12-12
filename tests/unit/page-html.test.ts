@@ -4,11 +4,11 @@ import { ALPHA_VERSION } from '../../src/version.js'
 
 describe('pageHtml', () => {
   it('titles the all-projects page when project is null', () => {
-    expect(pageHtml(null)).toContain('Picker · All projects')
+    expect(pageHtml(null)).toContain('<title>docketship</title>')
   })
 
   it('titles a single-project page with the project path', () => {
-    expect(pageHtml('/p')).toContain('Picker · /p')
+    expect(pageHtml('/p')).toContain('<title>/p · docketship</title>')
   })
 
   it('escapes an HTML-bearing project path in the title', () => {
