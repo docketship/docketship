@@ -24,6 +24,7 @@ import type {
 } from './model.js'
 import { configBlockOf, isConfigFault } from './config-block.js'
 import { internalStepOf } from './internal-failure.js'
+import { messageSteps, type MessageSteps } from './message-steps.js'
 import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, OWNER_WAIT_LINE } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
 import { quotaOf } from './quota-error.js'
@@ -344,6 +345,12 @@ function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?:
   return null
 }
 
+/** docketship#24: the commands, paths and links of the message body, as the `steps` of a waiting-on ending; empty when it holds none. */
+function stepsOf(text: string): { steps?: MessageSteps } {
+  const steps = messageSteps(text)
+  return steps === null ? {} : { steps }
+}
+
 function lastParagraph(text: string): string {
   const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p !== '')
   return paragraphs[paragraphs.length - 1] ?? ''
@@ -426,11 +433,11 @@ export function classifyEnding(thread: ThreadFacts, run: RunFacts | null, input:
       : ref !== ''
         ? { kind: 'merge', ref, trigger: 'close' }
         : { kind: OWNER_WAIT }
-    return { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, source: 'report' }
+    return { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, ...stepsOf(text), source: 'report' }
   }
   // The one-release prose fallback, tagged so the bridge logs which path it used (#1075).
   const waiting = parseWait(text, thread, input)
-  if (waiting !== null) return { ...waiting, source: 'prose' }
+  if (waiting !== null) return { ...waiting, ...stepsOf(text), source: 'prose' }
   if (SETTLE_NOW.test(text) || EXIT_DONE.test(text)) return { kind: 'claims-done', source: 'prose' }
   if (text.trim().endsWith('?') || thread.openUserInput !== null) {
     return { kind: 'question', text: lastParagraph(text) || thread.openUserInput || '' }

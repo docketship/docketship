@@ -6,9 +6,10 @@
 import type {
   AutomationRecord, Budgets, Ending, IssueFacts, LaunchKind, LaunchRecord, PrSnapshot, RepoPolicy, RunFacts, SourceProblem, SubjectKey, ThreadFacts, Wait, Work,
 } from '../../../src/core/model.ts'
+import type { MessageSteps } from '../../../src/core/message-steps.ts'
 import type { TriggerKind } from './story-rows.ts'
 import {
-  SETTLE_NOW, EXIT_DONE, lastParagraph, parseWait, type WaitingOn,
+  SETTLE_NOW, EXIT_DONE, lastParagraph, messageSteps, parseWait, type WaitingOn,
   activeRun, configBlockOf, currentThread, internalStepOf, isConfigFault, iso, lastActivityAt, listedDeadlineMs, ms, newestAssistantMessage, newestFirst, newestLaunch, nudgeCount, nudgeDropped,
   NO_STORIES_HEADING,
   openSubagents, parkedDecision, quotaOf, resumedSince, unseenSinceReply,
@@ -118,6 +119,9 @@ const failedRun = (s: Settled): boolean => FAILED_RUN.has(s.run.status)
 const assistantText = (thread: ThreadFacts): string => newestAssistantMessage(thread, false)?.text ?? ''
 
 const repoOf = (f: ThreadFactsInput): string => f.subject.slice(f.subject.indexOf(':') + 1, f.subject.lastIndexOf('#'))
+
+/** docketship#24: the `steps` of a waiting-on ending: the fenced commands, paths and links of the message body; empty when it holds none. */
+const stepsOf = (text: string): { steps?: MessageSteps } => { const steps = messageSteps(text); return steps === null ? {} : { steps } }
 
 function proseWait(f: ThreadFactsInput, thread: ThreadFacts): WaitingOn | null {
   return parseWait(assistantText(thread), thread, { repo: repoOf(f), ...(f.prs === undefined ? {} : { prs: f.prs }) })
@@ -347,7 +351,7 @@ export const THREAD_ROWS: readonly ThreadRow[] = [
       const waitsOn = report.waitsOn?.trim() ?? ''
       const ref = report.ref?.trim() ?? ''
       const wait: Wait = waitsOn !== '' ? { kind: 'person', login: waitsOn } : ref !== '' ? { kind: 'merge', ref, trigger: 'close' } : { kind: 'james' }
-      return endedWork(s, { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, source: 'report' })
+      return endedWork(s, { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, ...stepsOf(assistantText(s.thread)), source: 'report' })
     },
   },
   {
@@ -370,7 +374,7 @@ export const THREAD_ROWS: readonly ThreadRow[] = [
       const s = endable(f)
       if (s === null || failedRun(s) || f.issue?.report != null) return null
       const wait = proseWait(f, s.thread)
-      return wait === null ? null : endedWork(s, { ...wait, source: 'prose' })
+      return wait === null ? null : endedWork(s, { ...wait, ...stepsOf(assistantText(s.thread)), source: 'prose' })
     },
   },
   {

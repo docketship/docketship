@@ -3,6 +3,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttentionRow } from '../../src/core/attention.js'
+import { decisionFor } from '../../src/core/decision.js'
+import type { Presentation, RowState, ThreadFacts } from '../../src/core/model.js'
+import { classifyEnding } from '../../src/core/work.js'
 import { navHref } from '../../src/page/v2/frame.js'
 import { NeedsV2, type NeedsV2Props } from '../../src/page/v2/needs-v2.js'
 import { forgetReads } from '../../src/page/v2/read-cache.js'
@@ -863,5 +866,41 @@ describe('NeedsV2 focus management (docketship#5474)', () => {
     finish({ ok: true, status: 200, result: {} })
     expect(await screen.findByText('PR 2600 is the second card.')).toBeTruthy()
     expect(document.activeElement).toBe(filter)
+  })
+})
+
+// docketship#24: a thread that ended WAITING ON OWNER with a message body and no brief. The card is built from the message through classifyEnding and decisionFor, then rendered.
+describe('NeedsV2 last-message steps (docketship#24)', () => {
+  const FENCE = '```'
+  const BODY = `Two commands finish the setup:\n\n${FENCE}bash\ngh label create needs-decision --repo acme/app\n${FENCE}\n\n${FENCE}bash\ngh issue edit 24 --repo acme/app --add-label needs-decision\n${FENCE}\n\nThe notes are in /srv/app/docs/notes.md and the story is https://github.com/acme/app/issues/24.\n\nWAITING ON OWNER: run the two commands (Claude has no label access)`
+  const thread = { threadId: 't1', createdAt: '', updatedAt: '', settledAt: null, archivedAt: null, deletedAt: null, lastVisitedAt: '', branch: null, relationshipToParent: null, parentThreadId: null, pullRequests: [], runs: [], openUserInput: null, subagents: [], messages: [{ id: 'm1', role: 'assistant', createdAt: '2026-12-10T10:00:00Z', text: BODY, streaming: false, createdBy: null }] } as unknown as ThreadFacts
+  const storyRow = (brief: boolean): AttentionRow => {
+    const ending = classifyEnding(thread, null, { nudgeCapReached: false })
+    const state = { kind: 'busy', work: { kind: 'ended', thread: { threadId: 't1' }, ending, draining: false }, facts: { kind: 'ready' } } as unknown as RowState
+    const p = { section: 'needs-you', need: 'answer', label: 'Waiting on you: run the two commands', actions: [{ op: 'reply' }, { op: 'settle' }] } as unknown as Presentation
+    const decision = decisionFor(state, p, brief ? { brief: { head: null, parts: { what: 'The labels need creating.', why: 'Claude has no label access.', evidence: 'None.', recommendation: 'Run the commands.', options: 'Run them; or reply.' } } } : {})
+    return { key: 'story:acme/app#24', kind: 'story', repo: 'acme/app', title: 'Label the story', url: 'https://github.com/acme/app/issues/24', updatedAt: '2026-12-10T10:00:00Z', checkedAt: '2026-12-10T10:01:00Z', threadUrl: null, presentation: { need: 'answer', label: p.label, primary: 'reply', actions: p.actions, decision } } as unknown as AttentionRow
+  }
+
+  it('shows each command of the message in its own copyable block, with Copy', async () => {
+    show([storyRow(false)])
+    const blocks = await waitFor(() => { const found = [...document.querySelectorAll('[data-last-message] [data-run-block]')]; expect(found).toHaveLength(2); return found })
+    expect(blocks.map((b) => b.textContent)).toEqual(['gh label create needs-decision --repo acme/app', 'gh issue edit 24 --repo acme/app --add-label needs-decision'])
+    expect(within(document.querySelector('[data-last-message]') as HTMLElement).getAllByRole('button', { name: 'Copy' })).toHaveLength(2)
+  })
+
+  it('shows the absolute path and the link of the message', async () => {
+    show([storyRow(false)])
+    await screen.findByText('/srv/app/docs/notes.md')
+    const link = screen.getByRole('link', { name: 'https://github.com/acme/app/issues/24' })
+    expect(link.getAttribute('href')).toBe('https://github.com/acme/app/issues/24')
+  })
+
+  it('shows none of the message body on a card whose brief is current', async () => {
+    show([storyRow(true)])
+    await screen.findByText('The labels need creating.')
+    expect(document.querySelector('[data-last-message]')).toBeNull()
+    expect(screen.queryByText('/srv/app/docs/notes.md')).toBeNull()
+    expect(screen.queryByText('gh label create needs-decision --repo acme/app')).toBeNull()
   })
 })
