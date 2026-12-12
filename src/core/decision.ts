@@ -607,6 +607,8 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const pick = framePick ?? (noBriefPick ? 'review' : undefined)
   const fallbackRec = noBriefPick || briefRec ? null : cardRecommendation(frame, options, pick)
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
+  // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
+  const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
   const parkedTwice = context.parkedAnswered === true && state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer'
   return finishDecision({
     question: frame.question,
@@ -614,6 +616,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     options,
     ...(pick === undefined ? {} : { pick }),
     ...(brief === null ? {} : { brief }),
+    ...(lastMessage === undefined ? {} : { lastMessage }),
     ...(context.run === undefined || context.run === null ? {} : { run: runCard(context.run) }),
     ...(current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? {} : { ownerRun: current.ownerRun }),
     ...(questions === undefined ? {} : { questions }),

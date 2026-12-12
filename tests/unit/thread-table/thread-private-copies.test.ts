@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { threadCopies as copy } from '../../../packages/core/src/index.ts'
 import { configBlockOf, isConfigFault } from '../../../src/core/config-block.js'
+import { messageSteps } from '../../../src/core/message-steps.js'
 import { internalStepOf } from '../../../src/core/internal-failure.js'
 import { DEFAULT_BUDGETS, NO_STORIES_HEADING, SUBAGENT_DONE_STATUSES, isSubagentDone, listedDeadlineMs, type ThreadFacts } from '../../../src/core/model.js'
 import { quotaOf } from '../../../src/core/quota-error.js'
@@ -30,6 +31,13 @@ describe('private copies in packages/core match src/core', () => {
       expect(copy.configBlockOf(t), String(t)).toEqual(configBlockOf(t))
     }
     for (const c of ['t3-rejected', 't3-unreachable', 'no-project', 'config-blocked', 'internal', 'worktree', 'not-listed', '', null, undefined]) expect(copy.isConfigFault(c), String(c)).toBe(isConfigFault(c))
+  })
+
+  it('messageSteps: fenced shell blocks, other fences, paths, links, and plain prose', () => {
+    const fence = '```'
+    for (const t of [`${fence}bash\nls -la\n${fence}`, `${fence}json\n{}\n${fence}`, 'See /srv/app/a.ts:4, /srv/app/a.ts and and/or. https://x.test/a/b, https://x.test/a/b.', '[n](/srv/app/n.md) (https://x.test/y)', 'Please merge it.', '', `${fence}sh\n${fence}\nWAITING ON OWNER: x`]) {
+      expect(copy.messageSteps(t), t).toEqual(messageSteps(t))
+    }
   })
 
   it('internalStepOf', () => {

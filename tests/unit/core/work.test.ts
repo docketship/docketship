@@ -465,6 +465,17 @@ describe('classifyEnding', () => {
     expect(classify(say('WAITING ON JAMES: fix the Actions account (no billing access)'))).toEqual(expected)
   })
 
+  // docketship#24: the message body above the WAITING ON line carries the owner's step; the ending keeps its fenced commands, paths and links.
+  it('keeps the fenced commands, paths and links of the message body on the waiting-on ending', () => {
+    const fence = '```'
+    const body = `Run this:\n\n${fence}bash\ngh issue edit 24 --add-label needs-decision\n${fence}\n\nSee /srv/app/notes.md and https://github.com/o/r/issues/24.\n\nWAITING ON OWNER: run the command`
+    expect(classify(say(body))).toEqual({
+      kind: 'waiting-on', pr: null, text: 'run the command', wait: { kind: 'james' }, source: 'prose',
+      steps: { commands: ['gh issue edit 24 --add-label needs-decision'], paths: ['/srv/app/notes.md'], links: ['https://github.com/o/r/issues/24'] },
+    })
+    expect(classify(say('WAITING ON OWNER: run the command'))).not.toHaveProperty('steps')
+  })
+
   it('reads WAITING ON JAMES, PERSON and UNTIL with their fields', () => {
     expect(classify(say('WAITING ON JAMES: fix the Actions account (no billing access)'))).toEqual({
       kind: 'waiting-on', pr: null, text: 'fix the Actions account (no billing access)', wait: { kind: 'james' }, source: 'prose',
