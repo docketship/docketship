@@ -109,8 +109,15 @@ function OptionCard({ label, pick, outcome, why, send, extra }: { label: ReactNo
   )
 }
 
-function Unpicked({ rec, choices }: { rec: Rec; choices: boolean }): JSX.Element {
-  if (rec === null) return <p data-no-pick className="v2-muted" style={st('margin: 0; font-size: 12px')}>No recommendation from the thread</p>
+/** The sentence with links, backticks, case, spacing and an ending mark taken out, so two spellings of one sentence compare equal. */
+const sameSentence = (a: string, b: string): boolean => {
+  const plain = (t: string): string => stripLinks(t).replace(/`/g, '').replace(/\s+/g, ' ').trim().replace(/[.?!:]+$/, '').toLowerCase()
+  return plain(a) === plain(b)
+}
+
+function Unpicked({ rec, choices }: { rec: Rec; choices: boolean }): JSX.Element | null {
+  // docketship#25: a card with no recommendation prints nothing in its place.
+  if (rec === null) return null
   return <p data-no-pick className="v2-muted" style={st('margin: 0; font-size: 12px')}>{choices ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
 }
 
@@ -661,15 +668,21 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const facts = d?.facts
     const askShown = d !== null && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : stripLinks(d.question).trim() !== headlineOf(d.question))
     // docketship#5555: a pick under TypeSafe's thresholds leaves the thread's words as the question, so the card neither credits TypeSafe nor prints those words twice.
-    const rewritten = d?.askRewrite !== undefined && d.askRewrite.threadWords.trim().toLowerCase() !== d.question.trim().toLowerCase()
+    // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.
+    const rewritten = d?.askRewrite !== undefined && !sameSentence(d.threadAsk ?? d.askRewrite.threadWords, d.question)
     const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : rest.find((o) => o.op === d.pick)?.op ?? null
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
+    // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
+    const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && facts.heldFiles.length > 0)
+    const storyTitle = row.title !== undefined && !(d !== null && d.question.includes(row.title))
+    const hasStory = storyTitle || (d?.story !== undefined && (d.story.outcome !== '' || d.story.doneWhen.length > 0)) || whatRest !== '' || lesson !== undefined || (d?.history !== undefined && d.history.length > 0)
     return (
       <Panel id="decision-card" label="Decision card" title="Decision card" style={`${FRAME} padding: 0; position: relative`} onDiscuss={discussPanel}>
         {(bubble) => (
           <div ref={cardRef} tabIndex={-1} data-testid="v2-needs-card" style={st('outline-offset: -2px')}>
             <div className="v2-nd-grid">
-              <div className="v2-nd-left">
+              <section data-region="ask" className="v2-nd-left v2-nd-ask">
+                <Cap>ASK</Cap>
                 <div style={st('display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap')}>
                   <span style={st('font-weight: 600; letter-spacing: 0.04em')}>{approved !== undefined ? <HeadLinks text={approved.head} repo={row.repo} /> : (lesson?.id ?? bucketName).toUpperCase()}</span>
                   {num === null ? null : <span style={st(mono12)}>{`#${num}`}</span>}
@@ -679,7 +692,6 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 </div>
                 <div className="v2-nd-headline">{headline}</div>
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
-                {d === null || d.why === '' ? null : <div className="v2-muted">{d.why}</div>}
                 {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “I did this” after you have done this step yourself. The thread is told it is done and carries on.</div>}
                 {facts === undefined ? null : (
                   <div data-facts style={st('display: flex; gap: 6px; flex-wrap: wrap')}>
@@ -689,35 +701,6 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
                 {askShown && d !== null ? <div data-thread-question style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>THE THREAD’S QUESTION</Cap><div><Rich text={stripLinks(d.question)} /></div></div> : null}
-                {row.title !== undefined && !(d !== null && d.question.includes(row.title)) ? <div data-story className="v2-muted">{row.title}</div> : null}
-                {d?.story === undefined ? null : (
-                  <>
-                    {d.story.outcome === '' ? null : <div data-part="story-what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={d.story.outcome} /></div></div>}
-                    {d.story.doneWhen.length === 0 ? null : (
-                      <Fold id="done-when" label={`DONE WHEN · ${d.story.doneWhen.length} ITEM${d.story.doneWhen.length === 1 ? '' : 'S'}`}>
-                        <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{d.story.doneWhen.map((line, i) => <li key={i} {...(line.kind === 'owner' ? { 'data-owner': '' } : {})}><span className="v2-cap">{line.tag}</span> <Rich text={line.text} />{line.kind === 'owner' ? ' (yours to record)' : ''}</li>)}</ul>
-                      </Fold>
-                    )}
-                  </>
-                )}
-                {whatRest === '' ? null : <div data-part="what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={whatRest} /></div></div>}
-                {why.length === 0 ? null : <div data-part="why"><Cap>WHY IT NEEDS YOU</Cap><ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{why.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul></div>}
-                {approved === undefined ? null : (
-                  <>
-                    {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
-                    {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
-                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
-                  </>
-                )}
-                {lesson === undefined ? null : (
-                  <>
-                    <div data-lesson-meta className="v2-muted">{`repo ${lesson.repo} · paths ${lesson.paths.length === 0 ? 'any' : lesson.paths.join(', ')} · first seen ${lesson.firstSeen.on} from ${lesson.firstSeen.from}`}</div>
-                    <div style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{[[lesson.helped, 'helped'], [lesson.harmed, 'harmed'], [lesson.stories, 'stories']].map(([n, w]) => <span key={w} data-lesson-stat style={st(CHIP)}><span style={st(mono12)}>{n}</span><span className="v2-cap">{String(w).toUpperCase()}</span></span>)}</div>
-                    <div data-lesson-rule><b>The rule:</b> {lesson.text}</div>
-                    <div data-lesson-explain>{lessonExplainText(lesson)}</div>
-                    <div data-lesson-callout className="v2-muted">{lesson.stalePr !== undefined ? `Rule PR #${lesson.stalePr.number} has been open for 14 days. Promote keeps it for 14 more; Retire closes it.` : `The rule PR adds ${lesson.rulePath}. Briefs stop carrying ${lesson.id} once it merges.`}</div>
-                  </>
-                )}
                 {d?.askRewrite === undefined || (!rewritten && d.askRewrite.escalation === undefined && d.askRewrite.pending) ? null : (
                   <div data-thread-words style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px')}>
                     <Cap>{rewritten ? 'THREAD’S OWN WORDS' : 'ABOUT THIS ASK'}</Cap>
@@ -729,26 +712,9 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     {rewritten ? <div>{d.askRewrite.threadWords}</div> : null}
                   </div>
                 )}
-                {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
-                {evidence.length === 0 ? null : (
-                  <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
-                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
-                  </Fold>
-                )}
-                {facts === undefined || facts.heldFiles.length === 0 ? null : (
-                  <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>
-                    {facts.heldFiles.map((f) => {
-                      const { dir, name } = fileParts(f.path)
-                      return <div key={f.path} style={st(`${mono12}; overflow-wrap: anywhere`)}><span className="v2-muted"><span>{dir}</span></span>{name}{f.added === null || f.removed === null ? null : <> <span style={st('color: var(--v2-green-text)')}>{`+${f.added}`}</span> <span style={st('color: var(--v2-red-text)')}>{`−${f.removed}`}</span></>}</div>
-                    })}
-                  </Fold>
-                )}
-                {d?.history === undefined || d.history.length === 0 ? null : (
-                  <Fold id="history" label={`HISTORY · ${d.history.length}`}>{d.history.map((line) => <div key={line} style={st('font-size: 12px')}>{line}</div>)}</Fold>
-                )}
-              </div>
-              <div className="v2-nd-right">
-                <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span style={st('font-weight: 600; letter-spacing: 0.04em; flex-grow: 1')}>YOUR OPTIONS</span><span className="v2-cap">{choose === undefined ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}</span></div>
+              </section>
+              <section data-region="do" className="v2-nd-right v2-nd-do">
+                <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span className="v2-cap" style={st('font-weight: 600; letter-spacing: 0.05em; flex-grow: 1')}>DO THIS</span><span className="v2-cap">{choose === undefined ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}</span></div>
                 {d?.inputs === undefined || d.inputs.length === 0 ? null : (
                   <section data-owner-inputs style={st('display: flex; flex-direction: column; gap: 8px')}>
                     <div style={st('font-weight: 600; font-size: 14px')}>{d.inputs.length === 1 ? 'The input waiting on you' : 'Inputs waiting on you'}</div>
@@ -806,7 +772,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                         const isPickOp = pickOp === o.op
                         const held = UNDO_OPS.has(o.op)
                         return <OptionCard key={o.op} label={o.label} pick={isPickOp} outcome={o.outcome} {...(isPickOp && rec !== null ? { why: rec.rest } : {})}
-                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{o.label}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{isPickOp ? 'Send →' : o.label}</Press>} />
+                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} aria-label={o.label} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{isPickOp ? 'Send →' : 'Send'}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} aria-label={o.label} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{isPickOp ? 'Send →' : 'Send'}</Press>} />
                       })}
                       {pickOp === null && !choicesPicked(questions, rec) ? <Unpicked rec={rec} choices={questions.length > 0} /> : null}
                     </div>
@@ -818,7 +784,64 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     <div><Press kind="pill" disabled={reply.trim() === ''} onPress={() => send(textOp, { text: reply.trim() })}>{SEND_LABEL[textOp] ?? 'Send reply'}</Press></div>
                   </div>
                 )}
-              </div>
+              </section>
+              {hasWhy ? (
+                <section data-region="why" className="v2-nd-left v2-nd-why">
+                <Cap>WHY IT’S YOURS</Cap>
+                {d === null || d.why === '' ? null : <div className="v2-muted">{d.why}</div>}
+                {why.length === 0 ? null : <div data-part="why"><ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{why.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul></div>}
+                {approved === undefined ? null : (
+                  <>
+                    {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
+                    {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
+                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
+                  </>
+                )}
+                {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
+                {evidence.length === 0 ? null : (
+                  <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
+                  </Fold>
+                )}
+                {facts === undefined || facts.heldFiles.length === 0 ? null : (
+                  <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>
+                    {facts.heldFiles.map((f) => {
+                      const { dir, name } = fileParts(f.path)
+                      return <div key={f.path} style={st(`${mono12}; overflow-wrap: anywhere`)}><span className="v2-muted"><span>{dir}</span></span>{name}{f.added === null || f.removed === null ? null : <> <span style={st('color: var(--v2-green-text)')}>{`+${f.added}`}</span> <span style={st('color: var(--v2-red-text)')}>{`−${f.removed}`}</span></>}</div>
+                    })}
+                  </Fold>
+                )}
+                </section>
+              ) : null}
+              {hasStory ? (
+                <section data-region="story" className="v2-nd-left v2-nd-story">
+                <Cap>STORY</Cap>
+                {storyTitle ? <div data-story className="v2-muted">{row.title}</div> : null}
+                {d?.story === undefined ? null : (
+                  <>
+                    {d.story.outcome === '' ? null : <div data-part="story-what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={d.story.outcome} /></div></div>}
+                    {d.story.doneWhen.length === 0 ? null : (
+                      <Fold id="done-when" label={`DONE WHEN · ${d.story.doneWhen.length} ITEM${d.story.doneWhen.length === 1 ? '' : 'S'}`}>
+                        <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{d.story.doneWhen.map((line, i) => <li key={i} {...(line.kind === 'owner' ? { 'data-owner': '' } : {})}><span className="v2-cap">{line.tag}</span> <Rich text={line.text} />{line.kind === 'owner' ? ' (yours to record)' : ''}</li>)}</ul>
+                      </Fold>
+                    )}
+                  </>
+                )}
+                {whatRest === '' ? null : <div data-part="what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={whatRest} /></div></div>}
+                {lesson === undefined ? null : (
+                  <>
+                    <div data-lesson-meta className="v2-muted">{`repo ${lesson.repo} · paths ${lesson.paths.length === 0 ? 'any' : lesson.paths.join(', ')} · first seen ${lesson.firstSeen.on} from ${lesson.firstSeen.from}`}</div>
+                    <div style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{[[lesson.helped, 'helped'], [lesson.harmed, 'harmed'], [lesson.stories, 'stories']].map(([n, w]) => <span key={w} data-lesson-stat style={st(CHIP)}><span style={st(mono12)}>{n}</span><span className="v2-cap">{String(w).toUpperCase()}</span></span>)}</div>
+                    <div data-lesson-rule><b>The rule:</b> {lesson.text}</div>
+                    <div data-lesson-explain>{lessonExplainText(lesson)}</div>
+                    <div data-lesson-callout className="v2-muted">{lesson.stalePr !== undefined ? `Rule PR #${lesson.stalePr.number} has been open for 14 days. Promote keeps it for 14 more; Retire closes it.` : `The rule PR adds ${lesson.rulePath}. Briefs stop carrying ${lesson.id} once it merges.`}</div>
+                  </>
+                )}
+                {d?.history === undefined || d.history.length === 0 ? null : (
+                  <Fold id="history" label={`HISTORY · ${d.history.length}`}>{d.history.map((line) => <div key={line} style={st('font-size: 12px')}>{line}</div>)}</Fold>
+                )}
+                </section>
+              ) : null}
             </div>
             <div className="v2-nd-act">
               {hasActButtons ? <span className="v2-cap v2-nd-act-label" style={st('letter-spacing: 0.05em')}>OR ACT NOW</span> : null}

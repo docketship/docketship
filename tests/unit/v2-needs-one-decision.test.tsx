@@ -40,7 +40,7 @@ const structured = [{ question: 'Is PR 1944 ready?', header: 'Decision', multiSe
  * The card draws once the hub read resolves; a loaded machine needs longer than findByText's 1000 ms default.
  * docketship#5530: the wait stays under vitest's 5000 ms test timeout, so a missing card fails with the page's DOM, not a bare timeout.
  */
-const cardShown = () => screen.findByText('YOUR OPTIONS', {}, { timeout: 4_000 })
+const cardShown = () => screen.findByText('DO THIS', {}, { timeout: 4_000 })
 
 /** Every control that presses mark-reviewed: an option bound to it, or a button labelled "Mark reviewed". */
 const markReviewed = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('button')].filter((b) => b.getAttribute('data-binds') === 'mark-reviewed' || /^mark reviewed$/i.test(b.textContent?.trim() ?? ''))
