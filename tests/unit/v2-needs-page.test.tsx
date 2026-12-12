@@ -49,7 +49,7 @@ describe('NeedsV2 (docketship#5082)', () => {
     await screen.findByText(HEAD)
     expect(screen.getByRole('status').textContent).toMatch(/1.NEEDS YOU/)
     expect(within(screen.getByRole('group', { name: 'Buckets' })).getAllByRole('button')).toHaveLength(5)
-    expect(screen.getByText('YOUR OPTIONS')).toBeTruthy()
+    expect(screen.getByText('DO THIS')).toBeTruthy()
     expect(screen.getAllByText("CLAUDE'S PICK")).toHaveLength(1)
     expect(screen.getByText('CI GREEN', { exact: false })).toBeTruthy()
     expect(screen.getByText('#2502')).toBeTruthy()
@@ -94,7 +94,7 @@ describe('NeedsV2 (docketship#5082)', () => {
     const row = prRow()
     row.presentation.decision!.questions = [{ question: 'What now?', header: 'Next', multiSelect: false, options: [{ label: 'Needs a fix (Recommended)', description: 'fix M1' }, { label: 'Mark reviewed', description: 'merge as is' }] }]
     const { act } = show([row])
-    await screen.findByText('YOUR OPTIONS')
+    await screen.findByText('DO THIS')
     const card = screen.getByText('Needs a fix').closest('[data-v2-choice]') as HTMLElement
     fireEvent.click(within(card).getByRole('button', { name: /Send/ }))
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: 'Needs a fix' }))
@@ -184,7 +184,7 @@ describe('NeedsV2 (docketship#5082)', () => {
     d.question = 'issue the invite and send its token'
     d.askRewrite = { pending: true, threadWords: 'Issue the invite and send its token' }
     show([row])
-    await screen.findByText('YOUR OPTIONS')
+    await screen.findByText('DO THIS')
     expect(screen.queryByText(/Question picked/)).toBeNull()
     expect(document.querySelector('[data-thread-words]')).toBeNull()
     cleanup()
@@ -297,7 +297,7 @@ describe('NeedsV2 (docketship#5082)', () => {
     cleanup()
     forgetReads() // the page keeps its last read of the queue; the next render would show the long question again
     show([asked('Is PR 2594 ready to merge?')])
-    await screen.findByText('YOUR OPTIONS')
+    await screen.findByText('DO THIS')
     expect(document.querySelector('[data-thread-question]')).toBeNull()
   })
 
@@ -615,7 +615,7 @@ describe('NeedsV2 reconciliation and isolation (docketship#5469)', () => {
       const row = verbOnly()
       row.presentation.decision!.questions = [row.presentation.decision!.questions![1]!, { ...row.presentation.decision!.questions![1]!, question: 'Again?', header: 'Again' }]
       show([row])
-      await screen.findByText('YOUR OPTIONS')
+      await screen.findByText('DO THIS')
       expect(screen.queryByRole('button', { name: 'Send answers' })).toBeNull()
     })
   })

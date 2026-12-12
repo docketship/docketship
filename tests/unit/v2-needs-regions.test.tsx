@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+// docketship#25: a Needs You card drops every region that carries no fact, prints one sentence once, and reads in four blocks: Ask, Do this, Why it's yours, Story.
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AttentionRow } from '../../src/core/attention.js'
+import { NeedsV2 } from '../../src/page/v2/needs-v2.js'
+import { forgetReads } from '../../src/page/v2/read-cache.js'
+import { memoryStorage } from '../helpers/memory-storage.js'
+
+afterEach(cleanup)
+beforeEach(() => { forgetReads(); history.replaceState(null, '', '/needs') })
+
+const KEY = 'story:acme/app#25'
+const ASK = 'Which repo should the invite go to?'
+const priority = { repos: async () => [], load: async () => { throw new Error('none') }, save: async () => { throw new Error('none') } }
+const storyRow = (decision: Record<string, unknown> = {}): AttentionRow => ({
+  key: KEY, kind: 'story', repo: 'acme/app', title: 'Send the invite', url: 'https://github.com/acme/app/issues/25', updatedAt: '2026-12-09T08:00:00Z', checkedAt: '2026-12-10T11:59:00Z', threadUrl: null,
+  presentation: {
+    need: 'answer', label: 'Waiting on owner', primary: 'settle',
+    actions: [{ op: 'settle' }, { op: 'reply' }, { op: 'discuss' }],
+    decision: {
+      question: ASK, why: 'The thread asked this and waits until you answer it.',
+      options: [{ op: 'settle', label: 'Settle thread', outcome: 'mark the thread settled; the story and any PR stay as they are' }],
+      ...decision,
+    },
+  },
+} as unknown as AttentionRow)
+const show = (row: AttentionRow) => render(<NeedsV2 loadAttention={async () => [row]} loadCleared={async () => []} priority={priority} act={vi.fn(async () => ({ ok: true, status: 200, result: {} }))} askWhy={vi.fn(async () => ({ threadId: 't' }))} open={vi.fn()} pollMs={5} timeoutMs={40} undoMs={30} storage={memoryStorage()} />)
+const cardText = async (): Promise<string> => (await screen.findByTestId('v2-needs-card')).textContent ?? ''
+const count = (text: string, part: string): number => text.split(part).length - 1
+
+describe('a Needs You card drops regions with no fact (docketship#25)', () => {
+  it('a card whose threadAsk equals its question prints the sentence once and no THREAD’S OWN WORDS region', async () => {
+    // The hub keeps the thread's words as the question when TypeSafe's pick is under its thresholds; `threadWords` is the first paragraph as written, so it differs from the question in case and trailing punctuation only.
+    show(storyRow({ threadAsk: ASK, askRewrite: { pending: true, threadWords: 'which repo should the invite go to' } }))
+    const text = await cardText()
+    expect(count(text, ASK)).toBe(1)
+    expect(text).not.toContain('THREAD’S OWN WORDS')
+    expect(document.querySelector('[data-thread-words]')).toBeNull()
+  })
+
+  it('a card with no recommendation prints no "No recommendation" line', async () => {
+    show(storyRow())
+    expect(await cardText()).toContain('Settle thread')
+    expect(screen.queryByText(/No recommendation/)).toBeNull()
+    expect(document.querySelector('[data-no-pick]')).toBeNull()
+  })
+
+  it('each option prints its label once', async () => {
+    show(storyRow())
+    const text = await cardText()
+    expect(count(text, 'Settle thread')).toBe(1)
+  })
+
+  it('a card reads its regions in the order Ask, Do this, Why it’s yours, Story', async () => {
+    show(storyRow({
+      brief: { what: 'Story 25 sends the invite.', why: 'Only the owner knows which repo is meant.', evidence: 'The thread named two repos.', recommendation: '', options: '' },
+      story: { outcome: 'The invite reaches the right repo.', doneWhen: [{ tag: 'test:', text: 'the invite is sent', kind: 'build' }] },
+    }))
+    const text = await cardText()
+    const regions = [...document.querySelectorAll<HTMLElement>('[data-region]')]
+    expect(regions.map((r) => r.getAttribute('data-region'))).toEqual(['ask', 'do', 'why', 'story'])
+    expect(regions.map((r) => r.querySelector('.v2-cap')?.textContent)).toEqual(['ASK', 'DO THIS', 'WHY IT’S YOURS', 'STORY'])
+    expect(text).toContain('The invite reaches the right repo.')
+  })
+
+  it('a card with nothing under Why it’s yours or Story renders neither region', async () => {
+    show({ ...storyRow({ why: '' }), title: undefined })
+    await cardText()
+    expect([...document.querySelectorAll('[data-region]')].map((r) => r.getAttribute('data-region'))).toEqual(['ask', 'do'])
+  })
+})

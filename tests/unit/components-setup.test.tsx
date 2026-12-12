@@ -34,6 +34,6 @@ describe('the components setup resets the page state a test leaves behind (docke
 
   it('the next test sees an acme/app needs card', async () => {
     render(<NeedsV2 loadAttention={async () => [row]} loadCleared={async () => []} priority={priority} act={vi.fn(async () => ({ ok: true, status: 200, result: {} }))} askWhy={vi.fn(async () => ({ threadId: 't' }))} open={vi.fn()} storage={memoryStorage()} />)
-    expect(await screen.findByText('YOUR OPTIONS', {}, { timeout: 4_000 })).toBeTruthy()
+    expect(await screen.findByText('DO THIS', {}, { timeout: 4_000 })).toBeTruthy()
   })
 })
