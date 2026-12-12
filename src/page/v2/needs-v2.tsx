@@ -675,7 +675,11 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
     const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && facts.heldFiles.length > 0)
     const storyTitle = row.title !== undefined && !(d !== null && d.question.includes(row.title))
-    const hasStory = storyTitle || (d?.story !== undefined && (d.story.outcome !== '' || d.story.doneWhen.length > 0)) || whatRest !== '' || lesson !== undefined || (d?.history !== undefined && d.history.length > 0)
+    // docketship#26: the hub's story progress (each Done-when line met or unmet, each linked PR with its state) replaces the bare Done-when list when the card carries it.
+    const progressed = d?.progress !== undefined && d.progress.doneWhen.length > 0
+    const doneItems: Array<{ tag: string; text: string; kind: 'build' | 'owner'; met?: boolean }> = progressed ? d.progress!.doneWhen : d?.story?.doneWhen ?? []
+    const linkedPrs = d?.progress?.prs ?? []
+    const hasStory = storyTitle || doneItems.length > 0 || linkedPrs.length > 0 || (d?.story !== undefined && d.story.outcome !== '') || whatRest !== '' || lesson !== undefined || (d?.history !== undefined && d.history.length > 0)
     return (
       <Panel id="decision-card" label="Decision card" title="Decision card" style={`${FRAME} padding: 0; position: relative`} onDiscuss={discussPanel}>
         {(bubble) => (
@@ -820,12 +824,17 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 {d?.story === undefined ? null : (
                   <>
                     {d.story.outcome === '' ? null : <div data-part="story-what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={d.story.outcome} /></div></div>}
-                    {d.story.doneWhen.length === 0 ? null : (
-                      <Fold id="done-when" label={`DONE WHEN · ${d.story.doneWhen.length} ITEM${d.story.doneWhen.length === 1 ? '' : 'S'}`}>
-                        <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{d.story.doneWhen.map((line, i) => <li key={i} {...(line.kind === 'owner' ? { 'data-owner': '' } : {})}><span className="v2-cap">{line.tag}</span> <Rich text={line.text} />{line.kind === 'owner' ? ' (yours to record)' : ''}</li>)}</ul>
-                      </Fold>
-                    )}
                   </>
+                )}
+                {doneItems.length === 0 ? null : (
+                  <Fold id="done-when" label={progressed ? `DONE WHEN · ${doneItems.filter((line) => line.met === true).length} OF ${doneItems.length} MET` : `DONE WHEN · ${doneItems.length} ITEM${doneItems.length === 1 ? '' : 'S'}`}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{doneItems.map((line, i) => <li key={i} {...(progressed ? { 'data-met': String(line.met === true) } : {})} {...(line.kind === 'owner' ? { 'data-owner': '' } : {})}><span className="v2-cap">{line.tag}</span> <Rich text={line.text} />{line.kind === 'owner' ? ' (yours to record)' : ''}{progressed ? <span className="v2-muted">{line.met === true ? ' · met' : ' · unmet'}</span> : null}</li>)}</ul>
+                  </Fold>
+                )}
+                {linkedPrs.length === 0 ? null : (
+                  <Fold id="story-prs" label={`LINKED PRS · ${linkedPrs.length}`}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{linkedPrs.map((pr) => <li key={pr.number} data-pr-state={pr.state}><HeadLinks text={`PR #${pr.number}`} repo={row.repo} /> <span className="v2-muted">{pr.state}</span></li>)}</ul>
+                  </Fold>
                 )}
                 {whatRest === '' ? null : <div data-part="what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={whatRest} /></div></div>}
                 {lesson === undefined ? null : (

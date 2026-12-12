@@ -6,7 +6,7 @@ import { readyChecks } from './checks.js'
 import { matchesHoldGlob } from './facts.js'
 import { runCard, type RunRead } from './run-step.js'
 import { classifyFixNote, redDecision } from './red-card.js'
-import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RowState, StoryAsk } from './model.js'
+import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RowState, StoryAsk, StoryProgress } from './model.js'
 import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
@@ -439,6 +439,8 @@ export interface DecisionContext {
   parkedAnswered?: boolean
   /** docketship#4616: set on a story row that reads `done-claimed`. */
   doneClaim?: DoneClaimInput
+  /** docketship#26: the story's Done-when progress and linked PR state; set on a story row that has either. */
+  progress?: StoryProgress
 }
 
 /** The `PrDecisionInput` of a PR snapshot under a repo's hold paths. */
@@ -622,6 +624,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(questions === undefined ? {} : { questions }),
     ...(frame.inputs === undefined ? {} : { inputs: frame.inputs }),
     ...(frame.story === undefined ? {} : { story: frame.story }),
+    ...(context.progress === undefined ? {} : { progress: context.progress }),
     ...(noBriefPick && pr !== undefined ? { recommendation: noBriefRecommendation(pr) } : {}),
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
