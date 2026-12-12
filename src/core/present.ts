@@ -192,6 +192,9 @@ function restoreBlock(ending: Extract<Ending, { kind: 'worktree-missing' }>): Pi
   return {}
 }
 
+/** The hub's 403 for a credential that does not reach a route (`app.ts`: "A <kind> credential does not reach <route>"). */
+const HUB_CREDENTIAL_403 = /\bcredential does not reach\b/i
+
 function workPresentation(work: BusyWork): Presentation {
   const rule = WORK_TABLE[workKey(work)]
   const draining = work.kind === 'ended' && work.draining
@@ -207,7 +210,8 @@ function workPresentation(work: BusyWork): Presentation {
   const expectText = work.kind === 'failed' ? failureText(work) : (limit ?? rule.expect)
   // reqts/thread-endings.md: a JAMES wait leaves the Waiting section for needs-you; a MERGE wait stays in it (its marker wakes the row).
   const wait = work.kind === 'ended' && work.ending.kind === 'waiting-on' ? work.ending.wait : null
-  const needsYou = wait?.kind === 'james' ? 'answer' : null
+  // docketship#23: an owner wait that quotes the hub's own credential 403 is a fault in the hub, one the owner cannot clear from the card, so it sorts into the `fix` lane.
+  const needsYou = wait?.kind === 'james' ? (work.kind === 'ended' && work.ending.kind === 'waiting-on' && HUB_CREDENTIAL_403.test(work.ending.text) ? 'fix' : 'answer') : null
   const need = needsYou ?? rule.need
   const parkedQuestion = work.kind === 'ended' && work.ending.kind === 'question' && work.ending.parked === true
   const primary = gone !== null && own.some((a) => a.op === 'restore' && a.disabled !== undefined) ? 'retire' : waitingPr ? 'open-pr' : needsYou !== null ? 'reply' : parkedQuestion ? 'open-issue' : rule.primary
