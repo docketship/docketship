@@ -2,6 +2,15 @@
 
 All notable changes are listed here, newest first.
 
+## 0.1.6
+
+- Add Docketship favicons, web app manifest, and social metadata to hub pages (#48).
+- Redesign **Needs you** cards to drop empty regions and present clear **Ask**, **Do this**, **Why it's yours**, and **Story** sections, surface commands/paths from a thread's last message when no brief exists, and route owner-run commands to **Hands-on** (#42, #44, #47).
+- Polish the hub header, right-aligned navigation, promoted **NEEDS** link, pinned Fleet footer, repo filter slot, and `BusyLabel` button height (#32, #37, #38, #45).
+- Fix named `write` API tokens to reach the repo installation token route (#28), grant scoped GitHub App tokens `actions:write` when available so threads can rerun stuck CI jobs (#49), skip headline nudges when a brief write just failed (#29), and sort hub 403 thread endings into the hub-fix lane (#43).
+- Tighten local denylist leak checks while allowing GitHub noreply commit emails (#33, #36, #48).
+- Overhaul `README.md` and all public guides under `docs/` for first-time users (#19, #27).
+
 ## 0.1.5
 
 - Add `--harness t3|claude-code` to `docketship setup` and `docketship join` so users can install and run Docketship with Claude Code alone (no T3 Code required).
