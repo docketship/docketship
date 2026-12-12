@@ -233,13 +233,20 @@ describe('token broker', () => {
   });
 
   describe('scopedTokenFor', () => {
-    it('mints with a body naming the repo, the write permissions and statuses read, and returns token and expiry (docketship#4627)', async () => {
+    it('mints with a body naming the repo, the write permissions (actions write, so a thread can rerun a stuck job), and statuses read, and returns token and expiry (docketship#4627, #46)', async () => {
       const t = setup([{ id: 1, login: 'o' }]);
       t.github.setTtlMs(60 * MIN);
       const scoped = await t.broker.scopedTokenFor?.('o/Repo');
       expect(scoped).toMatchObject({ token: 'ghs_o_1', expiresAt: t.clock.ms + 60 * MIN, cached: false });
       const mint = t.github.requests.find((r) => r.method === 'POST');
-      expect(JSON.parse(mint?.body ?? '')).toEqual({ repositories: ['Repo'], permissions: { contents: 'write', pull_requests: 'write', issues: 'write', statuses: 'read' } });
+      expect(JSON.parse(mint?.body ?? '')).toEqual({ repositories: ['Repo'], permissions: { contents: 'write', pull_requests: 'write', issues: 'write', actions: 'write', statuses: 'read' } });
+    });
+    it('mints without actions write when the installation does not grant it, so the repo keeps its token (#46)', async () => {
+      const t = setup([{ id: 1, login: 'o', permissions: { contents: 'write', pull_requests: 'write', issues: 'write', statuses: 'read', metadata: 'read' } }]);
+      const scoped = await t.broker.scopedTokenFor?.('o/Repo');
+      expect(scoped).toMatchObject({ token: 'ghs_o_1', cached: false });
+      const mints = t.github.requests.filter((r) => r.method === 'POST');
+      expect(mints.map((m) => (JSON.parse(m.body) as { permissions: Record<string, string> }).permissions.actions)).toEqual(['write', undefined]);
     });
 
     it('serves the cached token per repo until 5 minutes remain, then mints again', async () => {

@@ -45,8 +45,8 @@ interface ScopedToken {
   cached: boolean
 }
 
-/** The permissions a scoped token carries, whatever the installation grants. `statuses: read` lets a thread read a commit's statuses with the token `gh-token` prints (docketship#4627). */
-const SCOPED_PERMISSIONS = { contents: 'write', pull_requests: 'write', issues: 'write', statuses: 'read' } as const
+/** The permissions a scoped token carries, whatever the installation grants. `statuses: read` lets a thread read a commit's statuses with the token `gh-token` prints (docketship#4627); it stays read so a thread cannot post its own green status. `actions: write` lets a thread rerun a stuck job (#46). */
+const SCOPED_PERMISSIONS = { contents: 'write', pull_requests: 'write', issues: 'write', actions: 'write', statuses: 'read' } as const
 
 const InstallationsSchema = z.array(
   z.object({ id: z.number(), account: z.object({ login: z.string() }).nullable(), repository_selection: z.string() }),
@@ -212,7 +212,13 @@ export function createTokenBroker(opts: TokenBrokerOptions): TokenBroker {
         if (!inst) return null
         const instId = inst.id
         const fresh = await once(`scoped:${key}`, async () => {
-          const minted = MintSchema.parse(await call('POST', `/app/installations/${instId}/access_tokens`, jwt(), { repositories: [name], permissions: SCOPED_PERMISSIONS }))
+          const mint = async (permissions: Record<string, string>) => MintSchema.parse(await call('POST', `/app/installations/${instId}/access_tokens`, jwt(), { repositories: [name], permissions }))
+          // #46: an installation that does not grant `actions: write` answers 422; the token without it still serves every other write.
+          const minted = await mint(SCOPED_PERMISSIONS).catch(async (err: unknown) => {
+            if (!(err instanceof GithubHttpError && err.status === 422)) throw err
+            const { actions: _actions, ...base } = SCOPED_PERMISSIONS
+            return mint(base)
+          })
           const live = { token: minted.token, expiresAt: Date.parse(minted.expires_at) }
           scoped.set(key, live)
           return live
