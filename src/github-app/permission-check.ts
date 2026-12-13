@@ -8,7 +8,7 @@ import { SCOPED_PERMISSIONS, type TokenBroker } from './token-broker.js'
 /** The id a readiness check list keys this check by. */
 const APP_PERMISSIONS_CHECK_ID = 'github-app-permissions'
 
-export interface AppPermissionResult {
+interface AppPermissionResult {
   id: typeof APP_PERMISSIONS_CHECK_ID
   repo: string
   ok: boolean

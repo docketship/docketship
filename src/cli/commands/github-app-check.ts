@@ -12,7 +12,7 @@ import { parseCommandArgs } from '../args.js'
 
 const USAGE = 'usage: docketship github-app check [--registry <path>] [--config <path>]\n'
 
-export interface GithubAppCheckIo {
+interface GithubAppCheckIo {
   out(text: string): void
   err(text: string): void
   /** The App broker. Defaults to the one `config.githubApp` builds. */
