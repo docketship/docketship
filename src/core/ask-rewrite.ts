@@ -3,6 +3,7 @@
 // thread's words as the question: the failure is logged by the caller and never counts as an answer. Pure.
 import { plainQuestion, splitParagraphs } from './card-text.js'
 import type { Decision } from './model.js'
+import { draftQuestion, questionProblems } from './question-lint.js'
 
 /** The System One model every question goes to. */
 const ASK_MODEL = 'jev-latest'
@@ -121,11 +122,20 @@ export function readAskRewrite(json: unknown, candidates: readonly AskCandidate[
   return { question: confident ? picked.text : null, escalation, pending: p.noul, threadWords: splitParagraphs(ask).head }
 }
 
+/**
+ * The question the card shows once the rewrite is laid over it (docketship#110). A picked rewrite that fails the question lint (`PR #<N>?`, a clause cut from the ask) never shows:
+ * the card keeps the thread's question when that passes, else the hub drafts one from the thread's words.
+ */
+function linted(d: Decision, picked: string | null): string {
+  if (picked !== null && questionProblems(picked).length === 0) return picked
+  return questionProblems(d.question).length === 0 ? d.question : draftQuestion(d.threadAsk ?? d.question, 'this card')
+}
+
 /** The decision with the rewrite laid over it: the picked question, the thread's own words, the escalation risk and whether the ask is still pending. */
 export function withAskRewrite(d: Decision, rewrite: AskRewrite): Decision {
   return {
     ...d,
-    ...(rewrite.question === null ? {} : { question: rewrite.question }),
+    question: linted(d, rewrite.question),
     askRewrite: { ...(rewrite.escalation === 'none' ? {} : { escalation: rewrite.escalation }), pending: rewrite.pending >= PENDING_MIN, threadWords: rewrite.threadWords },
   }
 }
