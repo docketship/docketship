@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { launchdState, machineProblems, parseEnvFile, serviceProblems, standIns, systemdState, tokenDigest } from '../../scripts/install-check.ts'
+import { healthProblems, launchdState, machineProblems, parseEnvFile, serviceProblems, standIns, systemdState, tokenDigest } from '../../scripts/install-check.ts'
 import { renderSystemdUnit as renderAgentUnit, renderLaunchdPlist as renderAgentPlist } from '../../src/onboard/agent-service.js'
 import { renderLaunchdPlist as renderHubPlist, renderSystemdUnit as renderHubUnit } from '../../src/onboard/hub-service.js'
 
@@ -119,5 +119,53 @@ describe('standIns', () => {
     expect(Object.keys(files).sort()).toEqual(['gh', 'tailscale'])
     expect(files.tailscale).toContain('"BackendState":"Running"')
     expect(files.tailscale).toContain('ci-mac.tailnet.example.')
+  })
+})
+
+describe('healthProblems', () => {
+  const store = `store up: sqlite ${HOME}/.local/state/docketship/hub-state.sqlite, latency 2 ms, last write 4s ago, 91234 MB free`
+  const relay = 'relay off: not configured'
+  const hub = 'hub up: http://127.0.0.1:8977, build abc1234'
+  const homes = [HOME]
+
+  it('passes the output of a healthy one-machine install', () => {
+    expect(healthProblems([store, relay, hub, 'machines up: ci-hub reporting'].join('\n'), homes)).toEqual([])
+  })
+
+  it('passes with a relay line that is up', () => {
+    expect(healthProblems([store, 'relay up: connected, 1 repo, last delivery 3s ago', hub].join('\n'), homes)).toEqual([])
+  })
+
+  it('names output with no store line', () => {
+    expect(healthProblems([relay, hub].join('\n'), homes)).toEqual(['the health output has no store line'])
+  })
+
+  it('names a store that is down, with its reason', () => {
+    expect(healthProblems([`store down: could not open ${HOME}/.local/state/docketship/hub-state.sqlite`, relay].join('\n'), homes)).toEqual([
+      `the store line reads down, not up: could not open ${HOME}/.local/state/docketship/hub-state.sqlite`,
+    ])
+  })
+
+  it('names a store that is not the sqlite file in the fresh home', () => {
+    expect(healthProblems(['store up: sqlite /srv/other/hub-state.sqlite, latency 2 ms', relay].join('\n'), homes)).toEqual([
+      `the store line names no sqlite file at ${HOME}/.local/state/docketship/hub-state.sqlite: store up: sqlite /srv/other/hub-state.sqlite, latency 2 ms`,
+    ])
+  })
+
+  it('accepts the store path under any spelling of HOME', () => {
+    const real = '/private/var/folders/x/clean-home'
+    expect(healthProblems([`store up: sqlite ${real}/.local/state/docketship/hub-state.sqlite, latency 1 ms`, relay].join('\n'), ['/var/folders/x/clean-home', real])).toEqual([])
+  })
+
+  it('names output with no relay line', () => {
+    expect(healthProblems([store, hub].join('\n'), homes)).toEqual(['the health output has no relay line'])
+  })
+
+  it('names a relay that is down', () => {
+    expect(healthProblems([store, 'relay down: the relay did not answer: fetch failed'].join('\n'), homes)).toEqual(['the relay line reads down: the relay did not answer: fetch failed'])
+  })
+
+  it('names empty output as a missing store line and a missing relay line', () => {
+    expect(healthProblems('', homes)).toEqual(['the health output has no store line', 'the health output has no relay line'])
   })
 })
