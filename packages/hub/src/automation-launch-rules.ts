@@ -38,6 +38,7 @@ import { escalationComment, fixLaunchComment, pickPostMergeEscalations, pickPost
 import type { EffectRef } from '../../../src/state/effect-claims.ts'
 import type { CleanupRow } from '../../../src/launch/autostart.ts'
 import type { LaunchRunnerOptions } from './automation-launch.ts'
+import { createPicksMemo } from './launch-picks-memo.ts'
 import type { LaunchCounts } from './launch-pool.ts'
 import { DONE_CHECK_LIMIT_MS, RunLimitError, withRunLimit } from '../../core/src/run-limit.ts'
 import { worktreeProbeOf } from '../../../src/launch/cause-probes.ts'; import { createRetryBackoff } from './retry-backoff.ts'
@@ -317,6 +318,27 @@ export function createLaunchRules(core: LaunchRuleCore) {
     }
   }
 
+  /** docketship#155: the rules' last picks, reused while their inputs stand (`launch-picks-memo.ts`). */
+  const picksMemo = createPicksMemo()
+  const worldKeys = new WeakMap<LaunchInputs, readonly unknown[]>()
+  /**
+   * Everything a pick reads, as values that compare by identity: the snapshot's arrays and the policy (the sources serve the same object until they change), each row and thread one by one (the pool and the thread list
+   * are new arrays on every read), and what `slots` builds from (the limits, the autostart launches (read again into a new array each time, so as a string), the repo list, the start queue and the launches not yet seen). The instant is left out: `PICKS_REUSE_MS` bounds it.
+   */
+  const worldKey = (d: LaunchInputs): readonly unknown[] => {
+    const held = worldKeys.get(d)
+    if (held !== undefined) return held
+    const key = [
+      d.github.prs, d.github.issues, d.github.envs, d.ledger.automation, d.ledger.launches, d.ledger.foreign, d.policy, d.running?.all, d.running?.reachable, d.fixRecordsOf === undefined, d.rowOf === undefined,
+      JSON.stringify(core.limits()), options.sources.autostartLaunches().map((l) => `${l.machine}@${l.attemptedAt}`).join(","), (options.sources.autostartRepos() ?? []).join(','), options.sources.startQueue().join(','), core.unseen(d).join(','),
+      d.rows.length, ...d.rows, d.allRows.length, ...d.allRows, ...d.threads,
+    ]
+    worldKeys.set(d, key)
+    return key
+  }
+  /** The picks of `rule` over `d`, as last computed when nothing they read has changed (docketship#155). Only the loop that walks the picks reads this; the check right before a launch computes the picks again. */
+  const reuse = <T>(rule: string, d: LaunchInputs, compute: (d: LaunchInputs) => T, extra: readonly unknown[] = []): T => picksMemo.read(rule, [...worldKey(d), ...extra], d.at.getTime(), () => compute(d))
+
   /** One automatic launch: the pick checked again, admission, the claim, the spent record, the verb. */
   async function run(effect: Effect): Promise<Outcome> {
     if (!(await holds())) return 'stop'
@@ -408,7 +430,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): SubjectKey[] => quotaPicks(d, overflow, claudeInstances)
     const d0 = wrote ? await core.fresh() : first
     if (d0 === null) return
-    for (const key of picksOf(d0)) {
+    for (const key of reuse('quota', d0, picksOf, [overflow, claudeInstances.join(',')])) {
       if (runningAll(d0) + core.unseen(d0).length >= autostartThreadCap(core.limits(), 0)) return
       const failed = ((): ReturnType<typeof quotaFailureOf> => {
         const row = quotaRowOf(d0.allRows, key)
@@ -486,7 +508,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): BriefRewritePick[] => briefRewritePicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('brief-rewrite', first, picksOf)) {
       const outcome = await run({
         what: `brief rewrite ${pick.key}`,
         key: pick.key,
@@ -507,7 +529,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): ParkedAnswerPick[] => parkedAnswerPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('parked-answer', first, picksOf)) {
       const outcome = await run({
         what: `parked answer ${pick.key}`,
         key: pick.key,
@@ -528,7 +550,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): AdoptOrphanPick[] => adoptOrphanPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('adopt-orphan', first, picksOf)) {
       const outcome = await run({
         what: `adopt orphan ${pick.key}`,
         key: pick.key,
@@ -549,7 +571,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): RecommendationWritePick[] => recommendationWritePicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('recommendation-write', first, picksOf)) {
       const outcome = await run({
         what: `recommendation write ${pick.key}`,
         key: pick.key,
@@ -570,7 +592,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): RetryPick[] => retryPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('retry', first, picksOf)) {
       const { key } = pick
       // A stalled run is still bound and running; stopping it first turns the row into an ended one that offers Start new.
       if (pick.stopFirst) {
@@ -611,7 +633,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs) => configRetryPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('config-retry', first, picksOf)) {
       const { key } = pick
       const outcome = await run({
         what: `config retry ${key}`,
@@ -635,7 +657,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs) => internalRetryPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('internal-retry', first, picksOf)) {
       const { key, headSha } = pick
       const outcome = await run({
         what: `internal retry ${key}`,
@@ -664,7 +686,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs) => reviewRelaunchPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('review-relaunch', first, picksOf)) {
       const { key, threadId, recordKey } = pick
       const outcome = await run({
         what: `review relaunch ${key}`,
@@ -688,7 +710,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs) => outageRetryPicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('outage-retry', first, picksOf)) {
       const { key, headSha } = pick
       const outcome = await run({
         what: `outage retry ${key}`,
@@ -787,7 +809,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs) => restorePicks(d, options.sources.disabledRepos())
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('restore', first, picksOf, [options.sources.disabledRepos().join(',')])) {
       if (!(await holds())) return
       const d = await core.fresh()
       if (d === null || !picksOf(d).some((p) => p.threadId === pick.threadId)) continue
@@ -824,7 +846,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     }
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('cleanup', first, picksOf)) {
       const revision = first.github.issues.find((i) => i.key.toLowerCase() === pick.subject.toLowerCase())?.updatedAt ?? 'unknown'
       const outcome = await run({
         what: `cleanup ${pick.subject}`,
@@ -899,6 +921,9 @@ export function createLaunchRules(core: LaunchRuleCore) {
     heldPrs = await dirtyWorktreesOf(d, redOrConflictingPrs(d.github.prs, (repo) => d.policy.repos[repo]))
   }
 
+  const heldKey = (): string => [...heldPrs].sort().join(',')
+  /** The Fix decisions of `d` as last computed while nothing they read has changed (docketship#155); the held PRs are part of what they read. */
+  const fixDecisionsReused = (d: LaunchInputs): ReturnType<typeof fixDecisionsOf> => reuse('fix-decisions', d, (x) => fixDecisionsOf(fixInputOf(x)), [heldKey()])
   const fixInputOf = (d: LaunchInputs): FixInput => ({ ...fixInput(d, slots(d)), ...(heldPrs.size === 0 ? {} : { worktreeHeld: (pr: PrSnapshot) => heldPrs.has(pr.key) }) })
 
   /** docketship#888, #1606, #1074: the records and labels that park a story, and docketship#823: one Fix launch per red head sha. */
@@ -907,7 +932,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     if (first === null) return
     await refreshHeldWorktrees(first)
     // docketship#2907: the exhaustions and the deferrals come from one scan of `first`, which neither loop changes.
-    const decided = fixDecisionsOf(fixInputOf(first))
+    const decided = fixDecisionsReused(first)
     // A PR that already had its 3 CI threads and is red on a new head sha gets no fourth. docketship#4117: the closing stories get no label; the PR's own row shows the spent Fix.
     for (const exhausted of decided.exhausted) {
       if (!(await holds())) return
@@ -933,7 +958,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): FixPick[] => fixDecisionsOf(fixInputOf(d)).picks.filter(wanted)
     const base = await core.fresh()
     if (base === null) return
-    for (const pick of picksOf(base)) {
+    for (const pick of fixDecisionsReused(base).picks.filter(wanted)) {
       const { key } = pick
       const attemptMs = options.now().getTime()
       // docketship#1686: a config fault (T3 refused, unreachable, no project) is read from the launch record the verb wrote.
@@ -981,7 +1006,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     if (sights.length > 0) await options.sources.settle()
     const base = await core.fresh()
     if (base === null) return
-    for (const pick of picksOf(base)) {
+    for (const pick of reuse('fix-retry', base, picksOf, [heldKey()])) {
       const { key, headSha, retry } = pick
       const stillPicked = (d: LaunchInputs): boolean => picksOf(d).some((p) => p.key === key && p.headSha === headSha && p.retry.kind === retry.kind)
       if (retry.kind === 'rerun') {
@@ -1054,7 +1079,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const base = await core.fresh()
     if (base === null) return
     const picksOf = (d: LaunchInputs) => pickStaleReds(staleRedInput(d, slots(d)))
-    for (const pick of picksOf(base)) {
+    for (const pick of reuse('stale-red', base, picksOf)) {
       if (!(await holds())) return
       const d = await core.fresh()
       if (d === null || !picksOf(d).some((p) => p.key === pick.key && p.headSha === pick.headSha && p.developSha === pick.developSha)) continue
@@ -1079,7 +1104,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const first = await core.fresh()
     if (first === null) return
     const picksOf = (d: LaunchInputs) => pickAiReviews(aiReviewInput(d, slots(d)))
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('ai-review', first, picksOf)) {
       const { key, headSha } = pick
       const outcome = await run({
         what: `ai-review ${key}`,
@@ -1100,7 +1125,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const first = await core.fresh()
     if (first === null) return
     const picksOf = (d: LaunchInputs) => pickMoscowReviews(moscowReviewInput(d, slots(d)))
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('moscow-review', first, picksOf)) {
       const { key, headSha } = pick
       const outcome = await run({
         what: `moscow-review ${key}`,
@@ -1144,9 +1169,9 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const first = await core.fresh()
     if (first === null) return
     // docketship#3904: ask about the PRs this pass would pick, so a launch the agent would refuse never spends the head sha.
-    const held = await dirtyWorktreesOf(first, pickAiFixes(aiFixInput(first, slots(first))).flatMap((pick) => first.github.prs.filter((pr) => pr.key === pick.key)))
+    const held = await dirtyWorktreesOf(first, reuse('ai-fix-candidates', first, (d) => pickAiFixes(aiFixInput(d, slots(d)))).flatMap((pick) => first.github.prs.filter((pr) => pr.key === pick.key)))
     const picksOf = (d: LaunchInputs) => pickAiFixes({ ...aiFixInput(d, slots(d)), ...(held.size === 0 ? {} : { worktreeHeld: (pr: PrSnapshot) => held.has(pr.key) }) })
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('ai-fix', first, picksOf, [[...held].sort().join(',')])) {
       const { key, headSha } = pick
       const outcome = await run({
         what: `ai-fix ${key}`,
@@ -1259,7 +1284,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): StatusRerunPick[] => statusRerunPicks(d, slots(d), 'runs')
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('status-rerun', first, picksOf)) {
       if (!(await holds())) return
       const d = await core.fresh()
       if (d === null || !picksOf(d).some((p) => p.key === pick.key && p.headSha === pick.headSha && p.status === pick.status)) continue
@@ -1289,7 +1314,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     const picksOf = (d: LaunchInputs): StuckClosePick[] => stuckClosePicks(d, slots(d))
     const first = await core.fresh()
     if (first === null) return
-    for (const found of picksOf(first)) {
+    for (const found of reuse('stuck-close', first, picksOf)) {
       if (!(await holds())) return
       const d = await core.fresh()
       const pick = d === null ? undefined : picksOf(d).find((p) => p.key === found.key && p.headSha === found.headSha)
@@ -1510,7 +1535,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
     }
     const first = await core.fresh()
     if (first === null) return
-    for (const pick of picksOf(first)) {
+    for (const pick of reuse('post-merge-fix', first, picksOf)) {
       const outcome = await startPostMergeFix(
         { story: pick.key, repo: pick.repo, pr: pick.pr, sha: pick.sha, what: pick.what },
         (d) => picksOf(d).some((p) => p.key === pick.key && p.sha === pick.sha),
