@@ -277,6 +277,11 @@ export function isPromotionPr(pr: Pick<PrSnapshot, 'baseRef' | 'headRef'>): bool
   return (pr.headRef.startsWith('pipecraft-promote/') && pr.baseRef !== 'develop') || (pr.baseRef === 'main' && pr.headRef === 'develop')
 }
 
+/** An open PR whose head branch another PR targets is that PR's stack parent, unless it is a promotion: every feature PR targets `develop`, the head of a develop -> main release PR (#68). */
+export function isStackParent(pr: Pick<PrSnapshot, 'baseRef' | 'headRef'>): boolean {
+  return !isPromotionPr(pr)
+}
+
 /** A head the owner marked reviewed skips every hold, as in `prFacts`. */
 
 export function mergeVerdictOf(pr: PrSnapshot, closedIssues: IssueFacts[], policy: RepoPolicy, attemptHold: string | null = null): MergeVerdict {
@@ -307,7 +312,7 @@ function staleStatusOf(pr: PrSnapshot, now: Date): { name: string; since: string
 
 /** docketship#1605: the open PR of the same repo whose head branch is `pr`'s base, or undefined when `pr` targets a branch no open PR owns. */
 export function openBaseOf(pr: PrSnapshot, prs: readonly PrSnapshot[]): PrSnapshot | undefined {
-  return prs.find((p) => p.repo === pr.repo && p.key !== pr.key && p.headRef === pr.baseRef)
+  return prs.find((p) => p.repo === pr.repo && p.key !== pr.key && p.headRef === pr.baseRef && isStackParent(p))
 }
 
 /** docketship#3488: the failing checks with their first output line, and the base a conflict names. packages/core/src/pr-rows.ts keeps its own copy. */
