@@ -13,6 +13,8 @@
 // blocker means the row is behind the snapshot, and the next derive moves it off `auto`. The first look writes no record; a second look at least 5 minutes on that still finds the row `auto` names it.
 // docketship#5409: a missing github lease gets the same second look. One look on 2026-12-03T20:01:58Z found no lease for #5270 and #5272 within 1.4 s, and the 24 h repair cap kept that note on both rows
 // for a day while a failed merge batch was what held them.
+// docketship#138: seven green PRs sat at "Auto-merges at" for 18 hours behind a stack hold and no note named it. A hold `dueCandidates` names (a stack, an update hold, a verify gate) reads as waiting until the PR is 30 minutes
+// past "Auto-merges at"; after that the record's key is the hold's reason. A PR that only waits its turn (one merge per repo per tick), a pause, a freeze and a done-check run still in flight stay waiting.
 import { mergeLane } from '../../../src/core/automation.ts'
 import { batchWaitOf } from '../../../src/core/batch-lane.ts'
 import { doneCheckWaitOf, isDoneCheckRecord } from '../../../src/core/done-check-gate.ts'
@@ -31,6 +33,8 @@ const STALL_MS = 15 * 60_000
 const MIN_MS = 60_000
 /** docketship#2656: how long after a deadline that found the lane working on the PR (a claim in flight, or the PR queued behind another) the check looks again. */
 const RECHECK_MS = 5 * MIN_MS
+/** docketship#138: how long after "Auto-merges at" a hold the lane names (a stack, an update hold, a verify gate) counts as waiting; past it the row's note carries the hold's reason. */
+const HOLD_STALL_MS = 30 * MIN_MS
 
 export interface MergeStalledOptions {
   heal: Pick<HubHeal, 'run'>
@@ -121,9 +125,13 @@ export function createMergeStalled(options: MergeStalledOptions): MergeStalled {
     const state = given ?? (await options.read())
     // docketship#5280: the lane's `merge-updated` records say which PR holds the base while its updated head runs checks; no other record enters this read (an `auto-merge` record would spend a head here).
     const updates = options.lane?.records().filter((r) => r.rule === MERGE_UPDATED_RULE) ?? []
-    const queued = mergeLane({ rows: state.rows, prs: state.prs, ...doneChecks, automation: [...(doneChecks?.automation ?? []), ...updates], now: new Date(options.now()) }).queued.get(snap.key)
-    if (queued !== undefined) return { reason: queued, waiting: true }
-    return null
+    const lane = mergeLane({ rows: state.rows, prs: state.prs, ...doneChecks, automation: [...(doneChecks?.automation ?? []), ...updates], now: new Date(options.now()) })
+    const queued = lane.queued.get(snap.key)
+    if (queued === undefined) return null
+    // docketship#138: a PR that waits its turn is waiting however long; a PR a named hold keeps out of the lane for 30 minutes past "Auto-merges at" is stalled, and the record names the hold.
+    const facts = state.rows.find((r) => r.key === snap.key)?.state.facts
+    const heldTooLong = lane.held.has(snap.key) && facts?.kind === 'auto' && options.now() - Date.parse(facts.mergesAt) >= HOLD_STALL_MS
+    return heldTooLong ? { reason: queued } : { reason: queued, waiting: true }
   }
 
   async function check(key: SubjectKey): Promise<void> {

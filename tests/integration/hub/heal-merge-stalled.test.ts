@@ -303,7 +303,7 @@ describe('merge-stalled (docketship#2610)', () => {
     expect(records[0]).toMatchObject({ threadId: PR_SUBJECT, key: expect.stringContaining('no blocker found') })
   })
 
-  // docketship#5280: a PR held behind the PR whose branch the lane updated is waiting, not stalled, until that head's checks end or an hour passes.
+  // docketship#5280: a PR held behind the PR whose branch the lane updated is waiting, not stalled, until that head's checks end, an hour passes, or the PR is 30 minutes past its merge time (docketship#138).
   it('records nothing for a PR the lane holds behind a lane-updated PR whose checks are running', async () => {
     const waiting = pr({ checks: 'success', createdAt: iso(-120 * MIN) })
     const updating = pr({ key: `pr:${REPO}#8`, number: 8, headRef: 'story/6', headSha: 'b'.repeat(40), checks: 'pending', createdAt: iso(-110 * MIN) })
@@ -316,13 +316,60 @@ describe('merge-stalled (docketship#2610)', () => {
     r.clock.at = r.mergesAt() + STALL
     r.live()[0]?.fire()
     await r.stalled.settled()
-    for (let look = 0; look < 3; look += 1) {
+    // docketship#138: the hold is named 30 minutes past "Auto-merges at", so the looks at 20 and 25 minutes still wait.
+    for (let look = 0; look < 2; look += 1) {
       expect(r.timers.at(-1)?.ms).toBe(5 * MIN)
       r.clock.at += 5 * MIN
       r.timers.at(-1)?.fire()
       await r.stalled.settled()
     }
     expect(await r.heal.heals('merge-stalled')).toEqual([])
+  })
+
+  // docketship#138: from 2026-12-12T23:31Z to 2026-12-13T18:10Z seven green PRs sat at "Auto-merges at" because the lane held each one as "stacks on #52" (docketship#68), and `merge-stalled` read the hold as waiting.
+  // A hold `dueCandidates` names waits 30 minutes past "Auto-merges at"; after that the row's note carries the hold's reason.
+  describe('a PR the lane holds 30 minutes past its merge time (docketship#138)', () => {
+    const HOLD_MS = 30 * MIN
+    const parent = pr({ key: `pr:${REPO}#8`, number: 8, headRef: 'story/6', headSha: 'e'.repeat(40), checks: 'pending', createdAt: iso(-200 * MIN) })
+
+    it('records nothing for a stacked PR before the 30 minutes, then names the base PR it stacks on', async () => {
+      const r = await rig({ prs: [parent, pr({ baseRef: 'story/6', checks: 'success', createdAt: iso(-2 * 60 * MIN) })] })
+      r.sync()
+      r.clock.at = r.mergesAt() + STALL
+      await r.stalled.check(PR_SUBJECT)
+      r.clock.at = r.mergesAt() + HOLD_MS - MIN
+      await r.stalled.check(PR_SUBJECT)
+      expect(await r.heal.heals('merge-stalled')).toEqual([])
+      expect(r.timers.at(-1)?.ms).toBe(5 * MIN)
+      r.clock.at = r.mergesAt() + HOLD_MS
+      await r.stalled.check(PR_SUBJECT)
+      const records = await r.heal.heals('merge-stalled')
+      expect(records).toEqual([expect.objectContaining({ threadId: PR_SUBJECT, key: 'it stacks on #8, which has not merged' })])
+      expect(staleNoteOf(r.heal.heal.all(), PR_SUBJECT)).toBe('merge stalled: it stacks on #8, which has not merged')
+    })
+
+    it('names the PR whose updated branch holds the base 30 minutes past the merge time', async () => {
+      const waiting = pr({ checks: 'success', createdAt: iso(-120 * MIN) })
+      const updating = pr({ key: `pr:${REPO}#8`, number: 8, headRef: 'story/6', headSha: 'b'.repeat(40), checks: 'pending', createdAt: iso(-110 * MIN) })
+      let clock: { at: number } = { at: T0 }
+      const updated = (): AutomationRecord => ({ threadId: updating.key, rule: 'merge-updated', key: 'c'.repeat(40), value: null, at: new Date(clock.at - 2 * MIN).toISOString() })
+      const r = await rig({ prs: [waiting, updating], lane: { records: () => [updated()], policy: () => POLICY } })
+      clock = r.clock
+      r.sync()
+      r.clock.at = r.mergesAt() + HOLD_MS
+      await r.stalled.check(PR_SUBJECT)
+      expect(await r.heal.heals('merge-stalled')).toEqual([expect.objectContaining({ threadId: PR_SUBJECT, key: '#8 has an updated branch whose checks are running; one branch update at a time' })])
+    })
+
+    it('still records nothing for a PR queued behind another PR of the repo, however long past its merge time', async () => {
+      const head = pr({ checks: 'success', createdAt: iso(-120 * MIN) })
+      const queued = pr({ key: `pr:${REPO}#8`, number: 8, headRef: 'story/6', headSha: 'b'.repeat(40), checks: 'success', createdAt: iso(-110 * MIN) })
+      const r = await rig({ prs: [head, queued] })
+      r.sync()
+      r.clock.at = Date.parse((r.rowsNow().find((row) => row.key === `pr:${REPO}#8`)?.state.facts as { mergesAt: string }).mergesAt) + 2 * HOLD_MS
+      await r.stalled.check(`pr:${REPO}#8`)
+      expect(await r.heal.heals('merge-stalled')).toEqual([])
+    })
   })
 
   // docketship#4084: a PR a merge batch holds is waiting on the batch; one in a failed batch has nothing that will merge it, so the row says so.
@@ -378,7 +425,8 @@ describe('merge-stalled (docketship#2610)', () => {
     r.clock.at = r.mergesAt() + STALL
     r.live()[0]?.fire()
     await r.stalled.settled()
-    for (let look = 0; look < 3; look += 1) {
+    // docketship#138: the hold is named 30 minutes past "Auto-merges at", so the looks at 20 and 25 minutes still wait.
+    for (let look = 0; look < 2; look += 1) {
       expect(r.timers.at(-1)?.ms).toBe(5 * MIN)
       r.clock.at += 5 * MIN
       r.timers.at(-1)?.fire()
