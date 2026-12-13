@@ -17,7 +17,7 @@ export interface ReleaseInput {
   bugsPastBudget: number
   /** Open bugs in a tier that stops a project or everything (`stops-project`, `stops-all`). */
   stopsProject: number
-  /** The staging smoke test passed on a run that started after the last merge into develop. */
+  /** The staging smoke test passed on a run that started after the last merge into develop, or the repo defines no smoke test. */
   smokePassedAfterLastMerge: boolean
   /** Merges on develop that main does not hold. */
   mergesAhead: number

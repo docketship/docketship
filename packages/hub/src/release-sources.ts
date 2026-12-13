@@ -41,6 +41,8 @@ interface CheckRun {
 /** The `--jq` filter that cuts a compare answer down to what `facts` reads; a 250-commit compare with file lists is megabytes. */
 const COMPARE_JQ = '{aheadBy: .ahead_by, titles: [.commits[].commit.message | split("\\n")[0]], lastMergeAt: (.commits[-1].commit.committer.date // null)}'
 const CHECKS_JQ = '.check_runs[] | {name, status, conclusion, startedAt: .started_at}'
+/** The repo's workflows that can run: a disabled one starts no run. */
+const WORKFLOWS_JQ = '.workflows[] | select(.state == "active") | {name, path}'
 
 /** `finalBranch` from the repo's `.pipecraftrc`, else `main`. A repo with no config file, or one that names no branch, releases to `main`. */
 function productionBranchOf(config: string): string {
@@ -70,6 +72,19 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
       .filter((line) => line !== '')
       .map((line) => JSON.parse(line) as CheckRun)
 
+  /** True when an active workflow of the repo is a smoke test (by name or file path). Null when the list cannot be read. */
+  const definesSmoke = async (repo: string): Promise<boolean | null> => {
+    try {
+      const lines = (await read(repo, ['api', `repos/${repo}/actions/workflows`, '--paginate', '--jq', WORKFLOWS_JQ])).split('\n').filter((line) => line !== '')
+      return lines.some((line) => {
+        const workflow = JSON.parse(line) as { name?: string; path?: string }
+        return SMOKE_CHECK.test(`${workflow.name ?? ''} ${workflow.path ?? ''}`)
+      })
+    } catch {
+      return null
+    }
+  }
+
   const factsOf = async (repo: string): Promise<ReleaseFacts> => {
     const branch = await productionBranch(repo)
     const ahead = await compare(repo, branch)
@@ -86,8 +101,11 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
     const ciGreen = runs.length > 0 && runs.every((run) => run.status === 'completed' && run.conclusion !== null && PASSING.has(run.conclusion))
     const lastMerge = ahead.lastMergeAt === null ? Number.NaN : Date.parse(ahead.lastMergeAt)
     const smokes = runs.filter((run) => SMOKE_CHECK.test(run.name))
-    const smokePassedAfterLastMerge =
-      smokes.length > 0 && smokes.every((run) => run.status === 'completed' && run.conclusion === 'success' && run.startedAt !== null && Date.parse(run.startedAt) >= lastMerge)
+    // A repo whose workflows hold no smoke test has nothing that can run one, so the check cannot be missing: two watched repos sat held on "staging smoke test has not passed" for that reason.
+    // A smoke workflow with no run on the head, or a workflow list that could not be read, still counts as not passed.
+    const smokePassedAfterLastMerge = smokes.length > 0
+      ? smokes.every((run) => run.status === 'completed' && run.conclusion === 'success' && run.startedAt !== null && Date.parse(run.startedAt) >= lastMerge)
+      : (await definesSmoke(repo)) === false
     return { ...base, ciGreen, smokePassedAfterLastMerge, lastReleaseAt, headSha, bugs }
   }
 

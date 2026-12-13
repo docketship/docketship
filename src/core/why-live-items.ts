@@ -1,7 +1,7 @@
 // docketship#3486: the input of `whyLive` (src/core/why-live.ts), built from what the page already reads: `GET /api/order/<repo>` for each epic, its stories and their `blockedBy`, and the hub's rows for
 // each story's and PR's facts. Pure: no I/O. A row fact the hub does not carry yet (a marker hold's actor) reads as null, and the sentence leaves it out.
 import { onlyBlockers } from './blocker-hold.js'
-import type { Facts, RowState } from './model.js'
+import { OWNER_WAIT, type Facts, type RowState } from './model.js'
 import type { RepoOrder } from './story-order.js'
 import type { StoryState } from './story-state.js'
 import { CLASS_WORDS } from './decision.js'
@@ -71,6 +71,32 @@ function prWhy(facts: Facts): WhyFacts {
   }
 }
 
+/**
+ * A red PR a thread is on reads as that thread's state, not as a stall: a working thread, or an ended one the hub nudges, is fixing it; a thread that asks or waits on the owner is the owner's question.
+ * The busy row offers thread actions and no Retry CI or Fix, so the red facts alone made a stall card whose button the row refuses. Null when no thread can move the PR (none, stalled, failed, errored, worktree gone): the red facts stand.
+ */
+function prBusyWhy(state: RowState): WhyFacts | null {
+  if (state.kind !== 'busy' || state.facts.kind !== 'red') return null
+  const work = state.work
+  switch (work.kind) {
+    case 'working':
+    case 'delegating':
+    case 'starting':
+      return { kind: 'moving', step: 'CI', text: 'A thread is working on the red PR.' }
+    case 'asking':
+      return { kind: 'question', text: work.question }
+    case 'ended': {
+      const ending = work.ending
+      if (ending.kind === 'question') return { kind: 'question', text: ending.text }
+      if (ending.kind === 'waiting-on') return ending.wait.kind === OWNER_WAIT ? { kind: 'question', text: ending.text } : { kind: 'moving', step: 'CI', text: `The thread waits: ${ending.text}` }
+      if (ending.kind === 'silent' || ending.kind === 'claims-done') return { kind: 'moving', step: 'CI', text: 'A thread is on the red PR; the hub follows up on its ending.' }
+      return null
+    }
+    default:
+      return null
+  }
+}
+
 /** A story's own facts, before its PR: a hold or an open question, a thread that works or asks. */
 function storyWhy(state: RowState): WhyFacts {
   const facts = state.facts
@@ -109,7 +135,7 @@ export function whyLiveInput(orders: readonly WhyOrder[], rows: readonly WhyRow[
       const prRef = pr === undefined ? null : `${pr.repo}#${pr.number}`.toLowerCase()
       const prRow = prRef === null ? undefined : byKey.get(`pr:${prRef}`)
       const own = storyWhy(state)
-      const facts: WhyFacts = own.kind !== 'idle' ? own : prRow === undefined ? { kind: 'idle' } : prWhy(prRow.state.facts)
+      const facts: WhyFacts = own.kind !== 'idle' ? own : prRow === undefined ? { kind: 'idle' } : (prBusyWhy(prRow.state) ?? prWhy(prRow.state.facts))
       // docketship#5261: `pr` carries the hub row's own case, because the pages press `line.targets` on the hub and its keys match exactly.
       items.push({ ref, title: plainTitle(story.title), blockedBy: story.blockedBy, pr: prRow === undefined ? null : prRow.key.replace(/^pr:/, ''), facts })
     }
