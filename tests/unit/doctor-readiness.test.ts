@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openHubStore } from '../../src/adapters/hub-store.js'
 import { runDoctor, type DoctorIo } from '../../src/cli/commands/doctor-cli.js'
+import { DOCKETSHIP_LABELS } from '../../src/core/docketship-labels.js'
 import { setRepoAliases } from '../../src/core/repo-alias.js'
 import { fakeGitHub, type GitHubScript } from '../helpers/fakes/github.js'
 import { tmpDir } from '../helpers/tmp.js'
@@ -32,10 +33,11 @@ function configFor(registry: unknown[], aliases: Array<{ from: string; to: strin
   return ['--config', configPath]
 }
 
-/** `gh api repos/<slug>` answers `<full_name> <archived>`; a slug in `missing` answers 404; the newest issue or PR number of every repo is `highest`. */
+/** `gh api repos/<slug>` answers `<full_name> <archived>`; a slug in `missing` answers 404; the newest issue or PR number of every repo is `highest`; the label read (docketship#136) lists every docketship label as held. */
 function github(opts: { archived?: string[]; missing?: string[]; highest?: number }): NonNullable<GitHubScript['run']> {
   return async (args) => {
     const path = args.find((arg) => arg.startsWith('repos/')) ?? ''
+    if (args.includes('--paginate')) return DOCKETSHIP_LABELS.map((label) => label.name).join('\n')
     if (path.includes('/issues?')) return `${opts.highest ?? 0}\n`
     const slug = path.replace(/^repos\//, '')
     if (opts.missing?.includes(slug)) throw new Error(`gh: Not Found (HTTP 404)`)
