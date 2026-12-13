@@ -1,11 +1,12 @@
 // docketship#3586: records a CPU profile of a running hub without restarting it, then prints where its main thread spent the time. SIGUSR1 opens the process's inspector on 127.0.0.1:9229 (Node's
-// default), the script records `Profiler` samples every 0.5 ms for the given seconds, writes the `.cpuprofile` (Chrome DevTools opens it), and closes the inspector again. HUBLOAD stories name a burst
+// default), the script records `Profiler` samples every 0.5 ms for the given seconds, writes the `.cpuprofile` (Chrome DevTools opens it), and closes the inspector again once no other run on that pid still records (runs register in `$TMPDIR/profile-hub-locks`). HUBLOAD stories name a burst
 // with it: `--frame <regex>` prints how many separate runs a frame had and their total time. Only the main JS thread is sampled; `ps` also counts GC helper threads and child processes.
 //   node --experimental-strip-types scripts/profile-hub.ts <pid> <seconds> <out.cpuprofile> [--frame <regex>]...
 //   node --experimental-strip-types scripts/profile-hub.ts --summary <file.cpuprofile> [--frame <regex>]...
 // A pattern matches a frame written as `<function> <file>:<line>` (`spawn` alone for a native frame). Exit 2 on bad usage.
-import { readFileSync, writeFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 
 /** The parts of a `Profiler.stop` result the summary reads. Times are microseconds. */
 export interface CpuProfile {
@@ -101,10 +102,55 @@ export interface RecordOptions {
   port?: number
   /** Opens the inspector of `pid`; tests pass a no-op. */
   signal?: (pid: number) => void
+  /** Where runs on the same pid register, so the last one out closes the inspector (#156). */
+  lockDir?: string
+}
+
+let runs = 0
+
+/** Registers this run for `pid` in `lockDir`; the returned `release` drops it and says whether no live run on `pid` is left. */
+function register(lockDir: string, pid: number): () => boolean {
+  mkdirSync(lockDir, { recursive: true })
+  runs += 1
+  const mine = `${pid}-${process.pid}-${runs}`
+  writeFileSync(join(lockDir, mine), '')
+  return () => {
+    rmSync(join(lockDir, mine), { force: true })
+    const alive = (name: string): boolean => {
+      const [, runner] = name.split('-')
+      try {
+        process.kill(Number(runner), 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+    let others = false
+    for (const name of readdirSync(lockDir)) {
+      if (!name.startsWith(`${pid}-`)) continue
+      if (alive(name)) others = true
+      else rmSync(join(lockDir, name), { force: true })
+    }
+    return !others
+  }
 }
 
 /** Opens the inspector of `pid` with SIGUSR1 and records `seconds` of samples. */
-export async function record(pid: number, seconds: number, { port = 9229, signal = (target) => process.kill(target, 'SIGUSR1') }: RecordOptions = {}): Promise<CpuProfile> {
+export async function record(
+  pid: number,
+  seconds: number,
+  { port = 9229, signal = (target) => process.kill(target, 'SIGUSR1'), lockDir = join(tmpdir(), 'profile-hub-locks') }: RecordOptions = {},
+): Promise<CpuProfile> {
+  // Registers before the signal, so a run that ends meanwhile sees this one and leaves the inspector open.
+  const release = register(lockDir, pid)
+  try {
+    return await recordRegistered(pid, seconds, port, signal, release)
+  } finally {
+    release()
+  }
+}
+
+async function recordRegistered(pid: number, seconds: number, port: number, signal: (pid: number) => void, release: () => boolean): Promise<CpuProfile> {
   signal(pid)
   let url: string | undefined
   for (let tries = 0; tries < 50 && url === undefined; tries += 1) {
@@ -156,9 +202,11 @@ export async function record(pid: number, seconds: number, { port = 9229, signal
   await sleep(seconds * 1000)
   const { profile } = (await send('Profiler.stop')) as { profile: CpuProfile }
   await send('Profiler.disable')
-  // Closes the port SIGUSR1 opened; the reply may not arrive, since the socket closes with it.
-  send('Runtime.evaluate', { expression: "require('node:inspector').close()", includeCommandLineAPI: true }).catch(() => {})
-  await sleep(500)
+  // Closes the port SIGUSR1 opened, unless another run on this pid still records: `inspector.close()` disconnects every client of the process (#156). The reply may not arrive, since the socket closes with it.
+  if (release()) {
+    send('Runtime.evaluate', { expression: "require('node:inspector').close()", includeCommandLineAPI: true }).catch(() => {})
+    await sleep(500)
+  }
   socket.close()
   return profile
 }
