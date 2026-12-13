@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { launchdState, machineProblems, parseEnvFile, serviceProblems, standIns, systemdState } from '../../scripts/install-check.ts'
+import { launchdState, machineProblems, parseEnvFile, serviceProblems, standIns, systemdState, tokenDigest } from '../../scripts/install-check.ts'
 import { renderSystemdUnit as renderAgentUnit, renderLaunchdPlist as renderAgentPlist } from '../../src/onboard/agent-service.js'
 import { renderLaunchdPlist as renderHubPlist, renderSystemdUnit as renderHubUnit } from '../../src/onboard/hub-service.js'
 
@@ -75,21 +75,33 @@ describe('launchdState', () => {
 
 describe('machineProblems', () => {
   const page = (ids: string[]) => ({ machines: ids.map((id) => ({ id, label: id, connected: true })) })
+  const digest = 'a'.repeat(64)
+  const tokens = (...ids: string[]) => ({ tokens: ids.map((id) => ({ id, name: 'runner', scope: 'write', createdAt: '2026-12-13T00:00:00.000Z' })) })
 
-  it('passes a machine with a bound agent token that is connected and on the setup page', () => {
-    expect(machineProblems({ machineId: 'runner', connected: true, tokens: 1 }, page(['runner']), 'runner')).toEqual([])
+  it('passes a machine whose join token the hub lists, that is connected and on the setup page', () => {
+    expect(machineProblems({ machineId: 'runner', connected: true, tokens: 0 }, page(['runner']), tokens('b'.repeat(64), digest), digest, 'runner')).toEqual([])
   })
 
   it('names each missing part', () => {
-    expect(machineProblems({ machineId: 'runner', connected: false, tokens: 0 }, page([]), 'runner')).toEqual([
-      'GET /api/machines/runner holds no agent token a pairing code redeemed',
+    expect(machineProblems({ machineId: 'runner', connected: false, tokens: 0 }, page([]), tokens('b'.repeat(64)), digest, 'runner')).toEqual([
+      `GET /api/api-tokens lists no token with the digest ${digest.slice(0, 12)} of the key join wrote for runner`,
       "the machine's agent is not connected",
       'GET /api/setup-page lists no machine runner',
     ])
   })
 
-  it('names an answer that is not a machine (a 404 body)', () => {
-    expect(machineProblems({ error: 'not found' }, { machines: 'x' }, 'runner')).toEqual(['GET /api/machines/runner answered no machine', 'GET /api/setup-page answered no machines list'])
+  it('names an answer that is not a machine (a 404 body) and a token list that is not a list', () => {
+    expect(machineProblems({ error: 'not found' }, { machines: 'x' }, { tokens: 'x' }, digest, 'runner')).toEqual([
+      'GET /api/machines/runner answered no machine',
+      'GET /api/api-tokens answered no tokens list',
+      'GET /api/setup-page answered no machines list',
+    ])
+  })
+})
+
+describe('tokenDigest', () => {
+  it('is the SHA-256 hex digest the hub uses as a named token id', () => {
+    expect(tokenDigest('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
   })
 })
 

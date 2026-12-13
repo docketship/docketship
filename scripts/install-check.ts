@@ -6,9 +6,11 @@
 //   installed <version> [hub] [agent] [--hub-only]                 the named service files run the fixed copy and are running; the others are absent
 //   hub-up [--url <u>] [--settle <s>]                               GET /api/build answers 200, and after <s> seconds the hub service has not restarted
 //   pair <code-hub-url> [--url <u>]                                 prints a pairing code the hub issued (the env file's hub token authenticates)
-//   machine [--url <u>] [--id <host>] [--before]                    the hub lists the machine with a bound agent token; --before: it holds no such token yet
+//   api-token-digest                                               (in the joined home) the digest of the DOCKETSHIP_API_TOKEN join wrote
+//   machine --digest <hex> [--url <u>] [--id <host>]               the hub lists that named API token, and the machine with a connected agent
 //   uninstalled [--no-jobs]                                         no service file, no fixed copy, no skill links; --no-jobs: launchd holds neither job either
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir, hostname, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -86,14 +88,23 @@ export function launchdState(print: string): { running: boolean; runs: number | 
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** What the hub's answers lack for a joined machine: `GET /api/machines/<id>` counts a bound agent token and a connected agent, and `GET /api/setup-page` lists the machine. */
-export function machineProblems(machine: unknown, setupPage: unknown, id: string): string[] {
+/** The SHA-256 hex digest of a token: the id the hub gives a named API token in `GET /api/api-tokens`. */
+export function tokenDigest(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+/**
+ * What the hub's answers lack for a joined machine. `join` redeems a pairing code to a named `write` API token (docketship#3) and writes it as DOCKETSHIP_API_TOKEN;
+ * `GET /api/api-tokens` lists it under its digest. `GET /api/machines/<id>` says whether the agent is connected (its `tokens` counts only the per-machine tokens an older hub hands out),
+ * and `GET /api/setup-page` lists the machine.
+ */
+export function machineProblems(machine: unknown, setupPage: unknown, apiTokens: unknown, digest: string, id: string): string[] {
   const problems: string[] = []
-  if (!isRecord(machine) || typeof machine.tokens !== 'number') problems.push(`GET /api/machines/${id} answered no machine`)
-  else {
-    if (machine.tokens < 1) problems.push(`GET /api/machines/${id} holds no agent token a pairing code redeemed`)
-    if (machine.connected !== true) problems.push("the machine's agent is not connected")
-  }
+  if (!isRecord(machine) || typeof machine.connected !== 'boolean') problems.push(`GET /api/machines/${id} answered no machine`)
+  const listed = isRecord(apiTokens) ? apiTokens.tokens : undefined
+  if (!Array.isArray(listed)) problems.push('GET /api/api-tokens answered no tokens list')
+  else if (!listed.some((entry) => isRecord(entry) && entry.id === digest)) problems.push(`GET /api/api-tokens lists no token with the digest ${digest.slice(0, 12)} of the key join wrote for ${id}`)
+  if (isRecord(machine) && typeof machine.connected === 'boolean' && machine.connected !== true) problems.push("the machine's agent is not connected")
   const machines = isRecord(setupPage) ? setupPage.machines : undefined
   if (!Array.isArray(machines)) problems.push('GET /api/setup-page answered no machines list')
   else if (!machines.some((entry) => isRecord(entry) && entry.id === id)) problems.push(`GET /api/setup-page lists no machine ${id}`)
@@ -271,22 +282,31 @@ async function issueCode(args: string[], io: Io): Promise<void> {
   }
 }
 
+/** In the joined home: prints the digest of the DOCKETSHIP_API_TOKEN `join` wrote, which the hub lists as the token's id. The token itself is never printed. */
+function printApiTokenDigest(io: Io): void {
+  const path = join(home(), '.config/docketship/env')
+  const token = existsSync(path) ? parseEnvFile(readFileSync(path, 'utf8')).DOCKETSHIP_API_TOKEN : undefined
+  if (token === undefined || token === '') return io.problem(`${path} holds no DOCKETSHIP_API_TOKEN: join did not write the named token the hub minted`)
+  io.out(tokenDigest(token))
+}
+
 async function checkMachine(args: string[], io: Io): Promise<void> {
   const url = flag(args, '--url') ?? DEFAULT_URL
   const id = flag(args, '--id') ?? hostname()
+  const digest = flag(args, '--digest')
   const token = hubToken()
   if (token === undefined) return io.problem('the env file holds no DOCKETSHIP_HUB_TOKEN')
-  const machineUrl = `${url}/api/machines/${encodeURIComponent(id)}`
-  if (args.includes('--before')) {
-    const { status, body } = await getJson(machineUrl, token)
-    const tokens = isRecord(body) && typeof body.tokens === 'number' ? body.tokens : 0
-    if (status === 404 || (status === 200 && tokens === 0)) return io.out(`before join: the hub holds no agent token for ${id} (GET answered ${status})`)
-    return io.problem(`before join: GET ${machineUrl} answered ${status} with ${tokens} agent tokens; want 404 or 0`)
-  }
+  if (digest === undefined || !/^[0-9a-f]{64}$/.test(digest)) return io.problem('machine needs --digest <the 64 hex digits that api-token-digest printed in the joined home>')
   let problems: string[] = []
   for (let tries = 0; tries < 45; tries++) {
-    problems = machineProblems((await getJson(machineUrl, token)).body, (await getJson(`${url}/api/setup-page`, token)).body, id)
-    if (problems.length === 0) return io.out(`the hub lists ${id} with a bound agent token and a connected agent`)
+    problems = machineProblems(
+      (await getJson(`${url}/api/machines/${encodeURIComponent(id)}`, token)).body,
+      (await getJson(`${url}/api/setup-page`, token)).body,
+      (await getJson(`${url}/api/api-tokens`, token)).body,
+      digest,
+      id,
+    )
+    if (problems.length === 0) return io.out(`the hub lists ${id} with the named API token join wrote and a connected agent`)
     await sleep(2_000)
   }
   for (const line of problems) io.problem(`after 90 s: ${line}`)
@@ -309,9 +329,10 @@ export async function main(argv: string[], io: Io): Promise<void> {
   if (command === 'installed') return checkInstalled(args, io)
   if (command === 'hub-up') return checkHubUp(args, io)
   if (command === 'pair') return issueCode(args, io)
+  if (command === 'api-token-digest') return printApiTokenDigest(io)
   if (command === 'machine') return checkMachine(args, io)
   if (command === 'uninstalled') return checkUninstalled(args, io)
-  io.problem(`unknown command ${command ?? '(none)'}: stand-ins, installed, hub-up, pair, machine or uninstalled`)
+  io.problem(`unknown command ${command ?? '(none)'}: stand-ins, installed, hub-up, pair, api-token-digest, machine or uninstalled`)
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

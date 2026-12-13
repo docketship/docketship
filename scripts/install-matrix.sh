@@ -2,7 +2,7 @@
 # docketship#5160: one leg of the clean-install matrix (.github/workflows/clean-install.yml). From the packed tarball, as fresh homes, it runs:
 #   1. setup --yes while another program holds port 8977 (exit 1, names the port, writes nothing);
 #   2. setup --yes (hub and agent services run the fixed copy, GET /api/build answers 200, the hub stays up 60 s), then setup again ("already installed");
-#   3. join <code> in a second home, with a code the hub issued (the hub then lists the machine with a bound agent token);
+#   3. join <code> in a second home, with a code the hub issued (the hub then lists the named API token join wrote, and the machine with a connected agent);
 #   4. uninstall in both homes (no service, no fixed copy, no skill links);
 #   5. setup --hub-only --yes in a third home with no t3 or claude (hub service only, config hubOnly true), then uninstall.
 # scripts/install-check.ts does each check as the home's own user.
@@ -152,12 +152,12 @@ logged hub setup-again "${ds[@]}" setup --yes || fail "the second setup --yes ex
 grep -q 'already installed' "$work/hub-setup-again.log" || fail "the second setup did not print 'already installed'"
 
 step "3. join <code> in a second home"
-in_home hub "${check[@]}" machine --before
 code=$(in_home hub "${check[@]}" pair "$hub_url")
 [ "${GITHUB_ACTIONS:-}" = true ] && echo "::add-mask::$code"
 logged join join "${ds[@]}" join "$code" || fail "join exited non-zero"
 in_home join "${check[@]}" installed "$version" agent
-in_home hub "${check[@]}" machine
+digest=$(in_home join "${check[@]}" api-token-digest)
+in_home hub "${check[@]}" machine --digest "$digest"
 
 step "4. uninstall in both homes"
 logged join uninstall "${ds[@]}" uninstall --yes || fail "uninstall in the join home exited non-zero"
