@@ -1,7 +1,7 @@
 // A red PR whose Fix claim is already held (an earlier send, or one in flight) gets no admission and no send on later passes.
 // Live loop, 2026-11-20: `pr:acme/app#2335` logged an accepted autostart `fix` every 5 s, all of them admission dry-runs (HTTP 200, no thread) run before the claim found the effect held.
 // No test spawns `gh` or reaches T3; the runners are injected.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { withRowFeed } from '../../helpers/hub-row-feed.js'
 import { createLaunchRunner } from '../../../packages/hub/src/automation-launch.ts'
 import { DEFAULT_REPO_POLICY, type AutomationRecord, type RepoPolicy } from '../../../src/core/model.js'
@@ -9,6 +9,12 @@ import { createEffectClaims } from '../../../src/state/effect-claims.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { issueFacts, prSnapshot, threadFacts } from '../../helpers/row-feed.js'
 import { FIX_NEW_PR_WAIT_MS } from '../../../src/launch/autostart.js'
+import type { AgentLinkThread } from '@docketship/contracts'
+import { createJournal, createNodeJournalFiles } from '../../../packages/hub/src/journal.ts'
+import { createJournalWriters } from '../../../packages/hub/src/journal-writers.ts'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const NOW = new Date('2026-10-09T12:00:00.000Z')
 const REPO = 'acme/widgets'
@@ -116,5 +122,56 @@ describe('a red PR the author thread has just opened', () => {
     const r = rig(opened(FIX_NEW_PR_WAIT_MS + 1_000), author())
     await r.runner.pass()
     expect(fixOf(r.calls.launch)).toHaveLength(1)
+  })
+})
+
+// docketship#67: FIX_NEW_PR_WAIT_MS is a guess until the hub stores how long an author thread takes to link its PR. The journal's inbound writer records the PR-open time and the first-link time.
+describe('an author thread links its pull request (docketship#67)', () => {
+  const dirs: string[] = []
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+  const OPENED = '2026-10-09T11:49:00.000Z'
+  const THREAD = 'author-1'
+  const thread = (pullRequests: AgentLinkThread['pullRequests']): AgentLinkThread => ({
+    threadId: THREAD, title: 't', projectId: null, createdAt: OPENED, updatedAt: OPENED, settledAt: null, archivedAt: null, deletedAt: null, branch: 'prod', worktreePath: null, parentThreadId: null,
+    runs: [], messages: [], openUserInput: null, subagents: [], modelSelection: null, pullRequests,
+  }) as AgentLinkThread
+  function journalRig(prOpenedAt: (repo: string, number: number) => string | undefined = () => OPENED) {
+    const dir = mkdtempSync(join(tmpdir(), 'held-fix-link-'))
+    dirs.push(dir)
+    let n = 0
+    const journal = createJournal({ store: createMemoryStateStore(), files: createNodeJournalFiles(dir), now: () => NOW, newId: () => `ev-${++n}` })
+    const writers = createJournalWriters({
+      journal, now: () => NOW, warn: () => undefined, subjectOf: () => `story:${REPO}#1`, inputsOf: () => ({ digest: null }), prOpenedAt,
+    })
+    return { journal, writers }
+  }
+  const link = { repo: REPO, number: 50, source: 'agent' as const }
+
+  it('stores the PR-open time, the first-link time and their gap when the thread first reports the link', async () => {
+    const r = journalRig()
+    await r.writers.inbound('beta', thread([]), thread([link]))
+    expect(await r.journal.readThread(THREAD)).toMatchObject([
+      { kind: 't3.pr-link', source: 't3', outcome: 'linked', subject: prKey, output: { repo: REPO, number: 50, linkSource: 'agent', prOpenedAt: OPENED, linkedAt: NOW.toISOString(), delayMs: 11 * 60_000 } },
+    ])
+  })
+
+  it('writes the link once: a later report that still holds it, and a branch-source link, write nothing', async () => {
+    const r = journalRig()
+    await r.writers.inbound('beta', thread([]), thread([link]))
+    await r.writers.inbound('beta', thread([link]), thread([link]))
+    await r.writers.inbound('beta', thread([link]), thread([link, { repo: REPO, number: 51, source: 'branch' }]))
+    expect((await r.journal.readThread(THREAD)).map((e) => e.kind)).toEqual(['t3.pr-link'])
+  })
+
+  it('stores the link with a null open time and a null gap when the mirror does not hold the PR', async () => {
+    const r = journalRig(() => undefined)
+    await r.writers.inbound('beta', thread([]), thread([link]))
+    expect(await r.journal.readThread(THREAD)).toMatchObject([{ kind: 't3.pr-link', output: { prOpenedAt: null, delayMs: null, linkedAt: NOW.toISOString() } }])
+  })
+
+  it('serve.ts hands the journal writers the PR-open time the hold reads', () => {
+    expect(readFileSync(new URL('../../../packages/hub/src/serve.ts', import.meta.url), 'utf8')).toMatch(/prOpenedAt: \(repo, number\) => github\.snapshotRead\.pr/)
   })
 })

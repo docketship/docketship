@@ -571,6 +571,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     subjectOf: subjectOfThread,
     threadOfSubject: (subject) => launchesOf().filter((l) => l.subjectKey === subject && l.kind !== 'adopted').sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)).at(0)?.threadId,
     ruleOfMessage: (threadId, messageId) => ledger.ledger().automation.find((r) => r.threadId === threadId && r.messageId === messageId)?.rule,
+    // docketship#67: the PR time the Fix hold compares (`pr.createdAt` is the mirror record's `updatedAt`), so the measured open-to-link gap is the one the hold waits out.
+    prOpenedAt: (repo, number) => github.snapshotRead.pr?.(repo, number)?.updatedAt,
     inputsOf: async (threadId) => {
       const held = await link.get(threadId)
       return ruleInputsOf({ threads: held === undefined ? [] : [threadFactsOf(held)], ledger: ledger.ledger() }, threadId)

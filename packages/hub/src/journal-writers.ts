@@ -40,6 +40,8 @@ export interface JournalWritersDeps {
   threadOfSubject?: (subject: string) => string | undefined
   /** The rule whose automation record sent message `messageId` to `threadId`, or undefined when docketship did not send it. */
   ruleOfMessage?: (threadId: string, messageId: string) => string | undefined
+  /** docketship#67: when GitHub opened pull request `repo#number`, or undefined when the mirror does not hold it. The `t3.pr-link` event stores it beside the link time. */
+  prOpenedAt?: (repo: string, number: number) => string | undefined
 }
 
 export interface JournalWriters {
@@ -49,7 +51,7 @@ export interface JournalWriters {
   delivery(attempt: DeliveryAttempt): Promise<void>
   /** One `launch.<op>` event per launch verb and one `verb.<op>` event per other row verb. */
   verb(attempt: VerbAttempt): Promise<void>
-  /** `t3.message`, `t3.wake`, `t3.run.start` and `t3.run.end` for what changed between the held copy of a thread and the agent's report. With no held copy nothing is written, unless `announce` says the thread is new. */
+  /** `t3.message`, `t3.wake`, `t3.run.start`, `t3.run.end` and `t3.pr-link` for what changed between the held copy of a thread and the agent's report. With no held copy nothing is written, unless `announce` says the thread is new. */
   inbound(machineId: string, held: AgentLinkThread | undefined, next: AgentLinkThread, options?: { announce?: boolean }): Promise<void>
   /** One `budget.<kind>` event per story-budget entry. */
   budget(story: string, entry: StoryBudgetEntry): Promise<void>
@@ -60,6 +62,9 @@ const LIVE_RUN = new Set(['starting', 'running', 'waiting'])
 
 /** The launch verbs write `launch.<op>` events; every other row verb writes `verb.<op>`. */
 const LAUNCH_OPS: ReadonlySet<string> = new Set(ROW_LAUNCH_VERBS)
+
+/** docketship#67: a link counts as the thread claiming the PR when its source is not `branch` (matched by head ref, no thread action) or `stack-dismissed`. */
+const isClaimingLink = (link: { source: string }): boolean => link.source !== 'branch' && link.source !== 'stack-dismissed'
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 
@@ -190,6 +195,15 @@ export function createJournalWriters(deps: JournalWritersDeps): JournalWriters {
         if (seenMessages.has(message.id)) continue
         const rule = deps.ruleOfMessage?.(next.threadId, message.id)
         await append({ ...base, kind: rule === 'wake' ? 't3.wake' : 't3.message', at: message.createdAt, inputs: { machineId }, output: { messageId: message.id, role: message.role, createdBy: message.createdBy, ...(rule === undefined ? {} : { rule }) }, outcome: 'received' })
+      }
+      // docketship#67: the first report that shows a claiming PR link records the PR's open time and the hub's time of seeing the link; `FIX_NEW_PR_WAIT_MS` is set from these gaps.
+      const seenLinks = new Set((held?.pullRequests ?? []).filter(isClaimingLink).map((l) => `${l.repo.toLowerCase()}#${l.number}`))
+      for (const pr of next.pullRequests ?? []) {
+        if (!isClaimingLink(pr) || seenLinks.has(`${pr.repo.toLowerCase()}#${pr.number}`)) continue
+        const linkedAt = at()
+        const prOpenedAt = deps.prOpenedAt?.(pr.repo, pr.number) ?? null
+        const delayMs = prOpenedAt === null || Number.isNaN(Date.parse(prOpenedAt)) ? null : Date.parse(linkedAt) - Date.parse(prOpenedAt)
+        await append({ ...base, subject: `pr:${pr.repo}#${pr.number}`, kind: 't3.pr-link', at: linkedAt, inputs: { machineId }, output: { repo: pr.repo, number: pr.number, linkSource: pr.source, prOpenedAt, linkedAt, delayMs }, outcome: 'linked' })
       }
       for (const run of next.runs) {
         const before = seenRuns.get(run.ordinal)
