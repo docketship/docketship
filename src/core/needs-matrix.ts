@@ -3,6 +3,7 @@
 // Hands-on (the owner, 2026-11-25): a card whose step the owner takes away from the page, then reports back, has its own bucket.
 // Quick vs deep (the owner, 2026-11-13): quick is a decision the owner settles from the card in under about 2 minutes; deep is infrastructure, design, security, a large or red PR, or a command to run.
 import type { AttentionRow } from './attention.js'
+import { withPrsAfterStories } from './needs-links.js'
 
 export type NeedsBucket = 'now' | 'quick' | 'deep' | 'hands-on' | 'others'
 
@@ -168,7 +169,8 @@ const BUCKET_ORDER: NeedsBucket[] = ['now', 'quick', 'deep', 'hands-on', 'others
 export function reviewQueue(rows: readonly AttentionRow[], blocks: Readonly<Record<string, number>>): Array<{ row: AttentionRow; bucket: NeedsBucket; held: number; bucketReason: string }> {
   const when = (r: AttentionRow): string => r.updatedAt ?? r.filedAt ?? '9'
   const fixLast = (r: AttentionRow): number => (r.presentation.need === 'fix' ? 1 : 0)
-  return rows
+  // docketship#56: a PR card follows the card of the story it closes, so the owner settles the two in one place.
+  return withPrsAfterStories(rows
     .map((row) => ({ row, ...needsVerdict(row, blocks), held: heldBy(row, blocks) }))
-    .sort((a, b) => fixLast(a.row) - fixLast(b.row) || BUCKET_ORDER.indexOf(a.bucket) - BUCKET_ORDER.indexOf(b.bucket) || b.held - a.held || when(a.row).localeCompare(when(b.row)))
+    .sort((a, b) => fixLast(a.row) - fixLast(b.row) || BUCKET_ORDER.indexOf(a.bucket) - BUCKET_ORDER.indexOf(b.bucket) || b.held - a.held || when(a.row).localeCompare(when(b.row))))
 }

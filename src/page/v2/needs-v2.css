@@ -1,5 +1,6 @@
 /* docketship#5082: the /v2 Needs page's layout rules, which an inline style cannot carry (grid areas, the reflow at 1100, 719). The layout is the approved mockups' (`reqts/mockups/v2-subpages/needs.html`, `-768`, `-390`, `-dark`). */
 .v2-root .v2-muted { color: var(--v2-muted); }
+.v2-root .v2-nd-linked { margin-right: 8px; padding: 0; border: 0; font: inherit; color: var(--v2-text); text-decoration: underline; background: none; cursor: pointer; }
 .v2-root .v2-tag { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
 
 .v2-root .v2-nd-bar { display: flex; align-items: center; gap: 8px; margin-top: -6px; }
