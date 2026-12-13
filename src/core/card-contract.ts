@@ -16,9 +16,12 @@ const recommendationOf = (text: string): { lead: string; rest: string } => {
 }
 
 /** The owner, 2026-11-18: one recommendation per card. The brief's, else the decision's; null when empty or a stand-in. */
-export function cardRecommendation(d: Decision): { lead: string; rest: string } | null {
-  const text = d.brief !== undefined && d.brief.recommendation !== '' ? d.brief.recommendation : d.recommendation ?? ''
-  return text.trim() === '' || STAND_IN.test(text) ? null : recommendationOf(text)
+export interface CardRec { lead: string; rest: string; /** docketship#55: the label of a recommendation the hub drafted; absent on the thread's own. */ drafted?: string }
+export function cardRecommendation(d: Decision): CardRec | null {
+  const fromBrief = d.brief !== undefined && d.brief.recommendation !== ''
+  const text = fromBrief ? d.brief!.recommendation : d.recommendation ?? ''
+  if (text.trim() === '' || STAND_IN.test(text)) return null
+  return { ...recommendationOf(text), ...(!fromBrief && d.recommendationDrafted !== undefined ? { drafted: d.recommendationDrafted } : {}) }
 }
 
 /** A decision's structured questions as the card's choice groups. A header T3 left empty is dropped, so the answer line falls back to "Question n". */
@@ -33,9 +36,10 @@ export function cardQuestions(d: Decision): BriefQuestion[] {
 }
 
 /** Whether any option of the card's questions carries Claude's pick: a `(Recommended)` mark, or, for one question, the recommendation's lead naming it. */
-export function choicesPicked(questions: BriefQuestion[], rec: { lead: string; rest: string } | null): boolean {
+export function choicesPicked(questions: BriefQuestion[], rec: CardRec | null): boolean {
   if (questions.some((q) => q.choices.some((c) => c.recommended === true))) return true
-  return questions.length === 1 && rec !== null && questions[0]!.choices.some((c) => isPick(c.label, rec.lead))
+  // docketship#55: a drafted recommendation marks no option; it names the card's first one only as its lead.
+  return questions.length === 1 && rec !== null && rec.drafted === undefined && questions[0]!.choices.some((c) => isPick(c.label, rec.lead))
 }
 
 const TAG = new RegExp(`^(?:HIGH:|(?:${Object.keys(CLASS_WORDS).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}|physics|spec-approval)\\.\\s)`, 'i')
@@ -59,7 +63,7 @@ export function cardContractProblems(d: Decision, actions?: ReadonlyArray<{ op: 
   const marked = questions.map((q) => q.choices.filter((c) => c.recommended === true))
   if (marked.some((m) => m.length > 1)) out.push('a question marks more than one (Recommended) option')
   const rec = cardRecommendation(d)
-  if (questions.length === 1 && rec !== null) {
+  if (questions.length === 1 && rec !== null && rec.drafted === undefined) {
     const lead = questions[0]!.choices.filter((c) => isPick(c.label, rec.lead))
     const [one] = marked[0] ?? []
     if (one !== undefined && lead.length > 0 && !lead.includes(one)) out.push('the recommendation leads with a different option than the marked one')

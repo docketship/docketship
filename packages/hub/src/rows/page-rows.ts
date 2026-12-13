@@ -248,11 +248,11 @@ function withFixWait(row: Row, fixNote: string | null, heldRelaunch: string | nu
   const labeled = FIX_WAITS_ON_JAMES.test(fixNote) && p.label.startsWith('Red: ') ? { ...p, label: `Red, Fix waits on ${ownerName()}: ${p.label.slice('Red: '.length)}` } : namingPersonStep(p, fixNote)
   // The card reads the note: the question, why, and the options that unblock the row (the brief, the held-file facts and `noBrief` stay as `present` set them).
   if (labeled.section !== 'needs-you' || labeled.decision === undefined) return { ...row, presentation: labeled }
-  const { question, why, options, pick, recommendation } = decisionFor(row.state, labeled, { fixNote, ...(heldRelaunch === null ? {} : { heldRelaunch }) })
+  const { question, why, options, pick, recommendation, recommendationDrafted } = decisionFor(row.state, labeled, { fixNote, ...(heldRelaunch === null ? {} : { heldRelaunch }) })
   // The earlier card's pick and recommendation go together (docketship#4841): a card with no pick keeps no recommendation for the old one.
-  const { pick: _pick, recommendation: _recommendation, ...kept } = labeled.decision
+  const { pick: _pick, recommendation: _recommendation, recommendationDrafted: _drafted, ...kept } = labeled.decision
   // The recommendation follows the new pick unless the thread's brief carries its own.
-  const rec = kept.brief === undefined && recommendation !== undefined ? { recommendation } : {}
+  const rec = kept.brief === undefined && recommendation !== undefined ? { recommendation, ...(recommendationDrafted === undefined ? {} : { recommendationDrafted }) } : {}
   return { ...row, presentation: { ...labeled, decision: { ...kept, question, why, options, ...(pick === undefined ? {} : { pick }), ...rec } } }
 }
 
