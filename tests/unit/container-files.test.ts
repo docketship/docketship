@@ -74,6 +74,10 @@ describe('Dockerfile', () => {
     expect(instructions.some((line) => /^HEALTHCHECK .*CMD \["node", "\/usr\/local\/lib\/docketship\/healthcheck\.mjs"\]$/.test(line))).toBe(true)
   })
 
+  it('has no syntax directive, so a build fetches no frontend image from docker.io before it starts (done-check item 1 hit DeadlineExceeded there)', () => {
+    expect(dockerfile.split('\n').some((line) => /^#\s*syntax\s*=/i.test(line))).toBe(false)
+  })
+
   it('creates the config and state directories owned by node, so a new named volume is writable', () => {
     const run = instructions.find((line) => line.startsWith('RUN mkdir'))
     expect(run).toContain('/home/node/.config/docketship')

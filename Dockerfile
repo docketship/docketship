@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # docketship#101: the hub in a container. The image runs the published package; it does not build from this repo.
 # The agents stay on the machines: they need that machine's T3 Code, Claude Code and gh.
 FROM node:24-bookworm-slim
