@@ -12,7 +12,7 @@ export interface DoctorHub {
 }
 
 /** What `gh api repos/<slug>` answered: the canonical name and whether the repo is archived. */
-export interface RepoRead {
+interface RepoRead {
   full: string
   archived: boolean
 }
@@ -52,7 +52,7 @@ async function highestNumber(gh: Pick<GitHubPort, 'run'>, repo: string): Promise
   return out !== '' && Number.isInteger(number) && number >= 0 ? number : null
 }
 
-export interface MirrorReport {
+interface MirrorReport {
   lines: string[]
   /** Rows above a repo's highest number that were left in the hub store. */
   remaining: number
