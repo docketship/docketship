@@ -31,10 +31,18 @@ export function webhookState(event: string, payload: unknown): WebhookState | nu
         ? { ...action, blocked_issue: payload.blocked_issue, blocking_issue: payload.blocking_issue }
         : null
     // STL-11: only the body, so the hub can tell a docketship marker from a person's review text; the mirror reads neither event's patch.
-    case 'pull_request_review_comment':
-      return isRecord(payload.comment) && typeof payload.comment.body === 'string' ? { ...action, comment: { body: payload.comment.body } } : null
-    case 'pull_request_review':
-      return isRecord(payload.review) && typeof payload.review.body === 'string' ? { ...action, review: { body: payload.review.body } } : null
+    // docketship#154: plus the id the hub edits the text by (and, for a review, the PR number its path names), so it can mask a private term in the public repo.
+    case 'pull_request_review_comment': {
+      if (!isRecord(payload.comment) || typeof payload.comment.body !== 'string') return null
+      const id = Number.isInteger(payload.comment.id) ? { id: payload.comment.id } : {}
+      return { ...action, comment: { ...id, body: payload.comment.body } }
+    }
+    case 'pull_request_review': {
+      if (!isRecord(payload.review) || typeof payload.review.body !== 'string') return null
+      const id = Number.isInteger(payload.review.id) ? { id: payload.review.id } : {}
+      const pull = isRecord(payload.pull_request) && Number.isInteger(payload.pull_request.number) ? { pull_request: { number: payload.pull_request.number } } : {}
+      return { ...action, ...pull, review: { ...id, body: payload.review.body } }
+    }
     case 'pull_request':
       return isRecord(payload.pull_request) ? { ...action, pull_request: payload.pull_request } : null
     case 'check_run':

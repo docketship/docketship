@@ -102,10 +102,15 @@ export interface HubGithubOptions {
    */
   onCommitChecked?: (commit: { repo: string; sha: string }) => void
   /**
-   * docketship#140: called after the mirror applies an `issues`, `pull_request` or `issue_comment` delivery, with the delivery's repo, event and state patch. The hub masks private terms in the text it carries
+   * docketship#140: called after the mirror applies an `issues`, `pull_request`, `issue_comment`, `pull_request_review_comment` or `pull_request_review` delivery, with the delivery's repo, event and state patch. The hub masks private terms in the text it carries
    * (`public-redact.ts`). Like `onMerged` it is not awaited, and a throw or a rejection is logged and never fails the delivery.
    */
   onDeliveredText?: (delivery: { repo: string; event: string; state: unknown }) => void | Promise<void>
+  /**
+   * docketship#154: called after a backfill read or a single-issue read writes issues to the mirror, with the repo and the issues it changed. The hub masks private terms in the issue bodies and
+   * comments they carry (`public-redact.ts`), since a write whose delivery the relay dropped reaches the hub only this way. Not awaited; a throw or a rejection is logged and never fails the read.
+   */
+  onIssuesRead?: (read: { repo: string; issues: ReadonlyArray<{ number: number; body: string; comments: ReadonlyArray<{ body: string }> }> }) => void | Promise<void>
   /** #2631: called after each entry the hub appends to the mirror's change log (a delivery, a read-back, a backfill). The live feed wakes on it, since the rows stamp reads that log. A throw is ignored. */
   onMirrorChange?: () => void
   /** docketship#4090: called with a repo and its override file's policy (null: absent or invalid) after each read and stored load; idempotent, not awaited. */
@@ -429,6 +434,16 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
   /** Per repo: the `resetAt` the last good read's rate-limit cost reported, for a later rate-limited failure. */
   const resetAts = new Map<string, string>()
   const readGraph = options.readGraph ?? fetchGraphAsync
+  /** docketship#154: hands the issues a read wrote to `onIssuesRead`; a throw or a rejection is logged and never fails the read. */
+  const announceRead = (repo: string, written: readonly MirrorIssue[]): void => {
+    if (options.onIssuesRead === undefined || written.length === 0) return
+    const reportFailure = (error: unknown): void => options.log?.(`hub github: onIssuesRead for ${repo} failed: ${error instanceof Error ? error.message : String(error)}`)
+    try {
+      void Promise.resolve(options.onIssuesRead({ repo, issues: written.map((issue) => ({ number: issue.number, body: issue.body, comments: issue.comments.map((comment) => ({ body: comment.body })) })) })).catch(reportFailure)
+    } catch (error) {
+      reportFailure(error)
+    }
+  }
   const backfiller: Backfiller | undefined =
     installation === undefined
       ? undefined
@@ -436,6 +451,7 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
           store,
           pickerMeta: true,
           needsReread: (issue) => lacksAuthorAssociation(issue) || lacksBlockerCount(issue) || lacksSubIssueReason(issue),
+          onIssuesWritten: (repo, written) => announceRead(repo, written),
           ...(options.keepClosed === undefined ? {} : { keepClosed: options.keepClosed }),
           source: createGhBackfillSource({
             gh: installation,
@@ -468,6 +484,7 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
     await store.saveIssues(repo, next === null ? [] : [next], changed, removed)
     await store.appendChange({ repo, kind: 'issues', numbers: changed, removed })
     writes += 1
+    if (next !== null) announceRead(repo, [next])
   }
   /** One PR read alone (the bridge's `fetchPrWork`, over the mirror's copy of that PR) and written to the mirror; a PR no longer open leaves it. */
   const readPrBack = async (repo: string, number: number, gh: Pick<GitHubPort, 'run'>): Promise<void> => {
@@ -840,7 +857,7 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
     const heldBefore = delivered === null ? null : await mirror.issue(canonical, delivered.number)
     const result = await mirror.ingest({ id, repo: canonical, event, payload: state })
     writes += 1
-    if (options.onDeliveredText !== undefined && (event === 'issues' || event === 'pull_request' || event === 'issue_comment')) {
+    if (options.onDeliveredText !== undefined && (event === 'issues' || event === 'pull_request' || event === 'issue_comment' || event === 'pull_request_review_comment' || event === 'pull_request_review')) {
       try {
         void Promise.resolve(options.onDeliveredText({ repo: canonical, event, state })).catch((error: unknown) => options.log?.(`hub github: onDeliveredText for ${canonical} ${event} failed: ${error instanceof Error ? error.message : String(error)}`))
       } catch (error) {
