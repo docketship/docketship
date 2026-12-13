@@ -66,6 +66,12 @@ export function createClosedStoryFollowUp(options: ClosedStoryFollowUpOptions): 
   const repairsAfter = (invariant: string, since: number): AutomationRecord[] => records().filter((r) => r.rule === healRule(invariant) && Date.parse(r.at) > since)
   const quiet = (closed: Closed): boolean => records().some((r) => r.rule === quietRule(closed.invariant) && r.threadId === closed.storyKey)
 
+  /** The merge time GitHub holds for the merged PR; null when it answers none. */
+  async function mergeTimeOf(pr: { repo: string; number: number }): Promise<string | null> {
+    const read = JSON.parse((await options.gh.run(['pr', 'view', String(pr.number), '--repo', pr.repo, '--json', 'mergedAt'], { repo: pr.repo })).stdout) as { mergedAt?: unknown }
+    return typeof read.mergedAt === 'string' ? read.mergedAt : null
+  }
+
   async function comment(closed: Closed, body: string): Promise<void> {
     await options.gh.run(['api', `repos/${closed.repo}/issues/${closed.number}/comments`, '-f', `body=${body}`], { repo: closed.repo })
   }
@@ -132,7 +138,7 @@ export function createClosedStoryFollowUp(options: ClosedStoryFollowUpOptions): 
         if (options.holds !== undefined && !(await options.holds())) return
         const merged = await mergedPrRefClosing(options.gh, story.repo, story.number)
         if (merged === null) return
-        const mergedAt = merged.mergedAt ?? options.now().toISOString()
+        const mergedAt = await mergeTimeOf(merged) ?? options.now().toISOString()
         const pr = `${merged.repo}#${merged.number}`
         await options.heal.write({ threadId: storyKey, rule: closedRule(invariant), key: pr, value: mergedAt, at: options.now().toISOString() })
         arm({ invariant, repo: story.repo, number: story.number, storyKey, pr, mergedAt: Date.parse(mergedAt), markedAt: options.now().getTime() })
