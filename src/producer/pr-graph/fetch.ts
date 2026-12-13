@@ -46,6 +46,8 @@ export interface OpenPr {
   filesTruncated: boolean;
   /** docketship#3189: the added and removed lines of each path in `files`; absent when the read carried none (a snapshot held from before). */
   fileStats?: Array<{ path: string; additions: number; deletions: number }>;
+  /** docketship#54: a promotion PR's commit headlines, oldest first (each squash merge's headline is the title of a PR merged into develop); absent on any other PR and when the read failed. */
+  releasePrs?: string[];
   /** TEAM-2 (#43): the author's login (`null` for a deleted account), whether it is a bot, and the logins asked to review (a requested team is not listed). Absent in a snapshot held from before TEAM-2. */
   author?: string | null;
   authorIsBot?: boolean;
@@ -320,6 +322,24 @@ async function touchedPaths(repo: string, node: PrNode, files: FilesPage | null,
   return withRenameSources(repo, node.number, paths, renames, gh);
 }
 
+/** docketship#54: Pipecraft opens its promotion PR from `develop` or from a `pipecraft-promote/` branch (as `holdsOf`, packages/core/src/pr-rows.ts). */
+const isPromotion = (node: PrNode): boolean => node.headRefName === 'develop' || node.headRefName.startsWith('pipecraft-promote/');
+
+/**
+ * docketship#54: the commit headlines of a promotion PR, one per PR merged into develop since the last release. The head sha in `prior` keeps them, so a poll that finds the head unchanged makes no
+ * read. A failed read leaves the list absent and the next poll tries again.
+ */
+async function releasePrsOf(repo: string, node: PrNode, gh: Pick<GitHubPort, 'run'>, prior: OpenPr | undefined): Promise<Pick<OpenPr, 'releasePrs'>> {
+  if (!isPromotion(node)) return {};
+  if (prior?.headSha === node.headRefOid && prior.releasePrs !== undefined) return { releasePrs: prior.releasePrs };
+  try {
+    const out = (await gh.run(['api', '--paginate', `repos/${repo}/pulls/${node.number}/commits?per_page=100`, '--jq', '.[] | .commit.message | split("\\n")[0]'], { repo })).stdout;
+    return { releasePrs: out.split('\n').map((l) => l.trim()).filter((l) => l !== '') };
+  } catch {
+    return {};
+  }
+}
+
 /** docketship#3189: the line counts of the files read, when every node carries them. */
 function fileStatsOf(files: FilesPage | null): Pick<OpenPr, 'fileStats'> {
   const nodes = files?.nodes ?? [];
@@ -395,6 +415,7 @@ async function toOpenPr(repo: string, node: PrNode, gh: Pick<GitHubPort, 'run'>,
     // An unread rename source reads as a truncated list: the PR may touch a path the list lacks.
     filesTruncated: files === null || files.totalCount > files.nodes.length || !touched.complete,
     ...fileStatsOf(files),
+    ...(await releasePrsOf(repo, node, gh, prior)),
     author: node.author?.login ?? null,
     authorIsBot: node.author?.__typename === 'Bot',
     ...(node.lastEditedAt == null ? {} : { bodyEdit: { at: node.lastEditedAt, editor: node.editor == null ? null : { login: node.editor.login, isBot: node.editor.__typename === 'Bot' } } }),

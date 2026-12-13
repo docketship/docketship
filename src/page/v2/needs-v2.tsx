@@ -735,7 +735,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : rest.find((o) => o.op === d.pick)?.op ?? null
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
     // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
-    const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && facts.heldFiles.length > 0)
+    const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && (facts.heldFiles.length > 0 || (facts.holds?.length ?? 0) > 0 || (facts.releases?.length ?? 0) > 0))
     const storyTitle = row.title !== undefined && !(d !== null && d.question.includes(row.title))
     // docketship#26: the hub's story progress (each Done-when line met or unmet, each linked PR with its state) replaces the bare Done-when list when the card carries it.
     const progressed = d?.progress !== undefined && d.progress.doneWhen.length > 0
@@ -760,10 +760,12 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 <CardWhere row={row} num={num} loadRow={loadRow} />
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
                 {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “I did this” after you have done this step yourself. The thread is told it is done and carries on.</div>}
+                {facts?.summary === undefined ? null : <div data-pr-summary>{facts.summary}</div>}
                 {facts === undefined ? null : (
                   <div data-facts style={st('display: flex; gap: 6px; flex-wrap: wrap')}>
                     <span style={st(`${CHIP}; ${ciColor(facts.ci.state)}`)}>{`CI ${(CI_WORDS[facts.ci.state] ?? facts.ci.state).toUpperCase()}`}<span style={st(`${mono12}; font-weight: 400`)}>{shortSha(facts.ci.sha)}</span></span>
                     <span style={st(CHIP)}><span style={st(mono12)}>{`${facts.size.files}${facts.size.truncated ? '+' : ''} file${facts.size.files === 1 ? '' : 's'}`}</span>{facts.size.added === null || facts.size.removed === null ? null : <><span style={st(`${mono12}; color: var(--v2-green-text)`)}>{`+${facts.size.added}`}</span><span style={st(`${mono12}; color: var(--v2-red-text)`)}>{`−${facts.size.removed}`}</span></>}</span>
+                    {facts.checks === undefined ? null : <span data-check-counts style={st(CHIP)}><span className="v2-cap">CHECKS</span><span style={st(`${mono12}; color: var(--v2-green-text)`)}>{`${facts.checks.passing} pass`}</span>{facts.checks.failing === 0 ? null : <span style={st(`${mono12}; color: var(--v2-red-text)`)}>{`${facts.checks.failing} fail`}</span>}{facts.checks.pending === 0 ? null : <span style={st(mono12)}>{`${facts.checks.pending} pending`}</span>}</span>}
                     {facts.closes.length === 0 ? null : <span style={st(CHIP)}><span className="v2-cap">CLOSES</span>{facts.closes.map((ref) => <span key={ref} style={st(mono12)}>{shortRef(ref)}</span>)}</span>}
                   </div>
                 )}
@@ -869,6 +871,17 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
                     <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
                   </Fold>
+                )}
+                {facts?.holds === undefined ? null : (
+                  <ul data-hold-rules style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>
+                    {facts.holds.map((h) => <li key={h.rule}><span style={st(mono12)}>{h.rule}</span>{`: ${h.reason}`}</li>)}
+                  </ul>
+                )}
+                {facts?.releases === undefined || facts.releases.length === 0 ? null : (
+                  <div data-releases style={st('border-top: 1px solid var(--v2-hairline); padding-top: 10px')}>
+                    <Cap>{`PUBLISHES ${facts.releases.length} CHANGE${facts.releases.length === 1 ? '' : 'S'}`}</Cap>
+                    <ul data-release-prs style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{facts.releases.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                  </div>
                 )}
                 {facts === undefined || facts.heldFiles.length === 0 ? null : (
                   <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>

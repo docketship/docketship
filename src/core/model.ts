@@ -181,6 +181,8 @@ export interface PrSnapshot {
   reviewedSha: string | null;
   /** docketship#3189: per-file line counts of the changed files read (every page, #4334); absent when the read carried none. */
   fileStats?: Array<{ path: string; additions: number; deletions: number }>;
+  /** docketship#54: the commit headlines of a promotion PR (develop into the promotion branch), oldest first; absent on any other PR. Squash merges make each headline the title of a PR merged into develop. */
+  releasePrs?: string[];
   /** docketship#3189: the newest `<!-- docketship:brief -->` comment on the PR; absent or null when it has none. */
   brief?: Brief | null;
   /** docketship#3257: the newest valid `<!-- docketship:run -->` comment, with the state of the PR it waits on; absent or null when it has none. */
@@ -755,6 +757,14 @@ export interface DecisionFacts {
   size: { files: number; added: number | null; removed: number | null; truncated: boolean };
   createdAt: string;
   closes: string[];
+  /** docketship#54: the first paragraph of the PR body; absent when the body has none. */
+  summary?: string;
+  /** docketship#54: the head's checks counted under the repo's required checks; absent when the read carried no check contexts. */
+  checks?: { passing: number; failing: number; pending: number; failingNames: string[] };
+  /** docketship#54: each merge hold that matched, with the repo policy's reason for it. */
+  holds?: Array<{ rule: string; reason: string }>;
+  /** docketship#54: a promotion PR's commit headlines, which are the titles of the PRs merged into the base since the last release. */
+  releases?: string[];
 }
 
 export interface PresentAnnotations {

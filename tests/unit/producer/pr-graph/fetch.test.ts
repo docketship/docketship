@@ -19,6 +19,8 @@ interface PrNode {
   /** #1383: the rollup reports another page of contexts after `contexts`, from this cursor. */
   contextsNext?: string;
   mergeable?: string;
+  /** docketship#54: the head branch; default `story/<number>`. */
+  headRef?: string;
   /** reqts/merge-queue-enqueue.md: the node's `isInMergeQueue`; absent: the node carries none (an older recording). */
   inQueue?: boolean;
   /** #3247: the head sha; default `sha<number>`. */
@@ -49,7 +51,7 @@ const prNode = (p: PrNode) => ({
   mergeable: p.mergeable ?? 'MERGEABLE',
   ...(p.inQueue === undefined ? {} : { isInMergeQueue: p.inQueue }),
   baseRefName: 'develop',
-  headRefName: `story/${p.number}`,
+  headRefName: p.headRef ?? `story/${p.number}`,
   headRefOid: p.headSha ?? `sha${p.number}`,
   createdAt: '2026-06-01T11:00:00Z',
   body: '',
@@ -1174,5 +1176,48 @@ describe('review request time (reqts/reviewer-nudge-72h.md)', () => {
     expect(await read([])).not.toHaveProperty('reviewRequestedAt');
     expect(await read(undefined)).not.toHaveProperty('reviewRequestedAt');
     expect(await read([asked('alice', '2026-06-01T12:00:00Z')], [])).not.toHaveProperty('reviewRequestedAt');
+  });
+});
+
+
+// docketship#54: a promotion PR (develop into main) carries its commit headlines, which are the titles of the PRs merged into develop since the last release.
+describe('a promotion PR (#54)', () => {
+  const HEADLINES = 'feat(ui): a card drops empty regions (#47)\nfix(ui): keep BusyLabel buttons at exact height (#45)\n';
+  const routed = (reads: string[][], answer: string | Error = HEADLINES): { f: Fake; run: Script } => {
+    const f = fake([page({ prs: [{ number: 52, headRef: 'develop' }, { number: 53 }] })], alwaysFresh);
+    const run: Script = async (args) => {
+      if (args.some((a) => /\/pulls\/\d+\/commits/.test(a))) {
+        reads.push([...args]);
+        if (answer instanceof Error) throw answer;
+        return answer;
+      }
+      return f.run(args);
+    };
+    return { f, run };
+  };
+
+  it('reads the commit headlines of the PR whose head is develop, and of no other PR', async () => {
+    const reads: string[][] = [];
+    const { run } = routed(reads);
+    const held = await fetchRepoWork(REPO, null, gh(run));
+    expect(held.work.prs.find((p) => p.number === 52)!.releasePrs).toEqual(['feat(ui): a card drops empty regions (#47)', 'fix(ui): keep BusyLabel buttons at exact height (#45)']);
+    expect(held.work.prs.find((p) => p.number === 53)).not.toHaveProperty('releasePrs');
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).toContain(`repos/${REPO}/pulls/52/commits?per_page=100`);
+  });
+
+  it('reads the commits once per head sha', async () => {
+    const first: string[][] = [];
+    const held = await fetchRepoWork(REPO, null, gh(routed(first).run));
+    const again: string[][] = [];
+    const next = await fetchRepoWork(REPO, held, gh(routed(again).run));
+    expect(again).toEqual([]);
+    expect(next.work.prs.find((p) => p.number === 52)!.releasePrs).toHaveLength(2);
+  });
+
+  it('leaves releasePrs off when the read fails, so the next poll tries again', async () => {
+    const reads: string[][] = [];
+    const held = await fetchRepoWork(REPO, null, gh(routed(reads, new Error('boom')).run));
+    expect(held.work.prs.find((p) => p.number === 52)).not.toHaveProperty('releasePrs');
   });
 });
