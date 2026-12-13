@@ -5,6 +5,7 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { openHubStore } from '../../../src/adapters/hub-store.js'
 import { createCommandAnswerer } from '../../../src/adapters/answer-model.ts'
+import { ownRepoOutboundGuard } from '../../../src/adapters/leak-denylist-live.ts'
 import { curatorHealthLine, curatorOptionsOf } from './curator-live.ts'
 import { DEFAULT_CONFIG_DIR, loadConfig } from '../../../src/config/config.js'
 import { readEnv, withEnvFile } from '../../../src/config/env-file.js'
@@ -233,14 +234,27 @@ export function ceilingOf(config: Pick<ReturnType<typeof loadConfig>, 'defaultCo
 }
 
 /** The policy snapshot `deriveRows` reads, built by the bridge's own `createPolicySource` over the cached registry, at most once a minute. A repo's committed override file comes from the hub's backfill (`repoFile`), as the bridge's reader supplies it (#2082). */
-function policyOf(projects: () => RegistryProject[], log: (message: string) => void, repoFile: (repo: string) => PolicyValues | null, ceiling: () => Ceiling | undefined): () => PolicySnapshot {
+function policyOf(projects: () => RegistryProject[], log: (message: string) => void, repoFile: (repo: string) => PolicyValues | null, ceiling: () => Ceiling | undefined): (() => PolicySnapshot) & { version: () => number } {
   const source = createPolicySource({ projects, repoFile, ceiling, warn: log })
-  let held: { at: number; snapshot: PolicySnapshot } | undefined
-  return () => {
+  let held: { at: number; snapshot: PolicySnapshot; json: string } | undefined
+  // docketship#145: the rows stamp reads a version, not the snapshot. The version moves when a rebuild (at most once a minute) yields a snapshot whose JSON differs from the held one.
+  let version = 0
+  const read = (): PolicySnapshot => {
     const at = Date.now()
-    if (held === undefined || at - held.at >= REGISTRY_TTL_MS) held = { at, snapshot: source.snapshot() }
+    if (held === undefined || at - held.at >= REGISTRY_TTL_MS) {
+      const snapshot = source.snapshot()
+      const json = JSON.stringify(snapshot)
+      if (held?.json !== json) version += 1
+      held = { at, snapshot, json }
+    }
     return held.snapshot
   }
+  return Object.assign(read, {
+    version: (): number => {
+      read()
+      return version
+    },
+  })
 }
 
 /**
@@ -308,7 +322,7 @@ function approvedCardsOf(path: string): () => readonly ApprovedCard[] {
 }
 
 /** docketship#4067: one POST to TypeSafe's System One API with `TYPESAFE_API_KEY` (the bridge environment, else `~/.config/docketship/env`). Without the key the call throws, so a thread's ask keeps its words. */
-function typesafeCallOf(config: ReturnType<typeof loadConfig>): NonNullable<NonNullable<HubServeOptions['rows']>['askRewrite']> {
+function typesafeCallOf(config: ReturnType<typeof loadConfig>): (body: object) => Promise<unknown> {
   return async (body) => {
     const apiKey = envFromFile(process.env, join(dirname(config.prefsPath), 'env')).TYPESAFE_API_KEY
     if (apiKey === undefined || apiKey === '') throw new Error('TYPESAFE_API_KEY is unset')
@@ -506,6 +520,8 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     version: PICKER_VERSION,
     buildId: BUILD_ID,
     allowCommands: options.allowCommands,
+    // docketship#140: text written into the own public repo is masked within one delivery of the write.
+    outboundGuard: ownRepoOutboundGuard,
     bindHubUsage: launched.bindHubUsage,
     // docketship#2428: the message class's wake text and nudge switch; the hub reads a wake receipt through the agent link.
     messageInputs: messageInputsOf({ personalDir, gh: ports().github, warn: (message) => console.warn(message) }),
@@ -591,7 +607,7 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     // docketship#2231: the launch verbs. The hub's own machine runs a press with no environment id unless `--default-machine` names another; the selector is the bridge's, over this machine's env file.
     launch: launched.launch,
     // A live hub recomputes its rows at most once a second while rows are held; reads in between get the held rows (hub saturation, 2026-11-09).
-    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
+    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), recommendationPick: typesafeCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
     policyFor: (repoFile) => {
       launched.bindRepoFile(repoFile)
       return policyOf(projects, log, repoFile, ceilingOf(config, log))

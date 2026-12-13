@@ -3,6 +3,7 @@
 // Hands-on (the owner, 2026-11-25): a card whose step the owner takes away from the page, then reports back, has its own bucket.
 // Quick vs deep (the owner, 2026-11-13): quick is a decision the owner settles from the card in under about 2 minutes; deep is infrastructure, design, security, a large or red PR, or a command to run.
 import type { AttentionRow } from './attention.js'
+import { withPrsAfterStories } from './needs-links.js'
 
 export type NeedsBucket = 'now' | 'quick' | 'deep' | 'hands-on' | 'others'
 
@@ -18,6 +19,8 @@ const SECURITY = /\bsecurity\b|password/i
 const DESIGN = /architecture|architectural|design (choice|decision|question|loop)s?|design and stack|stack choices?|cutover/i
 /** A label addressed to the owner ("<Full Name>: run ...") that asks them to run something by hand. */
 const RUN_ASK = /^(?:[A-Z][a-z]+ [A-Z][a-z]+|the owner):\s*(?:[Rr]un|[Aa]pply|[Pp]aste|[Ee]xecute)\b/
+/** A card whose text says who runs a command and then lists it ("To post it, Alex runs:" before a `gh` line). Claude's own runs are not an ask to the owner (docketship#41). */
+const OWNER_RUNS = /\b(?:[Tt]he owner|(?!Claude\b)[A-Z][a-z]+) (?:runs|must run|should run|needs to run):\s*(?:cd|gh|git|pnpm|npm|node|aws|pulumi|curl|docker|sudo|brew|launchctl|\$|\/)/
 /** The owner, 2026-11-25: classes whose step the owner takes away from the page (paste a secret, plug something in, restart a service, fix the network) and then reports back. */
 const HANDS_ON_TAGS = new Set(['secret', 'physical-action', 'service-restart', 'network-outage'])
 /** A PR is small when it touches at most 8 files and 300 changed lines. */
@@ -110,7 +113,7 @@ export const NEEDS_RULES: readonly Rule[] = [
   {
     id: 'hands-on',
     bucket: 'hands-on',
-    match: (_r, s) => (s.hasTask ? 'a step only the owner can do, then report back' : s.hasRun || RUN_ASK.test(s.label) ? 'asks the owner to run a command by hand' : s.tag !== null && HANDS_ON_TAGS.has(s.tag) ? `${s.tag} is a step the owner takes outside the page` : null),
+    match: (_r, s) => (s.hasTask ? 'a step only the owner can do, then report back' : s.hasRun || RUN_ASK.test(s.label) || OWNER_RUNS.test(s.text) ? 'asks the owner to run a command by hand' : s.tag !== null && HANDS_ON_TAGS.has(s.tag) ? `${s.tag} is a step the owner takes outside the page` : null),
   },
   { id: 'tagged-high', bucket: 'now', match: (_r, s) => (/^HIGH:/i.test(s.label) ? 'the thread tagged it HIGH' : null) },
   { id: 'holds-up-stories', bucket: 'now', match: (_r, s) => (s.held >= 2 ? `holds up ${s.held} open stories` : null) },
@@ -166,7 +169,8 @@ const BUCKET_ORDER: NeedsBucket[] = ['now', 'quick', 'deep', 'hands-on', 'others
 export function reviewQueue(rows: readonly AttentionRow[], blocks: Readonly<Record<string, number>>): Array<{ row: AttentionRow; bucket: NeedsBucket; held: number; bucketReason: string }> {
   const when = (r: AttentionRow): string => r.updatedAt ?? r.filedAt ?? '9'
   const fixLast = (r: AttentionRow): number => (r.presentation.need === 'fix' ? 1 : 0)
-  return rows
+  // docketship#56: a PR card follows the card of the story it closes, so the owner settles the two in one place.
+  return withPrsAfterStories(rows
     .map((row) => ({ row, ...needsVerdict(row, blocks), held: heldBy(row, blocks) }))
-    .sort((a, b) => fixLast(a.row) - fixLast(b.row) || BUCKET_ORDER.indexOf(a.bucket) - BUCKET_ORDER.indexOf(b.bucket) || b.held - a.held || when(a.row).localeCompare(when(b.row)))
+    .sort((a, b) => fixLast(a.row) - fixLast(b.row) || BUCKET_ORDER.indexOf(a.bucket) - BUCKET_ORDER.indexOf(b.bucket) || b.held - a.held || when(a.row).localeCompare(when(b.row))))
 }

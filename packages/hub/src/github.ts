@@ -101,6 +101,11 @@ export interface HubGithubOptions {
    * reads a candidate's checks on it. It is not awaited, and a throw is logged and never fails the delivery.
    */
   onCommitChecked?: (commit: { repo: string; sha: string }) => void
+  /**
+   * docketship#140: called after the mirror applies an `issues`, `pull_request` or `issue_comment` delivery, with the delivery's repo, event and state patch. The hub masks private terms in the text it carries
+   * (`public-redact.ts`). Like `onMerged` it is not awaited, and a throw or a rejection is logged and never fails the delivery.
+   */
+  onDeliveredText?: (delivery: { repo: string; event: string; state: unknown }) => void | Promise<void>
   /** #2631: called after each entry the hub appends to the mirror's change log (a delivery, a read-back, a backfill). The live feed wakes on it, since the rows stamp reads that log. A throw is ignored. */
   onMirrorChange?: () => void
   /** docketship#4090: called with a repo and its override file's policy (null: absent or invalid) after each read and stored load; idempotent, not awaited. */
@@ -835,6 +840,13 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
     const heldBefore = delivered === null ? null : await mirror.issue(canonical, delivered.number)
     const result = await mirror.ingest({ id, repo: canonical, event, payload: state })
     writes += 1
+    if (options.onDeliveredText !== undefined && (event === 'issues' || event === 'pull_request' || event === 'issue_comment')) {
+      try {
+        void Promise.resolve(options.onDeliveredText({ repo: canonical, event, state })).catch((error: unknown) => options.log?.(`hub github: onDeliveredText for ${canonical} ${event} failed: ${error instanceof Error ? error.message : String(error)}`))
+      } catch (error) {
+        options.log?.(`hub github: onDeliveredText for ${canonical} ${event} failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
     const checkedSha = options.onCommitChecked === undefined ? null : checkedCommitOf(event, state)
     if (checkedSha !== null) {
       try {

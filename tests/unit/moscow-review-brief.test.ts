@@ -1,5 +1,6 @@
 // docketship#4303: the brief of the review thread the hub starts on a red PR whose failing checks include `moscow-review`.
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { reviewMessage } from '../../src/templates/briefs.js'
 import { ROWS } from '../fixtures/brief/rows.js'
 
@@ -65,5 +66,24 @@ describe('reviewMessage for a PR failing moscow-review', () => {
 
   it('a PR without the flag keeps the plain PR review brief', () => {
     expect(reviewMessage({ ...pr, moscowReview: undefined })).toContain('The picker holds it in review because')
+  })
+})
+
+// docketship#2: the review-round cap sat only in the review brief, so an author or Fix thread that started its own reviewer never read it; seven passes ran on one PR.
+describe('the review-round cap', () => {
+  const read = (path: string) => readFileSync(new URL(`../../src/templates/${path}`, import.meta.url), 'utf8')
+  const policy = read('rules/merge-policy.md')
+  const review = read('review-moscow-pr.md')
+
+  it('is named in merge-policy.md, which story and Fix briefs render, as the same 3 rounds and Musts only as review step 3', () => {
+    expect(policy).toMatch(/3 or more earlier rounds/)
+    expect(policy).toMatch(/fixes only the Musts/)
+    expect(review).toMatch(/3 or more earlier rounds, fix only the Musts/)
+  })
+
+  it('counts rounds from the <details> history only, and names no count of "## MoSCoW review" comments', () => {
+    expect(review).toMatch(/Count the earlier rounds from the `<details>` history/)
+    expect(review).not.toMatch(/carries 3 or more/)
+    expect(review).not.toMatch(/3 or more `## MoSCoW review` comments/)
   })
 })

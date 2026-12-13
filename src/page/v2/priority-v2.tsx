@@ -18,7 +18,7 @@ import { DASH, FRAME, MONO, MoreLinks, Panel, st, StatusLine, useHiddenNeeds, us
 import { Skeleton } from './skeleton.js'
 import { StoryActions } from './priority-row-actions.js'
 import { drawnEpics, EPICS_SHOWN, listedStories, numberOf, priorityV2Model, statusParts, type EpicLine, type PriorityV2Model, type StoryLine } from './priority-v2-model.js'
-import { forgetReads, FRESH_MS } from './read-cache.js'
+import { FRESH_MS, markReadsStale } from './read-cache.js'
 import { useDismiss } from './use-dismiss.js'
 import { readStoredOrders, storeOrders } from './use-orders.js'
 import './priority-v2.css'
@@ -587,7 +587,7 @@ export function PriorityV2({ api, askWhy, initialRepo, storage, longPressMs = LO
         setCue('')
         return answer
       }
-      forgetReads()
+      markReadsStale()
       await Promise.all([readRows(), repo === null ? undefined : loadRepo(repo, { fresh: true }).catch(() => undefined)])
       setCue(`${ACTION_UI[op].label} done for #${row.number} ✓`)
       cueTimer.current = setTimeout(() => setCue(''), CUE_MS)
@@ -671,7 +671,7 @@ export function PriorityV2({ api, askWhy, initialRepo, storage, longPressMs = LO
         if (fresh.order.version !== order.version) return failed('the order changed since this page read it; it is reloaded, try again')
       }
       const saved = await api.save(r, order)
-      forgetReads()
+      markReadsStale()
       // Reads that began before this save are older than the order it stored.
       gens.current[r] = (gens.current[r] ?? 0) + 1
       putView(r, saved)

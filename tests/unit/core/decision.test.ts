@@ -153,6 +153,7 @@ describe('decisionFor on a merge hold (#3189)', () => {
       size: { files: 2, added: 16, removed: 3, truncated: false },
       createdAt: '2026-11-10T00:00:00Z',
       closes: ['story:o/r#9'],
+      holds: [{ rule: 'touches infra/**', reason: 'The repo policy lists infra/** under merge_hold.hold_paths, and this PR changes a file that matches it.' }],
     })
     expect(d.options.map((o) => o.op)).toEqual(['merge', 'review', 'close-pr'])
     expect(d.options.find((o) => o.op === 'merge')?.disabled).toBeUndefined()
@@ -535,10 +536,10 @@ describe('decisionFor names the what on thin cards', () => {
   })
 
   it('strips Asking:, WAITING ON JAMES: and the owner name prefix from a question', () => {
-    const asked = { kind: 'busy', work: { kind: 'ended', ending: { kind: 'question', text: 'Asking: which region?' } }, facts: { kind: 'ready' } } as unknown as RowState
-    expect(decisionFor(asked, pres('Asked: x', ['reply'])).question).toBe('which region?')
+    const asked = { kind: 'busy', work: { kind: 'ended', ending: { kind: 'question', text: 'Asking: which region should it use?' } }, facts: { kind: 'ready' } } as unknown as RowState
+    expect(decisionFor(asked, pres('Asked: x', ['reply'])).question).toBe('which region should it use?')
     const waiting = { kind: 'busy', work: { kind: 'ended', ending: { kind: 'question', text: 'WAITING ON JAMES: add the secret' } }, facts: { kind: 'ready' } } as unknown as RowState
-    expect(decisionFor(waiting, pres('x', ['reply'])).question).toBe('add the secret')
+    expect(decisionFor(waiting, pres('x', ['reply'])).question).toBe('Add the secret for this story?')
     const name = ownerName()
     const held = { kind: 'busy', work: { kind: 'ended', ending: { kind: 'waiting-on', wait: { kind: 'james' }, text: 'x' } }, facts: { kind: 'needs-review', holds: ['touches infra/**'] } } as unknown as RowState
     const d = decisionFor(held, pres(`${name}: press Mark reviewed, then Merge, on the PR #1577 row`, ['mark-reviewed', 'reply']))

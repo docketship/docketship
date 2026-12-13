@@ -36,6 +36,16 @@ export interface TokenBroker {
    * Cached per repo until 5 minutes before expiry; `cached` says whether this call minted. `null` only when no installation covers the repo; a failed list or mint throws, so a caller never reads an outage as a repo with no App (#4396).
    */
   scopedTokenFor?(repo: string): Promise<ScopedToken | null>
+  /** #134: the installation covering `repo` with the permissions it grants, or `null` when no installation covers it. A failed call throws. */
+  installationFor?(repo: string): Promise<InstallationGrant | null>
+  /** #134: the App's slug, from which the settings and install URLs derive. A failed call throws. */
+  appSlug?(): Promise<string>
+}
+
+/** The permissions an installation grants (`name` to `read`, `write` or `admin`). An empty map means the list did not report them. */
+interface InstallationGrant {
+  id: number
+  permissions: Record<string, string>
 }
 
 /** A repo-scoped installation token; `expiresAt` is epoch milliseconds. */
@@ -45,18 +55,20 @@ interface ScopedToken {
   cached: boolean
 }
 
-/** The permissions a scoped token carries, whatever the installation grants. `statuses: read` lets a thread read a commit's statuses with the token `gh-token` prints (docketship#4627). */
-const SCOPED_PERMISSIONS = { contents: 'write', pull_requests: 'write', issues: 'write', statuses: 'read' } as const
+/** The permissions a scoped token carries, whatever the installation grants. `statuses: read` lets a thread read a commit's statuses with the token `gh-token` prints (docketship#4627); it stays read so a thread cannot post its own green status. `actions: write` lets a thread rerun a stuck job (#46). */
+export const SCOPED_PERMISSIONS = { contents: 'write', pull_requests: 'write', issues: 'write', actions: 'write', statuses: 'read' } as const
 
 const InstallationsSchema = z.array(
-  z.object({ id: z.number(), account: z.object({ login: z.string() }).nullable(), repository_selection: z.string() }),
+  z.object({ id: z.number(), account: z.object({ login: z.string() }).nullable(), repository_selection: z.string(), permissions: z.record(z.string(), z.string()).optional() }),
 )
+const AppSchema = z.object({ slug: z.string().min(1) })
 const MintSchema = z.object({ token: z.string(), expires_at: z.string() })
 const ReposSchema = z.object({ repositories: z.array(z.object({ full_name: z.string() })) })
 
 interface Installation {
   id: number
   selected: boolean
+  permissions: Record<string, string>
 }
 
 interface LiveToken {
@@ -127,7 +139,7 @@ export function createTokenBroker(opts: TokenBrokerOptions): TokenBroker {
     once('list', async () => {
       const parsed = InstallationsSchema.parse(await call('GET', '/app/installations?per_page=100', jwt()))
       installations.clear()
-      for (const i of parsed) if (i.account) installations.set(i.account.login.toLowerCase(), { id: i.id, selected: i.repository_selection === 'selected' })
+      for (const i of parsed) if (i.account) installations.set(i.account.login.toLowerCase(), { id: i.id, selected: i.repository_selection === 'selected', permissions: i.permissions ?? {} })
       listedAt = opts.now()
       clearFailureLog()
     })
@@ -195,6 +207,19 @@ export function createTokenBroker(opts: TokenBrokerOptions): TokenBroker {
     cachedTokenFor(repo) {
       return heldToken(repo, SYNC_MARGIN_MS)
     },
+    async appSlug() {
+      return AppSchema.parse(await call('GET', '/app', jwt())).slug
+    },
+    async installationFor(repo) {
+      const [owner, name, ...rest] = repo.split('/')
+      if (!owner || !name || rest.length > 0) return null
+      // A readiness check reads the grants as they are now, so it never serves the cached list.
+      await listInstallations()
+      const inst = installations.get(owner.toLowerCase())
+      if (!inst) return null
+      if (inst.selected && !(await coveredRepos(await liveToken(inst.id))).has(repo.toLowerCase())) return null
+      return { id: inst.id, permissions: inst.permissions }
+    },
     async scopedTokenFor(repo) {
       const key = repo.toLowerCase()
       const held = scoped.get(key)
@@ -212,7 +237,13 @@ export function createTokenBroker(opts: TokenBrokerOptions): TokenBroker {
         if (!inst) return null
         const instId = inst.id
         const fresh = await once(`scoped:${key}`, async () => {
-          const minted = MintSchema.parse(await call('POST', `/app/installations/${instId}/access_tokens`, jwt(), { repositories: [name], permissions: SCOPED_PERMISSIONS }))
+          const mint = async (permissions: Record<string, string>) => MintSchema.parse(await call('POST', `/app/installations/${instId}/access_tokens`, jwt(), { repositories: [name], permissions }))
+          // #46: an installation that does not grant `actions: write` answers 422; the token without it still serves every other write.
+          const minted = await mint(SCOPED_PERMISSIONS).catch(async (err: unknown) => {
+            if (!(err instanceof GithubHttpError && err.status === 422)) throw err
+            const { actions: _actions, ...base } = SCOPED_PERMISSIONS
+            return mint(base)
+          })
           const live = { token: minted.token, expiresAt: Date.parse(minted.expires_at) }
           scoped.set(key, live)
           return live

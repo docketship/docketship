@@ -171,7 +171,7 @@ A press of `start` on `Ready` or `Stopped` (`op` `start`, launch kind `start`) l
 |---|---|
 | Issue open or closed, `stateReason`, labels, `## Done when`, `## Parked`, questions, sub-issues, `blocked_by` | GitHub, mirrored in the state store `gh:<repo>:issues` (`data-inventory.md:39`) |
 | Marker (`needs-input`, `blocked`, `deferred`, `active`, `done`, `dropped`, `ready`) | GitHub status comment on the issue (`issue-marker-write.ts:45`); same mirror |
-| `approved`, `agent-in-progress`, `agent-ready` | GitHub labels. docketship removes a stale `agent-in-progress` (`src/github-writes/label-sync.ts:5`). It writes neither `agent-ready` nor the claim swap; `rg` finds no writer in `src/` |
+| `approved`, `agent-in-progress`, `agent-ready` | GitHub labels. Docketship removes a stale `agent-in-progress` (`src/github-writes/label-sync.ts:5`). It writes neither `agent-ready` nor the claim swap; `rg` finds no writer in `src/` |
 | Policy (`storyDefault`, `approvalLabels`, `holds`, `autostart`) | `~/Sites/system/master/projects.json` and repo override files (`data-inventory.md:198`) |
 | Disposition value | Derived only; row cache in memory (`derive.ts:22-52`) |
 | Snooze | the state store `snooze` / `picker.db` `snooze` (`data-inventory.md:35,85`) |
@@ -329,7 +329,7 @@ Storage: GitHub PR fields mirrored in the state store `gh:<repo>:prs` (`data-inv
 
 ## 4. T3 thread
 
-A T3 thread is T3's own object. docketship reads it from `statev2.sqlite` (`src/t3/db.ts`, read by the agent in `packages/agent/src/t3-live.ts:3-6`) or, on a joined machine, its own agent reads it; the agent reports threads to the hub, which keeps them in its own thread store (`packages/hub/src/thread-store.ts:27`); the hub's rows decode them as `ThreadFacts` (`src/core/model.ts:991`). The ten run statuses come from `RUN_STATUSES` (`model.ts:172`). T3 owns the transitions among run statuses; the T3 source is outside this repo, and `reqts/row-lifecycle.md:35-42` states them from T3 `v0.0.46-nightly.20261008.2833`.
+A T3 thread is T3's own object. Docketship reads it from `statev2.sqlite` (`src/t3/db.ts`, read by the agent in `packages/agent/src/t3-live.ts:3-6`) or, on a joined machine, its own agent reads it; the agent reports threads to the hub, which keeps them in its own thread store (`packages/hub/src/thread-store.ts:27`); the hub's rows decode them as `ThreadFacts` (`src/core/model.ts:991`). The ten run statuses come from `RUN_STATUSES` (`model.ts:172`). T3 owns the transitions among run statuses; the T3 source is outside this repo, and `reqts/row-lifecycle.md:35-42` states them from T3 `v0.0.46-nightly.20261008.2833`.
 
 ```mermaid
 stateDiagram-v2
@@ -361,7 +361,7 @@ stateDiagram-v2
 
 | ID | From | To | Trigger | Kind and source |
 |---|---|---|---|---|
-| T1 | start | Unlisted | docketship writes a launch record and sends `launchThread` | `op` of any launch kind (`ACTION_SPEC.launch`, `src/core/action-spec.ts`); RPC R1 (`src/t3/rpc.ts:400`, `docs/architecture/t3-boundary.md`); `work.ts:486-492` |
+| T1 | start | Unlisted | Docketship writes a launch record and sends `launchThread` | `op` of any launch kind (`ACTION_SPEC.launch`, `src/core/action-spec.ts`); RPC R1 (`src/t3/rpc.ts:400`, `docs/architecture/t3-boundary.md`); `work.ts:486-492` |
 | T2 | Unlisted | Preparing | T3 lists the thread | `t3` shell read (`db-watch.ts:24`, 30 s poll); `work.ts:486` stops matching once `allThreads` holds the id |
 | T3 | Unlisted | LaunchFailed | `listedMs` (60 s) after the send, `unsentMs` (5 min) after an attempt that never sent, or a recorded `errorCode` | `tick` row timer (`derive.ts:238`, `model.ts:347-349`); `work.ts:491,507-516` |
 | T4 | LaunchFailed | Unlisted | A new attempt | `op` `retry` (`present.ts:61`); `tick` `retry` and `config-retry` rules (`packages/hub/src/automation-launch-rules.ts:251,209`) |

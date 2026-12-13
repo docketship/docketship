@@ -53,6 +53,8 @@ import { createCardCheck } from './card-check.ts'
 import { createCardRefresh } from './card-refresh.ts'
 import { createStaleChecker, staleCandidates } from './stale-checker.ts'
 import { createAskRewrite } from './ask-rewrite.ts'
+import { createRecommendationPick } from './recommendation-pick.ts'
+import type { RecommendationPickRequest } from '../../../src/core/recommendation-pick.ts'
 import type { AskRewriteRequest } from '../../../src/core/ask-rewrite.ts'
 import type { ApprovedCard } from '../../../src/core/approved-cards.ts'
 import { createKeepAttempt } from './row-keep-attempt.ts'
@@ -92,6 +94,8 @@ export interface RowsOptions {
   workflowChange?: (repo: string, baseRef: string, since: string) => Promise<string | null>
   /** docketship#4067: one POST of a request body to TypeSafe's System One API; it throws when the call fails. Absent: a thread's ask stays as the thread wrote it. */
   askRewrite?: (body: AskRewriteRequest) => Promise<unknown>
+  /** docketship#61: one POST of a request body to TypeSafe's System One API, for the option a drafted recommendation names; it throws when the call fails. Absent: a drafted recommendation leads with the card's first option. */
+  recommendationPick?: (body: RecommendationPickRequest) => Promise<unknown>
   /** docketship#4067: the cards the owner approved, read on every compute; absent: none. */
   approvedCards?: () => readonly ApprovedCard[]
   cardState?: (repo: string, kind: 'story' | 'epic' | 'pr', number: number) => Promise<'open' | 'closed' | 'merged'>
@@ -137,6 +141,8 @@ export interface RowsOptions {
    * limit that held it, instead of reading no note. Absent, or null: the notes read no slot limit, as before.
    */
   fixSlots?: (at: Date) => FixSlots | null
+  /** docketship#145: moves whenever `fixSlots` would answer something different (the ledger, the machines' reports, the usage, the hour's window). A stamp whose version is unchanged keeps the last answer and does not call `fixSlots`. Absent: every stamp calls it. */
+  fixSlotsVersion?: () => number | string
   /** #2109: epic issue number to ladder prefix for a repo, from the docs/goals on its develop commit (the bridge's `readDevelopEpicPrefixes`); absent when unknown. Feeds `ladderId` and `epicCode`. Read when the rows are derived, so a new develop commit shows at the next derive. Default: none. */
   epicPrefixes?: (repo: string) => ReadonlyMap<number, string> | undefined
   /**
@@ -353,6 +359,7 @@ export const createRowsService = (deps: RowsDeps) => {
   const cardRefresh = deps.cardState === undefined ? undefined : createCardRefresh({ readState: deps.cardState, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
   const staleChecker = deps.workflowChange === undefined ? undefined : createStaleChecker({ readChange: deps.workflowChange, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
   const askRewrite = deps.askRewrite === undefined ? undefined : createAskRewrite({ call: deps.askRewrite, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
+  const recommendationPick = deps.recommendationPick === undefined ? undefined : createRecommendationPick({ call: deps.recommendationPick, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
   let held: { stamp: string; validUntil: number; rows: PageRow[]; core: ReadonlyMap<string, Row>; byKey: ReadonlyMap<string, PageRow>; running: number } | undefined
   /** How many times the mirror's change log has shown a new entry: a write by another reader of the same state store (the bridge's picker source) moves it. */
   let logSeen = 0
@@ -365,6 +372,8 @@ export const createRowsService = (deps: RowsDeps) => {
   let fixNotesNow: ReadonlyMap<SubjectKey, string> = new Map()
   /** docketship#5438: the launch runner's slot limits as the last stamp read them, so the notes built after it match the stamp. */
   let fixSlotsNow: FixSlots | null = null
+  /** docketship#145: the `fixSlotsVersion` the held `fixSlotsNow` was read under. */
+  let fixSlotsRead: { version: number | string } | undefined
   let projectsNow: ReadonlyArray<{ dir: string; repo: string }> = []
   /** docketship#2161: the machines' T3 environment ids, the repos whose last read failed and the autostart allowlist, as the last stamp read them. */
   let t3EnvironmentsNow: Record<string, string> = {}
@@ -399,7 +408,11 @@ export const createRowsService = (deps: RowsDeps) => {
     queueKeys = (await deps.startQueue?.()) ?? []
     viewerNow = (await deps.viewer?.()) ?? null
     fixNotesNow = deps.fixNotes?.() ?? new Map()
-    fixSlotsNow = deps.fixSlots?.(now()) ?? null
+    const slotsVersion = deps.fixSlotsVersion?.()
+    if (slotsVersion === undefined || fixSlotsRead?.version !== slotsVersion) {
+      fixSlotsNow = deps.fixSlots?.(now()) ?? null
+      fixSlotsRead = slotsVersion === undefined ? undefined : { version: slotsVersion }
+    }
     projectsNow = deps.projects?.() ?? []
     t3EnvironmentsNow = deps.threads.t3EnvironmentIds?.() ?? {}
     problemsNow = [[...deps.github.laggingRepos()].sort(), [...deps.github.unreadableRepos()].sort()]
@@ -529,6 +542,7 @@ export const createRowsService = (deps: RowsDeps) => {
       ...(staleChecker === undefined ? {} : { stale: staleChecker.stale() }),
       ...(deps.approvedCards === undefined ? {} : { approvedCards: deps.approvedCards() }),
       ...(askRewrite === undefined ? {} : { askRewriteOf: (ask: string) => askRewrite.get(ask) }),
+      ...(recommendationPick === undefined ? {} : { recommendationPickOf: (read) => recommendationPick.get(read) }),
       github,
       project: (repo) => projectOfRepo(projects, repo),
       threadUrlFor,
@@ -559,6 +573,7 @@ export const createRowsService = (deps: RowsDeps) => {
     cardRefresh?.sync(rows)
     staleChecker?.sync(staleCandidates(rows, github.prs))
     askRewrite?.sync(rows)
+    recommendationPick?.sync(rows)
     await yieldToLoop()
     // Held frozen, so a request hands the rows out without a copy: each row is cloned and frozen once, when a compute builds it (`pageReuse`), and a row whose inputs held is the same frozen object.
     // docketship#4304: a repo on the autostart list that is switched off gets a card of its own. The card is no issue, so it joins after the GitHub checks above. docketship#4075: a lesson's row joins there too.

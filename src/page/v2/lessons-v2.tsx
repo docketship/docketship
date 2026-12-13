@@ -13,7 +13,7 @@ import { DASH, FRAME, MONO, MoreLinks, navHref, Panel, st, StatusLine, useHidden
 import { Skeleton } from './skeleton.js'
 import { BusyLabel, startThread, type AskWhy, type BusyPhase } from './busy.js'
 import { LESSON_GROUPS, lessonsV2Model, type LessonGroupId, type LessonLine } from './lessons-v2-model.js'
-import { forgetReads, useCachedRead } from './read-cache.js'
+import { markReadsStale, useCachedRead } from './read-cache.js'
 import './lessons-v2.css'
 
 // docketship#5082 (reqts/v2-subpages.md, Lessons): the redesigned Lessons page at `/lessons` (the former current page is retired). The markup and styles are the approved mockups'
@@ -268,7 +268,7 @@ export function LessonsV2({ api, askWhy, repos, storage, now = browserClock, loa
     }
     // The saved rows (Rows and Needs) draw a Promote card for the lesson's old state, so they go with the read cache. The lessons are read again after a refusal too: the hub refuses a press when this page is behind it.
     if (saved) clearCachedPayload(browserStorage())
-    forgetReads()
+    markReadsStale()
     await lessonsRead.reload()
     if (!saved) return setPhase(id, 'idle')
     if (lastRead.current === false) {

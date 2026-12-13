@@ -1,0 +1,22 @@
+# docketship#101: one service, the hub, on one loopback port. Config and state live on named volumes.
+# `docker compose up -d` starts it; `tailscale serve --bg --https=8977 http://127.0.0.1:8977` on the host publishes it.
+# An env file named hub.env (copy hub.env.example) supplies the token and the relay settings. A missing file is allowed
+# because the config volume can hold the same lines in its `env` file.
+services:
+  hub:
+    image: docketship-hub
+    build:
+      context: .
+    ports:
+      - '127.0.0.1:8977:8977'
+    env_file:
+      - path: hub.env
+        required: false
+    volumes:
+      - docketship-config:/home/node/.config/docketship
+      - docketship-state:/home/node/.local/state/docketship
+    restart: unless-stopped
+
+volumes:
+  docketship-config:
+  docketship-state:

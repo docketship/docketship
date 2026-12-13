@@ -24,8 +24,10 @@ import type {
 } from './model.js'
 import { configBlockOf, isConfigFault } from './config-block.js'
 import { internalStepOf } from './internal-failure.js'
-import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING } from './model.js'
+import { messageSteps, type MessageSteps } from './message-steps.js'
+import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, OWNER_WAIT_LINE } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
+import { writtenRecommendation } from './recommendation-line.js'
 import { quotaOf } from './quota-error.js'
 import { isOutageError } from './outage-retry.js'
 import { aliasSubject } from './repo-alias.js'
@@ -267,7 +269,6 @@ export function lastActivityAt(thread: ThreadFacts, byId: Pick<ReadonlyMap<strin
 
 const WAIT_CHECKS = /^\s*WAITING ON CHECKS:\s*(.+)$/
 const WAIT_REF = /^\s*WAITING ON (?:MERGE\s+)?((?:[\w.-]+\/[\w.-]+)?#\d+)(?:\s*:\s*(.*))?\s*$/
-const WAIT_JAMES = /^\s*WAITING ON (?:OWNER|JAMES):\s*(.+)$/
 const WAIT_PERSON = /^\s*WAITING ON PERSON\s+@([\w-]+(?:\[bot\])?):\s*(.+)$/i
 const WAIT_UNTIL = /^\s*WAITING ON UNTIL\s+(\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?):\s*(.+)$/
 /** Also read by tests/helpers/model-table-run.ts (#1098), so the nightly probe and the bridge agree on the banner. */
@@ -306,6 +307,14 @@ function findPr(source: PrSource, repo: string, number: number): (Pick<PrSnapsho
   return source.prs?.find((p) => p.number === number && p.repo.toLowerCase() === lower)
 }
 
+// docketship#22: "403" next to a docketship or hub word, or a "write failed" phrase naming docketship: the thread says its brief or status write did not land.
+const WRITE_FAILURE_RE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
+
+/** True when a message body reports that a docketship write failed (a 403 from the hub, say). */
+function reportsWriteFailure(body: string): boolean {
+  return WRITE_FAILURE_RE.test(body)
+}
+
 function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?: string }): Extract<Ending, { kind: 'waiting-on' }> | null {
   const line = lastWaitingLine(text)
   if (/^\s*WAITING ON #children(?:\s*:\s*(.*))?\s*$/i.test(line)) return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
@@ -323,17 +332,35 @@ function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?:
   }
   const ref = line ? WAIT_REF.exec(line) : null
   if (ref?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: (ref[2] ?? '').trim(), wait: { kind: 'merge', ref: ref[1], trigger: 'close' } }
-  const james = WAIT_JAMES.exec(line)
-  if (james?.[1] !== undefined) {
-    const text = james[1].trim()
-    const limit = questionLimitViolation(text)
-    return { kind: 'waiting-on', pr: null, text, wait: { kind: 'james' }, ...(limit === null ? {} : { limit }) }
+  const owned = OWNER_WAIT_LINE.exec(line)
+  if (owned?.[1] !== undefined) {
+    const question = owned[1].trim()
+    // docketship#22: a message body above the line that reports a failed docketship write holds the only copy of the owner's commands; the limit nudge would send the thread to cut it, so no limit is set.
+    const body = text.replace(line, '')
+    const failed = reportsWriteFailure(body)
+    const limit = failed ? null : questionLimitViolation(question)
+    // docketship#55: the thread's own recommendation (a `Recommendation:` line, or a "Claude recommends" sentence in the body or the question). A message that reports a failed docketship write gets no nudge for it, as for the limit.
+    const written = writtenRecommendation(body) ?? writtenRecommendation(question)
+    const context = firstParagraph(body)
+    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }), ...(written === null ? (failed ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(context === '' ? {} : { context }) }
   }
   const person = WAIT_PERSON.exec(line)
   if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
   const until = WAIT_UNTIL.exec(line)
   if (until?.[1] !== undefined && until[2] !== undefined) return { kind: 'waiting-on', pr: null, text: until[2].trim(), wait: { kind: 'until', date: until[1] } }
   return null
+}
+
+/** docketship#24: the commands, paths and links of the message body, as the `steps` of a waiting-on ending; empty when it holds none. */
+function stepsOf(text: string): { steps?: MessageSteps } {
+  const steps = messageSteps(text)
+  return steps === null ? {} : { steps }
+}
+
+/** docketship#55: the first paragraph of a message body that is neither a `Recommendation:` line nor empty, cut to 300 characters; '' when the body holds none. */
+function firstParagraph(body: string): string {
+  const paragraph = body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^\s*(?:[-*]\s+)?\**Recommendation:/i.test(l)).join(' ').replace(/\s+/g, ' ').trim()).find((p) => p !== '') ?? ''
+  return paragraph.length > 300 ? `${paragraph.slice(0, 299).trimEnd()}…` : paragraph
 }
 
 function lastParagraph(text: string): string {
@@ -417,12 +444,12 @@ export function classifyEnding(thread: ThreadFacts, run: RunFacts | null, input:
       ? { kind: 'person', login: waitsOn }
       : ref !== ''
         ? { kind: 'merge', ref, trigger: 'close' }
-        : { kind: 'james' }
-    return { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, source: 'report' }
+        : { kind: OWNER_WAIT }
+    return { kind: 'waiting-on', pr: null, text: (report.text ?? '').trim(), wait, ...stepsOf(text), source: 'report' }
   }
   // The one-release prose fallback, tagged so the bridge logs which path it used (#1075).
   const waiting = parseWait(text, thread, input)
-  if (waiting !== null) return { ...waiting, source: 'prose' }
+  if (waiting !== null) return { ...waiting, ...stepsOf(text), source: 'prose' }
   if (SETTLE_NOW.test(text) || EXIT_DONE.test(text)) return { kind: 'claims-done', source: 'prose' }
   if (text.trim().endsWith('?') || thread.openUserInput !== null) {
     return { kind: 'question', text: lastParagraph(text) || thread.openUserInput || '' }
@@ -680,11 +707,14 @@ function currentWork(thread: ThreadFacts, input: WorkInput): Work {
     const problem = issue?.kind !== 'epic' ? 'only an epic can wait on children' : problems[0] ?? (issue.epicChildren === undefined ? 'sub-issues not read' : issue.children?.length ? null : 'no children filed')
     if (problem !== null) ending = { kind: 'question', text: problem }
   }
+  // docketship#58: a wait carries the time of the thread's last word (the same rule as `endedWork` in packages/core/src/thread-rows.ts), so the card can tell a wait that predates a hub fix.
+  const endedAt = ending.kind === 'waiting-on' ? (newestAssistantMessage(thread, false)?.createdAt ?? (thread.updatedAt || thread.createdAt)) : null
   return {
     kind: 'ended',
     thread: ref,
     ending,
     draining: run.status === 'waiting',
+    ...(endedAt === null ? {} : { endedAt }),
     ...(unseenSinceReply(thread) ? { unseen: true as const } : {}),
     ...(thread.pendingBackgroundTasks !== undefined && thread.pendingBackgroundTasks > 0 ? { backgroundTasks: true as const } : {}),
   }

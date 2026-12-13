@@ -19,7 +19,7 @@ export interface NeedsPageApis {
   /** The row action: `reply` with text, or the row's own op. */
   act: (key: string, op: ActionOp, args?: { text?: string; input?: string; note?: string; cardText?: string; bucket?: string }) => Promise<unknown>
   /** docketship#3266: one row by key, for the wait after Discuss in T3 starts a thread. A row that left needs-you while its thread starts is still readable here. */
-  loadRow?: (key: string) => Promise<{ threadUrl?: string | null } | null>
+  loadRow?: (key: string) => Promise<Pick<AttentionRow, 'threadUrl' | 'about' | 'epic' | 'url' | 'title'> | null>
   /** docketship#3266: opens a thread link. Default: a web link opens in a new tab; a `t3code://` link hands off to the T3 app. */
   open?: (url: string) => void
   /** docketship#3266: how often, and for how long, the page reads the row for its `threadUrl` after Discuss in T3 starts a thread. Default 1 s for 60 s. */

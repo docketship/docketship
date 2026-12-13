@@ -5,6 +5,7 @@ import { storyOfSubject } from './attempt-launch.js';
 import { storyNumberOfBranch } from './story-branch.js';
 import { staleNoteOf as staleNoteIn } from './heal.js';
 import { restoreFailuresOf } from './retry.js';
+import { isStackParent } from './facts.js';
 
 /** The fields of a PR a row's work reads (`work()`'s `prs`), and the ones a row's cache key holds. */
 export type PrBrief = Pick<PrSnapshot, 'repo' | 'number' | 'headRef' | 'createdAt'>;
@@ -246,7 +247,7 @@ export function createFullLookup(sources: Sources): SourceLookup {
     prBrief: (repo, number) => briefByRepo.get(`${repo.toLowerCase()}#${number}`),
     prsNumbered: (numbers) => (numbers.size === 0 ? [] : briefs.filter(([p]) => numbers.has(p.number)).map(([, brief]) => brief)),
     openPrOfHead: (repo, headRef) => byHead.get(`${repo}\u0000${headRef}`)?.[0],
-    openBaseOf: (pr) => (byHead.get(`${pr.repo}\u0000${pr.baseRef}`) ?? []).find((p) => p.key !== pr.key),
+    openBaseOf: (pr) => (byHead.get(`${pr.repo}\u0000${pr.baseRef}`) ?? []).find((p) => p.key !== pr.key && isStackParent(p)),
     thread: (id) => threads.get(id),
     launchedHere: (id) => launchedHere.has(id),
     automationOfThreads: (ids) => automationIndex().ofThreads(ids),

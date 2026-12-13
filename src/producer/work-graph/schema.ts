@@ -50,6 +50,8 @@ export interface PrNode {
   filesTruncated: boolean;
   /** docketship#3189: copied from the `OpenPr`; absent in an older snapshot. */
   fileStats?: Array<{ path: string; additions: number; deletions: number }>;
+  /** docketship#54: copied from the `OpenPr`; absent on a PR that is not a promotion and in an older snapshot. */
+  releasePrs?: string[];
   /** TEAM-2 (#43): copied from the `OpenPr`; absent in an older snapshot. */
   author?: string | null;
   authorIsBot?: boolean;

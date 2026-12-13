@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, Server, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
 import { BadRequest, FeathersError, Forbidden, GeneralError, MethodNotAllowed, NotAuthenticated, NotFound, Unavailable } from '@feathersjs/errors'
 import feathersExpress, { json, notFound, original as createExpress, rest } from '@feathersjs/express'
 // `getServiceOptions` is not a named export Node's ESM loader finds in this CommonJS package, so it comes off the default export.
@@ -349,6 +350,36 @@ function repoOffAtOf(prefs: Readonly<Record<string, string>>): Map<string, strin
 /** #5549: the largest request header block the hub's listener accepts, 256 KiB. Node's default is 16 KiB; a cookie jar shared by many ports of one hostname passes it. */
 const HUB_MAX_HEADER_BYTES = 256 * 1024
 
+/** docketship#109: the page a browser gets when its cookies for the hub's hostname pass {@link HUB_MAX_HEADER_BYTES}. No hub route runs for that request, so the page is a constant. */
+const OVERSIZED_COOKIE_PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Too many cookies</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}code{background:#8882;padding:0 .25em;border-radius:3px}</style></head>
+<body><h1>Your browser holds too many cookies for this hostname</h1>
+<p>Browsers send every cookie for a hostname to every port of it, so services on other ports of this hostname have filled the request past what the hub accepts. The hub cannot read the request, so it cannot show the sign-in page until the cookies for this hostname are cleared.</p>
+<h2>Chrome</h2>
+<ol><li>Open DevTools, then Application, then Cookies, and pick this hostname.</li><li>Sort by size and delete the largest cookies, or choose Clear all.</li><li>Reload this page.</li></ol>
+<h2>Safari</h2>
+<ol><li>Open Settings, then Privacy, then Manage Website Data.</li><li>Search for this hostname and choose Remove.</li><li>Reload this page.</li></ol>
+<p>Clearing cookies for this hostname also signs the browser out of other services on it.</p></body></html>`
+
+/**
+ * docketship#109: answers a request Node rejects before any hub route runs. A header block past the limit gets the readable 431 page; any other parse error gets the
+ * bare 400 Node's own handler writes. Both close the socket. A socket that cannot be written to is destroyed, as Node's handler does.
+ */
+const answerClientError = (error: Error & { code?: string }, socket: Duplex): void => {
+  if (!socket.writable) {
+    socket.destroy(error)
+    return
+  }
+  if (error.code === 'HPE_HEADER_OVERFLOW') {
+    const body = Buffer.from(OVERSIZED_COOKIE_PAGE, 'utf8')
+    const head = Buffer.from(`HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n`, 'latin1')
+    socket.end(Buffer.concat([head, body]))
+    return
+  }
+  socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n')
+}
+
 export const createHubApp = (options: HubOptions) => {
   if (options.token === '') throw new Error('createHubApp needs a non-empty token')
   // The package is CommonJS with `exports.default`, so Node's ESM interop hands back module.exports and the factory sits on `.default`.
@@ -359,6 +390,7 @@ export const createHubApp = (options: HubOptions) => {
   Object.assign(app, {
     listen: async (port: number, host: string): Promise<Server> => {
       const server = createServer({ maxHeaderSize: HUB_MAX_HEADER_BYTES }, expressApp)
+      server.on('clientError', answerClientError)
       server.listen(port, host)
       Object.assign(app, { server })
       await app.setup(server)

@@ -19,11 +19,16 @@ describe('the credential table (#3300)', () => {
     expect(stale, `auth-routes.ts rows with no registered route: ${stale.join(', ')}`).toEqual([])
   })
 
-  it('never lists an API token on a token-minting or credential route', () => {
-    for (const key of ['repos/:owner/:name:token', 'api-tokens:create', 'api-tokens:find', 'api-tokens:revoke', 'machines:revoke', 'sessions:revoke', 'system:revoke']) {
+  it('never lists an API token on a hub-credential route', () => {
+    for (const key of ['api-tokens:create', 'api-tokens:find', 'api-tokens:revoke', 'machines:revoke', 'sessions:revoke', 'system:revoke']) {
       expect(credentialsFor(key), key).not.toContain('api-read')
       expect(credentialsFor(key), key).not.toContain('api-write')
     }
+  })
+
+  // docketship#21: `join` writes a named `write` token since docketship#3, and that token opens /agent-link, so it is a machine's credential.
+  it('lets a write token and a machine token reach the installation token route, and no read token or session', () => {
+    expect([...credentialsFor('repos/:owner/:name:token')].sort()).toEqual(['api-write', 'machine'])
   })
 
   it('gives a read token no verb and no write', () => {

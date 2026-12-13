@@ -7,6 +7,8 @@ import { setOwner } from './core/owner.js'
 import { localLabelFromConfigFile, ownerFromConfigFile, repoAliasesFromConfigFile } from './config/owner-boot.js'
 import { setRepoAliases } from './core/repo-alias.js'
 import { setStepMachine } from './core/step-machine.js'
+import { setOutboundGuard } from './github-writes/story-file.js'
+import { ownRepoOutboundGuard } from './adapters/leak-denylist-live.js'
 
 export { resolvePagePaths } from './cli/page-paths.js'
 
@@ -49,6 +51,7 @@ export async function main(argv: string[]): Promise<void> {
   if (owner !== undefined) setOwner(owner)
   setRepoAliases(repoAliasesFromConfigFile())
   setStepMachine(localLabelFromConfigFile())
+  setOutboundGuard(ownRepoOutboundGuard)
   const entry = COMMANDS.find((candidate) => candidate.name === cmd.command)
   if (entry === undefined || !('args' in cmd)) return
   const code = await entry.run(cmd.args, { entryUrl: import.meta.url })

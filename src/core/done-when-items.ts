@@ -274,6 +274,18 @@ export function scanDoneWhenItems(body: string): DoneWhenItemLine[] {
   return items
 }
 
+/** `<program>: <path>: No such file or directory`, with the path plain (BSD) or quoted (GNU: `‘path’`). */
+const NO_SUCH_FILE_RE = /^(?:[^\s:][^:]*: )?(?:sh: \d+: )?['"‘`]?([^'"’`:]+?)['"’`]?: No such file or directory$/
+
+/** docketship#103: the path a command's output reports as `No such file or directory`, other than `commandWord` itself; null when it names none. A program that cannot exec its argument (`nice .venv/bin/python`) exits 127 too, and the reason must name that path, not the program. */
+export function missingFileOf(output: string, commandWord: string | null): string | null {
+  for (const line of output.split('\n')) {
+    const path = NO_SUCH_FILE_RE.exec(line.trim())?.[1]
+    if (path !== undefined && path !== commandWord) return path
+  }
+  return null
+}
+
 /** #2037: the word the shell would run, after any leading `NAME=value` assignments; null when the command is only assignments or empty. */
 export function firstCommandWord(command: string): string | null {
   // docketship#4644: `T=$(docketship gh-token o/r) && gh ...` splits at the spaces inside `$(...)`; those words belong to the substitution, and a `&&`, `||`, `;` or `|` after an assignment starts the next command.

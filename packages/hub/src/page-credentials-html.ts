@@ -1,4 +1,6 @@
 // #3299: the markup and browser script of the sign-in page and of `/account`, where the owner registers a passkey or sets a password. Server-rendered, with one inline script, so neither needs the page bundle.
+import { brandHead } from '../../../src/page/brand-head.ts'
+
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 const STYLE = ':root{color-scheme:light dark}body{font:16px/1.4 system-ui,sans-serif;max-width:22rem;margin:20vh auto;padding:0 16px}input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin-top:8px}details{margin-top:16px}h1{font-size:1.1rem}'
@@ -46,15 +48,17 @@ export interface LoginPageOptions {
   failed: boolean
   /** True when the page was reached at the host of `hub.origin`, the only place a passkey can sign in. */
   passkey: boolean
+  /** `hub.origin`, for the link preview image. */
+  origin?: string | undefined
 }
 
 /** The sign-in page: a passkey button when one can work here, and the password form. */
-export const loginHtml = ({ failed, passkey }: LoginPageOptions): string => `<!doctype html>
+export const loginHtml = ({ failed, passkey, origin }: LoginPageOptions): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Picker · Sign in</title>
+${brandHead('Sign in · docketship', origin ?? null)}
 <style>${STYLE}</style>
 </head>
 <body>
@@ -72,15 +76,17 @@ export interface AccountPageOptions {
   passkey: boolean
   passkeyCount: number
   passwordSet: boolean
+  /** `hub.origin`, for the link preview image. */
+  origin?: string | undefined
 }
 
 /** `/account`: register a passkey on this device and set the password. */
-export const accountHtml = ({ passkey, passkeyCount, passwordSet }: AccountPageOptions): string => `<!doctype html>
+export const accountHtml = ({ passkey, passkeyCount, passwordSet, origin }: AccountPageOptions): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Picker · Sign-in methods</title>
+${brandHead('Sign-in methods · docketship', origin ?? null)}
 <style>${STYLE}</style>
 </head>
 <body>

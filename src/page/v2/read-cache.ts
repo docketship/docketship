@@ -85,7 +85,7 @@ function sweep(store: Storage, keep: string): void {
       } catch {
         parsed = null
       }
-      if (!isEntry(parsed) || parsed.build !== build || parsed.asOf < cutoff) doomed.push(name)
+      if (!isEntry(parsed) || parsed.build !== build || (parsed.asOf > 0 && parsed.asOf < cutoff)) doomed.push(name)
     }
     for (const name of doomed) {
       store.removeItem(name)
@@ -119,11 +119,18 @@ export function writeEntry<T>(key: string, data: T, asOf: number): void {
   }
 }
 
-/** Drops the entries whose key starts with one of `prefixes` (no argument: every entry), from memory and storage. */
-export function forgetReads(prefixes?: readonly string[]): void {
-  if (prefixes === undefined) lastSweepAt = Number.NEGATIVE_INFINITY
+/** Drops the entries whose key starts with one of `prefixes` (no argument: every entry), from memory and storage. With `staleOnly: true`, rewrites `asOf` to `0` instead of deleting `data`. */
+export function forgetReads(prefixes?: readonly string[], { staleOnly = false }: { staleOnly?: boolean } = {}): void {
+  if (!staleOnly && prefixes === undefined) lastSweepAt = Number.NEGATIVE_INFINITY
   const hit = (key: string): boolean => prefixes === undefined || prefixes.some((p) => key.startsWith(p))
-  for (const key of [...memory.keys()]) if (hit(key)) memory.delete(key)
+  for (const [key, entry] of [...memory.entries()]) {
+    if (!hit(key)) continue
+    if (staleOnly) {
+      if (entry.asOf !== 0) memory.set(key, { ...entry, asOf: 0 })
+    } else {
+      memory.delete(key)
+    }
+  }
   const store = disk()
   if (store === null) return
   try {
@@ -132,10 +139,32 @@ export function forgetReads(prefixes?: readonly string[]): void {
       const name = store.key(i)
       if (name !== null && name.startsWith(PREFIX)) stored.push(name)
     }
-    for (const name of stored) if (hit(name.slice(PREFIX.length))) store.removeItem(name)
+    for (const name of stored) {
+      if (!hit(name.slice(PREFIX.length))) continue
+      if (!staleOnly) {
+        store.removeItem(name)
+        continue
+      }
+      const raw = store.getItem(name)
+      if (raw === null) continue
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        if (isEntry(parsed) && parsed.asOf !== 0) store.setItem(name, JSON.stringify({ ...parsed, asOf: 0 }))
+      } catch {
+        // malformed entry is left for readEntry/sweep to drop
+      }
+    }
   } catch {
-    // storage refuses: memory is already clear
+    // storage refuses: memory is already updated
   }
+}
+
+/**
+ * reqts/picker-stable-layout.md: marks matching cached entries stale (`asOf = 0`) without deleting their `data`, so the next mount paints the last good answer at once
+ * with `updating…` and revalidates in the background instead of flashing skeletons.
+ */
+export function markReadsStale(prefixes?: readonly string[]): void {
+  forgetReads(prefixes, { staleOnly: true })
 }
 
 // What the page's status line says about the reads on screen: one record per mounted keyed read.

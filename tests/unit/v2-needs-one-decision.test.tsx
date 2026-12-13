@@ -40,7 +40,7 @@ const structured = [{ question: 'Is PR 1944 ready?', header: 'Decision', multiSe
  * The card draws once the hub read resolves; a loaded machine needs longer than findByText's 1000 ms default.
  * docketship#5530: the wait stays under vitest's 5000 ms test timeout, so a missing card fails with the page's DOM, not a bare timeout.
  */
-const cardShown = () => screen.findByText('YOUR OPTIONS', {}, { timeout: 4_000 })
+const cardShown = () => screen.findByText('DO THIS', {}, { timeout: 4_000 })
 
 /** Every control that presses mark-reviewed: an option bound to it, or a button labelled "Mark reviewed". */
 const markReviewed = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('button')].filter((b) => b.getAttribute('data-binds') === 'mark-reviewed' || /^mark reviewed$/i.test(b.textContent?.trim() ?? ''))
@@ -81,5 +81,43 @@ describe('the needs card has one decision panel (docketship#3694)', () => {
     const stacked = [...css.matchAll(/@media \(max-width: (\d+)px\) \{([\s\S]*?)\n\}/g)].filter((m) => /\.v2-nd-grid \{ grid-template-columns: minmax\(0, 1fr\)/.test(m[2] ?? ''))
     expect(stacked.length).toBeGreaterThan(0)
     expect(Math.min(...stacked.map((m) => Number(m[1])))).toBeGreaterThanOrEqual(640)
+  })
+})
+
+// docketship#54: a held PR's card shows the PR summary, the diff size, the check counts, the hold rule with its reason, a recommendation, and a promotion PR's release list.
+describe('a held PR card shows what the PR does (docketship#54)', () => {
+  const held = (facts: Record<string, unknown>, recommendation: string): AttentionRow => ({
+    key: KEY, kind: 'pr', repo: 'acme/app', title: 'Add the label', url: 'https://github.com/acme/app/pull/1944', updatedAt: '2026-12-13T08:00:00Z', checkedAt: '2026-12-13T11:59:00Z', threadUrl: null,
+    presentation: {
+      need: 'review', label: 'Review PR 1944', primary: 'merge', actions: [{ op: 'merge' }, { op: 'review' }, { op: 'close-pr' }],
+      decision: {
+        question: 'Merge #1944? It touches needs-review label.', why: 'A merge hold on needs-review label stops it from merging itself, so it waits for your look.',
+        options: [{ op: 'merge', label: 'Merge', outcome: 'merge the PR now' }, { op: 'close-pr', label: 'Close PR', outcome: 'close the pull request' }],
+        pick: 'merge', recommendation, noBrief: 'No brief for bce6faa: Start review writes one',
+        facts: { ci: { state: 'success', sha: 'bce6faa01dea' }, heldFiles: [], size: { files: 3, added: 80, removed: 2, truncated: false }, createdAt: '2026-12-13T10:00:00Z', closes: [], ...facts },
+      },
+    },
+  } as unknown as AttentionRow)
+
+  it('prints the summary, the check counts, the hold rule with its reason and the recommendation', async () => {
+    show(held({ summary: 'Adds the needs-review label to the merge card.', checks: { passing: 20, failing: 0, pending: 0, failingNames: [] }, holds: [{ rule: 'needs-review label', reason: 'The PR carries the needs-review label, which asks for a human look before it merges.' }] }, 'Merge. 20 of 20 checks pass at bce6faa and the merge hold on needs-review label is the only thing holding it.'))
+    await cardShown()
+    expect(document.querySelector('[data-pr-summary]')?.textContent).toBe('Adds the needs-review label to the merge card.')
+    expect(document.querySelector('[data-check-counts]')?.textContent).toBe('CHECKS20 pass')
+    expect(document.querySelector('[data-facts]')?.textContent).toContain('3 files+80−2')
+    expect(document.querySelector('[data-hold-rules]')?.textContent).toBe('needs-review label: The PR carries the needs-review label, which asks for a human look before it merges.')
+    expect(document.querySelector('[data-region="do"]')?.textContent).toContain('20 of 20 checks pass at bce6faa and the merge hold on needs-review label is the only thing holding it')
+  })
+
+  it('prints the failing count beside the passing count', async () => {
+    show(held({ checks: { passing: 19, failing: 1, pending: 0, failingNames: ['lint'] } }, 'Fix the checks. lint fails at bce6faa; Merge stays off until it passes.'))
+    await cardShown()
+    expect(document.querySelector('[data-check-counts]')?.textContent).toBe('CHECKS19 pass1 fail')
+  })
+
+  it('lists the titles of the PRs a release publishes', async () => {
+    show(held({ releases: ['feat(ui): a card drops empty regions (#47)', 'fix(ui): keep BusyLabel buttons at exact height (#45)'] }, 'Start review. CI is green.'))
+    await cardShown()
+    expect([...document.querySelectorAll('[data-release-prs] li')].map((li) => li.textContent)).toEqual(['feat(ui): a card drops empty regions (#47)', 'fix(ui): keep BusyLabel buttons at exact height (#45)'])
   })
 })

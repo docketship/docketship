@@ -19,6 +19,8 @@ export interface FakeInstallation {
   selected?: string[];
   /** LIVE-3 (#33): repos an installation that selects all repositories lists from `GET /installation/repositories`. */
   repos?: string[];
+  /** #46: the permissions the installation grants; absent grants every permission a mint asks for. */
+  permissions?: Record<string, string>;
 }
 
 interface RecordedRequest {
@@ -55,8 +57,10 @@ export function fakeGithub(installations: FakeInstallation[], nowMs: () => numbe
     requests.push({ method, path: url.pathname, authorization, body: typeof init?.body === 'string' ? init.body : '' });
     if (method === 'GET' && url.pathname === '/app/installations') {
       if (listFailure) return json(500, { message: 'list down' });
-      return json(200, current.map((i) => ({ id: i.id, account: { login: i.login }, repository_selection: i.selected ? 'selected' : 'all' })));
+      return json(200, current.map((i) => ({ id: i.id, account: { login: i.login }, repository_selection: i.selected ? 'selected' : 'all', ...(i.permissions === undefined ? {} : { permissions: i.permissions }) })));
     }
+    // #134: the App's own record, which names the slug the settings and install URLs hang from.
+    if (method === 'GET' && url.pathname === '/app') return json(200, { slug: 'docketship-test' });
     const mint = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(url.pathname);
     if (method === 'POST' && mint) {
       if (mintFailure !== null) return json(500, { message: mintFailure });
@@ -66,6 +70,12 @@ export function fakeGithub(installations: FakeInstallation[], nowMs: () => numbe
       const named = typeof init?.body === 'string' ? ((JSON.parse(init.body) as { repositories?: string[] }).repositories ?? []) : [];
       if (inst.selected && named.some((name) => !inst.selected?.some((full) => full.toLowerCase() === `${inst.login}/${name}`.toLowerCase()))) {
         return json(422, { message: 'There is at least one repository that does not exist or is not accessible to the parent installation.' });
+      }
+      // #46: GitHub answers 422 to a mint that asks for a permission the installation does not grant.
+      const asked = typeof init?.body === 'string' ? ((JSON.parse(init.body) as { permissions?: Record<string, string> }).permissions ?? {}) : {};
+      const granted = inst.permissions;
+      if (granted !== undefined && Object.entries(asked).some(([name, level]) => granted[name] === undefined || (level === 'write' && granted[name] !== 'write'))) {
+        return json(422, { message: 'The permissions requested are not granted to this installation.' });
       }
       minted += 1;
       const token = `ghs_${inst.login}_${minted}`;

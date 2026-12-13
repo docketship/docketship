@@ -11,7 +11,7 @@ import { useRepoFilter } from '../use-repo-filter.js'
 import { BusyError, BusyLabel, startThread, useBusy, type AskWhy } from './busy.js'
 import { DASH, FRAME, MONO, MoreLinks, Panel, st, StatusLine, useHiddenNeeds, useV2Theme, V2Frame } from './frame.js'
 import { candidateUrl, checkProgress, deadlineText, laneSummary, plural, STATE_TONE, stateTitle, type CheckSegment, type StateTone } from './merge-lane-v2-model.js'
-import { forgetReads, useCachedRead } from './read-cache.js'
+import { markReadsStale, useCachedRead } from './read-cache.js'
 import { Skeleton } from './skeleton.js'
 import './rows-v2.css'
 import './merge-lane-v2.css'
@@ -307,7 +307,7 @@ export function MergeLaneV2({ api, askWhy, repos, storage, now = browserClock, t
   const readError = laneRead.failed ? errorText(laneRead.error) : null
   const laneReload = laneRead.reload
   const read = useCallback(async (): Promise<void> => {
-    forgetReads()
+    markReadsStale()
     loadError.current = null
     await laneReload()
   }, [laneReload])

@@ -1,5 +1,6 @@
 /* docketship#5082: the /v2 Rows page's hover states, which an inline style cannot carry. The layout is the approved mockup's (`reqts/mockups/v2-subpages/rows.html`). */
 .v2-root .v2-row { position: relative; }
+.v2-root .v2-row-settled { opacity: 0.52; }
 .v2-root .v2-row:hover { background: var(--v2-hover); margin: 0 -10px; padding: 0 10px; border-radius: 6px; cursor: pointer; }
 .v2-root .v2-pill { font: inherit; font-size: 12px; font-weight: 600; background: var(--v2-text); color: var(--v2-on-fill); border: 0; border-radius: 999px; padding: 6px 14px; white-space: nowrap; display: inline-block; line-height: 18px; }
 .v2-root .v2-ghost { font: inherit; font-size: 12px; background: none; border: 1px solid var(--v2-text); color: var(--v2-text); border-radius: 999px; padding: 5px 12px; white-space: nowrap; display: inline-block; line-height: 18px; }
@@ -39,6 +40,9 @@
 /* The view chips, saved chips and Refresh share one bar; it wraps before it squeezes the Updated line. */
 .v2-rows-bar { flex-wrap: wrap; row-gap: 8px; }
 .v2-rows-bar [data-testid="v2-updated"] { white-space: nowrap; }
+/* reqts/picker-stable-layout.md: MORE and SAVED view pickers open as overlaid popovers instead of wrapping the toolbar. */
+.v2-root .v2-toolbar-pop { position: relative; display: inline-flex; align-items: center; }
+.v2-root .v2-toolbar-panel { position: absolute; z-index: 6; top: calc(100% + 6px); left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: var(--v2-ground); border: var(--v2-outline-w) solid var(--v2-outline); border-radius: 12px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
 /* docketship#5466: the filter box sits in a wrapper that holds its Clear button, so the wrapper takes the 200px the box took and the box fills the wrapper (room on the right for the ×). */
 .v2-root .v2-rows-bar > .v2-filter-wrap { position: relative; display: flex; align-items: center; width: 200px; flex: 0 1 200px; min-width: 0; }
 .v2-root .v2-filter-wrap > .v2-filter { width: 100%; min-width: 0; padding-right: 30px; }

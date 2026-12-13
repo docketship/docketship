@@ -114,11 +114,12 @@ describe('a nav click keeps the document', () => {
     expect(location.pathname).toBe('/')
   })
 
-  it('opens Stats in place and changes the address (docketship#5082)', async () => {
+  it('opens Stats in place via MORE and changes the address (docketship#5082)', async () => {
     mount('/')
-    fireEvent.click(navLink('STATS'))
-    await waitFor(() => expect(currentPage()).toBe('STATS'))
-    expect(location.pathname).toBe('/stats')
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'MORE' }))
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Stats' }))
+    await waitFor(() => expect(location.pathname).toBe('/stats'))
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'MORE · STATS' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Steps' })).toBeTruthy()
   })
 
@@ -304,7 +305,7 @@ const anchor = (href: string): HTMLAnchorElement => {
   return link
 }
 
-const MORE_LINKS: ReadonlyArray<readonly [string, string]> = [['Needs you', '/needs'], ['Merge lane', '/merge-lane'], ['Lessons', '/lessons'], ['Scorecard', '/scorecard'], ['Settings', '/settings']]
+const MORE_LINKS: ReadonlyArray<readonly [string, string]> = [['Merge lane', '/merge-lane'], ['Stats', '/stats'], ['Scorecard', '/scorecard'], ['Lessons', '/lessons'], ['Settings', '/settings']]
 const FRAMED: ReadonlyArray<readonly [string, string, string]> = [
   ['/', 'home', 'docketship'],
   ['/rows', 'rows', 'Rows · docketship'],
@@ -318,7 +319,7 @@ const FRAMED: ReadonlyArray<readonly [string, string, string]> = [
 ]
 
 describe('every v2 page reaches every other (#5467)', () => {
-  it.each(FRAMED)('%s lists Needs you, Merge lane, Lessons, Scorecard and Settings in MORE', async (path) => {
+  it.each(FRAMED)('%s lists Merge lane, Stats, Scorecard, Lessons and Settings in MORE', async (path) => {
     mount(path)
     // The Rows frame is first drawn while its read is pending and is replaced when the rows land, so wait for the page itself.
     if (path === '/rows') await screen.findByRole('region', { name: 'Rows' })
@@ -328,7 +329,7 @@ describe('every v2 page reaches every other (#5467)', () => {
     for (const [label, href] of MORE_LINKS) expect(panel.getByRole('link', { name: label }).getAttribute('href')).toBe(href)
   })
 
-  it.each([['/needs', 'Needs you', 'MORE · NEEDS'], ['/merge-lane', 'Merge lane', 'MORE · MERGE LANE'], ['/lessons', 'Lessons', 'MORE · LESSONS'], ['/scorecard', 'Scorecard', 'MORE · SCORECARD'], ['/settings', 'Settings', 'MORE · SETTINGS']])('%s marks itself current in the header and in MORE', async (path, label, header) => {
+  it.each([['/merge-lane', 'Merge lane', 'MORE · MERGE LANE'], ['/stats', 'Stats', 'MORE · STATS'], ['/scorecard', 'Scorecard', 'MORE · SCORECARD'], ['/lessons', 'Lessons', 'MORE · LESSONS'], ['/settings', 'Settings', 'MORE · SETTINGS']])('%s marks itself current in the header and in MORE', async (path, label, header) => {
     mount(path)
     const more = await screen.findByRole('button', { name: header })
     fireEvent.click(more)
@@ -356,8 +357,8 @@ describe('landmarks and titles (#5467)', () => {
   it('retitles the document when the page changes in place', async () => {
     mount('/')
     await screen.findByRole('button', { name: /^MORE/ })
-    fireEvent.click(navLink('STATS'))
-    await waitFor(() => expect(document.title).toBe('Stats · docketship'))
+    fireEvent.click(navLink('NEEDS'))
+    await waitFor(() => expect(document.title).toBe('Needs you · docketship'))
   })
 
   it('frames the unknown-page notice and the no-hub setup notice, each with one main and a title', async () => {

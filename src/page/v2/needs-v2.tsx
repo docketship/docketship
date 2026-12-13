@@ -3,7 +3,7 @@ import { browserNow } from '../../adapters/browser.js'
 import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../../core/attention.js'
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
-import { cardQuestions, cardRecommendation, choicesPicked } from '../../core/card-contract.js'
+import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
 import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
 import { bindOption, verbNote, type OfferedVerb, type OptionBinding } from '../../core/option-binding.js'
@@ -30,8 +30,9 @@ import { BusyError, BusyLabel, failureOf, startThread, useBusy, type AskWhy } fr
 import { FRAME, hiddenNeedsOf, MONO, MoreLinks, Panel, st, StatusLine, useV2Theme, V2Frame } from './frame.js'
 import { Skeleton } from './skeleton.js'
 import { AGE_LABELS } from '../../core/needs-board.js'
-import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
-import { forgetReads, FRESH_MS, readEntry, writeEntry } from './read-cache.js'
+import { contextOf, goalOf, storyKeyOf, storyRefOf, type ContextRead } from './needs-v2-context.js'
+import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, linkedIndexes, linkedLabel, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
+import { FRESH_MS, markReadsStale, readEntry, writeEntry } from './read-cache.js'
 import { startVisiblePoll } from './visible-poll.js'
 import { RememberOpenProvider, useRememberedOpen } from './remembered-open.js'
 import './rows-v2.css'
@@ -82,14 +83,59 @@ function Fold({ id, label, side, children }: { id: string; label: string; side?:
 }
 
 const Cap = ({ children }: { children: ReactNode }): JSX.Element => <div className="v2-cap" style={st('letter-spacing: 0.05em; margin-bottom: 3px')}>{children}</div>
-const mono12 = `font-family: ${MONO}; font-size: 12px`
+/**
+ * docketship#53: where the card belongs (repo, epic, story, PR) and the epic's goal and the story's reason, one sentence each. A story card reads both from its own row. A PR card reads the story row it names
+ * (`closes`, else "refs #N"), and a story or PR card reads its epic row for the goal. The reads sit in this child so their answers re-render this line, not the page; a failed read leaves its sentence out.
+ */
+function CardWhere({ row, num, loadRow }: { row: AttentionRow; num: string | null; loadRow: NonNullable<NeedsV2Props['loadRow']> }): JSX.Element {
+  const [read, setRead] = useState<{ key: string; story: ContextRead | null; epic: ContextRead | null } | null>(null)
+  const rowKey = row.key ?? ''
+  useEffect(() => {
+    const readRow = (key: string): Promise<ContextRead | null> => loadRow(key).catch(() => null)
+    const ref = storyRefOf(row)
+    let stale = false
+    void (async () => {
+      const story = row.kind === 'pr' && ref !== null ? await readRow(storyKeyOf(ref)) : null
+      const epicRef = contextOf(row, story).epic
+      const epic = row.kind === 'epic' || epicRef === null || epicRef === undefined ? null : await readRow(epicRef.key)
+      if (!stale) setRead({ key: rowKey, story, epic })
+    })()
+    return () => { stale = true }
+  }, [rowKey, row.kind, loadRow])
+  const loaded = read !== null && read.key === rowKey ? read : null
+  const cx = contextOf(row, row.kind === 'pr' ? (loaded === null ? undefined : loaded.story) : null)
+  const epicGoal = goalOf(row.kind === 'epic' ? row : loaded?.epic)
+  return (
+    <>
+      <div data-testid="v2-needs-crumb" className="v2-muted" style={st('display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; font-size: 12px')}>
+        <span>{row.repo}</span>
+        {cx.epic === undefined ? null : cx.epic === null ? <><span aria-hidden="true">›</span><span>No epic linked</span></> : <><span aria-hidden="true">›</span><a data-crumb="epic" href={cx.epic.url} target="_blank" rel="noreferrer">{cx.epic.title}</a></>}
+        {cx.storyRef === null || cx.storyUrl === null ? null : <><span aria-hidden="true">›</span><a data-crumb="story" href={cx.storyUrl} target="_blank" rel="noreferrer">{cx.storyRef.startsWith(`${row.repo}#`) ? cx.storyRef.slice(row.repo.length) : cx.storyRef}</a></>}
+        {row.kind !== 'pr' || num === null || !row.url ? null : <><span aria-hidden="true">›</span><a data-crumb="pr" href={row.url} target="_blank" rel="noreferrer">{`#${num}`}</a></>}
+      </div>
+      {epicGoal === '' && cx.reason === '' ? null : (
+        <div data-ctx-sentences style={st('display: flex; flex-direction: column; gap: 4px; font-size: 13px')}>
+          {epicGoal === '' ? null : <div data-epic-goal><span className="v2-cap">EPIC GOAL</span>{` ${epicGoal}`}</div>}
+          {cx.reason === '' ? null : <div data-story-reason><span className="v2-cap">STORY REASON</span>{` ${cx.reason}`}</div>}
+        </div>
+      )}
+    </>
+  )
+}
+
+const mono12 =`font-family: ${MONO}; font-size: 12px`
 const CHIP = 'font-size: 11px; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 3px 10px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: baseline'
 const PICK_TAG = 'border: 1px solid var(--v2-amber-text); color: var(--v2-amber-text); border-radius: 999px; padding: 1px 8px'
 /** How long a Copy button reads "Copied" before it reads "Copy" again. */
 const COPIED_MS = 1500
+/** docketship#58: what each stale hub fault is called on the Restart bar, and the reply that restarts a thread it stopped. */
+const STALE_REPLY = 'The hub fault that stopped this thread is fixed. Continue the story from where you stopped.'
+const STALE_FAULTS: Record<string, { what: string; reply: string }> = {
+  'hub-403': { what: 'the hub 403 on GitHub writes', reply: 'The hub fault that stopped this thread is fixed: GitHub writes returned 403 because the credential did not reach the token route (PRs #28 and #49). Run your GitHub write again and continue the story from where you stopped.' },
+}
 const TAB = 'font: inherit; font-size: 12px; letter-spacing: 0.05em; padding: 6px 14px; border-radius: 999px; white-space: nowrap'
 
-type Rec = { lead: string; rest: string } | null
+type Rec = CardRec | null
 type Choose = (text: string) => Promise<unknown>
 type PressVerb = (op: OptionBinding & { kind: 'verb' }) => Promise<unknown>
 interface ChoiceProps { afterRun?: boolean; choose?: Choose; offered?: readonly OfferedVerb[]; press?: PressVerb }
@@ -109,15 +155,24 @@ function OptionCard({ label, pick, outcome, why, send, extra }: { label: ReactNo
   )
 }
 
-function Unpicked({ rec, choices }: { rec: Rec; choices: boolean }): JSX.Element {
-  if (rec === null) return <p data-no-pick className="v2-muted" style={st('margin: 0; font-size: 12px')}>No recommendation from the thread</p>
-  return <p data-no-pick className="v2-muted" style={st('margin: 0; font-size: 12px')}>{choices ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
+/** The sentence with links, backticks, case, spacing and an ending mark taken out, so two spellings of one sentence compare equal. */
+const sameSentence = (a: string, b: string): boolean => {
+  const plain = (t: string): string => stripLinks(t).replace(/`/g, '').replace(/\s+/g, ' ').trim().replace(/[.?!:]+$/, '').toLowerCase()
+  return plain(a) === plain(b)
+}
+
+function Unpicked({ rec, choices }: { rec: Rec; choices: boolean }): JSX.Element | null {
+  // docketship#25: a card with no recommendation prints nothing in its place.
+  if (rec === null) return null
+  // docketship#55: a recommendation the hub wrote says so, in the label.
+  const label = rec.drafted !== undefined ? `Claude recommends (${rec.drafted}): ` : choices ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '
+  return <p data-no-pick {...(rec.drafted === undefined ? {} : { 'data-drafted-rec': '' })} className="v2-muted" style={st('margin: 0; font-size: 12px')}>{label}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
 }
 
 /** One question's options; a Send on each one sends it (or presses the verb it names). */
 function ChoiceList({ question, rec, choose, offered = [], press, afterRun = false }: ChoiceProps & { question: BriefQuestion; rec: Rec }): JSX.Element {
   const marked = question.choices.some((c) => c.recommended === true)
-  const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && isPick(o.label, rec.lead))
+  const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && rec.drafted === undefined && isPick(o.label, rec.lead))
   const picked = question.choices.some(isCardPick)
   return (
     <div data-brief-options style={st('display: flex; flex-direction: column; gap: 10px')}>
@@ -222,6 +277,18 @@ function RunBlock({ heading, pick, gate, where, text, changes, placeholder, outp
           <div><Press kind="pill" {...(owner ? { 'data-owner-run-send': '' } : { 'data-run-ran': '' })} disabled={output.trim() === '' || !copyOpen} title={copyOpen ? 'Sends the output to the thread' : copyTitle} onPress={() => send(output)}>{sendLabel}</Press></div>
         </div>
       )}
+    </section>
+  )
+}
+
+/** docketship#24: a card with no brief shows what the thread's last message carried: each fenced command in a copyable block, then the absolute paths and links. */
+function LastMessageBlock({ steps }: { steps: NonNullable<Decision['lastMessage']> }): JSX.Element {
+  return (
+    <section data-last-message style={st('display: flex; flex-direction: column; gap: 8px')}>
+      <div style={st('font-weight: 600; font-size: 14px')}>From the thread&apos;s last message</div>
+      {steps.commands.map((text, i) => <RunBlock key={`${i}:${text}`} heading={null} gate={null} where={null} text={text} changes={null} placeholder="" outputLabel="" sendLabel="" owner={false} send={null} />)}
+      {steps.paths.length === 0 ? null : <ul data-last-message-paths style={st(`${mono12}; margin: 0; padding-left: 18px; overflow-wrap: anywhere`)}>{steps.paths.map((path) => <li key={path}>{path}</li>)}</ul>}
+      {steps.links.length === 0 ? null : <ul data-last-message-links style={st('margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere')}>{steps.links.map((href) => <li key={href}><a href={href} target="_blank" rel="noreferrer" style={st('color: inherit; text-decoration: underline')}>{href}</a></li>)}</ul>}
     </section>
   )
 }
@@ -346,7 +413,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
   const [rows, setRows] = useState<AttentionRow[] | null>(() => readEntry<AttentionRow[]>('attention')?.data ?? null)
   const act = useCallback<NeedsV2Props['act']>(async (...args) => {
     const result = await press(...args)
-    forgetReads()
+    markReadsStale()
     return result
   }, [press])
   const [clearedRows, setClearedRows] = useState<AttentionRow[]>([])
@@ -495,6 +562,22 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     if (key === undefined) return Promise.resolve({ ok: true })
     setNote(null)
     return runOp(key, op, args)
+  }
+  /** docketship#58: the stale cards of each fault, in queue order. One Restart replies to every thread of one fault. */
+  const staleByFault = new Map<string, QueueItem[]>()
+  for (const q of queue) {
+    const fault = q.row.presentation.staleFault
+    if (fault !== undefined && q.row.key !== undefined) staleByFault.set(fault.id, [...(staleByFault.get(fault.id) ?? []), q])
+  }
+  const restartFault = async (id: string, items: QueueItem[]): Promise<unknown> => {
+    setNote(null)
+    let failed: unknown = null
+    for (const q of items) {
+      const result = await runOp(q.row.key ?? '', 'reply', { text: STALE_FAULTS[id]?.reply ?? STALE_REPLY })
+      if (failed === null && failureOf(result) !== null) failed = result
+    }
+    if (failed === null) setNote(`Restarted ${items.length} ${items.length === 1 ? 'thread' : 'threads'}`)
+    return failed ?? { ok: true }
   }
   const closeCard = (key: string, op: ActionOp): void => {
     setCloseFailures((f) => { const next = { ...f }; delete next[key]; return next })
@@ -649,15 +732,25 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const facts = d?.facts
     const askShown = d !== null && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : stripLinks(d.question).trim() !== headlineOf(d.question))
     // docketship#5555: a pick under TypeSafe's thresholds leaves the thread's words as the question, so the card neither credits TypeSafe nor prints those words twice.
-    const rewritten = d?.askRewrite !== undefined && d.askRewrite.threadWords.trim().toLowerCase() !== d.question.trim().toLowerCase()
+    // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.
+    const rewritten = d?.askRewrite !== undefined && !sameSentence(d.threadAsk ?? d.askRewrite.threadWords, d.question)
     const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : rest.find((o) => o.op === d.pick)?.op ?? null
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
+    // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
+    const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && (facts.heldFiles.length > 0 || (facts.holds?.length ?? 0) > 0 || (facts.releases?.length ?? 0) > 0))
+    const storyTitle = row.title !== undefined && !(d !== null && d.question.includes(row.title))
+    // docketship#26: the hub's story progress (each Done-when line met or unmet, each linked PR with its state) replaces the bare Done-when list when the card carries it.
+    const progressed = d?.progress !== undefined && d.progress.doneWhen.length > 0
+    const doneItems: Array<{ tag: string; text: string; kind: 'build' | 'owner'; met?: boolean }> = progressed ? d.progress!.doneWhen : d?.story?.doneWhen ?? []
+    const linkedPrs = d?.progress?.prs ?? []
+    const hasStory = storyTitle || doneItems.length > 0 || linkedPrs.length > 0 || (d?.story !== undefined && d.story.outcome !== '') || whatRest !== '' || lesson !== undefined || d?.threadQuestion !== undefined || (d?.history !== undefined && d.history.length > 0)
     return (
       <Panel id="decision-card" label="Decision card" title="Decision card" style={`${FRAME} padding: 0; position: relative`} onDiscuss={discussPanel}>
         {(bubble) => (
           <div ref={cardRef} tabIndex={-1} data-testid="v2-needs-card" style={st('outline-offset: -2px')}>
             <div className="v2-nd-grid">
-              <div className="v2-nd-left">
+              <section data-region="ask" className="v2-nd-left v2-nd-ask">
+                <Cap>ASK</Cap>
                 <div style={st('display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap')}>
                   <span style={st('font-weight: 600; letter-spacing: 0.04em')}>{approved !== undefined ? <HeadLinks text={approved.head} repo={row.repo} /> : (lesson?.id ?? bucketName).toUpperCase()}</span>
                   {num === null ? null : <span style={st(mono12)}>{`#${num}`}</span>}
@@ -666,46 +759,25 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   <span>{bubble}</span>
                 </div>
                 <div className="v2-nd-headline">{headline}</div>
+                <CardWhere row={row} num={num} loadRow={loadRow} />
+                {linkedIndexes(queue, at).length === 0 ? null : (
+                  <div data-linked-card className="v2-muted">
+                    {'Linked card: '}
+                    {linkedIndexes(queue, at).map((i) => <button key={queue[i]!.row.key ?? i} type="button" className="v2-nd-linked" onClick={() => go(i)}>{linkedLabel(queue[i]!.row)}</button>)}
+                  </div>
+                )}
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
-                {d === null || d.why === '' ? null : <div className="v2-muted">{d.why}</div>}
                 {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “I did this” after you have done this step yourself. The thread is told it is done and carries on.</div>}
+                {facts?.summary === undefined ? null : <div data-pr-summary>{facts.summary}</div>}
                 {facts === undefined ? null : (
                   <div data-facts style={st('display: flex; gap: 6px; flex-wrap: wrap')}>
                     <span style={st(`${CHIP}; ${ciColor(facts.ci.state)}`)}>{`CI ${(CI_WORDS[facts.ci.state] ?? facts.ci.state).toUpperCase()}`}<span style={st(`${mono12}; font-weight: 400`)}>{shortSha(facts.ci.sha)}</span></span>
                     <span style={st(CHIP)}><span style={st(mono12)}>{`${facts.size.files}${facts.size.truncated ? '+' : ''} file${facts.size.files === 1 ? '' : 's'}`}</span>{facts.size.added === null || facts.size.removed === null ? null : <><span style={st(`${mono12}; color: var(--v2-green-text)`)}>{`+${facts.size.added}`}</span><span style={st(`${mono12}; color: var(--v2-red-text)`)}>{`−${facts.size.removed}`}</span></>}</span>
+                    {facts.checks === undefined ? null : <span data-check-counts style={st(CHIP)}><span className="v2-cap">CHECKS</span><span style={st(`${mono12}; color: var(--v2-green-text)`)}>{`${facts.checks.passing} pass`}</span>{facts.checks.failing === 0 ? null : <span style={st(`${mono12}; color: var(--v2-red-text)`)}>{`${facts.checks.failing} fail`}</span>}{facts.checks.pending === 0 ? null : <span style={st(mono12)}>{`${facts.checks.pending} pending`}</span>}</span>}
                     {facts.closes.length === 0 ? null : <span style={st(CHIP)}><span className="v2-cap">CLOSES</span>{facts.closes.map((ref) => <span key={ref} style={st(mono12)}>{shortRef(ref)}</span>)}</span>}
                   </div>
                 )}
                 {askShown && d !== null ? <div data-thread-question style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>THE THREAD’S QUESTION</Cap><div><Rich text={stripLinks(d.question)} /></div></div> : null}
-                {row.title !== undefined && !(d !== null && d.question.includes(row.title)) ? <div data-story className="v2-muted">{row.title}</div> : null}
-                {d?.story === undefined ? null : (
-                  <>
-                    {d.story.outcome === '' ? null : <div data-part="story-what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={d.story.outcome} /></div></div>}
-                    {d.story.doneWhen.length === 0 ? null : (
-                      <Fold id="done-when" label={`DONE WHEN · ${d.story.doneWhen.length} ITEM${d.story.doneWhen.length === 1 ? '' : 'S'}`}>
-                        <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{d.story.doneWhen.map((line, i) => <li key={i} {...(line.kind === 'owner' ? { 'data-owner': '' } : {})}><span className="v2-cap">{line.tag}</span> <Rich text={line.text} />{line.kind === 'owner' ? ' (yours to record)' : ''}</li>)}</ul>
-                      </Fold>
-                    )}
-                  </>
-                )}
-                {whatRest === '' ? null : <div data-part="what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={whatRest} /></div></div>}
-                {why.length === 0 ? null : <div data-part="why"><Cap>WHY IT NEEDS YOU</Cap><ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{why.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul></div>}
-                {approved === undefined ? null : (
-                  <>
-                    {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
-                    {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
-                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
-                  </>
-                )}
-                {lesson === undefined ? null : (
-                  <>
-                    <div data-lesson-meta className="v2-muted">{`repo ${lesson.repo} · paths ${lesson.paths.length === 0 ? 'any' : lesson.paths.join(', ')} · first seen ${lesson.firstSeen.on} from ${lesson.firstSeen.from}`}</div>
-                    <div style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{[[lesson.helped, 'helped'], [lesson.harmed, 'harmed'], [lesson.stories, 'stories']].map(([n, w]) => <span key={w} data-lesson-stat style={st(CHIP)}><span style={st(mono12)}>{n}</span><span className="v2-cap">{String(w).toUpperCase()}</span></span>)}</div>
-                    <div data-lesson-rule><b>The rule:</b> {lesson.text}</div>
-                    <div data-lesson-explain>{lessonExplainText(lesson)}</div>
-                    <div data-lesson-callout className="v2-muted">{lesson.stalePr !== undefined ? `Rule PR #${lesson.stalePr.number} has been open for 14 days. Promote keeps it for 14 more; Retire closes it.` : `The rule PR adds ${lesson.rulePath}. Briefs stop carrying ${lesson.id} once it merges.`}</div>
-                  </>
-                )}
                 {d?.askRewrite === undefined || (!rewritten && d.askRewrite.escalation === undefined && d.askRewrite.pending) ? null : (
                   <div data-thread-words style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px')}>
                     <Cap>{rewritten ? 'THREAD’S OWN WORDS' : 'ABOUT THIS ASK'}</Cap>
@@ -717,26 +789,9 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     {rewritten ? <div>{d.askRewrite.threadWords}</div> : null}
                   </div>
                 )}
-                {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
-                {evidence.length === 0 ? null : (
-                  <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
-                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
-                  </Fold>
-                )}
-                {facts === undefined || facts.heldFiles.length === 0 ? null : (
-                  <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>
-                    {facts.heldFiles.map((f) => {
-                      const { dir, name } = fileParts(f.path)
-                      return <div key={f.path} style={st(`${mono12}; overflow-wrap: anywhere`)}><span className="v2-muted"><span>{dir}</span></span>{name}{f.added === null || f.removed === null ? null : <> <span style={st('color: var(--v2-green-text)')}>{`+${f.added}`}</span> <span style={st('color: var(--v2-red-text)')}>{`−${f.removed}`}</span></>}</div>
-                    })}
-                  </Fold>
-                )}
-                {d?.history === undefined || d.history.length === 0 ? null : (
-                  <Fold id="history" label={`HISTORY · ${d.history.length}`}>{d.history.map((line) => <div key={line} style={st('font-size: 12px')}>{line}</div>)}</Fold>
-                )}
-              </div>
-              <div className="v2-nd-right">
-                <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span style={st('font-weight: 600; letter-spacing: 0.04em; flex-grow: 1')}>YOUR OPTIONS</span><span className="v2-cap">{choose === undefined ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}</span></div>
+              </section>
+              <section data-region="do" className="v2-nd-right v2-nd-do">
+                <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span className="v2-cap" style={st('font-weight: 600; letter-spacing: 0.05em; flex-grow: 1')}>DO THIS</span><span className="v2-cap">{choose === undefined ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}</span></div>
                 {d?.inputs === undefined || d.inputs.length === 0 ? null : (
                   <section data-owner-inputs style={st('display: flex; flex-direction: column; gap: 8px')}>
                     <div style={st('font-weight: 600; font-size: 14px')}>{d.inputs.length === 1 ? 'The input waiting on you' : 'Inputs waiting on you'}</div>
@@ -756,6 +811,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   return <RunBlock key={`${row.key}:owner-run`} heading="Run this" pick={runPick} gate={run.when === null ? null : { text: `When: ${run.when}`, open: true }} where={run.where === null ? null : `Where: ${run.where}`} text={text} changes={run.changes} placeholder={run.pasteBack === null ? 'Paste the output here' : `Paste back: ${run.pasteBack}`} outputLabel="Output of the commands" sendLabel="Send output" owner
                     send={textOp === null ? null : (output) => send(textOp, { text: `Ran:\n\n${fence}\n${text}\n${fence}\n\nOutput:\n\n${fence}\n${output.trim()}\n${fence}` })} />
                 })()}
+                {d?.lastMessage === undefined ? null : <LastMessageBlock key={`${row.key}:last-message`} steps={d.lastMessage} />}
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasRun || questions.length === 0 ? null : (
                   <section data-part="options"><Options questions={questions} rec={rec} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} /></section>
                 )}
@@ -793,7 +849,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                         const isPickOp = pickOp === o.op
                         const held = UNDO_OPS.has(o.op)
                         return <OptionCard key={o.op} label={o.label} pick={isPickOp} outcome={o.outcome} {...(isPickOp && rec !== null ? { why: rec.rest } : {})}
-                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{o.label}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{isPickOp ? 'Send →' : o.label}</Press>} />
+                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} aria-label={o.label} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{isPickOp ? 'Send →' : 'Send'}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} aria-label={o.label} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{isPickOp ? 'Send →' : 'Send'}</Press>} />
                       })}
                       {pickOp === null && !choicesPicked(questions, rec) ? <Unpicked rec={rec} choices={questions.length > 0} /> : null}
                     </div>
@@ -805,7 +861,83 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     <div><Press kind="pill" disabled={reply.trim() === ''} onPress={() => send(textOp, { text: reply.trim() })}>{SEND_LABEL[textOp] ?? 'Send reply'}</Press></div>
                   </div>
                 )}
-              </div>
+              </section>
+              {hasWhy ? (
+                <section data-region="why" className="v2-nd-left v2-nd-why">
+                <Cap>WHY IT’S YOURS</Cap>
+                {d === null || d.why === '' ? null : <div className="v2-muted">{d.why}</div>}
+                {why.length === 0 ? null : <div data-part="why"><ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{why.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul></div>}
+                {approved === undefined ? null : (
+                  <>
+                    {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
+                    {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
+                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
+                  </>
+                )}
+                {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
+                {evidence.length === 0 ? null : (
+                  <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
+                  </Fold>
+                )}
+                {facts?.holds === undefined ? null : (
+                  <ul data-hold-rules style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>
+                    {facts.holds.map((h) => <li key={h.rule}><span style={st(mono12)}>{h.rule}</span>{`: ${h.reason}`}</li>)}
+                  </ul>
+                )}
+                {facts?.releases === undefined || facts.releases.length === 0 ? null : (
+                  <div data-releases style={st('border-top: 1px solid var(--v2-hairline); padding-top: 10px')}>
+                    <Cap>{`PUBLISHES ${facts.releases.length} CHANGE${facts.releases.length === 1 ? '' : 'S'}`}</Cap>
+                    <ul data-release-prs style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{facts.releases.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                  </div>
+                )}
+                {facts === undefined || facts.heldFiles.length === 0 ? null : (
+                  <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>
+                    {facts.heldFiles.map((f) => {
+                      const { dir, name } = fileParts(f.path)
+                      return <div key={f.path} style={st(`${mono12}; overflow-wrap: anywhere`)}><span className="v2-muted"><span>{dir}</span></span>{name}{f.added === null || f.removed === null ? null : <> <span style={st('color: var(--v2-green-text)')}>{`+${f.added}`}</span> <span style={st('color: var(--v2-red-text)')}>{`−${f.removed}`}</span></>}</div>
+                    })}
+                  </Fold>
+                )}
+                </section>
+              ) : null}
+              {hasStory ? (
+                <section data-region="story" className="v2-nd-left v2-nd-story">
+                <Cap>STORY</Cap>
+                {storyTitle ? <div data-story className="v2-muted">{row.title}</div> : null}
+                {d?.story === undefined ? null : (
+                  <>
+                    {d.story.outcome === '' ? null : <div data-part="story-what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={d.story.outcome} /></div></div>}
+                  </>
+                )}
+                {doneItems.length === 0 ? null : (
+                  <Fold id="done-when" label={progressed ? `DONE WHEN · ${doneItems.filter((line) => line.met === true).length} OF ${doneItems.length} MET` : `DONE WHEN · ${doneItems.length} ITEM${doneItems.length === 1 ? '' : 'S'}`}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{doneItems.map((line, i) => <li key={i} {...(progressed ? { 'data-met': String(line.met === true) } : {})} {...(line.kind === 'owner' ? { 'data-owner': '' } : {})}><span className="v2-cap">{line.tag}</span> <Rich text={line.text} />{line.kind === 'owner' ? ' (yours to record)' : ''}{progressed ? <span className="v2-muted">{line.met === true ? ' · met' : ' · unmet'}</span> : null}</li>)}</ul>
+                  </Fold>
+                )}
+                {linkedPrs.length === 0 ? null : (
+                  <Fold id="story-prs" label={`LINKED PRS · ${linkedPrs.length}`}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{linkedPrs.map((pr) => <li key={pr.number} data-pr-state={pr.state}><HeadLinks text={`PR #${pr.number}`} repo={row.repo} /> <span className="v2-muted">{pr.state}</span></li>)}</ul>
+                  </Fold>
+                )}
+                {whatRest === '' ? null : <div data-part="what" style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>WHAT IT DOES</Cap><div><Rich text={whatRest} /></div></div>}
+                {lesson === undefined ? null : (
+                  <>
+                    <div data-lesson-meta className="v2-muted">{`repo ${lesson.repo} · paths ${lesson.paths.length === 0 ? 'any' : lesson.paths.join(', ')} · first seen ${lesson.firstSeen.on} from ${lesson.firstSeen.from}`}</div>
+                    <div style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{[[lesson.helped, 'helped'], [lesson.harmed, 'harmed'], [lesson.stories, 'stories']].map(([n, w]) => <span key={w} data-lesson-stat style={st(CHIP)}><span style={st(mono12)}>{n}</span><span className="v2-cap">{String(w).toUpperCase()}</span></span>)}</div>
+                    <div data-lesson-rule><b>The rule:</b> {lesson.text}</div>
+                    <div data-lesson-explain>{lessonExplainText(lesson)}</div>
+                    <div data-lesson-callout className="v2-muted">{lesson.stalePr !== undefined ? `Rule PR #${lesson.stalePr.number} has been open for 14 days. Promote keeps it for 14 more; Retire closes it.` : `The rule PR adds ${lesson.rulePath}. Briefs stop carrying ${lesson.id} once it merges.`}</div>
+                  </>
+                )}
+                {d?.threadQuestion === undefined ? null : (
+                  <Fold id="thread-words" label="THE THREAD’S WORDS"><div data-thread-question-words><Rich text={d.threadQuestion} /></div></Fold>
+                )}
+                {d?.history === undefined || d.history.length === 0 ? null : (
+                  <Fold id="history" label={`HISTORY · ${d.history.length}`}>{d.history.map((line) => <div key={line} style={st('font-size: 12px')}>{line}</div>)}</Fold>
+                )}
+                </section>
+              ) : null}
             </div>
             <div className="v2-nd-act">
               {hasActButtons ? <span className="v2-cap v2-nd-act-label" style={st('letter-spacing: 0.05em')}>OR ACT NOW</span> : null}
@@ -883,6 +1015,12 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
             <button type="button" className="v2-ghost" aria-label="Next card" title="Next card (→); the last card of a tab steps on into the tab after it" disabled={at >= queue.length - 1} onClick={() => go(at + 1)} style={st('padding: 5px 12px')}>›</button>
           </div>
         </div>
+        {[...staleByFault].map(([id, items]) => (
+          <div key={id} className="v2-nd-note" data-page data-testid="v2-restart-stale" data-fault={id}>
+            <span>{`${items.length} ${items.length === 1 ? 'card' : 'cards'} stopped by ${STALE_FAULTS[id]?.what ?? 'a hub fault'}, since fixed · `}</span>
+            <Press kind="pill" busyText="Restarting…" title="Sends each of these threads a reply that tells it the fault is fixed" onPress={() => restartFault(id, items)}>{`Restart ${items.length} ${items.length === 1 ? 'thread' : 'threads'}`}</Press>
+          </div>
+        ))}
         {rows === null && !rowsFailed ? <LoadingCards discuss={discussPanel} /> : null}
         {item === undefined ? null : <Fragment key={item.row.key}>{renderCard(item)}</Fragment>}
         {/* docketship#5469: the Undo bar belongs to the held press, not to a card: filtering or emptying the queue leaves it up until the Close is sent or undone. */}

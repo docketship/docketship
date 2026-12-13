@@ -1,5 +1,6 @@
 // #3309: `GET /docs` lists the bundled docs pages and `GET /docs/<page>` renders one beside a sidebar. Neither route needs a session (the docs hold no data), and neither shows the build id.
 // The header links `/docs` and `/api/docs` (#3302); the API reference stays behind sign-in.
+import { brandHead } from '../../../src/page/brand-head.ts'
 import { DOCS_SLUG, type DocsPageEntry, type HubDocs } from './docs-source.ts'
 
 const DOCS_ROUTE = '/docs'
@@ -33,12 +34,12 @@ main img { max-width: 100%; }
 @media (max-width: 720px) { .layout { flex-direction: column; gap: 16px; } nav { flex-basis: auto; } }
 `
 
-const shell = (title: string, entries: readonly DocsPageEntry[], current: string | undefined, body: string): string => `<!doctype html>
+const shell = (title: string, entries: readonly DocsPageEntry[], current: string | undefined, body: string, origin: string | null): string => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title>
+${brandHead(title, origin)}
 <style>${STYLE}</style>
 </head>
 <body>
@@ -62,21 +63,21 @@ ${body}
 `
 
 /** What a docs request answers: `undefined` when the path is not a docs route (the caller moves on), else the status and HTML. */
-export async function docsResponse(docs: HubDocs, path: string): Promise<{ status: number; html: string } | undefined> {
+export async function docsResponse(docs: HubDocs, path: string, origin: string | null = null): Promise<{ status: number; html: string } | undefined> {
   if (path !== DOCS_ROUTE && !path.startsWith(`${DOCS_ROUTE}/`)) return undefined
   let entries: DocsPageEntry[]
   try {
     entries = await docs.pages()
   } catch {
-    return { status: 503, html: shell('Docs unavailable', [], undefined, '<h1>Docs unavailable</h1>\n<p>This build of the hub carries no docs pages.</p>') }
+    return { status: 503, html: shell('Docs unavailable', [], undefined, '<h1>Docs unavailable</h1>\n<p>This build of the hub carries no docs pages.</p>', origin) }
   }
   const rest = path.slice(DOCS_ROUTE.length).replace(/^\/|\/$/g, '')
   if (rest === '') {
     const list = entries.filter(isTopLevel).map((entry) => `<li><a href="${DOCS_ROUTE}/${entry.slug}">${escapeHtml(entry.title)}</a></li>`).join('\n')
-    return { status: 200, html: shell('docketship docs', entries, undefined, `<h1>Docs</h1>\n<ul>\n${list}\n</ul>`) }
+    return { status: 200, html: shell('docketship docs', entries, undefined, `<h1>Docs</h1>\n<ul>\n${list}\n</ul>`, origin) }
   }
   const body = DOCS_SLUG.test(rest) ? await docs.page(rest) : undefined
-  if (body === undefined) return { status: 404, html: shell('Page not found', entries, undefined, '<h1>Page not found</h1>\n<p><a href="/docs">Back to the docs list</a></p>') }
+  if (body === undefined) return { status: 404, html: shell('Page not found', entries, undefined, '<h1>Page not found</h1>\n<p><a href="/docs">Back to the docs list</a></p>', origin) }
   const title = entries.find((entry) => entry.slug === rest)?.title ?? rest
-  return { status: 200, html: shell(`${title} · docketship docs`, entries, rest, body) }
+  return { status: 200, html: shell(`${title} · docketship docs`, entries, rest, body, origin) }
 }

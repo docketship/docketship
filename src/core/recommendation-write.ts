@@ -34,7 +34,8 @@ export function pickRecommendationWrites(input: RecommendationWriteInput): Recom
     if (facts.kind !== 'needs-owner' || facts.need !== 'answer' || facts.onClosed === true) return []
     const decision = row.presentation.decision
     if (decision === undefined) return []
-    if ((decision.recommendation ?? '').trim() !== '' || (decision.brief?.recommendation ?? '').trim() !== '') return []
+    // docketship#55: a recommendation the hub drafted is not a thread's; the thread still gets asked to write one.
+    if (((decision.recommendation ?? '').trim() !== '' && decision.recommendationDrafted === undefined) || (decision.brief?.recommendation ?? '').trim() !== '') return []
     if (!input.gated(row.repo) || input.queued(row.key) || input.parkedAnswerKeys.has(row.key)) return []
     const fingerprint = hashOf(facts.detail)
     if (input.automation.some((record) => record.rule === 'recommendation-write' && record.threadId === row.key && record.key === fingerprint)) return []

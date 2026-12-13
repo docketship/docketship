@@ -3,6 +3,7 @@ import { ACTION_OPS, type ActionOp, type Decision } from '../../core/model.js'
 import type { NeedsBucket } from '../../core/needs-matrix.js'
 import { needsMatrixOf } from '../../core/needs-board.js'
 import { needsCounts } from '../../core/needs-counts.js'
+import { linkedRows } from '../../core/needs-links.js'
 
 // docketship#5082 (reqts/v2-subpages.md, Needs): the numbers the /v2 Needs page draws from the review queue. Pure; no React.
 
@@ -121,4 +122,18 @@ export function withSubject(headline: string, row: Pick<AttentionRow, 'title' | 
   if (!bare) return headline
   const subject = (row.title ?? '').trim() !== '' ? row.title!.trim() : keyNumber(row.key) === null ? '' : `#${keyNumber(row.key)}`
   return subject === '' || headline.toLowerCase().includes(subject.toLowerCase()) ? headline : `${subject}: ${headline}`
+}
+
+/** docketship#56: the queue indexes of the cards linked to the card at `at`: a PR card's story card, or a story card's PR cards. */
+export function linkedIndexes(queue: readonly QueueItem[], at: number): number[] {
+  const row = queue[at]?.row
+  if (row === undefined) return []
+  const linked = new Set(linkedRows(row, queue.map((q) => q.row)))
+  return queue.flatMap((q, i) => (linked.has(q.row) ? [i] : []))
+}
+
+/** What a linked card is called on the card that names it: `PR #44 Read the deploy secret in CI`, `Story #25 Create the deploy secret`. */
+export function linkedLabel(row: Pick<AttentionRow, 'kind' | 'key' | 'title'>): string {
+  const number = keyNumber(row.key)
+  return [row.kind === 'pr' ? 'PR' : 'Story', number === null ? '' : `#${number}`, row.title ?? ''].filter((part) => part !== '').join(' ')
 }

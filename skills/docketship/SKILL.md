@@ -3,9 +3,9 @@ name: docketship
 description: Use docketship to file stories and epics on GitHub, write and lint Done-when checks, configure .github/docketship.yml repo policy and stakeholder approvals, or inspect docketship status and holds. Invoke whenever the user asks to file a story/issue, break down a feature into stories/epics, configure docketship policy, or run docketship CLI commands.
 ---
 
-# docketship
+# Docketship
 
-docketship reads GitHub issues and pull requests, hands a story to one coding-agent thread, checks the story's `## Done when` items on the pull request, and merges work that repo policy approves. A story is a GitHub issue. An epic is an issue that groups stories. This skill covers three jobs: filing stories, setting repo policy, and the day-to-day CLI.
+Docketship reads GitHub issues and pull requests, hands a story to one coding-agent thread, checks the story's `## Done when` items on the pull request, and merges work that repo policy approves. A story is a GitHub issue. An epic is an issue that groups stories. This skill covers three jobs: filing stories, setting repo policy, and the day-to-day CLI.
 
 Every command below runs as `docketship <command>`. Run `docketship doctor` first if a command is missing or fails to reach GitHub.
 

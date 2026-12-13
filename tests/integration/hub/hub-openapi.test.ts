@@ -518,7 +518,8 @@ describe('credentials in the spec (#3302)', () => {
 
   it('lists on each service operation the schemes of the kinds the auth table gives its route, plus the shared bearer', () => {
     const post = spec().paths['/api/repos/{owner}/{name}:token']?.post
-    expect(post?.security).toEqual([{ machineToken: [] }, { bearerAuth: [] }])
+    // docketship#21: a `write` API token, the credential `join` writes, reaches the installation token route too.
+    expect(post?.security).toEqual([{ apiToken: [] }, { machineToken: [] }, { bearerAuth: [] }])
     const merge = spec().paths['/api/rows/{id}:merge']?.post
     expect(merge?.security).toEqual([{ cookieAuth: [] }, { apiToken: [] }, { bearerAuth: [] }])
     const find = spec().paths['/api/rows']?.get

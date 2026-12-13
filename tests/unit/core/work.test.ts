@@ -439,6 +439,16 @@ describe('classifyEnding', () => {
     expect(classifyEnding(guessed, done, { nudgeCapReached: false, prs: [{ repo: 'o/r', number: 1282, headRef: 'feat/1030-redis-github-sync' }], repo: 'o/r' })).toEqual({ kind: 'silent' })
   })
 
+  it('a long WAITING ON JAMES line after a reported docketship write failure carries no limit, and keeps the full line (docketship#22)', () => {
+    const line = `Should Claude ${'really '.repeat(20)}post the saved decision?`
+    const body = 'Every docketship write returned 403 from the hub, so the decision is not posted. Post it with the saved file at /tmp/decision.md.'
+    const ending = classify(say(`${body}\n\nWAITING ON JAMES: ${line}`))
+    expect(ending).toMatchObject({ kind: 'waiting-on', wait: { kind: 'james' }, text: line })
+    expect(ending).not.toHaveProperty('limit')
+    // the same long line with no failure report in the body still gets the limit
+    expect(classify(say(`Done for now.\n\nWAITING ON JAMES: ${line}`))).toHaveProperty('limit')
+  })
+
   it('a WAITING ON JAMES line whose first sentence breaks the 1b limits carries the sentence and its length (docketship#3252)', () => {
     const sentence = `Should Claude ${'really '.repeat(20)}merge the guard PR?`
     const ending = classify(say(`WAITING ON JAMES: ${sentence} Facts follow.`))
@@ -450,14 +460,25 @@ describe('classifyEnding', () => {
 
   // docketship#3293: briefs say `WAITING ON OWNER:`; threads already in flight, and old briefs, still end `WAITING ON JAMES:`.
   it('reads WAITING ON OWNER as the owner wait, the same as the older WAITING ON JAMES', () => {
-    const expected = { kind: 'waiting-on', pr: null, text: 'fix the Actions account (no billing access)', wait: { kind: 'james' }, source: 'prose' }
+    const expected = { kind: 'waiting-on', pr: null, text: 'fix the Actions account (no billing access)', wait: { kind: 'james' }, source: 'prose', unrecommended: true }
     expect(classify(say('WAITING ON OWNER: fix the Actions account (no billing access)'))).toEqual(expected)
     expect(classify(say('WAITING ON JAMES: fix the Actions account (no billing access)'))).toEqual(expected)
   })
 
+  // docketship#24: the message body above the WAITING ON line carries the owner's step; the ending keeps its fenced commands, paths and links.
+  it('keeps the fenced commands, paths and links of the message body on the waiting-on ending', () => {
+    const fence = '```'
+    const body = `Run this:\n\n${fence}bash\ngh issue edit 24 --add-label needs-decision\n${fence}\n\nSee /srv/app/notes.md and https://github.com/o/r/issues/24.\n\nWAITING ON OWNER: run the command`
+    expect(classify(say(body))).toEqual({
+      kind: 'waiting-on', pr: null, text: 'run the command', wait: { kind: 'james' }, source: 'prose', unrecommended: true, context: 'Run this:',
+      steps: { commands: ['gh issue edit 24 --add-label needs-decision'], paths: ['/srv/app/notes.md'], links: ['https://github.com/o/r/issues/24'] },
+    })
+    expect(classify(say('WAITING ON OWNER: run the command'))).not.toHaveProperty('steps')
+  })
+
   it('reads WAITING ON JAMES, PERSON and UNTIL with their fields', () => {
     expect(classify(say('WAITING ON JAMES: fix the Actions account (no billing access)'))).toEqual({
-      kind: 'waiting-on', pr: null, text: 'fix the Actions account (no billing access)', wait: { kind: 'james' }, source: 'prose',
+      kind: 'waiting-on', pr: null, text: 'fix the Actions account (no billing access)', wait: { kind: 'james' }, source: 'prose', unrecommended: true,
     })
     expect(classify(say('WAITING ON PERSON @kiya-rah: answers to questions A to E on issue #156'))).toEqual({
       kind: 'waiting-on', pr: null, text: 'answers to questions A to E on issue #156', wait: { kind: 'person', login: 'kiya-rah' }, source: 'prose',
@@ -466,6 +487,15 @@ describe('classifyEnding', () => {
     expect(classify(say('WAITING ON UNTIL 2026-10-24T22:06Z: the week-green condition'))).toMatchObject({
       text: 'the week-green condition', wait: { kind: 'until', date: '2026-10-24T22:06Z' },
     })
+  })
+
+  // docketship#55: the owner wait carries the thread's own recommendation, or `unrecommended` when its message wrote none.
+  it('reads the Recommendation line of an owner wait, and marks one with no recommendation', () => {
+    const wrote = classify(say('Parked it.\nRecommendation: Move it, because the shared client owns backoff.\nWAITING ON OWNER: pick the home of the retry loop'))
+    expect(wrote).toMatchObject({ recommendation: 'Move it, because the shared client owns backoff.', context: 'Parked it.' })
+    expect(wrote).not.toHaveProperty('unrecommended')
+    expect(classify(say('Parked it.\nWAITING ON OWNER: pick the home of the retry loop'))).toMatchObject({ unrecommended: true })
+    expect(classify(say('Parked it.\nWAITING ON PERSON @kiya-rah: reply'))).not.toHaveProperty('unrecommended')
   })
 
   it('recognizes a bot login as a PERSON wait without guessing a missing login', () => {
@@ -986,6 +1016,7 @@ describe('work: five rules in order', () => {
         thread: { threadId: t.threadId },
         ending: { kind: 'waiting-on', pr: { repo: '', number: 3, url: '' }, text: '#3', wait: { kind: 'checks', pr: { repo: '', number: 3, url: '' } }, source: 'prose' },
         draining: true,
+        endedAt: expect.any(String), // docketship#58: a wait carries the time of the thread's last word
       })
     })
 

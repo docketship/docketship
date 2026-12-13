@@ -1,5 +1,6 @@
 // #3300: each credential reaches only the routes its kind needs. A machine token opens the agent's routes (and the GitHub installation token),
-// a session cookie and a named API token never reach `:token`, and a `read` API token cannot press a verb.
+// a session cookie and a `read` API token never reach `:token`, and a `read` API token cannot press a verb. docketship#21: a `write` API token, the
+// credential `join` writes since docketship#3, reaches `:token` too.
 import type { Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createAgentLink, createHubApp, createHubGithub, createMachineTokens, createMemoryThreadStore } from '../../../packages/hub/src/index.ts'
@@ -30,6 +31,8 @@ interface Rig {
   session(): Promise<string>
   /** A token a pairing code redeems to. */
   machine(): Promise<string>
+  /** The named `write` token a pairing code redeems to when `join` sends the machine's name (docketship#3). */
+  joined(machineName: string): Promise<string>
   /** A named API token, created the way Settings creates it: a write on a session. */
   apiToken(scope: 'read' | 'write', cookie: string): Promise<string>
 }
@@ -62,6 +65,12 @@ async function rig(stateStore = createMemoryStateStore()): Promise<Rig> {
       const { code } = (await paired.json()) as { code: string }
       const res = await fetch(`${base}/pair/redeem`, { method: 'POST', headers: json, body: JSON.stringify({ code }) })
       return ((await res.json()) as { hubToken: string }).hubToken
+    },
+    async joined(machineName) {
+      const paired = await fetch(`${base}/api/setup-page:pair`, { method: 'POST', headers: { ...json, Authorization: `Bearer ${SHARED}` }, body: JSON.stringify({ hubUrl: 'https://hub.example.com' }) })
+      const { code } = (await paired.json()) as { code: string }
+      const res = await fetch(`${base}/pair/redeem`, { method: 'POST', headers: json, body: JSON.stringify({ code, machineName }) })
+      return ((await res.json()) as { apiToken: string }).apiToken
     },
     async apiToken(scope, cookie) {
       const res = await fetch(`${base}/api/api-tokens`, { method: 'POST', headers: { ...json, cookie, origin: base }, body: JSON.stringify({ name: `script-${scope}`, scope }) })
@@ -99,23 +108,39 @@ describe('a machine token reaches the agent routes and the installation token (#
   })
 })
 
-describe('a session cookie and an API token never reach the repo token route (#3300)', () => {
+describe('a session cookie and a read API token never reach the repo token route (#3300)', () => {
   it('answers a session cookie 403 on POST /api/repos/{owner}/{name}:token', async () => {
     const r = await rig()
     const cookie = await r.session()
     expect(await status(r, 'POST', '/api/repos/acme/app:token', { ...json, cookie })).toBe(403)
   })
 
-  it('answers a read token and a write token 403 on the same route', async () => {
+  it('answers a read token 403 on the same route', async () => {
     const r = await rig()
     const cookie = await r.session()
     expect(await status(r, 'POST', '/api/repos/acme/app:token', bearer(await r.apiToken('read', cookie)))).toBe(403)
-    expect(await status(r, 'POST', '/api/repos/acme/app:token', bearer(await r.apiToken('write', cookie)))).toBe(403)
   })
 
   it('keeps the shared bearer on the route, since a hand-joined machine sends it there until the shared token ends', async () => {
     const r = await rig()
     expect(await status(r, 'POST', '/api/repos/acme/app:token', bearer(SHARED))).toBe(200)
+  })
+})
+
+// docketship#21: since docketship#3, `join` redeems a pairing code for a named `write` token and writes it to DOCKETSHIP_API_TOKEN, which every
+// docketship CLI sends first. That token opens /agent-link, so it is the machine's credential; a story thread's App token lookup needs it on `:token`.
+describe('the named write token a joined machine holds reaches the repo token route (docketship#21)', () => {
+  it('answers 200 on POST /api/repos/{owner}/{name}:token for the token /pair/redeem hands a named machine', async () => {
+    const r = await rig()
+    const joined = await r.joined('laptop')
+    const res = await fetch(`${r.base}/api/repos/acme/app:token`, { method: 'POST', headers: bearer(joined), body: '{}' })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { token: string }).token).toBe(INSTALLATION_TOKEN)
+  })
+
+  it('answers 200 for a write token minted in Settings, which opens /agent-link the same way', async () => {
+    const r = await rig()
+    expect(await status(r, 'POST', '/api/repos/acme/app:token', bearer(await r.apiToken('write', await r.session())))).toBe(200)
   })
 })
 

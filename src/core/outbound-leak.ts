@@ -67,3 +67,21 @@ export function findOutboundLeaks(text: string, options: OutboundLeakOptions = {
   }
   return [...hits].sort()
 }
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Masks what {@link findOutboundLeaks} would flag on a public repo, for text a filer did not author (a flagged card, a heal escalation): denylist terms read
+ * `[redacted]`, `/Users/<name>/` reads `~/`, a tailnet host reads `[tailnet host]`, a personal email reads `[email]`. Secrets are left for the leak check to refuse.
+ * A private repo's text is returned unchanged.
+ */
+export function redactOutbound(text: string, options: OutboundLeakOptions = {}): string {
+  if (options.isPublic !== true) return text
+  let out = text
+    .replace(/\/Users\/[A-Za-z0-9._-]+\//g, '~/')
+    .replace(/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net(?::\d+)?/gi, '[tailnet host]')
+    .replace(EMAIL_RE, (whole: string, domain: string) => (ALLOWED_EMAIL_DOMAINS.has(domain.toLowerCase()) ? whole : '[email]'))
+  const terms = (options.denylist ?? []).map((t) => t.trim()).filter((t) => t !== '').sort((a, b) => b.length - a.length)
+  for (const term of terms) out = out.replace(new RegExp(escapeRe(term), 'gi'), '[redacted]')
+  return out
+}

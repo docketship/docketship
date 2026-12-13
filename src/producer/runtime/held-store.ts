@@ -25,6 +25,7 @@ export const OpenPrSchema = z.object({
   files: z.array(z.string()),
   filesTruncated: z.boolean(),
   fileStats: z.array(z.object({ path: z.string(), additions: z.number(), deletions: z.number() })).optional(),
+  releasePrs: z.array(z.string()).optional(),
   author: z.string().nullable().optional(),
   authorIsBot: z.boolean().optional(),
   bodyEdit: z.object({ at: z.string(), editor: z.object({ login: z.string(), isBot: z.boolean() }).nullable() }).optional(),

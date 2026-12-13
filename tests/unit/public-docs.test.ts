@@ -21,6 +21,7 @@ const GUIDES = [
   'security',
   't3-code',
   'relay',
+  'repo-onboarding',
   'backup',
   'wall-frame',
   'faq',
@@ -44,7 +45,7 @@ describe('README.md first screen (#3308)', () => {
 
   it('names T3 Code, and what docketship adds to it', () => {
     expect(firstScreen).toMatch(/T3 Code/)
-    expect(firstScreen).toMatch(/docketship keeps/i)
+    expect(firstScreen).toMatch(/docketship\b.*\b(automation|handles the threads|keeps)/i)
   })
 
   it('opens with the alpha notice', () => {

@@ -1,4 +1,4 @@
-# docketship
+# Docketship
 
 An autonomous software-delivery control plane on top of GitHub and coding-agent harnesses (starting with T3 Code). It reads GitHub issues and pull requests, derives deterministic row state machines, runs agent threads in isolated worktrees, verifies `## Done when` checks, auto-merges policy-approved work, and surfaces only judgment calls in the **Needs you** inbox.
 

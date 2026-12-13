@@ -40,7 +40,7 @@ function doneWhenOf(lines: readonly string[]): StoryAsk['doneWhen'] {
     const bullet = DONE_BULLET_RE.exec(line)
     if (bullet === null) continue
     const tag = bullet[2] ?? bullet[3] ?? ''
-    items.push({ tag, text: plain(bullet[4] ?? ''), kind: BUILD_TAGS.has(tag.toLowerCase()) ? 'build' : 'owner', ...(bullet[1] === ' ' ? { unticked: true as const } : {}) })
+    items.push({ tag, text: plain(bullet[4] ?? ''), kind: BUILD_TAGS.has(tag.toLowerCase()) ? 'build' : 'owner', ...(bullet[1] === ' ' ? { unticked: true as const } : {}), ...(bullet[1] === 'x' || bullet[1] === 'X' ? { ticked: true as const } : {}) })
   }
   return items
 }

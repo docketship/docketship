@@ -119,7 +119,7 @@ export interface IssueFacts {
   epic: SubjectKey | null;
   dataFindings: DataFinding[];
   /** Open PRs that close this issue. */
-  closingPrs: PrRef[]; /** docketship#4798: the numbers of the PRs in the issue's own closing list that GitHub reports merged. Absent: none. */ mergedPrs?: number[];
+  closingPrs: PrRef[]; /** docketship#4798: the numbers of the PRs in the issue's own closing list that GitHub reports merged. Absent: none. */ mergedPrs?: number[]; /** docketship#26: the numbers of the PRs in the issue's own closing list that GitHub reports closed without a merge. Absent: none. */ closedPrs?: number[];
   /** TEAM-2 (#43): GitHub logins assigned to the issue; absent when the source carried none. */
   assignees?: string[];
   /** docketship#3025: who filed the issue; `isBot` is true for any account GitHub does not type `User`. Absent when the source carried none. `association` (docketship#3289) is GitHub's `authorAssociation`; absent when the read carried none. */
@@ -181,6 +181,8 @@ export interface PrSnapshot {
   reviewedSha: string | null;
   /** docketship#3189: per-file line counts of the changed files read (every page, #4334); absent when the read carried none. */
   fileStats?: Array<{ path: string; additions: number; deletions: number }>;
+  /** docketship#54: the commit headlines of a promotion PR (develop into the promotion branch), oldest first; absent on any other PR. Squash merges make each headline the title of a PR merged into develop. */
+  releasePrs?: string[];
   /** docketship#3189: the newest `<!-- docketship:brief -->` comment on the PR; absent or null when it has none. */
   brief?: Brief | null;
   /** docketship#3257: the newest valid `<!-- docketship:run -->` comment, with the state of the PR it waits on; absent or null when it has none. */
@@ -577,6 +579,11 @@ export interface LaunchRef {
 
 export type LaunchFailure = LaunchFailureCode;
 
+/** The wait kind of a step only the owner can take. The value is the legacy token that stored rows and the page read. */
+export const OWNER_WAIT = 'james';
+/** The `WAITING ON OWNER:` line, and its legacy spelling. */
+export const OWNER_WAIT_LINE = /^\s*WAITING ON (?:OWNER|JAMES):\s*(.+)$/;
+
 /** What a `WAITING ON <KIND>` ending waits for (reqts/thread-endings.md). `checks.pr` is the first PR the text names. */
 export type Wait =
   | { kind: 'checks'; pr: PrRef | null }
@@ -584,7 +591,7 @@ export type Wait =
   | { kind: 'merge'; ref: string; trigger: 'close' }
   | { kind: 'merge'; ref: string; trigger?: never }
   | { kind: 'children' }
-  | { kind: 'james' }
+  | { kind: typeof OWNER_WAIT }
   | { kind: 'person'; login: string }
   | { kind: 'until'; date: string };
 
@@ -607,7 +614,7 @@ export type Ending =
   | { kind: 'claims-done'; source?: EndingSource }
   /** `parked` marks a question that lives in the story's issue under `## Parked` (#751); the owner answers it there (#755). */
   | { kind: 'question'; text: string; parked?: true; source?: EndingSource }
-  | { kind: 'waiting-on'; /** The PR of a `checks` wait; null for every other kind. */ pr: PrRef | null; text: string; wait: Wait; source?: EndingSource; /** docketship#3252: set on a `james` wait whose text breaks the 1b question limits; names the sentence and its length. */ limit?: string }
+  | { kind: 'waiting-on'; /** The PR of a `checks` wait; null for every other kind. */ pr: PrRef | null; text: string; wait: Wait; source?: EndingSource; /** docketship#3252: set on a `james` wait whose text breaks the 1b question limits; names the sentence and its length. */ limit?: string; /** docketship#55: the recommendation the thread wrote in the message (its `Recommendation:` line, or a "Claude recommends" sentence). Set on an owner wait only; absent when the message holds none. */ recommendation?: string; /** docketship#55: set on an owner wait whose message holds no recommendation, so the thread gets one nudge asking for it. */ unrecommended?: true; /** docketship#55: the first paragraph of the message body above the wait line, for the hub's drafted recommendation. Absent when the body is empty. */ context?: string; /** docketship#24: the fenced shell blocks, absolute paths and links of the thread's newest message, which a card with no brief shows. Absent when the message holds none. */ steps?: import('./message-steps.js').MessageSteps }
   | { kind: 'silent' }
   | { kind: 'missing' }
   | { kind: 'errored'; status: 'failed' | 'interrupted' | 'cancelled' | 'rolled_back'; /** docketship#4067: when the run that failed on a transient outage was requested; set only for an outage error (`isOutageError`). */ outageAt?: string; /** #817: set when the run failed on a provider quota error; `lane` is the lane that ran out, `resetAt` its reset instant if the error named one. */ reason?: 'quota'; lane?: 'claude' | 'openrouter'; resetAt?: string | null; /** #1012: the run's newest error text, so the row can say why instead of only that it failed. */ error?: string | null }
@@ -625,7 +632,7 @@ export type Work =
   | { kind: 'delegating'; thread: ThreadRef; children: number; lastActivityAt: string }
   | { kind: 'asking'; thread: ThreadRef; question: string; /** docketship#3625: the open request's questions with options. */ questions?: OpenQuestion[] }
   /** `unseen` is set only when true: the owner has not opened the thread since its newest assistant message (#550). `backgroundTasks` is set only when T3 holds local background tasks for the thread (awaited commands/monitors or open subagents), so slot caps still count it. */
-  | { kind: 'ended'; thread: ThreadRef; ending: Ending; draining: boolean; unseen?: true; backgroundTasks?: true }
+  | { kind: 'ended'; thread: ThreadRef; ending: Ending; draining: boolean; unseen?: true; backgroundTasks?: true; /** docketship#58: when a `waiting-on` thread said its last word (its newest assistant message, else the thread's last update). Absent on every other ending. */ endedAt?: string }
   | { kind: 'stalled'; thread: ThreadRef; why: 'no-first-reply' | 'quiet'; since: string }
   | { kind: 'failed'; launch: LaunchRef; why: LaunchFailure; at: string; /** #1045: the disabled instance and project a `config-blocked` record names, parsed from its error text. */ blocked?: { instance: string; project: string }; /** #1931: the step an `internal` record names, parsed from its error text. */ step?: string }
   | { kind: 'unknown'; why: SourceProblem };
@@ -680,6 +687,15 @@ export interface Presentation {
   decision?: Decision;
   /** docketship#4067: set when the hub moved the row out of needs-you because its cause cleared; the page's "Cleared since your last visit" strip lists it. `ref` is `#1730`; `text` the cause in the strip's words. */
   cleared?: { kind: 'closed' | 'merged' | 'retried' | 'other'; ref: string; text: string };
+  /** docketship#58: the thread stopped on a hub fault (`id`) that was fixed at `fixedAt`, before which the thread ended; the card reads as stale and the page offers one restart for every card of the fault. */
+  staleFault?: { id: string; fixedAt: string };
+}
+
+/** docketship#61: the input of the model read behind a drafted recommendation. `thread` and `prBody` are absent when the card has no such text. */
+export interface RecommendationRead {
+  options: Array<{ op: ActionOp; label: string; outcome: string }>;
+  thread?: string;
+  prBody?: string;
 }
 
 export interface Decision {
@@ -700,20 +716,36 @@ export interface Decision {
   brief?: BriefParts;
   /** docketship#3257: the Run step the thread wrote when it asks the owner to run something: the step, its resolved gate and the block the hub built. Absent when none exists. `ownerRun` (2026-11-13): the commands, where, when, changes and paste-back text of the brief's `Run:` part; absent when the brief names none or `run` carries the step. */
   run?: RunCard; ownerRun?: import('./owner-run.js').OwnerRun; /** docketship#4481: set on the card of a post-merge run that waits on the owner's deploy: the repo, PR and merge sha it waits on and the Run step's command. The card stays while its story is closed. */ deployWait?: { repo: string; pr: number; mergeSha: string; command?: string };
+  /** docketship#24: the commands, paths and links of the thread's last message, set on a waiting-on card with no current brief. */
+  lastMessage?: import('./message-steps.js').MessageSteps;
   /** docketship#3189: set instead of `brief` on a PR card with no current brief, e.g. `No brief for 6bb6a3f: Start review writes one`. */
   noBrief?: string;
   /** docketship#3574: Claude's recommendation on a held PR with no current brief, in the brief Recommendation's shape (the option's label first, then the reason). */
   recommendation?: string;
+  /** docketship#55: set (to the label "drafted from the thread and PR") when the hub wrote `recommendation` because the thread and its brief wrote none. Absent when the thread's own text stands. */
+  recommendationDrafted?: string;
+  /** docketship#61: what a model reads to pick the option a drafted recommendation names: the card's options, the thread's last message and the PR body. Set with `recommendationDrafted` when the card has two options and a text to read; the hub strips it after the read (`withRecommendationPick`). */
+  recommendationRead?: RecommendationRead;
   /** docketship#3189: what the hub holds about the PR, so the card never depends on the thread alone. */
   facts?: DecisionFacts;
   /** docketship#4067: the card's History section, newest first: a merge refusal whose cause cleared, a retry the hub made on its own. Absent when none happened. */
   history?: string[];
   /** docketship#4067: the thread wrote this question itself (`answerFrame`); its text, so the hub can ask TypeSafe to pick a plainer one. */
   threadAsk?: string;
+  /** docketship#57: the thread's own question, kept when it failed the question lint and the hub drafted `question` from the ending. The Story fold shows it; `threadAsk` is then absent. */
+  threadQuestion?: string;
   /** docketship#4067: what TypeSafe said about the thread's ask: its escalation risk (absent for none), whether the ask is still pending, and the thread's own words. */
   askRewrite?: { escalation?: string; pending: boolean; threadWords: string };
+  /** docketship#26: where a story stands next to the ask: each Done-when line met (its box is ticked) or unmet, and each linked PR with its state. Set on a story card that has either. */
+  progress?: StoryProgress;
   /** docketship#4067: the owner-approved card (`ApprovedCard`): head, color, chips, steps, recommendation and option labels. Set only on a card the 2026-11-24 sheet names. */
   approved?: { head: string; meta: string; tone: string; chips: Array<{ text: string; kind: string }>; steps: string[]; recommendation?: string; options: Array<{ label: string; op?: string }> };
+}
+
+/** docketship#26: the Story fold's facts. A Done-when line is met when its box is ticked; a line with no checkbox is unmet. */
+export interface StoryProgress {
+  doneWhen: Array<{ tag: string; text: string; kind: 'build' | 'owner'; met: boolean }>;
+  prs: Array<{ number: number; state: 'open' | 'merged' | 'closed' }>;
 }
 
 /** docketship#4075: what the Promote to rule card shows about its lesson. `firstSeen.on` is a UTC date; `from` names the thread or file the lesson came from. `stalePr` is the rule PR that stayed open past 14 days. */
@@ -738,6 +770,14 @@ export interface DecisionFacts {
   size: { files: number; added: number | null; removed: number | null; truncated: boolean };
   createdAt: string;
   closes: string[];
+  /** docketship#54: the first paragraph of the PR body; absent when the body has none. */
+  summary?: string;
+  /** docketship#54: the head's checks counted under the repo's required checks; absent when the read carried no check contexts. */
+  checks?: { passing: number; failing: number; pending: number; failingNames: string[] };
+  /** docketship#54: each merge hold that matched, with the repo policy's reason for it. */
+  holds?: Array<{ rule: string; reason: string }>;
+  /** docketship#54: a promotion PR's commit headlines, which are the titles of the PRs merged into the base since the last release. */
+  releases?: string[];
 }
 
 export interface PresentAnnotations {
@@ -1069,4 +1109,4 @@ export type SnoozeRecord = z.infer<typeof SnoozeRecordSchema>;
 export interface OwnerInput { text: string; command?: string; answered: boolean }
 
 /** The part of a story an Approve card shows: its outcome sentence and Done-when lines (`storyAskFacts`, src/core/story-ask.ts). `build` lines are `test`, `cmd` and `journey`; any other tag is the owner's. */
-export interface StoryAsk { outcome: string; doneWhen: Array<{ tag: string; text: string; kind: 'build' | 'owner'; /** docketship#4616: the line is written `- [ ]`. Absent: ticked, or a line with no checkbox. */ unticked?: true }> }
+export interface StoryAsk { outcome: string; doneWhen: Array<{ tag: string; text: string; kind: 'build' | 'owner'; /** docketship#4616: the line is written `- [ ]`. Absent: ticked, or a line with no checkbox. */ unticked?: true; /** docketship#26: the line is written `- [x]`. Absent: unticked, or a line with no checkbox. */ ticked?: true }> }

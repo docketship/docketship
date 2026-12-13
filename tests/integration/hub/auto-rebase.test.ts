@@ -22,7 +22,7 @@ const threadOf = (n: number): string => threadIdFor(storyOf(n), `aaaaaaaa-aaaa-4
 const launchOf = (n: number): LaunchRecord => ({ threadId: threadOf(n), subjectKey: storyOf(n), kind: 'start', commandId: `c${n}`, branch: null, createdAt: iso(-60 * MIN), attemptedAt: iso(-60 * MIN), sentAt: iso(-60 * MIN), attempts: 1, step: 'thread', errorCode: null, errorText: null }) as LaunchRecord
 
 /** A story thread that opened its PR and ended asking the owner to merge. */
-const mergeAsk = (n: number, id = `w${n}`): ThreadFacts => thread({ threadId: threadOf(n), runs: [run('completed')], messages: [message(id, `Opened PR #${n + 100}.\nWAITING ON OWNER: press Merge on PR ${n + 100} once CI is green (Claude cannot press Merge)`)] })
+const mergeAsk = (n: number, id = `w${n}`): ThreadFacts => thread({ threadId: threadOf(n), runs: [run('completed')], messages: [message(id, `Opened PR #${n + 100}.\nRecommendation: Merge it, because CI is green.\nWAITING ON OWNER: press Merge on PR ${n + 100} once CI is green (Claude cannot press Merge)`)] })
 const prOf = (n: number, over: Partial<PrSnapshot> = {}): PrSnapshot => pr({ key: `pr:${REPO}#${n + 100}`, number: n + 100, url: `https://github.com/${REPO}/pull/${n + 100}`, closes: [storyOf(n)], checks: 'success', mergeable: 'CONFLICTING', headSha: `${String(n).repeat(8)}${'a'.repeat(32)}`, ...over })
 const issueOf = (n: number): IssueFacts => issue({ key: storyOf(n), number: n, title: `Story ${n}`, url: `https://github.com/${REPO}/issues/${n}` })
 

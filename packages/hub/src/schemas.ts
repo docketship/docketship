@@ -110,6 +110,7 @@ export const RowSchema = z.object({
   why: z.string().nullable(),
   reviewScreenshotUrl: z.string().nullable(),
   closes: z.array(z.string()),
+  refs: z.array(z.string()).optional().describe('A PR row with no closes only: the issues its body names with "refs #N", as owner/repo#N'),
   waitingOn: z.string().nullable(),
   carriedLessons: z.looseObject({
     thisThread: z.boolean(),

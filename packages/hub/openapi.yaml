@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Docketship hub
-  version: 0.1.5
+  version: 0.1.6
   description: REST API of the hub. Generated from packages/hub/src/schemas.ts by packages/hub/scripts/gen-openapi.ts.
 servers:
   - url: /
@@ -1868,6 +1868,7 @@ paths:
                 - why
                 - reviewScreenshotUrl
                 - closes
+                - refs
                 - waitingOn
                 - carriedLessons
                 - fixNote
@@ -5867,6 +5868,11 @@ paths:
                       - string
                       - "null"
                   closes:
+                    type: array
+                    items:
+                      type: string
+                  refs:
+                    description: 'A PR row with no closes only: the issues its body names with "refs #N", as owner/repo#N'
                     type: array
                     items:
                       type: string
@@ -20250,6 +20256,7 @@ paths:
       operationId: repos.token
       summary: An App installation token for an allowlisted repo
       security:
+        - apiToken: []
         - machineToken: []
         - bearerAuth: []
       parameters:
@@ -22310,6 +22317,11 @@ components:
             - string
             - "null"
         closes:
+          type: array
+          items:
+            type: string
+        refs:
+          description: 'A PR row with no closes only: the issues its body names with "refs #N", as owner/repo#N'
           type: array
           items:
             type: string

@@ -1358,6 +1358,14 @@ describe('nudge', () => {
         expect(run_({ ...base, automation: [rec(t.threadId, 'nudge', { at: ago(9 * MIN), key: 'q1', value: STALE })] }).map((a) => a.rule)).toEqual(['nudge'])
       })
 
+      it('a limit nudge tells the thread to keep commands, paths, and links in the message body above the line (docketship#22)', () => {
+        const t = twoReplies()
+        const ending: Ending = { ...waitingOnJames, limit: 'its first sentence is 400 characters; the limit is 100.' }
+        const out = run_({ threads: [t], rows: [row(STORY, readyStory, ended(t, ending))], prs: [closing] })
+        expect(out).toHaveLength(1)
+        expect((out[0] as { text?: string }).text).toContain('Keep commands, paths, and links in the message body above the line')
+      })
+
       it('blocks the next brief nudge at the same fingerprint, and sends it once the fingerprint moves', () => {
         const t = twoReplies()
         const issue = issueFacts('o/r', 1, { brief: BAD })

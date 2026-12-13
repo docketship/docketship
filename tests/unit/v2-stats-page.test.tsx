@@ -136,10 +136,10 @@ describe('StatsV2 (docketship#5082)', () => {
     expect(within(note).queryByRole('link')).toBeNull()
   })
 
-  it('marks STATS in the nav and links to /stats', () => {
+  it('marks MORE · STATS in the nav and links to /stats', () => {
     expect(navHref('stats')).toBe('/stats')
     mount(apiOf([]))
-    expect(screen.getAllByRole('link', { name: 'STATS' })[0]!.getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('button', { name: 'MORE · STATS' })).toBeTruthy()
   })
 })
 
@@ -156,7 +156,7 @@ describe('StatsV2 build and hidden repos (docketship#5170)', () => {
 
   it('shows the live build at the foot of the MORE menu as seven characters', async () => {
     mount(apiOf([row({})]), undefined, { loadBuild: async () => 'abcdef0123456789', loadAttention: async () => [] })
-    fireEvent.click(screen.getByRole('button', { name: 'MORE' }))
+    fireEvent.click(screen.getByRole('button', { name: 'MORE · STATS' }))
     expect((await screen.findByTestId('v2-build')).textContent).toBe('Build abcdef0')
   })
 

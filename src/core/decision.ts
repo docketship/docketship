@@ -2,16 +2,18 @@
 // Pure: the row's state and its presentation become a plain question, why it is the owner's, the options with what each does, and Claude's pick when the facts settle it.
 import { blockerOfHold, isUnlistedBlocker, UNLISTED_BLOCKER } from './blocker-hold.js'
 import { isBriefCurrent, isBriefSuperseded, type Brief } from './brief.js'
-import { readyChecks } from './checks.js'
+import { checkCounts, readyChecks } from './checks.js'
 import { matchesHoldGlob } from './facts.js'
 import { runCard, type RunRead } from './run-step.js'
 import { classifyFixNote, redDecision } from './red-card.js'
-import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RowState, StoryAsk } from './model.js'
+import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RecommendationRead, RowState, StoryAsk, StoryProgress } from './model.js'
 import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
+import { firstSentence } from './question-limits.js'
 import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
+import { draftQuestion, questionProblems } from './question-lint.js'
 
 /** What each button does, in the owner's words. Ops not listed here are links or row housekeeping and are not offered as choices. */
 const OUTCOME: Partial<Record<ActionOp, { label: string; outcome: string }>> = {
@@ -254,6 +256,8 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
   if (state.kind === 'busy') {
     const work = state.work
     if (work.kind === 'failed') return { question: `The start failed (${failureOf(p)}). Try again?`, why: 'Automation could not launch the thread, so the story sits still until someone retries or clears it.', pick: 'retry', reason: 'Automation could not launch the thread, so the story has not started; Try again repeats the launch.' }
+    // docketship#110: a stalled thread's label (`Stalled: quiet`) is a state name, so the card asks what the owner can do about it.
+    if (work.kind === 'stalled') return { question: work.why === 'no-first-reply' ? 'The thread never replied after it started. Check on it?' : 'The thread has gone quiet. Check on it?', why: 'The hub marked the thread stalled: its run shows no recent activity.' }
     if (work.kind === 'ended') {
       const ending = work.ending
       switch (ending.kind) {
@@ -319,6 +323,12 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
         default: break
       }
       break
+    // docketship#110: a merge-ready PR with no thread ask names the PR and its title; the row label (`Ready to merge`) is a state name, not a question.
+    case 'mergeable': {
+      const name = pr?.number === undefined ? 'this PR' : `PR #${pr.number}`
+      const heading = title === undefined ? '' : title.replace(/[.?!:;,\s]+$/, '').trim()
+      return { question: heading === '' ? `Merge ${name} now?` : `Merge ${name}: ${heading}?`, why: 'Its checks have passed and no merge hold stops it, so the merge is the owner\u2019s step.' }
+    }
     // docketship#3657: a red env row (a branch head whose checks fail) asks for a Fix thread; it fell to the generic frame below, which offered no button.
     case 'env-red': {
       const sha = facts.sha.slice(0, 7)
@@ -407,6 +417,12 @@ export interface PrDecisionInput {
   createdAt: string
   closes: string[]
   fileStats?: Array<{ path: string; additions: number; deletions: number }>
+  /** docketship#54: the first paragraph of the PR body. */
+  summary?: string
+  /** docketship#54: the head's required checks, counted. */
+  checkCounts?: NonNullable<DecisionFacts['checks']>
+  /** docketship#54: a promotion PR's commit headlines. */
+  releasePrs?: string[]
 }
 
 /** docketship#3189: the brief and the PR facts a card carries. `brief` null or absent: the thread wrote none. */
@@ -439,16 +455,68 @@ export interface DecisionContext {
   parkedAnswered?: boolean
   /** docketship#4616: set on a story row that reads `done-claimed`. */
   doneClaim?: DoneClaimInput
+  /** docketship#26: the story's Done-when progress and linked PR state; set on a story row that has either. */
+  progress?: StoryProgress
+  /** docketship#55: what the hub drafts a recommendation from when the thread and its brief wrote none: the story, its epic and the PR. */
+  draft?: DraftSources
+}
+
+/** docketship#55: the facts a drafted recommendation names. Every field is optional; a card with none of them gets no draft. */
+interface DraftSources {
+  storyTitle?: string
+  storyOutcome?: string
+  epicTitle?: string
+  prTitle?: string
+  prBody?: string
 }
 
 /** The `PrDecisionInput` of a PR snapshot under a repo's hold paths. */
-export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
-  return { number: pr.number, headSha: pr.headSha, checks: readyChecks(pr, tiers), files: pr.files, filesTruncated: pr.filesTruncated, holdPaths: [...holdPaths], createdAt: pr.createdAt, closes: pr.closes, ...(pr.fileStats === undefined ? {} : { fileStats: pr.fileStats }) }
+export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'> & Partial<Pick<PrSnapshot, 'body' | 'releasePrs'>>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
+  const counts = checkCounts(pr, tiers)
+  const summary = summaryOf(pr.body)
+  return {
+    number: pr.number, headSha: pr.headSha, checks: readyChecks(pr, tiers), files: pr.files, filesTruncated: pr.filesTruncated, holdPaths: [...holdPaths], createdAt: pr.createdAt, closes: pr.closes,
+    ...(pr.fileStats === undefined ? {} : { fileStats: pr.fileStats }),
+    ...(summary === null ? {} : { summary }),
+    ...(counts === null ? {} : { checkCounts: counts }),
+    ...(pr.releasePrs === undefined || pr.releasePrs.length === 0 ? {} : { releasePrs: pr.releasePrs }),
+  }
+}
+
+const SUMMARY_MAX = 280
+
+/** docketship#54: the first paragraph of a PR body, with HTML comments (docketship markers) removed and long text cut at a word. Null when the body has no paragraph. */
+function summaryOf(body: string | undefined): string | null {
+  const paragraph = (body ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\n\s*\n/).map((p) => p.trim()).find((p) => p !== '' && !/^#{1,6}\s/.test(p))
+  if (paragraph === undefined) return null
+  const flat = paragraph.replace(/\s*\n\s*/g, ' ')
+  return flat.length <= SUMMARY_MAX ? flat : `${flat.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, '')}\u2026`
+}
+
+/** docketship#54: why a merge hold is a hold, from the repo policy key behind it. A rule the hub has no words for reads as the rule itself. */
+function holdReason(rule: string): string {
+  if (rule === 'needs-review label') return 'The PR carries the needs-review label, which asks for a human look before it merges.'
+  const path = /^touches (.+)$/.exec(rule)
+  if (path !== null) return `The repo policy lists ${path[1]} under merge_hold.hold_paths, and this PR changes a file that matches it.`
+  const pattern = /^hold: (.+)$/.exec(rule)
+  if (pattern !== null) return `The repo policy's merge_hold.hold pattern ${pattern[1]} matches the PR's title, body or branch.`
+  const label = /^story label (.+)$/.exec(rule)
+  if (label !== null) return `The PR closes a story labelled ${label[1]}, which the repo policy lists under merge_hold.labels.`
+  const gate = /^awaiting (.+) approval$/.exec(rule)
+  if (gate !== null) return `An approvals gate in the repo policy waits for ${gate[1]} to approve.`
+  const risk = /^risk (some|high)$/.exec(rule)
+  if (risk !== null) return `The repo policy sets risk to ${risk[1]}, so no PR in it merges without ${ownerName()}.`
+  const promotion = /^develop -> (.+)$/.exec(rule)
+  if (promotion !== null) return `The repo policy names ${promotion[1]} as its promotion branch, and a release to it always waits for ${ownerName()}.`
+  if (rule === 'no CI') return 'The repo policy expects checks after a PR opens, and this PR has none.'
+  if (rule === 'file list truncated') return 'GitHub listed only part of the changed files, so the hub cannot show that no held path is touched.'
+  return rule
 }
 
 const short = (sha: string | null): string => (sha === null ? 'the head' : sha.slice(0, 7))
 
-function factsOf(pr: PrDecisionInput): DecisionFacts {
+function factsOf(pr: PrDecisionInput, holds: readonly string[] = []): DecisionFacts {
+  const rules = pathHolds(holds).filter((h) => blockerOfHold(h) === null)
   const stats = new Map((pr.fileStats ?? []).map((s) => [s.path, s]))
   const counted = pr.fileStats !== undefined
   const heldFiles = pr.files.filter((file) => pr.holdPaths.some((glob) => matchesHoldGlob(file, glob))).map((path) => ({ path, added: stats.get(path)?.additions ?? null, removed: stats.get(path)?.deletions ?? null }))
@@ -459,6 +527,10 @@ function factsOf(pr: PrDecisionInput): DecisionFacts {
     size: { files: pr.files.length, added: sum((s) => s.additions), removed: sum((s) => s.deletions), truncated: pr.filesTruncated },
     createdAt: pr.createdAt,
     closes: pr.closes,
+    ...(pr.summary === undefined ? {} : { summary: pr.summary }),
+    ...(pr.checkCounts === undefined ? {} : { checks: pr.checkCounts }),
+    ...(rules.length === 0 ? {} : { holds: rules.map((rule) => ({ rule, reason: holdReason(rule) })) }),
+    ...(pr.releasePrs === undefined ? {} : { releases: pr.releasePrs }),
   }
 }
 
@@ -490,6 +562,26 @@ function noBriefRecommendation(pr: PrDecisionInput): string {
   const f = factsOf(pr)
   const lines = f.size.added === null || f.size.removed === null ? '' : ` +${f.size.added} \u2212${f.size.removed}`
   return `Start review. CI is ${ciWords[pr.checks]} at ${short(pr.headSha)} and the diff is ${f.size.files} file${f.size.files === 1 ? '' : 's'}${lines}; a thread reads the held files and writes the brief.`
+}
+
+/** docketship#54: the hold rules the hub reads as plain holds: a path, label, pattern, approval or risk rule, none of which a merge refusal, an open blocker, a missing CI or a truncated file list adds to. */
+const isPlainHold = (hold: string): boolean => refusalOfHold(hold) === null && blockerOfHold(hold) === null && hold !== 'no CI' && hold !== 'file list truncated'
+
+/**
+ * docketship#54: the recommendation on a held PR no thread has briefed, when its check counts are known and every hold is a plain one. Merge when every counted check passes (the hold is the only
+ * blocker); Fix the checks, naming the failing ones, when any fails. Null otherwise, and the card keeps the Start review recommendation.
+ */
+function heldRecommendation(pr: PrDecisionInput, holds: readonly string[]): { pick?: 'merge'; text: string } | null {
+  const counts = pr.checkCounts
+  if (counts === undefined || holds.length === 0 || !holds.every(isPlainHold)) return null
+  const sha = short(pr.headSha)
+  if (counts.failing > 0) {
+    const names = counts.failingNames
+    return { text: `Fix the checks. ${names.join(', ')} ${names.length === 1 ? 'fails' : 'fail'} at ${sha}; Merge stays off until ${names.length === 1 ? 'it passes' : 'they pass'}.` }
+  }
+  if (counts.pending > 0 || counts.passing === 0 || pr.checks !== 'success') return null
+  const plural = holds.length > 1
+  return { pick: 'merge', text: `Merge. ${counts.passing} of ${counts.passing} checks pass at ${sha} and the merge hold${plural ? 's' : ''} on ${heldList(holds)} ${plural ? 'are the only things' : 'is the only thing'} holding it.` }
 }
 
 /** docketship#3657: a red env row's one button, the Fix action, unless the hub disabled it. */
@@ -545,6 +637,16 @@ const IMPERATIVE_STATEMENT = /^(?:apply|copy|merge|add)\b/i
 // `tagged` is the question before `splitTag` took its class tag off (reqts/answer-pass-reads-tag.md): a `physical-action.` tag makes the question a step though the text names none.
 const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || (IMPERATIVE_STATEMENT.test(question) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
 
+/** docketship#57: a thread's own question that fails the question lint (no verb, or three words or fewer) gets a question the hub drafts from the ending; the thread's words ride along for the Story fold. docketship#110: an owner step (`Press "Mark reviewed"`) is linted too, so a step of three words or fewer gets the step and the PR or story. */
+function draftedAsk(frame: Frame, subject: string): { question: string; words: string; tag?: string } | null {
+  if (frame.threadAsk === undefined) return null
+  const split = splitTag(breaksOf(frame.threadAsk))
+  const words = split.question.trim()
+  const plain = plainQuestion(words)
+  if (plain === '' || questionProblems(plain).length === 0) return null
+  return { question: draftQuestion(plain, subject, CLASS_WORDS), words: capital(words), ...(split.tag === undefined ? {} : { tag: split.tag }) }
+}
+
 /** Splits the leading class tag off the question and marks an owner-only step as a task. Pure; `decisionFor` ends with it. */
 export function finishDecision(d: Decision, need: string): Decision {
   // docketship#4067: a thread's later paragraphs (`\n\nWhy: ...`) are context, so they join the why; the question is the first paragraph, free of raw error text.
@@ -562,6 +664,36 @@ function askOf(state: RowState): string | null {
   const ending = state.kind === 'busy' && state.work.kind === 'ended' ? state.work.ending : null
   const text = ending !== null ? (ending.kind === 'waiting-on' || ending.kind === 'question' ? ending.text : null) : state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer' ? state.facts.detail : null
   return text === null || text === undefined ? null : splitTag(clean(text)).question
+}
+
+/** docketship#55: the label a card prints beside a recommendation the hub wrote. */
+const DRAFTED_LABEL = 'drafted from the thread and PR'
+
+const trimTo = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
+const firstLine = (text: string): string => trimTo(firstSentence(text.replace(/^#+\s.*$/gm, '').trim()), 200).replace(/[.?!]+$/, '')
+
+/**
+ * docketship#55 (the owner, 2026-12-13, replacing the 2026-11-18 "the hub never invents a pick" rule): when the thread and its brief wrote no recommendation, the hub writes one
+ * from the thread's last message, the PR body, the story and the epic. It names the card's first option as the lead and gives the facts it read as the reason; the card labels it as a draft.
+ * Null when the card has no option to name or no fact to give.
+ */
+function draftRecommendation(options: Decision['options'], threadContext: string | undefined, sources: DraftSources | undefined): string | null {
+  const lead = options[0]?.label
+  const facts = [
+    threadContext === undefined || threadContext.trim() === '' ? '' : `The thread's last message says: ${firstLine(threadContext)}.`,
+    sources?.prBody === undefined || sources.prBody.trim() === '' ? '' : `The PR says: ${firstLine(sources.prBody)}.`,
+    sources?.storyTitle === undefined || sources.storyTitle === '' ? '' : `The story is "${sources.storyTitle}"${sources.epicTitle === undefined || sources.epicTitle === '' ? '' : `, under the epic "${sources.epicTitle}"`}${sources.storyOutcome === undefined || sources.storyOutcome === '' ? '' : `, and it should leave this true: ${firstLine(sources.storyOutcome)}`}.`,
+  ].filter((f) => f !== '')
+  if (lead === undefined || lead === '' || facts.length === 0) return null
+  return `${lead}. ${facts.join(' ')}`
+}
+
+/** docketship#61: what the model read behind a drafted recommendation takes in: the card's options, the thread's last message and the PR body. Null with fewer than two options or no text to read. */
+function recommendationReadOf(options: Decision['options'], threadContext: string | undefined, sources: DraftSources | undefined): RecommendationRead | null {
+  const thread = threadContext?.trim() ?? ''
+  const prBody = sources?.prBody?.trim() ?? ''
+  if (options.length < 2 || (thread === '' && prBody === '')) return null
+  return { options: options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome })), ...(thread === '' ? {} : { thread }), ...(prBody === '' ? {} : { prBody }) }
 }
 
 export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
@@ -596,7 +728,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // The owner, 2026-11-18 (reqts/no-invented-pick.md): the hub states a pick only with the fact behind it: the frame's reason, a parked default,
   // a recommendation the thread stated, or a Recommendation its brief carries. Without one the card has no pick and no recommendation.
   const briefRec = current !== null && current.parts.recommendation.trim() !== ''
-  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec
+  // docketship#55: the recommendation the thread wrote into its waiting message (`Recommendation:` line) backs the card like a stated one, and shows its own text with no drafted label.
+  const endingWait = state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending : undefined
+  const threadRec = endingWait?.recommendation?.trim() ?? ''
+  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
   const framePick = backed ? [frame.pick, frame.fallback].find((op) => op !== undefined && options.some((o) => o.op === op)) : undefined
   // docketship#3625: with no brief questions, the options of the thread's own open AskUserQuestion are the card's buttons.
   const asked = state.kind === 'busy' && state.work.kind === 'asking' ? state.work.questions : undefined
@@ -604,26 +739,41 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const heldPr = state.facts.kind === 'needs-review' && pr !== undefined
   // docketship#3574: a held PR with no current brief still shows a recommendation, built from the hub's own facts: no thread has read the held files, so Start review is the pick.
   const noBriefPick = current === null && heldPr && options.some((o) => o.op === 'review')
-  const pick = framePick ?? (noBriefPick ? 'review' : undefined)
-  const fallbackRec = noBriefPick || briefRec ? null : cardRecommendation(frame, options, pick)
+  const counted = noBriefPick && pr !== undefined && state.facts.kind === 'needs-review' ? heldRecommendation(pr, state.facts.holds) : null
+  // A Merge the card offers disabled is not recommended; the Start review recommendation stands.
+  const heldRec = counted?.pick === 'merge' && !options.some((o) => o.op === 'merge' && o.disabled === undefined) ? null : counted
+  const pick = framePick ?? (noBriefPick ? (heldRec === null ? 'review' : heldRec.pick) : undefined)
+  const fallbackRec = noBriefPick || briefRec ? null : threadRec !== '' ? threadRec : cardRecommendation(frame, options, pick)
+  // docketship#55: no recommendation from the thread, its brief or a fact: the hub drafts one and labels it. It sets no pick, so it presses nothing.
+  const written = noBriefPick || briefRec || fallbackRec !== null
+  const draftedRec = written || context.draft === undefined ? null : draftRecommendation(options, endingWait?.context, context.draft)
+  const read = draftedRec === null ? null : recommendationReadOf(options, endingWait?.context, context.draft)
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
+  // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
+  const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
   const parkedTwice = context.parkedAnswered === true && state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer'
-  return finishDecision({
-    question: frame.question,
+  const drafted = draftedAsk(frame, pr !== undefined ? `PR #${pr.number}` : context.title === undefined ? 'this story' : `"${context.title}"`)
+  const decision = finishDecision({
+    question: drafted?.question ?? frame.question,
     why: parkedTwice ? `${frame.why} The thread parked this question twice: the hub sent it back once, and it came back.` : frame.why,
     options,
     ...(pick === undefined ? {} : { pick }),
     ...(brief === null ? {} : { brief }),
+    ...(lastMessage === undefined ? {} : { lastMessage }),
     ...(context.run === undefined || context.run === null ? {} : { run: runCard(context.run) }),
     ...(current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? {} : { ownerRun: current.ownerRun }),
     ...(questions === undefined ? {} : { questions }),
     ...(frame.inputs === undefined ? {} : { inputs: frame.inputs }),
     ...(frame.story === undefined ? {} : { story: frame.story }),
-    ...(noBriefPick && pr !== undefined ? { recommendation: noBriefRecommendation(pr) } : {}),
+    ...(context.progress === undefined ? {} : { progress: context.progress }),
+    ...(noBriefPick && pr !== undefined ? { recommendation: heldRec === null ? noBriefRecommendation(pr) : heldRec.text } : {}),
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
+    ...(draftedRec === null ? {} : { recommendation: draftedRec, recommendationDrafted: DRAFTED_LABEL }),
+    ...(read === null ? {} : { recommendationRead: read }),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
-    ...(heldPr ? { facts: factsOf(pr) } : {}),
+    ...(heldPr ? { facts: factsOf(pr, state.facts.kind === 'needs-review' ? state.facts.holds : []) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
-    ...(frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
+    ...(drafted !== null || frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
   }, p.need ?? '')
+  return drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }
 }

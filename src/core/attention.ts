@@ -5,7 +5,7 @@ import { dedupeNeeds } from './needs-dedupe.js'
 
 export interface AttentionRow {
   repo: string
-  presentation: { need?: string | null; label?: string | null; primary?: string | null; actions?: Array<{ op: string; confirm?: string; disabled?: string }>; decision?: Decision; cleared?: { kind: string; ref: string; text: string } }
+  presentation: { need?: string | null; label?: string | null; primary?: string | null; actions?: Array<{ op: string; confirm?: string; disabled?: string }>; decision?: Decision; cleared?: { kind: string; ref: string; text: string }; /** docketship#58: see `Presentation.staleFault`. */ staleFault?: { id: string; fixedAt: string } }
   /** The row's state, for building the decision on a hub that does not send one yet. */
   state?: RowState
   /** The row's own fields the Needs you card shows (the owner, 2026-11-11); the hub's rows carry them. */
@@ -19,6 +19,12 @@ export interface AttentionRow {
   /** docketship#4067: when the hub last read GitHub for this card's issue or PR (ISO). */
   checkedAt?: string
   closes?: Array<string | { ref: string }>
+  /** docketship#53: the opening paragraph of a story's or epic's issue body; the card prints its first sentence as the story's reason or the epic's goal. */
+  about?: string | null
+  /** docketship#53: the epic a story belongs to; null: the story has none. */
+  epic?: { key: string; title: string; url: string } | null
+  /** docketship#53: `owner/repo#N` of each issue a PR body names with "refs #N", on a PR row whose `closes` is empty. */
+  refs?: string[]
   /** Keys of the rows folded into this card (`dedupeNeeds`): the same question, or the same repo's budget parks. */
   also?: string[]
 }
