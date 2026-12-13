@@ -197,7 +197,7 @@ James set these on 2026-11-05:
 | `/api/setup` | `setup`, `setup/repos/apply`, `setup/repo-setup/apply`, `setup/choices`, `setup/events/sign-in`, `setup/first-view/apply`, `tailnet-access` |
 | `/api/theme` | `host-appearance`, `t3-theme`, `theme-setup`, `t3-theme-report` |
 | `/api/frame` | `frame/closes`, `frame/supply`, `frame/tokens` |
-| `/api/system` | `health`, `system/updater`, `sync`, `activity`, `system:fix-error`, `refresh` |
+| `/api/system` | `health`, `system/updater`, `system/readiness`, `sync`, `activity`, `system:fix-error`, `refresh` |
 | `/api/api-tokens` | `api-tokens`, `api-tokens/{id}` |
 | `/api/lessons` | `lessons`, `lessons/{id}` |
 | `/api/asks` | `asks`, `asks/{id}` |
