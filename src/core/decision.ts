@@ -256,6 +256,8 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
   if (state.kind === 'busy') {
     const work = state.work
     if (work.kind === 'failed') return { question: `The start failed (${failureOf(p)}). Try again?`, why: 'Automation could not launch the thread, so the story sits still until someone retries or clears it.', pick: 'retry', reason: 'Automation could not launch the thread, so the story has not started; Try again repeats the launch.' }
+    // docketship#110: a stalled thread's label (`Stalled: quiet`) is a state name, so the card asks what the owner can do about it.
+    if (work.kind === 'stalled') return { question: work.why === 'no-first-reply' ? 'The thread never replied after it started. Check on it?' : 'The thread has gone quiet. Check on it?', why: 'The hub marked the thread stalled: its run shows no recent activity.' }
     if (work.kind === 'ended') {
       const ending = work.ending
       switch (ending.kind) {
@@ -321,6 +323,12 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
         default: break
       }
       break
+    // docketship#110: a merge-ready PR with no thread ask names the PR and its title; the row label (`Ready to merge`) is a state name, not a question.
+    case 'mergeable': {
+      const name = pr?.number === undefined ? 'this PR' : `PR #${pr.number}`
+      const heading = title === undefined ? '' : title.replace(/[.?!:;,\s]+$/, '').trim()
+      return { question: heading === '' ? `Merge ${name} now?` : `Merge ${name}: ${heading}?`, why: 'Its checks have passed and no merge hold stops it, so the merge is the owner\u2019s step.' }
+    }
     // docketship#3657: a red env row (a branch head whose checks fail) asks for a Fix thread; it fell to the generic frame below, which offered no button.
     case 'env-red': {
       const sha = facts.sha.slice(0, 7)
@@ -629,13 +637,13 @@ const IMPERATIVE_STATEMENT = /^(?:apply|copy|merge|add)\b/i
 // `tagged` is the question before `splitTag` took its class tag off (reqts/answer-pass-reads-tag.md): a `physical-action.` tag makes the question a step though the text names none.
 const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || (IMPERATIVE_STATEMENT.test(question) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
 
-/** docketship#57: a thread's own question that fails the question lint (no verb, or three words or fewer) gets a question the hub drafts from the ending; the thread's words ride along for the Story fold. A step for the owner (`Run ...`) is a task card, not a question, so the lint leaves it. */
+/** docketship#57: a thread's own question that fails the question lint (no verb, or three words or fewer) gets a question the hub drafts from the ending; the thread's words ride along for the Story fold. docketship#110: an owner step (`Press "Mark reviewed"`) is linted too, so a step of three words or fewer gets the step and the PR or story. */
 function draftedAsk(frame: Frame, subject: string): { question: string; words: string; tag?: string } | null {
   if (frame.threadAsk === undefined) return null
   const split = splitTag(breaksOf(frame.threadAsk))
   const words = split.question.trim()
   const plain = plainQuestion(words)
-  if (plain === '' || isOwnerStep(plain, frame.threadAsk) || questionProblems(plain).length === 0) return null
+  if (plain === '' || questionProblems(plain).length === 0) return null
   return { question: draftQuestion(plain, subject, CLASS_WORDS), words: capital(words), ...(split.tag === undefined ? {} : { tag: split.tag }) }
 }
 
