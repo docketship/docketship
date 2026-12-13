@@ -93,4 +93,16 @@ describe('createPageDetails', () => {
       expect(createPageDetails({ graphs: () => [{ repo: 'o/r', graph: edited }], known: () => new Map([[1, 'E2']]) }, cache).body('o/r', 5)).toBe('Edited.')
     })
   })
+
+  // docketship#105: an issue write makes a new graph; a row reads `repoColors` by identity, so the colors of a repo whose colors held must be the same object.
+  it('returns the same label colors object for a new graph whose colors did not change, and a new one when they did', () => {
+    const cache = createPageDetailsCache()
+    const colorsOf = (g: Graph): Record<string, string> => createPageDetails({ graphs: () => [{ repo: 'o/r', graph: g }], known: () => undefined }, cache).labelColors('o/r')
+    const first = colorsOf(graph([issue(1, { labelColors: { bug: 'd73a4a' } }), issue(2, { title: 'before' })]))
+    const edited = colorsOf(graph([issue(1, { labelColors: { bug: 'd73a4a' } }), issue(2, { title: 'after' })]))
+    expect(edited).toBe(first)
+    const recolored = colorsOf(graph([issue(1, { labelColors: { bug: 'ffffff' } }), issue(2)]))
+    expect(recolored).not.toBe(first)
+    expect(recolored).toEqual({ bug: 'ffffff' })
+  })
 })

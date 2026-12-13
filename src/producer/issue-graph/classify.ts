@@ -146,8 +146,12 @@ export function unacceptedReviewItems(issue: Pick<GraphIssue, 'body' | 'comments
   return ownerDoneWhenItems(normalizeIssueBody(stripAcceptedMarkerLines(issue.body))).filter((item) => !isReviewItemAccepted(issue.body, item, issue.comments));
 }
 
-export function classify(graph: Graph, overlay: Overlay = {}, policy: Policy = { repoRiskLow: false }, options: ClassifyOptions = {}): Classified[] {
-  const epicPrefix = graphEpicPrefix(graph, options.known);
+/**
+ * What an issue's place in the ladder reads from the graph: its ancestors, kind, epic and ladder id. `classify` and `ladderFacts` both read it, so the two cannot name different epics.
+ * The returned reader is cheap per issue; the graph-wide work (the epic prefixes, the number index) is done once here.
+ */
+function identityReader(graph: Graph, known: ClassifyOptions['known']): (issue: GraphIssue) => { self: boolean; chain: Ancestor[]; epicAt: number; nearestEpic: Ancestor | null; kind: Kind; epicNumber: number | null; prefix: string | null; ladderId: string | null } {
+  const epicPrefix = graphEpicPrefix(graph, known);
   const byNumber = new Map(graph.issues.map((i) => [i.number, i]));
 
   /** Parents from the nearest outward. An ancestor outside the graph (closed long ago) is a stub: its labels and state come from the child's `parent` field and the walk stops there. */
@@ -157,19 +161,14 @@ export function classify(graph: Graph, overlay: Overlay = {}, policy: Policy = {
     let link = issue.parent;
     while (link && !seen.has(link.number)) {
       seen.add(link.number);
-      const known = byNumber.get(link.number);
-      chain.push({ number: link.number, state: known?.state ?? link.state, labels: known?.labels ?? link.labels, looksLikeEpic: known ? looksLikeEpic(known) : false });
-      link = known?.parent ?? null;
+      const found = byNumber.get(link.number);
+      chain.push({ number: link.number, state: found?.state ?? link.state, labels: found?.labels ?? link.labels, looksLikeEpic: found ? looksLikeEpic(found) : false });
+      link = found?.parent ?? null;
     }
     return chain;
   }
 
-  const inCycle = blockedByCycle(graph);
-  const now = options.now ?? new Date(ports().clock.now());
-  const only = options.only;
-  const wanted = (issue: GraphIssue): boolean => only === undefined || (typeof only === 'number' ? issue.number === only : only.has(issue.number));
-
-  return graph.issues.filter(wanted).map((issue): Classified => {
+  return (issue) => {
     const self = isEpic(issue.labels);
     const chain = ancestors(issue);
     const epicAt = chain.findIndex((a) => isEpic(a.labels));
@@ -178,6 +177,40 @@ export function classify(graph: Graph, overlay: Overlay = {}, policy: Policy = {
     const epicNumber = self ? issue.number : (nearestEpic?.number ?? null);
     const prefix = epicNumber === null ? null : epicPrefix(epicNumber).prefix;
     const ladderId = prefix === null ? null : self ? prefix : ladderIdFor(prefix, issue.number);
+    return { self, chain, epicAt, nearestEpic, kind, epicNumber, prefix, ladderId };
+  };
+}
+
+/** The last screenshot in the body of the PR that merged `issue`'s work, which the review card shows; null for a closed issue or one with no merged PR. */
+function reviewScreenshotOf(issue: GraphIssue, graph: Pick<Graph, 'defaultBranch'>): string | null {
+  if (issue.state === 'CLOSED') return null;
+  const mergedPr = mergedPullRequest(issue, graph);
+  const screenshotMatches = mergedPr ? [...mergedPr.body.matchAll(MARKDOWN_IMAGE_RE)] : [];
+  return screenshotMatches.length > 0 ? screenshotMatches[screenshotMatches.length - 1]![1]! : null;
+}
+
+/**
+ * docketship#105: the ladder facts the page rows read of every issue (its epic, ladder id and review screenshot), without the lanes. `classify` read the lane inputs of every issue (markers, Done-when
+ * items, cycles) to give the same three fields, and the hub ran it over a whole repo each time one issue write made a new graph.
+ */
+export function ladderFacts(graph: Graph, options: Pick<ClassifyOptions, 'known'> = {}): Array<{ number: number; epic: number | null; ladderId: string | null; reviewScreenshotUrl: string | null }> {
+  const identity = identityReader(graph, options.known);
+  return graph.issues.map((issue) => {
+    const { epicNumber, ladderId } = identity(issue);
+    return { number: issue.number, epic: epicNumber, ladderId, reviewScreenshotUrl: reviewScreenshotOf(issue, graph) };
+  });
+}
+
+export function classify(graph: Graph, overlay: Overlay = {}, policy: Policy = { repoRiskLow: false }, options: ClassifyOptions = {}): Classified[] {
+  const identity = identityReader(graph, options.known);
+
+  const inCycle = blockedByCycle(graph);
+  const now = options.now ?? new Date(ports().clock.now());
+  const only = options.only;
+  const wanted = (issue: GraphIssue): boolean => only === undefined || (typeof only === 'number' ? issue.number === only : only.has(issue.number));
+
+  return graph.issues.filter(wanted).map((issue): Classified => {
+    const { self, chain, epicAt, nearestEpic, kind, epicNumber, prefix, ladderId } = identity(issue);
     const base = { number: issue.number, title: issue.title, state: issue.state, kind, epic: epicNumber, ladderId, reviewItems: [], reviewScreenshotUrl: null };
 
     if (issue.state === 'CLOSED') return { ...base, lane: 'done', reasons: [] };
@@ -214,8 +247,7 @@ export function classify(graph: Graph, overlay: Overlay = {}, policy: Policy = {
     if (mergedPr) fix.push(reason('merged-pr-left-open', `PR #${mergedPr.number} merged into ${graph.defaultBranch} and this issue is still open`, [mergedPr.number]));
     // PICKER-35: a merged PR does not retire the story's own James:-tagged Done-when items.
     const reviewItems = mergedPr ? unacceptedReviewItems(issue) : [];
-    const screenshotMatches = mergedPr ? [...mergedPr.body.matchAll(MARKDOWN_IMAGE_RE)] : [];
-    const reviewScreenshotUrl = screenshotMatches.length > 0 ? screenshotMatches[screenshotMatches.length - 1]![1]! : null;
+    const reviewScreenshotUrl = reviewScreenshotOf(issue, graph);
     for (const b of issue.blockedBy.nodes) {
       if (b.state === 'CLOSED' && (b.stateReason === 'NOT_PLANNED' || b.stateReason === 'DUPLICATE')) {
         fix.push(reason('dropped-blocker', `depends on dropped #${b.number}`, [b.number]));
