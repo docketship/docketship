@@ -33,6 +33,8 @@ export class FakeFilingGh {
   pathHits: Array<{ number: number; title: string; state: string; closedAt: string | null }> = []
   /** Calls whose first words match one of these lists fail (the body PATCH, for one). */
   failOn: string[][] = []
+  /** Labels the repo lacks: a read of one answers 404 until a create adds it (docketship#136). Every other label reads as present. */
+  readonly absentLabels = new Set<string>()
   /** True makes every sub-issue link fail after the issue it links exists. */
   failLink = false
   /** Sub-issues an epic holds that no test seeds as an issue, by epic number. */
@@ -110,6 +112,15 @@ export class FakeFilingGh {
     }
     if (args[0] !== 'api') throw new Error(`fake gh: unexpected call ${args.join(' ')}`)
     const path = args[1] === '--paginate' ? (args[2] ?? '') : (args.find((a) => a.startsWith('repos/')) ?? '')
+    const labelRead = /^repos\/[^/]+\/[^/]+\/labels\/(.+)$/.exec(path)
+    if (labelRead !== null && !args.includes('-X')) {
+      if (this.absentLabels.has(decodeURIComponent(labelRead[1] ?? ''))) throw refused('gh: Not Found (HTTP 404)')
+      return '{}'
+    }
+    if (/^repos\/[^/]+\/[^/]+\/labels$/.test(path) && args.includes('POST')) {
+      this.absentLabels.delete((args.find((a) => a.startsWith('name=')) ?? '').slice('name='.length))
+      return '{}'
+    }
     const parent = /^repos\/.+\/issues\/(\d+)\/parent$/.exec(path)
     if (parent !== null) {
       const up = this.byNumber(Number(parent[1])).parent

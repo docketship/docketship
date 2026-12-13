@@ -12,6 +12,7 @@ import type { MirrorIssue } from '../../../src/github-mirror/types.ts'
 import type { LaunchRecord, LedgerSnapshot } from '../../../src/core/model.ts'
 import type { MergedPr } from '../../../src/core/bug-budget.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
+import { labelNamed } from '../../../src/core/docketship-labels.ts'
 import { listenHub } from '../../helpers/hub-listen.js'
 
 const TOKEN = 'test-token'
@@ -40,7 +41,7 @@ interface Rig {
   seed: (issues: MirrorIssue[]) => Promise<void>
 }
 
-async function rig(options: { launches?: LaunchRecord[]; threads?: Array<{ threadId: string; settledAt: string | null }>; merged?: MergedPr[]; gh?: boolean } = {}): Promise<Rig> {
+async function rig(options: { launches?: LaunchRecord[]; threads?: Array<{ threadId: string; settledAt: string | null }>; merged?: MergedPr[]; gh?: boolean; absentLabels?: string[] } = {}): Promise<Rig> {
   const shared = createMemoryStateStore()
   const state = createMemoryStateStore()
   const github = createHubGithub({ store: state, repos: [REPO] })
@@ -49,7 +50,15 @@ async function rig(options: { launches?: LaunchRecord[]; threads?: Array<{ threa
   const writes = createRowWrites({ store: shared, now: () => NOW, warn: () => undefined, host: 'hub-test' })
   const ledger: LedgerSnapshot = { launches: options.launches ?? [], adopted: {}, snoozes: [], automation: [] }
   const ghCalls: string[][] = []
-  const gh = { run: async (args: readonly string[]) => { ghCalls.push([...args]); return { stdout: '', stderr: '', code: 0 } } }
+  const absent = new Set(options.absentLabels ?? [])
+  const gh = {
+    run: async (args: readonly string[]) => {
+      ghCalls.push([...args])
+      const read = /^repos\/[^/]+\/[^/]+\/labels\/(.+)$/.exec(args[1] ?? '')
+      if (args[0] === 'api' && args.length === 2 && read !== null && absent.has(decodeURIComponent(read[1]!))) throw new Error('gh: Not Found (HTTP 404)')
+      return { stdout: '', stderr: '', code: 0 }
+    },
+  }
   const app = createHubApp({
     token: TOKEN, version: '1', github, link, allowCommands: true,
     rows: { now: () => NOW, projects: () => [], writes, ledger: () => ledger },
@@ -117,8 +126,23 @@ describe('POST /api/bugs:retier', () => {
     await r.seed([issue(10, { labels: [{ name: 'bug' }, { name: 'tier:broken' }, { name: 'tier:rough' }] })])
     const res = await retier(r, { story: `${REPO}#10`, tier: 'stops-all' })
     expect(res.status).toBe(200)
-    expect(r.ghCalls).toEqual([['issue', 'edit', '10', '--repo', REPO, '--add-label', 'tier:stops-all', '--remove-label', 'tier:broken', '--remove-label', 'tier:rough']])
+    expect(r.ghCalls).toEqual([
+      ['api', `repos/${REPO}/labels/tier%3Astops-all`],
+      ['issue', 'edit', '10', '--repo', REPO, '--add-label', 'tier:stops-all', '--remove-label', 'tier:broken', '--remove-label', 'tier:rough'],
+    ])
     expect(await res.json()).toMatchObject({ story: `${REPO}#10`, tier: 'stops-all', added: ['tier:stops-all'], removed: ['tier:broken', 'tier:rough'] })
+  })
+
+  it('creates the tier label with the list colour and description first when the repo lacks it, then adds it (#136)', async () => {
+    const r = await rig({ absentLabels: ['tier:stops-all'] })
+    await r.seed([issue(10, { labels: [{ name: 'bug' }] })])
+    expect((await retier(r, { story: `${REPO}#10`, tier: 'stops-all' })).status).toBe(200)
+    const entry = labelNamed('tier:stops-all')!
+    expect(r.ghCalls).toEqual([
+      ['api', `repos/${REPO}/labels/tier%3Astops-all`],
+      ['api', `repos/${REPO}/labels`, '-X', 'POST', '-f', 'name=tier:stops-all', '-f', `color=${entry.color}`, '-f', `description=${entry.description}`],
+      ['issue', 'edit', '10', '--repo', REPO, '--add-label', 'tier:stops-all'],
+    ])
   })
 
   it('runs no gh command when the issue already carries only the new tier', async () => {

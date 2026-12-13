@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { addParkedQuestion, type ParkQuestion } from '../core/park-question.js'
 import type { GitHubPort } from '../ports/index.js'
+import { ensureLabels } from './ensure-labels.js'
 
 type ParkGh = Pick<GitHubPort, 'run'>
 
@@ -35,6 +36,8 @@ export const writeParkedQuestion = (gh: ParkGh, repo: string, number: number, qu
   rewriteIssueBody(gh, repo, number, (body) => addParkedQuestion(body, question))
 
 export async function addDecisionLabel(gh: ParkGh, repo: string, number: number): Promise<void> {
+  // The label is the hold: an ensure that fails (a read error) must not keep it off, and the add below reports its own error when the label is really missing.
+  await ensureLabels(gh, repo, ['needs-decision'], { repo }).catch(() => undefined)
   await gh.run(['api', `repos/${repo}/issues/${number}/labels`, '-X', 'POST', '-f', 'labels[]=needs-decision'], { repo })
 }
 

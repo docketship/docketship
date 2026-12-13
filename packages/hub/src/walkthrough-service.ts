@@ -7,6 +7,7 @@ import type { z } from 'zod'
 import { walkthroughStage, type StageRow } from '../../../src/core/walkthrough-stage.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
 import { AUTOSTART_REPOS_KEY, parseAutostartRepos } from '../../../src/state/prefs-store.ts'
+import { ensureLabels } from '../../../src/github-writes/ensure-labels.ts'
 import { fileStory } from '../../../src/github-writes/story-file.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
 import { OK, requireWriter, saving, type CardDeps } from './settings-card-services.ts'
@@ -105,8 +106,8 @@ export class WalkthroughService {
     const gh = this.deps.gh
     if (gh === undefined) throw new NotImplemented('This hub has no gh login to file the sample story with')
     const repo = this.deps.card.repos().find((name) => name.toLowerCase() === chosen.toLowerCase()) ?? chosen
-    // `gh label create` fails when the label exists, which is the usual case; a real failure (no auth, no such repo) shows again at `gh issue create`, so this ignores the error.
-    for (const label of ['epic', 'story']) await gh.run(['label', 'create', label, '--repo', repo], { repo }).catch(() => undefined)
+    // A read or create that fails (no auth, no such repo) shows again at `gh issue create`, so this ignores the error. The labels get the list's colour and description (docketship#136).
+    await ensureLabels(gh, repo, ['epic', 'story'], { repo }).catch(() => undefined)
     const epic = await this.create(gh, repo, ['--title', SAMPLE_EPIC_TITLE, '--body', SAMPLE_EPIC_BODY, '--label', 'epic'], 'the epic')
     // #4312: the sample story files through `fileStory`, so it is the same kind of story a thread files: a sub-issue of its epic with a Related section.
     const story = await fileStory(gh, { repo, parent: epic.number, title: SAMPLE_STORY_TITLE, body: sampleStoryBody(`${repo}#${epic.number}`), labels: ['story'] }, this.deps.card.now(), { repo }).catch((error: unknown) => {

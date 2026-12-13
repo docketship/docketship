@@ -7,6 +7,7 @@ import type { Params } from '@feathersjs/feathers'
 import type { z } from 'zod'
 import { bugList, isBug, retierLabels, type BugList, type FixLaunch, type MergedPr } from '../../../src/core/bug-budget.ts'
 import { storyKeyOf, type IssueFacts, type LedgerSnapshot } from '../../../src/core/model.ts'
+import { ensureLabels } from '../../../src/github-writes/ensure-labels.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
 import type { ReadTarget } from './github.ts'
@@ -87,6 +88,7 @@ export class BugService {
     if (add.length === 0 && remove.length === 0) return result
     if (this.deps.gh === undefined) throw new Unavailable('This hub has no GitHub write path configured')
     try {
+      await ensureLabels(this.deps.gh, repo, add)
       await this.deps.gh.run(['issue', 'edit', String(issue.number), '--repo', repo, ...add.flatMap((label) => ['--add-label', label]), ...remove.flatMap((label) => ['--remove-label', label])])
     } catch (error) {
       throw new Unavailable(`GitHub did not take the re-tier of ${parsed.data.story}: ${errorMessage(error)}`)

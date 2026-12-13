@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { findOutboundLeaks, redactOutbound, type OutboundLeakOptions } from '../core/outbound-leak.js'
 import type { GhRunOptions, GitHubPort } from '../ports/index.js'
+import { ensureLabels } from './ensure-labels.js'
 import { findIssueUrl } from './issue-ref.js'
 import { findRelated } from '../cli/commands/story-related-cli.js'
 
@@ -124,6 +125,7 @@ export async function fileStory(gh: Gh, given: FileStoryInput, now: Date, opts?:
     const open = await openRedCheckNaming(gh, input.repo, input.body, opts)
     if (open !== null) throw new StoryFileError(`an open ${RED_CHECK_LABEL} story already names ${open.file}: ${open.url}; nothing was created`)
   }
+  await ensureLabels(gh, input.repo, input.labels ?? [], opts)
   const labels = (input.labels ?? []).flatMap((label) => ['--label', label])
   const { stdout } = await gh.run(['issue', 'create', '--repo', input.repo, '--title', input.title, '--body', input.body, ...labels], opts)
   const url = findIssueUrl(stdout)

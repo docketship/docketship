@@ -12,6 +12,7 @@ import { layoutFor } from '../../config/local-config.js'
 import { withAppReads } from '../../../packages/hub/src/github-read/gh-app-reads.js'
 import { ghPort } from '../../producer/issue-graph/fetch.js'
 import type { GitHubPort } from '../../ports/index.js'
+import { createLabel, missingLabels } from '../../github-writes/ensure-labels.js'
 import { parseGithubRepo } from '../../producer/picker/tracker.js'
 import { readRegistry } from '../../config/registry.js'
 import { EMPTY_DEFAULT_CONFIG, loadDefaultConfig, type DefaultConfig } from '../../policy/default-config.js'
@@ -217,6 +218,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
       hub.close()
     }
   }
+  const labelProblems = await checkLabels(checks, write, gh, io)
 
   if (write && stale > 0) {
     try {
@@ -244,7 +246,36 @@ async function runChecks(configPath: string, registry: string | undefined, write
 
   if (noRelay) io.out(NO_RELAY_NOTICE)
 
-  return stale === 0 && unreadable === 0 && archived === 0 && aliasFaults.length === 0 && mirrorRemaining === 0 && machineFailures === 0 && tokenFailures === 0 ? 0 : 1
+  return stale === 0 && unreadable === 0 && archived === 0 && aliasFaults.length === 0 && mirrorRemaining === 0 && machineFailures === 0 && tokenFailures === 0 && labelProblems === 0 ? 0 : 1
+}
+
+/**
+ * docketship#136: the labels docketship reads or writes (`src/core/docketship-labels.ts`) that a resolved tracker lacks. One `missing-labels <repo>: <names>` line per repo; with
+ * `--write`, each is created with the list's colour and description. Returns the number of repos still missing a label or unreadable, so the exit code follows. A stale or
+ * unreadable tracker is skipped: its repo name is not settled yet.
+ */
+async function checkLabels(checks: readonly Check[], write: boolean, gh: Pick<GitHubPort, 'run'>, io: DoctorIo): Promise<number> {
+  let problems = 0
+  for (const check of checks) {
+    if (check.error !== null || check.full === null || check.full.toLowerCase() !== check.repo.toLowerCase()) continue
+    try {
+      const missing = await missingLabels(gh, check.repo)
+      if (missing.length === 0) continue
+      const names = missing.map((label) => label.name).join(', ')
+      if (!write) {
+        problems += 1
+        io.out(`missing-labels ${check.repo}: ${names}`)
+        continue
+      }
+      for (const label of missing) await createLabel(gh, check.repo, label, { repo: check.repo })
+      io.out(`created labels on ${check.repo}: ${names}`)
+    } catch (error) {
+      problems += 1
+      io.out(`label check failed for ${check.repo}: ${errorLine(error)}`)
+    }
+  }
+  if (problems > 0 && !write) io.err(`${problems} repo${problems === 1 ? '' : 's'} missing docketship labels; rerun with --write to create them`)
+  return problems
 }
 
 /** docketship#4088: `exceeds-ceiling <repo>: <key> <declared>, ceiling <cap> (<layer>)` for each repo whose registry entry or repo file declares `auto_merge`, `risk` or `scope_risk.story` beyond the workspace ceiling. No ceiling: no repo file is read. */
