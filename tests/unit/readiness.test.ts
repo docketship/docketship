@@ -38,7 +38,7 @@ describe('READINESS_CHECKS', () => {
   it('lists each id once, and READINESS_IDS is that list in order', () => {
     expect(READINESS_IDS).toEqual(READINESS_CHECKS.map((check) => check.id))
     expect(new Set(READINESS_IDS).size).toBe(READINESS_IDS.length)
-    expect(READINESS_IDS).toEqual(expect.arrayContaining(['node', 'tailscale', 't3', 't3-database', 'claude', 'gh', 'github-app', 'state-store', 'agent-link', 'relay', 'registry', 'repo-token', 'aliases', 'mirror', 'labels', 'store', 'hub', 'machines']))
+    expect(READINESS_IDS).toEqual(expect.arrayContaining(['node', 'tailscale', 't3', 't3-database', 'claude', 'gh', 'github-app', 'state-store', 'agent-link', 'relay', 'registry', 'repo-token', 'aliases', 'mirror', 'labels', 'leak', 'store', 'hub', 'machines']))
   })
 })
 
@@ -51,7 +51,7 @@ describe('runReadiness', () => {
 
   it('reads a check whose probes the caller did not pass as n/a, and prints no line for it', async () => {
     const report = await run({ machine: machine() })
-    for (const id of ['registry', 'repo-token', 'aliases', 'mirror', 'labels', 'store', 'hub', 'machines'] as const) {
+    for (const id of ['registry', 'repo-token', 'aliases', 'mirror', 'labels', 'leak', 'store', 'hub', 'machines'] as const) {
       expect(report.results[id]?.status).toBe('n/a')
       expect(resultLines(report.results[id]!)).toEqual([])
     }

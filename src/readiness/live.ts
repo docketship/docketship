@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { DEFAULT_CONFIG_DIR, loadConfig, type Config } from '../config/config.js'
 import { hubTargetOf, readEnv, withEnvFile } from '../config/env-file.js'
+import { localLeakDenylistIfPresent } from '../adapters/leak-denylist-live.js'
 import { ports } from '../ports/index.js'
 import { defaultT3DbPath, withT3Db } from '../t3/db.js'
 import { SUPPORTED_T3 } from '../t3/supported.js'
 import { errorMessage } from '../util/errors.js'
 import { srcRootUrl } from '../util/src-root-url.js'
 import { runReadiness, type ReadinessReport, type ReadinessRequest } from './checks.js'
-import type { DoctorProbes, LiveComponent, RepoTokenCredential, RepoTokenProbe } from './probes.js'
+import type { DoctorProbes, LeakProbes, LiveComponent, RepoTokenCredential, RepoTokenProbe } from './probes.js'
 
 /** Where this module's paths resolve from: its `src/` root in source, the bundle chunk once built (`src/util/src-root-url.ts`). */
 const SRC_ROOT_URL = srcRootUrl(import.meta.url, 2)
@@ -60,6 +61,20 @@ export function repoTokenProbe(): RepoTokenProbe {
     if (value !== undefined) credentials.push({ name, value })
   }
   return { hubUrl: readEnv(env, 'HUB_URL'), credentials, fetch: (input, init) => ports().env.fetch(input, init) }
+}
+
+/** docketship#139: the leak denylist the pre-commit guard reads, and `git config user.email` in a checkout. */
+export function leakProbe(): LeakProbes {
+  return {
+    denylist: localLeakDenylistIfPresent(),
+    gitEmail: async (dir) => {
+      try {
+        return (await ports().env.run('git', ['-C', dir, 'config', 'user.email'], { timeoutMs: 10_000 })).stdout.trim() || undefined
+      } catch {
+        return undefined
+      }
+    },
+  }
 }
 
 /** DOCKETSHIP_STATE_URL from the process environment or the env file (`setup` writes it there); undefined when neither sets it. */
