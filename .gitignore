@@ -17,3 +17,7 @@ futures-graph.sqlite*
 docs/analysis/*-test-file-coverage.data.json
 docs/analysis/*-test-file-coverage.md
 .test-cache/
+
+# docketship#101: the container env file and the local-check tarball
+hub.env
+docker/pack/
