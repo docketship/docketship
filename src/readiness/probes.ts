@@ -16,6 +16,25 @@ export interface RepoTokenProbe {
   fetch: Fetch
 }
 
+/** docketship#139: what the leak checks read: the machine's leak denylist and the commit identity of each checkout. */
+export interface LeakProbes {
+  /** The terms in this machine's leak denylist; undefined when the file is absent. */
+  denylist: string[] | undefined
+  /** `git config user.email` in `dir`; undefined when `dir` is no checkout or sets none. */
+  gitEmail(dir: string): Promise<string | undefined>
+}
+
+/** docketship#139: one registry entry the leak checks look at. */
+export interface LeakTarget {
+  /** The registry entry's name. */
+  project: string
+  /** The entry's local checkout. */
+  dir: string
+  /** `owner/repo` of the entry's GitHub tracker. */
+  repo: string
+  isPublic: boolean
+}
+
 /** The machine probes (Node, Tailscale, T3 Code, Claude Code, `gh`, the config). */
 export interface DoctorProbes {
   /** The running Node, such as `24.1.0`. */
@@ -36,6 +55,8 @@ export interface DoctorProbes {
   config?: { githubApp: boolean; stateStore: string | undefined; relay: boolean }
   /** docketship#135: the hub URL, the env file's credential kinds and the HTTP call for the repo-token check, which `doctor` runs against the registry's first GitHub repo. Absent: the check does not run. */
   repoToken?: RepoTokenProbe
+  /** docketship#139: the leak denylist and the commit identity of each checkout, for the leak check `doctor` runs against the registry's public repos. Absent: the check does not run. */
+  leak?: LeakProbes
 }
 
 /** One live component as a surface read it: the hub's own store, relay, address and machines. `data` is whatever the surface prints for it (the `health` command keeps its structured line there). */
@@ -73,12 +94,13 @@ export interface PassOutcome {
   fix: string | null
 }
 
-/** The `doctor` passes that read the registry's repos or the hub store (docketship#135, #136, #137). Each resolves null when this run has nothing for it to read. */
+/** The `doctor` passes that read the registry's repos or the hub store (docketship#135, #136, #137, #139). Each resolves null when this run has nothing for it to read. */
 export interface DoctorPasses {
   repoToken?(): Promise<PassOutcome | null>
   aliases?(): Promise<PassOutcome | null>
   mirror?(): Promise<PassOutcome | null>
   labels?(): Promise<PassOutcome | null>
+  leak?(): Promise<PassOutcome | null>
 }
 
 /** True when `version` (`24.1.0`) satisfies a `>=N` range; any other range shape passes, since only `>=N` is in package.json. */

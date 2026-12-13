@@ -20,13 +20,14 @@ import { POLICY_KEYS } from '../../policy/keys.js'
 import { readRepoFile } from '../../policy/repo-file.js'
 import { resolvePolicy } from '../../policy/resolver.js'
 import { NO_RELAY_NOTICE } from '../../onboard/relay-notice.js'
-import { nodeSatisfies, type DoctorPasses, type DoctorProbes, type PassOutcome, type RegistryOutcome } from '../../readiness/probes.js'
+import { nodeSatisfies, type DoctorPasses, type DoctorProbes, type LeakTarget, type PassOutcome, type RegistryOutcome } from '../../readiness/probes.js'
 import { resultLines, runReadiness, type ReadinessContext } from '../../readiness/checks.js'
 import { ports } from '../../ports/index.js'
-import { liveMachineProbes, repoTokenProbe, stateUrlFromEnv, withConfig } from '../../readiness/live.js'
+import { leakProbe, liveMachineProbes, repoTokenProbe, stateUrlFromEnv, withConfig } from '../../readiness/live.js'
 import { openHubStore } from '../../adapters/hub-store.js'
 import { hubStorePathIn } from '../../../packages/hub/src/repo-rename.js'
 import { checkRepoToken } from './doctor-repo-token.js'
+import { checkLeak } from './doctor-leak.js'
 import { checkAliases, checkMirror, readRepo, type DoctorHub } from './doctor-readiness.js'
 import { errorMessage } from '../../util/errors.js'
 import { parseCommandArgs } from '../args.js'
@@ -155,6 +156,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
   let raw = ''
   let registryProblem: string | null = null
   let tokenRepo: string | undefined
+  let registered: ReturnType<typeof readRegistry> = []
   let labelFailures = 0
   const registryPass = async (): Promise<RegistryOutcome> => {
     const stopped = (problem: string): RegistryOutcome => {
@@ -180,6 +182,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
         checks.push({ project: project.name, repo, full: null, archived: false, error: errorLine(error) })
       }
     }
+    registered = projects
     // #135: one registered GitHub repo is enough to exercise the hub's token route with each credential kind.
     tokenRepo = projects.map((project) => parseGithubRepo(project.tracker ?? null)).find((repo): repo is string => repo !== null)
     const exceeding = await readExceedingCeiling(projects, defaultConfigPath, gh)
@@ -232,6 +235,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
       labelFailures = outcome.failed
       return outcome
     },
+    leak: async (): Promise<PassOutcome | null> => (machine?.leak === undefined ? null : checkLeak(machine.leak, await leakTargets(registered, gh))),
   }
   const context: ReadinessContext = { ...(machine === undefined ? {} : { machine }), ...(configError === null ? { registry: registryPass, passes } : {}) }
   const report = await runReadiness(context, () => new Date(ports().clock.now()))
@@ -312,6 +316,23 @@ async function checkLabels(checks: readonly Check[], write: boolean, gh: Pick<Gi
   return { lines, failed, fix: 'run `docketship doctor --write` to create the missing labels' }
 }
 
+/** #139: each GitHub-tracked registry entry with whether its repo is public (`gh api repos/<repo> --jq .private` prints `false`). An unreadable repo counts as not public; the registry pass already reports it. */
+async function leakTargets(projects: ReturnType<typeof readRegistry>, gh: Pick<GitHubPort, 'run'>): Promise<LeakTarget[]> {
+  const targets: LeakTarget[] = []
+  for (const project of projects) {
+    const repo = parseGithubRepo(project.tracker ?? null)
+    if (repo === null) continue
+    let isPublic = false
+    try {
+      isPublic = (await gh.run(['api', `repos/${repo}`, '--jq', '.private'])).stdout.trim() === 'false'
+    } catch {
+      // The registry pass names the read error.
+    }
+    targets.push({ project: project.name, dir: project.dir, repo, isPublic })
+  }
+  return targets
+}
+
 /** docketship#4088: `exceeds-ceiling <repo>: <key> <declared>, ceiling <cap> (<layer>)` for each repo whose registry entry or repo file declares `auto_merge`, `risk` or `scope_risk.story` beyond the workspace ceiling. No ceiling: no repo file is read. */
 async function readExceedingCeiling(projects: ReturnType<typeof readRegistry>, defaultConfigPath: string | undefined, gh: Pick<GitHubPort, 'run'>): Promise<string[]> {
   let defaults: DefaultConfig = EMPTY_DEFAULT_CONFIG
@@ -346,5 +367,5 @@ async function readExceedingCeiling(projects: ReturnType<typeof readRegistry>, d
 }
 
 export async function doctorMain(argv: string[], packageRoot?: string): Promise<number> {
-  return runDoctor(argv, { out: (line) => console.log(line), err: (line) => console.error(line), packageRoot, machine: { ...liveMachineProbes(packageRoot), repoToken: repoTokenProbe() }, stateUrl: stateUrlFromEnv(), hub: { exists: existsSync, open: (path, opts) => openHubStore({ path, ...(opts.readOnly ? { readOnly: true } : {}) }) } })
+  return runDoctor(argv, { out: (line) => console.log(line), err: (line) => console.error(line), packageRoot, machine: { ...liveMachineProbes(packageRoot), repoToken: repoTokenProbe(), leak: leakProbe() }, stateUrl: stateUrlFromEnv(), hub: { exists: existsSync, open: (path, opts) => openHubStore({ path, ...(opts.readOnly ? { readOnly: true } : {}) }) } })
 }

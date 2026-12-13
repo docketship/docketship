@@ -32,7 +32,7 @@ export interface ReadinessExpect {
 export interface ReadinessContext {
   machine?: DoctorProbes
   registry?: () => Promise<RegistryOutcome>
-  /** docketship#135, #136, #137: the repo-token, alias, hub-store and label passes `doctor` runs after the registry pass. */
+  /** docketship#135, #136, #137, #139: the repo-token, alias, hub-store, label and leak passes `doctor` runs after the registry pass. */
   passes?: DoctorPasses
   live?: LiveProbes
   expect?: Partial<ReadinessExpect>
@@ -44,7 +44,7 @@ export interface ReadinessReport {
 }
 
 /** The ids, in the order a text surface prints them. */
-const IDS = ['node', 'tailscale', 't3', 't3-database', 'claude', 'gh', 'github-app', 'state-store', 'agent-link', 'relay', 'registry', 'repo-token', 'aliases', 'mirror', 'labels', 'store', 'hub', 'machines'] as const
+const IDS = ['node', 'tailscale', 't3', 't3-database', 'claude', 'gh', 'github-app', 'state-store', 'agent-link', 'relay', 'registry', 'repo-token', 'aliases', 'mirror', 'labels', 'leak', 'store', 'hub', 'machines'] as const
 export type ReadinessId = (typeof IDS)[number]
 
 export interface ReadinessCheck {
@@ -194,6 +194,7 @@ const checks: Record<ReadinessId, (ctx: ReadinessContext) => Promise<ReadinessRe
   aliases: onPass((passes) => passes.aliases, 'aliases'),
   mirror: onPass((passes) => passes.mirror, 'mirror'),
   labels: onPass((passes) => passes.labels, 'labels'),
+  leak: onPass((passes) => passes.leak, 'leak'),
   store: onLive((live) => live.store, 'store', "check the hub's state store file and the free disk space, then restart the hub"),
   hub: onLive((live) => live.hub, 'hub', 'start the hub (`docketship hub serve`, or the service `docketship setup` installs) and check DOCKETSHIP_HUB_URL'),
   machines: onLive((live) => live.machines, 'machines', 'start the agent on each unreachable machine (`docketship agent run`)'),

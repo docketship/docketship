@@ -34,3 +34,13 @@ export function digestDenylist(text: string): ListDigest {
   const terms = denylistTerms(text)
   return { sha256: createHash('sha256').update(terms.join('\n')).digest('hex'), terms: terms.length }
 }
+
+/**
+ * True when `email` contains a denylist term. A GitHub noreply address (`<id>+<login>@users.noreply.github.com`) is exempt: the guard
+ * tells contributors to commit as that address, and it embeds their login, which the denylist may name.
+ */
+export function emailHitsDenylist(email: string, terms: readonly string[]): boolean {
+  const lower = email.trim().toLowerCase()
+  if (lower.endsWith('@users.noreply.github.com')) return false
+  return terms.some((term) => term !== '' && lower.includes(term.toLowerCase()))
+}

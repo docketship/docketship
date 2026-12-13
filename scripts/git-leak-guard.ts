@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseDenylist } from '../src/core/leak-denylist.ts'
+import { emailHitsDenylist, parseDenylist } from '../src/core/leak-denylist.ts'
 
 const FORBIDDEN_PATHS: Array<{ rule: string; re: RegExp }> = [
   { rule: 'forbidden-sqlite', re: /\.(?:sqlite|sqlite3|db)(?:-(?:wal|shm|journal))?$/i },
@@ -50,12 +50,7 @@ export function checkForbiddenPath(filePath: string): string | null {
 export function checkEmail(email: string, denylist: readonly string[], allowPersonal = false): string | null {
   const lower = email.trim().toLowerCase()
   if (lower === '') return 'empty-email'
-  // The address the guard asks contributors to use embeds their login, so a denylist naming that login must not reject it.
-  if (!lower.endsWith('@users.noreply.github.com')) {
-    for (const term of denylist) {
-      if (term !== '' && lower.includes(term.toLowerCase())) return 'denylist-email'
-    }
-  }
+  if (emailHitsDenylist(lower, denylist)) return 'denylist-email'
   if (!allowPersonal) {
     const at = lower.lastIndexOf('@')
     const domain = at === -1 ? '' : lower.slice(at + 1)
