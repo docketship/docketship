@@ -2,7 +2,7 @@
 // cleanup thread repairs it. Every filer (the `story file` command, the hub's flag, heal, touchpoint and walkthrough filers, the review follow-up, the daily
 // verify) calls `fileStory`, so the two steps run at the moment the issue is created instead of living in thread prose.
 import { z } from 'zod'
-import { findOutboundLeaks, type OutboundLeakOptions } from '../core/outbound-leak.js'
+import { findOutboundLeaks, redactOutbound, type OutboundLeakOptions } from '../core/outbound-leak.js'
 import type { GhRunOptions, GitHubPort } from '../ports/index.js'
 import { findIssueUrl } from './issue-ref.js'
 import { findRelated } from '../cli/commands/story-related-cli.js'
@@ -34,6 +34,14 @@ export class StoryIncompleteError extends Error {
   constructor(readonly url: string, message: string) {
     super(message)
   }
+}
+
+/** The guard for text a filer did not author, by target repo; null: none. The hub and the CLI install it at boot (`setOutboundGuard`), since the denylist is a local file. */
+let outboundGuard: (repo: string) => OutboundLeakOptions | null = () => null
+
+/** Installs the guard `fileStory` and `ensureEpic` apply when a caller passes no `publicGuard`; `() => null` clears it. */
+export function setOutboundGuard(next: (repo: string) => OutboundLeakOptions | null): void {
+  outboundGuard = next
 }
 
 /** The most sub-issues GitHub links under one issue. */
@@ -102,7 +110,10 @@ function relatedSection(lookup: string): string {
  * call because `gh issue create --parent` prints no URL when the link fails. A full parent, and (#4517) a `mechanical/red-check` story when an open one already names the same test file, are refused before the create.
  * `opts` rides on every call but the `story related` lookup: the hub passes `{ repo }` to file as the App, and a caller that files on the login passes none.
  */
-export async function fileStory(gh: Gh, input: FileStoryInput, now: Date, opts?: GhRunOptions): Promise<FiledStory> {
+export async function fileStory(gh: Gh, given: FileStoryInput, now: Date, opts?: GhRunOptions): Promise<FiledStory> {
+  // An authored filing (`publicGuard` passed, the story file command) is refused on a leak; automated text is masked under the installed guard, and a secret still refuses it.
+  const auto = given.publicGuard === undefined ? outboundGuard(given.repo) : null
+  const input: FileStoryInput = auto === null ? given : { ...given, title: redactOutbound(given.title, auto), body: redactOutbound(given.body, auto), publicGuard: auto }
   if (!Number.isInteger(input.parent) || input.parent <= 0) throw new StoryFileError(`a story files under an epic: --parent needs the epic's issue number, got ${String(input.parent)}`)
   if (!DONE_WHEN.test(input.body)) throw new StoryFileError('a story body needs a "## Done when" section; nothing was created')
   const leaks = findOutboundLeaks(`${input.title}\n${input.body}`, input.publicGuard)
@@ -167,8 +178,9 @@ export async function ensureEpic(gh: Gh, repo: string, spec: EpicSpec, opts?: Gh
   const open = listed.filter((issue) => issue.title === spec.title && issue.state.toLowerCase() === 'open').sort((a, b) => a.number - b.number)
   for (const { number } of open) if (await hasRoom(gh, repo, number, opts)) return number
   await gh.run(['label', 'create', 'thread-filed', '--repo', repo, '--force'], opts).catch(() => undefined)
-  const body = `${spec.outcome}\n\n## Done when\n\n${spec.doneWhen}\n`
-  const { stdout } = await gh.run(['issue', 'create', '--repo', repo, '--title', spec.title, '--body', body, '--label', 'epic', '--label', 'thread-filed'], opts)
+  const guard = outboundGuard(repo) ?? {}
+  const body = redactOutbound(`${spec.outcome}\n\n## Done when\n\n${spec.doneWhen}\n`, guard)
+  const { stdout } = await gh.run(['issue', 'create', '--repo', repo, '--title', redactOutbound(spec.title, guard), '--body', body, '--label', 'epic', '--label', 'thread-filed'], opts)
   const number = Number(/\/issues\/(\d+)/.exec(findIssueUrl(stdout) ?? '')?.[1])
   if (!Number.isInteger(number)) throw new Error(`gh issue create for the epic "${spec.title}" printed no issue URL (stdout: ${JSON.stringify(stdout.trim())})`)
   return number
