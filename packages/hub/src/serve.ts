@@ -54,7 +54,7 @@ import { createBatchCheckProgress } from './batch-check-progress.ts'
 import { createHubResource, type HubResourceOptions } from './hub-resource.ts'
 import type { HeapReader } from './hub-resource-live.ts'
 import { createPromotionCap, type OpenedPr } from './promotion-cap.ts'
-import { createPublicRedact, type DeliveredText } from './public-redact.ts'
+import { createPublicRedact, type DeliveredText, type ReadIssues } from './public-redact.ts'
 import type { OutboundLeakOptions } from '../../../src/core/outbound-leak.ts'
 import { stuckWritesWith } from './stuck-automation.ts'
 import { createIssueStale, type MergedPr } from './issue-stale.ts'
@@ -618,8 +618,10 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   let onPrOpened: ((pr: OpenedPr) => Promise<void>) | undefined
   // A webhook `issue_comment created` delivery on an open PR, from a person, goes to the PR's thread or starts a Thread on this; built below, once `callRow` exists.
   let onPrComment: ((comment: PrComment) => Promise<void>) | undefined
-  // docketship#140: a webhook `issues`, `pull_request` or `issue_comment` delivery on the own repo has its private terms masked; built below with the App-token writer.
+  // docketship#140: a webhook `issues`, `pull_request`, `issue_comment`, `pull_request_review_comment` or `pull_request_review` delivery on the own repo has its private terms masked; built below with the App-token writer.
   let onDeliveredText: ((delivery: DeliveredText) => Promise<void>) | undefined
+  // docketship#154: the issues a backfill read wrote to the mirror have their bodies and comments masked the same way; built below with the same writer.
+  let onIssuesRead: ((read: ReadIssues) => Promise<void>) | undefined
   // reqts/self-healing.md `ci-startup-failure`: a webhook `check_suite completed` delivery reruns a failed run that started no jobs; built below with the heal runner.
   let onCheckSuiteCompleted: ((suite: FinishedCheckSuite) => Promise<void>) | undefined
   // docketship#4084: a finished check on a commit wakes the github class's merge batch when the commit is a candidate under test; built below with that class.
@@ -656,6 +658,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     onPrOpened: (pr) => onPrOpened?.(pr),
     onPrComment: (comment) => onPrComment?.(comment),
     onDeliveredText: (delivery) => onDeliveredText?.(delivery),
+    onIssuesRead: (read) => onIssuesRead?.(read),
     // A repo switched off in Settings leaves no banner and marks nothing down.
     disabledRepos: () => (options.rows?.disabledRepos ?? ledger.disabledRepos)(),
     log: options.log,
@@ -772,6 +775,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       warn: options.log,
     })
     onDeliveredText = (delivery) => publicRedact.onDelivery(delivery)
+    onIssuesRead = (read) => publicRedact.onRead(read)
   }
   // Each hook runs on its own: one that fails does not skip the other.
   if (prOpenedHooks.length > 0) onPrOpened = async (pr) => void (await Promise.allSettled(prOpenedHooks.map((hook) => hook(pr))))

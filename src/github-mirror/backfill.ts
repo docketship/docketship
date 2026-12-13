@@ -63,6 +63,8 @@ export interface BackfillerOptions {
    * carries it over from the held copy. An issue it does not flag leaves as before. Default: none.
    */
   keepClosed?: (issue: MirrorIssue, repo: string) => boolean
+  /** docketship#154: called with the issues a backfill wrote to the store (the changed ones), after the write and its change entry. Not awaited; a throw is the caller's to contain. Default: none. */
+  onIssuesWritten?: (repo: string, written: readonly MirrorIssue[]) => void
 }
 
 export interface Backfiller {
@@ -135,7 +137,7 @@ function settleEntries(repo: string, issues: readonly MirrorIssue[], dropped: Re
 const CLOSED_WINDOW_MS = 30 * 86_400_000
 
 /** Creates the backfiller; one instance tracks its own cooldowns per repo. */
-export function createBackfiller({ store, source, now = Date.now, cooldownMs = 60_000, log = () => undefined, pickerMeta = false, sweepMs = 6 * 3_600_000, blockerSweepMs = 600_000, needsReread, keepClosed }: BackfillerOptions): Backfiller {
+export function createBackfiller({ store, source, now = Date.now, cooldownMs = 60_000, log = () => undefined, pickerMeta = false, sweepMs = 6 * 3_600_000, blockerSweepMs = 600_000, needsReread, keepClosed, onIssuesWritten }: BackfillerOptions): Backfiller {
   const lastAt = new Map<string, number>()
   const running = new Map<string, Promise<BackfillResult>>()
   /** #2646: when each repo's held issues last matched GitHub's list (a whole read, or a sweep). A restart empties it, so the first since read after one sweeps. */
@@ -305,6 +307,7 @@ export function createBackfiller({ store, source, now = Date.now, cooldownMs = 6
       ...(Object.keys(ext).length === 0 ? {} : { ext }),
     })
     if (issueDiff.changed.length > 0 || issueDiff.removed.length > 0) await store.appendChange({ repo, kind: 'issues', numbers: issueDiff.changed, removed: issueDiff.removed })
+    if (onIssuesWritten !== undefined && issueDiff.changed.length > 0) onIssuesWritten(repo, savedIssues.filter((issue) => issueDiff.changed.includes(issue.number)))
     if (prDiff.changed.length > 0 || prDiff.removed.length > 0) await store.appendChange({ repo, kind: 'prs', numbers: prDiff.changed, removed: prDiff.removed })
     if (sinceIssues === null) {
       sweptAt.set(repo.toLowerCase(), now())
