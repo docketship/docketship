@@ -31,7 +31,7 @@ import { FRAME, hiddenNeedsOf, MONO, MoreLinks, Panel, st, StatusLine, useV2Them
 import { Skeleton } from './skeleton.js'
 import { AGE_LABELS } from '../../core/needs-board.js'
 import { contextOf, goalOf, storyKeyOf, storyRefOf, type ContextRead } from './needs-v2-context.js'
-import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
+import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, linkedIndexes, linkedLabel, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
 import { FRESH_MS, markReadsStale, readEntry, writeEntry } from './read-cache.js'
 import { startVisiblePoll } from './visible-poll.js'
 import { RememberOpenProvider, useRememberedOpen } from './remembered-open.js'
@@ -758,6 +758,12 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 </div>
                 <div className="v2-nd-headline">{headline}</div>
                 <CardWhere row={row} num={num} loadRow={loadRow} />
+                {linkedIndexes(queue, at).length === 0 ? null : (
+                  <div data-linked-card className="v2-muted">
+                    {'Linked card: '}
+                    {linkedIndexes(queue, at).map((i) => <button key={queue[i]!.row.key ?? i} type="button" className="v2-nd-linked" onClick={() => go(i)}>{linkedLabel(queue[i]!.row)}</button>)}
+                  </div>
+                )}
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
                 {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “I did this” after you have done this step yourself. The thread is told it is done and carries on.</div>}
                 {facts === undefined ? null : (
