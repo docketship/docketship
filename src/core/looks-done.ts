@@ -13,6 +13,9 @@ const LOOKS_DONE_LIMIT = 5
 /** The record key of one story's dry run for one merge: the PR and its merge commit. */
 export const looksDoneKey = (pr: number, mergeSha: string): string => `${pr}@${mergeSha}`
 
+/** The record key of one story's backfill dry run: the default branch commit it ran at. `looksDoneKey`'s `<pr>@<sha>` carries a PR; the backfill has none. */
+export const looksDoneBackfillKey = (sha: string): string => `backfill@${sha}`
+
 const BACKTICK_SPAN_RE = /`([^`\n]+)`/g
 const ITEM_TAG_RE = new RegExp(`^\\s*[-*]\\s*(?:\\[[ xX]\\]\\s*)?(?:\`(${DONE_WHEN_TAG_WORDS}):\`|(${DONE_WHEN_TAG_WORDS}):)\\s*(.*)$`)
 /** A repo path: two or more segments, no URL, placeholder, variable or glob, written plain or with a `:line` suffix. */
@@ -92,6 +95,22 @@ export function pickLooksDone(input: {
   return ordered.slice(0, input.limit ?? LOOKS_DONE_LIMIT)
 }
 
+/**
+ * docketship#175: the open stories one hub pass dry-runs at the head of a repo's default branch, because a merge met them before the merge pass (#167) shipped and no later merge touches them. A story that
+ * has any `looks-done` record (a merge's run or an earlier backfill run) is left out, so each story runs once. A closed story, a story with an open PR (its row already reads in review), a story with no
+ * Done-when, an epic and a story of another repo are left out. At most `limit` (5) come back, in the order the issues are given.
+ */
+export function pickLooksDoneBackfill(input: { repo: string; issues: readonly IssueFacts[]; automation: readonly AutomationRecord[]; limit?: number }): Array<{ story: SubjectKey; number: number }> {
+  const ran = new Set(input.automation.filter((r) => r.rule === 'looks-done').map((r) => r.threadId))
+  const picks: Array<{ story: SubjectKey; number: number }> = []
+  for (const issue of input.issues) {
+    if (issue.repo.toLowerCase() !== input.repo.toLowerCase() || issue.kind !== 'story' || issue.state !== 'open' || !issue.hasDoneWhen) continue
+    if (issue.closingPrs.length > 0 || ran.has(issue.key)) continue
+    picks.push({ story: issue.key, number: issue.number })
+  }
+  return picks.slice(0, input.limit ?? LOOKS_DONE_LIMIT)
+}
+
 /** One Done-when item the dry run runs: a `cmd:` item as written, or a `test:` item that names a test file. */
 interface LooksDoneRunItem {
   tag: 'cmd' | 'test'
@@ -146,14 +165,15 @@ const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 const listed = (items: readonly string[]): string => items.map(oneLine).join('; ')
 
 /** The park question a story that looks done gets. With an `owner:` item still open the default is to leave the story open: nothing closes it automatically. */
-export function looksDoneQuestion({ repo, story, pr, sha, report }: { repo: string; story: number; pr: number; sha: string; report: LooksDoneReport }): ParkQuestion {
+export function looksDoneQuestion({ repo, story, pr, sha, report }: { repo: string; story: number; pr: number | null; sha: string; report: LooksDoneReport }): ParkQuestion {
   const owner = report.ownerOpen.length > 0
-  const lead = `Story #${story} looks done after PR #${pr}: close it? A dry run of its Done-when at merge commit \`${sha}\` passed ${report.passing.length === 1 ? 'this item' : 'these items'}: ${listed(report.passing)}.`
+  const met = pr === null ? 'at the head of the default branch' : `after PR #${pr}`
+  const lead = `Story #${story} looks done ${met}: close it? A dry run of its Done-when at ${pr === null ? 'commit' : 'merge commit'} \`${sha}\` passed ${report.passing.length === 1 ? 'this item' : 'these items'}: ${listed(report.passing)}.`
   const unrun = report.notRun.length === 0 ? '' : ` Not run: ${listed(report.notRun)}.`
   const open = owner ? ` Still open for the owner: ${listed(report.ownerOpen)}.` : ''
   const options = " Options: (a) Close the story as done by the merged PR; (b) Leave the story open"
-  const base = owner ? "Claude's default: (b), because an `owner:` item is still open and docketship closes nothing automatically." : "Claude's default: (a), because every item the dry run could run passed at the merge commit."
-  return { id: `looks-done ${repo}#${story} ${looksDoneKey(pr, sha)}`, text: `${lead}${unrun}${open}${options}. ${base}` }
+  const base = owner ? "Claude's default: (b), because an `owner:` item is still open and docketship closes nothing automatically." : "Claude's default: (a), because every item the dry run could run passed at that commit."
+  return { id: `looks-done ${repo}#${story} ${pr === null ? looksDoneBackfillKey(sha) : looksDoneKey(pr, sha)}`, text: `${lead}${unrun}${open}${options}. ${base}` }
 }
 
 /** A merge the pass has not read yet: the PR's subject key, its repo and number, and its merge commit. */

@@ -3,7 +3,7 @@
 import type { CheckReport } from '@docketship/contracts'
 import { BadRequest, Conflict, NotFound, Timeout, Unavailable } from '@feathersjs/errors'
 import { DONE_WHEN_CONTEXT, untrustedBodyValue } from '../../../src/core/done-when-line.ts'
-import { looksDoneKey } from '../../../src/core/looks-done.ts'
+import { looksDoneBackfillKey, looksDoneKey } from '../../../src/core/looks-done.ts'
 import type { AutomationRecord } from '../../../src/core/model.ts'
 import type { KeyValue, Leases } from '../../../src/state/state-store.ts'
 import type { AgentLink, CheckPayload } from './agent-link.ts'
@@ -52,6 +52,8 @@ export interface AgentCheckInput extends CheckPayload {
   subject: string
   /** docketship#4768: for a done-check, the Done-when the pick read, kept on the run's `done-check` records; the agent is not sent it. */
   doneWhen?: Record<string, string>
+  /** docketship#175: a `looks-done` run of a story at the head of the default branch, not at a PR's merge commit. Kept on the story's `looks-done` records (key `backfill@<sha>`); the agent is not sent it, and `pr` carries the story number. */
+  backfill?: boolean
 }
 
 export interface AgentCheck {
@@ -131,7 +133,7 @@ export function createAgentCheck(deps: AgentCheckDeps): AgentCheck {
       if (input.check === 'looks-done') {
         if (input.story === undefined) throw new BadRequest('A looks-done check names the story to dry-run')
         const story = `story:${input.repo}#${input.story}`
-        const key = looksDoneKey(input.pr, input.sha)
+        const key = input.backfill === true ? looksDoneBackfillKey(input.sha) : looksDoneKey(input.pr, input.sha)
         const note = (value: string | null): Promise<void> => deps.automation.record(deps.newId(), { threadId: story, rule: 'looks-done', key, value, at: deps.now().toISOString() })
         await note(null)
         let reply: Awaited<ReturnType<AgentLink['checkOn']>>
