@@ -1,7 +1,7 @@
 // docketship#4303: pickMoscowReviews picks a red PR row whose failing checks are all process checks and include `moscow-review`.
 import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, Row, SubjectKey } from '../../../src/core/model.js'
-import { MOSCOW_REVIEW_RULE, pickMoscowReviews } from '../../../src/launch/moscow-review.js'
+import { MOSCOW_REVIEW_RULE, MOSCOW_REVIEW_MAX_ROUNDS, pickMoscowReviews } from '../../../src/launch/moscow-review.js'
 import { prSnapshot } from '../../helpers/row-feed.js'
 
 const REPO = 'acme/app'
@@ -50,6 +50,19 @@ describe('pickMoscowReviews', () => {
     const spent: AutomationRecord[] = [{ threadId: key(7), rule: MOSCOW_REVIEW_RULE, key: 'sha-7', value: null, at: '2026-11-26T00:00:00.000Z' }]
     expect(pick({ automation: spent })).toEqual([])
     expect(pick({ automation: spent, prs: [prSnapshot(REPO, 7, { checks: 'failure', headSha: 'sha-8', failingChecks: failing('moscow-review') })] })).toHaveLength(1)
+  })
+  // docketship#2: every push makes a new head sha, so the per-sha record alone let one PR collect seven review passes.
+  it('picks no review for a PR that has records for 3 different head shas, and picks one for a PR that has 2', () => {
+    const at = '2026-11-26T00:00:00.000Z'
+    const record = (sha: string): AutomationRecord => ({ threadId: key(7), rule: MOSCOW_REVIEW_RULE, key: sha, value: null, at })
+    expect(MOSCOW_REVIEW_MAX_ROUNDS).toBe(3)
+    expect(pick({ automation: [record('sha-4'), record('sha-5'), record('sha-6')] })).toEqual([])
+    expect(pick({ automation: [record('sha-5'), record('sha-6')] })).toHaveLength(1)
+  })
+  it('counts the 3 rounds per PR: another PR with 3 records does not hold this one', () => {
+    const at = '2026-11-26T00:00:00.000Z'
+    const other = ['a', 'b', 'c'].map((sha): AutomationRecord => ({ threadId: key(9), rule: MOSCOW_REVIEW_RULE, key: sha, value: null, at }))
+    expect(pick({ automation: other })).toHaveLength(1)
   })
   it('takes at most as many picks as the slot budget and the thread cap leave', () => {
     const rows = [1, 2, 3].map((n) => row(n))
