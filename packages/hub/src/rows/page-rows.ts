@@ -2,7 +2,7 @@
 // the `PageRow`s and `PageHealth` that the hub's `GET /api/rows` serves. The core row says what to show; the fields added here are display data the
 // core does not hold (project, epic, dates, labels, thread link). Every one comes from the snapshots the core read, so the page needs no
 // second source.
-import type { ActionOp, EnvSnapshot, GithubSnapshot, IssueFacts, IssueRef, PolicySnapshot, PrSnapshot, Row, SourceProblem, SubjectKey, T3Snapshot, ThreadFacts, ThreadRecord } from '../../../../src/core/model.js'
+import type { ActionOp, EnvSnapshot, GithubSnapshot, IssueFacts, IssueRef, PolicySnapshot, PrSnapshot, RecommendationRead, Row, SourceProblem, SubjectKey, T3Snapshot, ThreadFacts, ThreadRecord } from '../../../../src/core/model.js'
 import { fixSkipNeedsPerson, PICKED_NOTE } from '../../../../src/core/fix-skip-note.js'
 import { addresseeOf, forViewer, threadOwnerOf, withThreadOwner, type Viewer } from '../../../../src/core/addressee.js'
 import { decisionFor } from '../../../../src/core/decision.js'
@@ -11,6 +11,7 @@ import { moveToNeedsYou } from '../../../../src/core/present.js'
 import { withStaleChecker } from '../../../../src/core/decision.js'
 import { withApprovedCards, type ApprovedCard } from '../../../../src/core/approved-cards.js'
 import { withAskRewrite, type AskRewrite } from '../../../../src/core/ask-rewrite.js'
+import { withRecommendationPick } from '../../../../src/core/recommendation-pick.js'
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
 import { fixWaitsOnStory, namingPersonStep, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStory } from '../../../../src/core/red-card.js'
 import { normalizeProject } from '../../../../src/config/project-path.js'
@@ -99,6 +100,8 @@ interface BuildPageRowsInput {
   deployWaits?: ReadonlyMap<string, DeployWait>
   /** docketship#4067: TypeSafe's answer for a thread's own ask (`createAskRewrite`). A card whose question is that ask shows the picked question. */
   askRewriteOf?: (ask: string) => AskRewrite | undefined
+  /** docketship#61: TypeSafe's pick among a drafted card's options (`createRecommendationPick`). A card whose recommendation was drafted leads with the picked option. */
+  recommendationPickOf?: (read: RecommendationRead) => string | undefined
   /** docketship#4067: the cards the owner approved (`needs-approved.json` beside the prefs file). A row a card names shows the card's words. */
   approvedCards?: readonly ApprovedCard[]
   github: GithubSnapshot
@@ -395,7 +398,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   const reuse = input.only === undefined ? input.reuse : undefined
   // docketship#3795: a card needs its sibling rows (a PR it names reads Red, an issue it names is closed), so the served check runs after the rows are built; a held row object is never changed.
   const siblings = input.rows.filter((r) => !r.hidden)
-  if (reuse === undefined) return withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live)
+  if (reuse === undefined) return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf)
   const viewerKey = JSON.stringify(input.viewer ?? null)
   const next = new Map<SubjectKey, HeldPageRow>()
   let built = 0
@@ -417,7 +420,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   })
   reuse.held = next
   reuse.built = built
-  return withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live)
+  return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf)
 }
 
 /** docketship#4067: a row an approved card names shows the card's words; a row it folds or clears leaves needs-you. */
@@ -432,6 +435,18 @@ function withAsks(rows: PageRow[], answer: BuildPageRowsInput['askRewriteOf']): 
     const decision = row.presentation.decision
     const rewrite = decision?.threadAsk === undefined || row.presentation.section !== 'needs-you' ? undefined : answer(decision.threadAsk)
     return decision === undefined || rewrite === undefined ? row : { ...row, presentation: { ...row.presentation, decision: withAskRewrite(decision, rewrite) } }
+  })
+}
+
+/**
+ * docketship#61: a drafted card's recommendation leads with the option TypeSafe picked from the thread's last message and the PR body. A card with no pick keeps #55's deterministic draft.
+ * Every card drops `recommendationRead` here (the texts the pick read), so the served rows never carry them. A row with no read stays the object it was.
+ */
+function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPickOf']): PageRow[] {
+  return rows.map((row) => {
+    const decision = row.presentation.decision
+    if (decision?.recommendationRead === undefined) return row
+    return { ...row, presentation: { ...row.presentation, decision: withRecommendationPick(decision, pickOf?.(decision.recommendationRead)) } }
   })
 }
 
