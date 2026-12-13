@@ -264,7 +264,7 @@ The hub reads `.github/docketship.yml` through the GitHub contents API, so no cl
 | `fix.skip_checks` | array of strings | `moscow-review`, `hygiene`, `comment-present`, `gate` | Failing check names a Fix thread cannot clear (a label or comment a person adds), matched case-insensitively. A red head whose failing checks are all listed gets no Fix thread and reads `Waiting on <reviewer>`. `[]` turns the skip off. |
 | `tracker` | string | none | `github <owner>/<repo>`. |
 | `approvals` | array of gate objects | none | Deterministic approval gates routed to external teams or reviewers (for example design or product sign-off). Each gate defines `id`, `when_hint`, `when` (`stage: story\|pr`, `paths`, `labels`), `reviewers`, `cleared_by` (`approval`, `label:<name>`, or `comment`), and optional `nudge_after`. A repo file can add new gate ids and tighten existing gates, never weaken lower-layer gates. |
-| `journeys` | object | none | Configures a repo's end-to-end journey verification (`features_dir`, `runner`). |
+| `journeys` | object | none | Configures a repo's end-to-end journey verification (`features_dir`, `runner`, `flux_ctl_repos`: the `owner/name` repos whose `journey:` items `done-check` runs through their own `scripts/flux-ctl`, read from the default-branch repo file). |
 | `merge_batch` | `{ max }` | none | Enables the opt-in Merge Lane to batch-test and bisect up to `max` green PRs together on a candidate branch before updating the base branch. |
 | `checks` | `{ batch }` | none | Check names the Merge Lane waits on when testing a candidate batch. |
 | `promotion_branch` | string | none | Base branch for promotion PRs (such as `main`); promotion PRs always wait for explicit human approval. |

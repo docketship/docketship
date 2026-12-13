@@ -62,7 +62,7 @@ export const PolicySchema = z
     lesson_promote_after: z.object({ helped: z.number().int().positive(), stories: z.number().int().positive() }).strict(),
     /** reqts/approvals-policy.md: groups (design, product, security) that must approve a story or PR matching their labels or paths. A repo file cannot weaken or replace a gate a lower layer holds under the same `id`. Unset: none. */
     approvals: ApprovalsSchema,
-    /** reqts/approvals-policy.md: where the repo keeps its journey features (`features_dir`, default `verify/features`) and what runs them (`runner`: `sandbox` default, or `cmd` with its `cmd`). */
+    /** reqts/approvals-policy.md: where the repo keeps its journey features (`features_dir`, default `verify/features`) and what runs them (`runner`: `sandbox` default, or `cmd` with its `cmd`). docketship#112: `flux_ctl_repos` names the `owner/name` repos whose `journey:` items run through their own `scripts/flux-ctl` (done-check reads it from the default-branch repo file). */
     journeys: JourneysPolicySchema,
     /** docketship#4090: work that recurs (`recurring-entry.ts`). Read from the repo's override file only, so it is not in `POLICY_KEYS`. */
     recurring: RecurringSchema,
