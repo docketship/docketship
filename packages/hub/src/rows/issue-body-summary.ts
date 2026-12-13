@@ -51,3 +51,12 @@ export function goalOf(body: string): string | null {
   const joined = text.join(' ').replace(/\s+/g, ' ').trim()
   return joined === '' ? null : own(joined)
 }
+
+const REFS_RE = /\brefs?\s+((?:[\w.-]+\/[\w.-]+)?#\d+)/gi
+
+/** docketship#53: the issues a PR body names with `refs #N` or `ref owner/repo#N` outside fenced blocks, as `owner/repo#N` (a bare `#N` is in `repo`), each once in order. A PR that links its story this way has an empty `closes`. */
+export function refsOf(body: string, repo: string): string[] {
+  const text = withoutFences(body.split(/\r\n|\r|\n/)).join('\n')
+  const found = [...text.matchAll(REFS_RE)].map((m) => (m[1]!.startsWith('#') ? `${repo}${m[1]}` : m[1]!))
+  return [...new Set(found)]
+}

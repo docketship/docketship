@@ -66,6 +66,8 @@ export interface PageRow extends Row {
   carriedLessons?: PageCarriedLessons
   /** `owner/repo#N` of each issue a PR row closes; empty for every other row. */
   closes: string[]
+  /** docketship#53: `owner/repo#N` of each issue a PR body names with "refs #N", on a PR row whose `closes` is empty; absent otherwise. */
+  refs?: string[]
   /** What a row whose thread ended with a typed `WAITING ON` line waits for; null otherwise. */
   waitingOn: string | null
   /** docketship#1608: why the bridge pressed no Fix on a red PR row that `fixDecisionsOf` skipped (`bridge full 3 of 3`, `3 Fix launches spent`); null for every other row. */

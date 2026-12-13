@@ -145,6 +145,14 @@ describe('hub page rows (#2109)', () => {
     expect(pull).toMatchObject({ number: 40, headSha: 'a'.repeat(40), project: '/work/app', labels: [] })
   })
 
+  it('serves refs on a PR row whose body says "refs #N" and whose closes is empty (docketship#53)', async () => {
+    const base = await hub({ extraPrs: [{ ...pr('success', 42), ext: { ...pr('success', 42).ext, body: 'refs #8\n\nA PR for story 8.' } }] })
+    const refing = await rowOf(base, `pr:${REPO}#42`)
+    expect(refing.closes).toEqual([])
+    expect(refing.refs).toEqual([`${REPO}#8`])
+    expect((await rowOf(base, PR_40)).refs).toBeUndefined()
+  })
+
   it('moves a row another person has a thread on to waiting for the viewer', async () => {
     const records = (subject: string) => (subject === STORY_7 ? [{ login: 'dana-dev', threadId: 'thread-9', subject }] : [])
     const base = await hub({ rows: { viewer: () => ({ login: 'example-owner', role: 'maintainer' }), threadRecordsFor: records } })
