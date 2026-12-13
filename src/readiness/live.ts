@@ -72,7 +72,7 @@ export function withConfig(probes: DoctorProbes, config: Config): DoctorProbes {
 }
 
 /** The hub at `hubUrl`: up when `GET /api/system/health` answers 200 with this machine's token, down with the reason otherwise. */
-export async function probeHub(hubUrl: string, token: string | undefined): Promise<LiveComponent> {
+async function probeHub(hubUrl: string, token: string | undefined): Promise<LiveComponent> {
   const base = hubUrl.replace(/\/+$/, '')
   try {
     const res = await ports().env.fetch(`${base}/api/system/health`, { headers: token === undefined ? {} : { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(HUB_REQUEST_MS) })

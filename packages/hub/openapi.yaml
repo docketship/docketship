@@ -12056,6 +12056,95 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
+  /api/system/readiness:
+    get:
+      tags:
+        - system
+      operationId: system.readiness.find
+      summary: The newest results of the readiness check list the hub runs hourly, keyed by check id; the same ids `docketship doctor --json` and `docketship health --json` return
+      security:
+        - cookieAuth: []
+        - apiToken: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  checkedAt:
+                    type: string
+                    description: When the run that produced `results` finished
+                  results:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties:
+                      type: object
+                      properties:
+                        status:
+                          type: string
+                          enum:
+                            - ok
+                            - warn
+                            - fail
+                            - skip
+                            - n/a
+                          description: "`n/a`: the hub has no probe for the check. `skip`: it ran and found nothing to do. `warn`: degraded, not failed"
+                        summary:
+                          type: string
+                        fix:
+                          description: What the owner runs to clear a failure; null when nothing failed
+                          type:
+                            - string
+                            - "null"
+                        lines:
+                          type: array
+                          items:
+                            type: string
+                        data: {}
+                      required:
+                        - status
+                        - summary
+                        - fix
+                      additionalProperties: false
+                    description: One result per check id in the readiness list
+                required:
+                  - checkedAt
+                  - results
+                additionalProperties: false
+        "400":
+          description: Invalid query, id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "401":
+          description: Missing or wrong credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "403":
+          description: The credential does not reach this route (the table in docs/security.md)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "404":
+          description: No such path or id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "405":
+          description: The service does not declare this method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
   /api/doctor:
     get:
       tags:

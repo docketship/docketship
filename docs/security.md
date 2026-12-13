@@ -170,6 +170,7 @@ A row with no `yes` is open to the shared bearer alone.
 | `story-budget:find` | yes | yes | yes |  |
 | `story-budget:reset` | yes |  | yes |  |
 | `story-budget:save` | yes |  | yes |  |
+| `system/readiness:find` | yes | yes | yes |  |
 | `system/updater:find` | yes | yes | yes |  |
 | `system:find` | yes | yes | yes | yes |
 | `system:fix-error` | yes |  | yes |  |

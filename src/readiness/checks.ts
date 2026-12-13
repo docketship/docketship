@@ -6,7 +6,7 @@ import { compareT3Versions, SUPPORTED_T3, supportedT3Range } from '../t3/support
 import { nodeSatisfies, type DoctorPasses, type DoctorProbes, type LiveComponent, type LiveProbes, type PassOutcome, type RegistryOutcome } from './probes.js'
 
 /** `n/a`: the context holds no probe for the check. `skip`: the check ran and found nothing to do (optional, or not needed on this machine). `warn`: degraded, not failed. */
-export type ReadinessStatus = 'ok' | 'warn' | 'fail' | 'skip' | 'n/a'
+type ReadinessStatus = 'ok' | 'warn' | 'fail' | 'skip' | 'n/a'
 
 export interface ReadinessResult {
   status: ReadinessStatus
