@@ -2,6 +2,7 @@
 // Every probe is injected, so a test runs the checks without a T3, a tailnet or a Claude install.
 import { errorMessage } from '../../util/errors.js'
 import { missingT3Columns, T3_READ_SCHEMA } from '../../t3/read-schema.js'
+import type { RepoTokenProbe } from './doctor-repo-token.js'
 import { compareT3Versions, SUPPORTED_T3, supportedT3Range } from '../../t3/supported.js'
 
 export interface DoctorProbes {
@@ -21,6 +22,8 @@ export interface DoctorProbes {
   hubToken: 'set' | 'unset'
   /** What the config holds: flags, and the scheme of `stateStore.url` (`sqlite`); no secret, path or URL travels here. Absent: the config did not load. */
   config?: { githubApp: boolean; stateStore: string | undefined; relay: boolean }
+  /** #135: the hub URL, the env file's credential kinds and the HTTP call for the repo-token check, which `doctor` runs against the registry's first GitHub repo. Absent: the check does not run. */
+  repoToken?: RepoTokenProbe
 }
 
 /** True when `version` (`24.1.0`) satisfies a `>=N` range; any other range shape passes, since only `>=N` is in package.json. */

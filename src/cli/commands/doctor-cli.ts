@@ -19,6 +19,8 @@ import { POLICY_KEYS } from '../../policy/keys.js'
 import { readRepoFile } from '../../policy/repo-file.js'
 import { resolvePolicy } from '../../policy/resolver.js'
 import { NO_RELAY_NOTICE } from '../../onboard/relay-notice.js'
+import { checkRepoToken, type RepoTokenCredential, type RepoTokenProbe } from './doctor-repo-token.js'
+import { readEnv, withEnvFile } from '../../config/env-file.js'
 import { nodeSatisfies, runMachineChecks, type DoctorProbes } from './doctor-machine.js'
 import { ports } from '../../ports/index.js'
 import { defaultT3DbPath, withT3Db } from '../../t3/db.js'
@@ -165,6 +167,10 @@ async function runChecks(configPath: string, registry: string | undefined, write
     }
   }
 
+  // #135: one registered GitHub repo is enough to exercise the hub's token route with each credential kind.
+  const tokenRepo = projects.map((project) => parseGithubRepo(project.tracker ?? null)).find((repo): repo is string => repo !== null)
+  const tokenFailures = machine?.repoToken === undefined || tokenRepo === undefined ? 0 : await checkRepoToken(machine.repoToken, tokenRepo, io.out)
+
   const exceeding = await readExceedingCeiling(projects, defaultConfigPath, gh)
   let stale = 0
   let unreadable = 0
@@ -208,7 +214,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
 
   if (noRelay) io.out(NO_RELAY_NOTICE)
 
-  return stale === 0 && unreadable === 0 && machineFailures === 0 ? 0 : 1
+  return stale === 0 && unreadable === 0 && machineFailures === 0 && tokenFailures === 0 ? 0 : 1
 }
 
 /** docketship#4088: `exceeds-ceiling <repo>: <key> <declared>, ceiling <cap> (<layer>)` for each repo whose registry entry or repo file declares `auto_merge`, `risk` or `scope_risk.story` beyond the workspace ceiling. No ceiling: no repo file is read. */
@@ -244,6 +250,17 @@ async function readExceedingCeiling(projects: ReturnType<typeof readRegistry>, d
   return lines
 }
 
+/** #135: the hub URL and each credential kind from the process environment and `~/.config/docketship/env`. */
+function repoTokenProbe(): RepoTokenProbe {
+  const env = withEnvFile(ports().env.all())
+  const credentials: RepoTokenCredential[] = []
+  for (const [name, suffix] of [['DOCKETSHIP_API_TOKEN', 'API_TOKEN'], ['DOCKETSHIP_HUB_TOKEN', 'HUB_TOKEN']] as const) {
+    const value = readEnv(env, suffix)
+    if (value !== undefined) credentials.push({ name, value })
+  }
+  return { hubUrl: readEnv(env, 'HUB_URL'), credentials, fetch: (input, init) => ports().env.fetch(input, init) }
+}
+
 const EnvironmentReply = z.object({ serverVersion: z.string(), orchestrationProtocolVersion: z.number().int() })
 
 /** The real probes: the running Node, programs through `ports().env`, T3's HTTP and database through `ports().t3`. */
@@ -274,6 +291,7 @@ function liveProbes(packageRoot: string | undefined): DoctorProbes {
         return rows.length === 0 ? null : rows.map((row) => row.name)
       }),
     // docketship#3: `agent run` reads a named API token first and the shared token second, so either one counts.
+    repoToken: repoTokenProbe(),
     hubToken: (ports().env.get('DOCKETSHIP_API_TOKEN') ?? '') !== '' || (ports().env.get('DOCKETSHIP_HUB_TOKEN') ?? '') !== '' ? 'set' : 'unset',
   }
 }
