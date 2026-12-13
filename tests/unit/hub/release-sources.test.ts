@@ -14,7 +14,7 @@ const HEAD = 'abc123'
 const LAST_MERGE_AT = '2026-11-10T12:00:00Z'
 const green = (name: string): CheckRun => ({ name, status: 'completed', conclusion: 'success', startedAt: '2026-11-10T12:30:00Z' })
 
-function fakeGh(options: { checks?: CheckRun[]; aheadBy?: number; pipecraftrc?: string; failOn?: string } = {}) {
+function fakeGh(options: { checks?: CheckRun[]; aheadBy?: number; pipecraftrc?: string; failOn?: string; workflows?: Array<{ name: string; path: string }> } = {}) {
   const calls: string[][] = []
   const aheadBy = options.aheadBy ?? 14
   const titles = Array.from({ length: aheadBy }, (_, i) => `feat: merge ${i + 1}`)
@@ -29,6 +29,7 @@ function fakeGh(options: { checks?: CheckRun[]; aheadBy?: number; pipecraftrc?: 
         if (endpoint.endsWith('/contents/.pipecraftrc')) return out(Buffer.from(options.pipecraftrc ?? 'finalBranch: main\n').toString('base64'))
         if (endpoint.includes('/compare/')) return out(JSON.stringify({ aheadBy, titles, lastMergeAt: LAST_MERGE_AT }))
         if (endpoint.endsWith('/branches/develop')) return out(`${HEAD}\n`)
+        if (endpoint.endsWith('/actions/workflows')) return out((options.workflows ?? [{ name: 'CI', path: '.github/workflows/ci.yml' }, { name: 'staging smoke test', path: '.github/workflows/smoke.yml' }]).map((w) => JSON.stringify(w)).join('\n'))
         if (endpoint.includes('/check-runs')) return out((options.checks ?? [green('ci'), green('staging smoke test')]).map((run) => JSON.stringify(run)).join('\n'))
         if (/\/commits\/(main|prod)$/.test(endpoint)) return out('2026-11-01T00:00:00Z\n')
         return out('')
@@ -56,8 +57,21 @@ describe('hub release sources', () => {
     expect(facts).toMatchObject({ ciGreen: true, smokePassedAfterLastMerge: true })
   })
 
-  it('reads smokePassedAfterLastMerge false for a repo with no smoke-test check on the develop head (a missing check is not a passing check)', async () => {
+  it('reads smokePassedAfterLastMerge false when the repo defines a smoke workflow that has no check run on the develop head (a missing check is not a passing check)', async () => {
     const [facts] = await sourcesOver(fakeGh({ checks: [green('ci')] })).facts()
+    expect(facts).toMatchObject({ ciGreen: true, smokePassedAfterLastMerge: false })
+  })
+
+  // 2026-12-13: two watched repos (workflows CI, Clean install and npm Publish in one; verify in the other) hold no smoke workflow, so the hold "staging smoke test has not passed since the last merge" never cleared and Rerun smoke answered "no finished smoke run".
+  it('reads smokePassedAfterLastMerge true for a repo whose workflows hold no smoke test: nothing there can run, so nothing is missing', async () => {
+    const gh = fakeGh({ checks: [green('ci')], workflows: [{ name: 'CI', path: '.github/workflows/ci.yml' }, { name: 'Clean install', path: '.github/workflows/clean-install.yml' }] })
+    const [facts] = await sourcesOver(gh).facts()
+    expect(facts).toMatchObject({ ciGreen: true, smokePassedAfterLastMerge: true })
+    expect(gh.calls.some((c) => c[1] === 'repos/acme/app/actions/workflows')).toBe(true)
+  })
+
+  it('reads smokePassedAfterLastMerge false when the workflow list cannot be read (an unread list is not proof that no smoke test exists)', async () => {
+    const [facts] = await sourcesOver(fakeGh({ checks: [green('ci')], failOn: '/actions/workflows' })).facts()
     expect(facts).toMatchObject({ ciGreen: true, smokePassedAfterLastMerge: false })
   })
 

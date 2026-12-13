@@ -1,5 +1,6 @@
 // docketship#3486: `whyLiveInput` builds the card's epics and items from `GET /api/order/<repo>` and the hub's rows. The rows below carry the facts of 2026-11-13: #3452 blocked on #3448, whose PR #3462 is red.
 import { describe, expect, it } from 'vitest'
+import { OWNER_WAIT } from '../../../src/core/model.js'
 import { whyLive } from '../../../src/core/why-live.js'
 import { epicName, whyLiveInput, type WhyOrder, type WhyRow } from '../../../src/core/why-live-items.js'
 
@@ -91,6 +92,44 @@ describe('whyLiveInput', () => {
     expect(line?.sentence).toContain('GET: command not found')
     expect(line?.sentence).toContain('develop')
     expect(line?.sentence).not.toContain('its base')
+  })
+
+  // 2026-12-13: three red PRs on the owner's live board had a thread on them: one thread working, one ended and waiting on the owner, one ended with the hub nudging it.
+  // The Stalled panel read the red facts alone: it showed CI RED and a Retry CI that the busy row refuses ("Retry CI is not available on PR ... right now").
+  describe('a red PR a thread is on', () => {
+    const red = { kind: 'red', why: ['checks'], failing: [{ name: 'moscow-review', line: null }] }
+    const lineFor = (prState: object) => {
+      const o = order(Object.fromEntries([story(2610, 'Partners and sharing', [], 'in-review')]), [`${R}#2610`])
+      const rows: WhyRow[] = [
+        { key: `story:${R}#2610`, state: idle({ kind: 'in-review', prs: [{ repo: R, number: 3802, url: 'u' }] }) },
+        { key: `pr:${R}#3802`, state: prState as WhyRow['state'] },
+      ]
+      const { epics, items } = whyLiveInput([o], rows)
+      return whyLive(epics, items)[0]
+    }
+    const thread = { threadId: 't1' }
+
+    it('reads a working thread as moving: the thread is fixing the PR, so nothing is stalled', () => {
+      expect(lineFor({ kind: 'busy', work: { kind: 'working', thread, lastActivityAt: '2026-12-13T21:33:28Z' }, facts: red })).toMatchObject({ tone: 'moving', cause: null })
+    })
+
+    it('reads an ended thread the hub nudges (a silent ending) as moving', () => {
+      expect(lineFor({ kind: 'busy', work: { kind: 'ended', thread, ending: { kind: 'silent' }, draining: false }, facts: red })).toMatchObject({ tone: 'moving', cause: null })
+    })
+
+    it('reads an ended thread that waits on the owner as the owner\'s question, with its text', () => {
+      const ending = { kind: 'waiting-on', pr: null, text: 'Approve the comment text for PR #3802?', wait: { kind: OWNER_WAIT } }
+      expect(lineFor({ kind: 'busy', work: { kind: 'ended', thread, ending, draining: false }, facts: red })).toMatchObject({ tone: 'you', sentence: expect.stringContaining('Approve the comment text'), cause: null })
+    })
+
+    it('reads a thread that asks the owner as the owner\'s question', () => {
+      expect(lineFor({ kind: 'busy', work: { kind: 'asking', thread, question: 'Retry or rebase?' }, facts: red })).toMatchObject({ tone: 'you', sentence: expect.stringContaining('Retry or rebase?') })
+    })
+
+    it('keeps a red PR stalled when its thread errored: nothing is working on it', () => {
+      const work = { kind: 'ended', thread, ending: { kind: 'errored', status: 'failed' }, draining: false }
+      expect(lineFor({ kind: 'busy', work, facts: red })).toMatchObject({ tone: 'stuck', cause: 'ci-red' })
+    })
   })
 
   it('reads a merge refusal hold on a PR as a spent merge', () => {
