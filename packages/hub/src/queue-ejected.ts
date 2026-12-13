@@ -5,9 +5,11 @@
 // at the head sha. `prFacts` reads that record as `red` with the reason `removed from the merge queue`, and the Fix rule starts one thread per red head sha.
 // The record is written directly, not through `HubHeal.run`: its 24 h cap per subject would drop the second ejection of a PR that got a new head inside a day. One record per sha, no retry on the sha.
 // docketship#5009: after the write it hands the record to `escalate` (`HubHeal.escalate`), so a repair that repeats files or comments its `self-heal` story like every other repair.
+// docketship#107: the hand-off to `escalate` happens only for a PR in docketship's own repo. A queue ejection in another repo comes from that repo's failing checks, so the record is written and no docketship story is filed or commented.
 // docketship#5308: a live read that finds an auto-merge request and no queue entry looks again 5 minutes on: GitHub adds such a PR to the queue only after its checks pass.
 import { healRecord, HEAL_INVARIANTS, type HealRepair } from '../../../src/core/heal.ts'
 import type { AutomationRecord, Row, SubjectKey } from '../../../src/core/model.ts'
+import { ownRepo } from '../../../src/core/own-repo.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
 import type { RowDeadlines } from './row-deadlines.ts'
 
@@ -120,7 +122,8 @@ export function createQueueEjected(options: QueueEjectedOptions): QueueEjected {
       throw error
     }
     await options.afterWrite?.().catch((error: unknown) => options.warn(`hub heal: the ledger was not re-read: ${errorMessage(error)}`))
-    await options.escalate?.(repair)
+    // docketship#107 (owner answer, 2026-12-13): a PR that left the queue in another repo failed that repo's own checks, and no docketship code change stops it. The record above stays (the row reads red and the Fix rule starts its thread); only the docketship story is skipped.
+    if (at[1] === ownRepo()) await options.escalate?.(repair)
   }
 
   const start = (subject: SubjectKey): void => {

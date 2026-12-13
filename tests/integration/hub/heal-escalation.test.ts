@@ -139,15 +139,16 @@ function expectStoryAfter(r: HealRig, invariant: string, repairs: number): void 
 }
 
 describe('docketship#5009: a repair the writer records itself files one story on the third subject in 24 h, then comments', () => {
-  it('queue-ejected', async () => {
+  // docketship#107 (owner answer 2026-12-13): a `queue-ejected` repair in another repo files no docketship story; one in docketship's own repo still does.
+  async function ejectQueuedPrs(prRepo: string): Promise<HealRig> {
     const r = await healRig()
     const sha = (n: number): string => `${String(n).padStart(2, '0')}`.repeat(20)
     const clock = r.clock
     r.clock.now = new Date(FIXTURE_T0)
     const numbers = [7, 8, 9, 10]
     const queuedAt = new Date(FIXTURE_T0).toISOString()
-    const queued = (n: number): AutomationRecord => ({ threadId: `pr:${PR_REPO}#${n}`, rule: 'merge-queued', key: `${PR_REPO}#${n}`, value: JSON.stringify({ headSha: sha(n), via: 'lane' }), at: queuedAt, messageId: null, status: 'sent' })
-    const prs: PrSnapshot[] = numbers.map((n) => pr({ key: `pr:${PR_REPO}#${n}`, number: n, headSha: sha(n), checks: 'success', createdAt: iso(-2 * 60 * MIN) }))
+    const queued = (n: number): AutomationRecord => ({ threadId: `pr:${prRepo}#${n}`, rule: 'merge-queued', key: `${prRepo}#${n}`, value: JSON.stringify({ headSha: sha(n), via: 'lane' }), at: queuedAt, messageId: null, status: 'sent' })
+    const prs: PrSnapshot[] = numbers.map((n) => pr({ key: `pr:${prRepo}#${n}`, repo: prRepo, number: n, headSha: sha(n), checks: 'success', createdAt: iso(-2 * 60 * MIN) }))
     const timers: Array<{ fire: () => void; cancelled: boolean }> = []
     const ejected = createQueueEjected({
       deadlines: createRowDeadlines({
@@ -170,19 +171,33 @@ describe('docketship#5009: a repair the writer records itself files one story on
       })(),
       warn: (m) => void r.warns.push(m),
     })
-    const rows = deriveRows({ github: { issues: [], prs, envs: [], problem: null }, t3: { threads: [], problem: null }, ledger: { launches: [], adopted: {}, snoozes: [], automation: numbers.map(queued) }, policy: { repos: { [PR_REPO]: { ...DEFAULT_REPO_POLICY, autoMerge: true, risk: 'low' } } } }, clock.now).rows
+    const rows = deriveRows({ github: { issues: [], prs, envs: [], problem: null }, t3: { threads: [], problem: null }, ledger: { launches: [], adopted: {}, snoozes: [], automation: numbers.map(queued) }, policy: { repos: { [prRepo]: { ...DEFAULT_REPO_POLICY, autoMerge: true, risk: 'low' } } } }, clock.now).rows
     ejected.sync(rows)
     const armed = timers.filter((t) => !t.cancelled)
     expect(armed).toHaveLength(4)
     // Each deadline falls 3 minutes after its `merge-queued` record.
     clock.now = new Date(FIXTURE_T0 + 3 * MIN)
-    for (const [i, timer] of armed.entries()) {
+    for (const timer of armed) {
       timer.fire()
       await ejected.settled()
-      expectStoryAfter(r, 'queue-ejected', i + 1)
     }
+    return r
+  }
+
+  it('queue-ejected in docketship\'s own repo', async () => {
+    const r = await ejectQueuedPrs(STORY_REPO)
     expect(await r.heals('queue-ejected')).toHaveLength(4)
-    expect(storiesOf(r, 'queue-ejected')[0]?.comments[0]).toContain(`Another repair of \`queue-ejected\`: pr:${PR_REPO}#`)
+    expect(r.gh.creates()).toHaveLength(1)
+    expect(storiesOf(r, 'queue-ejected')).toHaveLength(1)
+    expect(storiesOf(r, 'queue-ejected')[0]?.comments).toHaveLength(1)
+    expect(storiesOf(r, 'queue-ejected')[0]?.comments[0]).toContain(`Another repair of \`queue-ejected\`: pr:${STORY_REPO}#`)
+  })
+
+  it('queue-ejected in another repo writes its heal records and files no story', async () => {
+    const r = await ejectQueuedPrs(PR_REPO)
+    expect(await r.heals('queue-ejected')).toHaveLength(4)
+    expect(r.gh.creates()).toHaveLength(0)
+    expect(storiesOf(r, 'queue-ejected')).toHaveLength(0)
   })
 
   it('batch-failed', async () => {
