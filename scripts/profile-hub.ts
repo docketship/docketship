@@ -1,11 +1,12 @@
 // docketship#3586: records a CPU profile of a running hub without restarting it, then prints where its main thread spent the time. SIGUSR1 opens the process's inspector on 127.0.0.1:9229 (Node's
-// default), the script records `Profiler` samples every 0.5 ms for the given seconds, writes the `.cpuprofile` (Chrome DevTools opens it), and closes the inspector again. HUBLOAD stories name a burst
+// default), the script records `Profiler` samples every 0.5 ms for the given seconds, writes the `.cpuprofile` (Chrome DevTools opens it), and closes the inspector again once no other run on that pid still records (runs register in `$TMPDIR/profile-hub-locks`). HUBLOAD stories name a burst
 // with it: `--frame <regex>` prints how many separate runs a frame had and their total time. Only the main JS thread is sampled; `ps` also counts GC helper threads and child processes.
 //   node --experimental-strip-types scripts/profile-hub.ts <pid> <seconds> <out.cpuprofile> [--frame <regex>]...
 //   node --experimental-strip-types scripts/profile-hub.ts --summary <file.cpuprofile> [--frame <regex>]...
 // A pattern matches a frame written as `<function> <file>:<line>` (`spawn` alone for a native frame). Exit 2 on bad usage.
-import { readFileSync, writeFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 
 /** The parts of a `Profiler.stop` result the summary reads. Times are microseconds. */
 export interface CpuProfile {
@@ -96,35 +97,102 @@ function print(summary: ProfileSummary): void {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+export interface RecordOptions {
+  /** The inspector's port; SIGUSR1 opens Node's default, 9229. */
+  port?: number
+  /** Opens the inspector of `pid`; tests pass a no-op. */
+  signal?: (pid: number) => void
+  /** Where runs on the same pid register, so the last one out closes the inspector (#156). */
+  lockDir?: string
+}
+
+let runs = 0
+
+/** Registers this run for `pid` in `lockDir`; the returned `release` drops it and says whether no live run on `pid` is left. */
+function register(lockDir: string, pid: number): () => boolean {
+  mkdirSync(lockDir, { recursive: true })
+  runs += 1
+  const mine = `${pid}-${process.pid}-${runs}`
+  writeFileSync(join(lockDir, mine), '')
+  return () => {
+    rmSync(join(lockDir, mine), { force: true })
+    const alive = (name: string): boolean => {
+      const [, runner] = name.split('-')
+      try {
+        process.kill(Number(runner), 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+    let others = false
+    for (const name of readdirSync(lockDir)) {
+      if (!name.startsWith(`${pid}-`)) continue
+      if (alive(name)) others = true
+      else rmSync(join(lockDir, name), { force: true })
+    }
+    return !others
+  }
+}
+
 /** Opens the inspector of `pid` with SIGUSR1 and records `seconds` of samples. */
-async function record(pid: number, seconds: number): Promise<CpuProfile> {
-  process.kill(pid, 'SIGUSR1')
+export async function record(
+  pid: number,
+  seconds: number,
+  { port = 9229, signal = (target) => process.kill(target, 'SIGUSR1'), lockDir = join(tmpdir(), 'profile-hub-locks') }: RecordOptions = {},
+): Promise<CpuProfile> {
+  // Registers before the signal, so a run that ends meanwhile sees this one and leaves the inspector open.
+  const release = register(lockDir, pid)
+  try {
+    return await recordRegistered(pid, seconds, port, signal, release)
+  } finally {
+    release()
+  }
+}
+
+async function recordRegistered(pid: number, seconds: number, port: number, signal: (pid: number) => void, release: () => boolean): Promise<CpuProfile> {
+  signal(pid)
   let url: string | undefined
   for (let tries = 0; tries < 50 && url === undefined; tries += 1) {
     await sleep(100)
     try {
-      const targets = (await (await fetch('http://127.0.0.1:9229/json/list')).json()) as Array<{ webSocketDebuggerUrl?: string }>
+      const targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Array<{ webSocketDebuggerUrl?: string }>
       url = targets[0]?.webSocketDebuggerUrl
     } catch {
       // The inspector is not listening yet.
     }
   }
-  if (url === undefined) throw new Error(`the inspector of pid ${pid} did not open on 127.0.0.1:9229 (another process may hold the port)`)
+  if (url === undefined) throw new Error(`the inspector of pid ${pid} did not open on 127.0.0.1:${port} (another process may hold the port)`)
   const socket = new WebSocket(url)
   await new Promise<void>((resolve, reject) => {
     socket.onopen = () => resolve()
     socket.onerror = () => reject(new Error(`could not connect to ${url}`))
   })
   let next = 1
-  const replies = new Map<number, (result: unknown) => void>()
+  const replies = new Map<number, { method: string; resolve: (result: unknown) => void; reject: (error: Error) => void }>()
   socket.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as { id?: number; result?: unknown }
-    if (message.id !== undefined) replies.get(message.id)?.(message.result)
+    if (message.id === undefined) return
+    replies.get(message.id)?.resolve(message.result)
+    replies.delete(message.id)
   }
+  // A closed socket answers nothing: without this, a pending reply holds no handle open, the event loop empties, and Node exits 13 with no message (#156).
+  let closed: string | undefined
+  const fail = (why: string) => {
+    closed ??= why
+    for (const { method, reject } of replies.values()) reject(new Error(`the inspector of pid ${pid} closed its socket (${closed}) before it answered ${method}`))
+    replies.clear()
+  }
+  socket.onerror = (event) => fail(`error: ${(event as ErrorEvent).message || 'unknown'}`)
+  socket.onclose = (event) => fail(`close code ${event.code}${event.reason === '' ? '' : `, ${event.reason}`}`)
   const send = (method: string, params: Record<string, unknown> = {}): Promise<unknown> =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
+      if (closed !== undefined) {
+        reject(new Error(`the inspector of pid ${pid} closed its socket (${closed}) before it answered ${method}`))
+        return
+      }
       const id = next++
-      replies.set(id, resolve)
+      replies.set(id, { method, resolve, reject })
       socket.send(JSON.stringify({ id, method, params }))
     })
   await send('Profiler.enable')
@@ -134,9 +202,11 @@ async function record(pid: number, seconds: number): Promise<CpuProfile> {
   await sleep(seconds * 1000)
   const { profile } = (await send('Profiler.stop')) as { profile: CpuProfile }
   await send('Profiler.disable')
-  // Closes the port SIGUSR1 opened; the reply may not arrive, since the socket closes with it.
-  void send('Runtime.evaluate', { expression: "require('node:inspector').close()", includeCommandLineAPI: true })
-  await sleep(500)
+  // Closes the port SIGUSR1 opened, unless another run on this pid still records: `inspector.close()` disconnects every client of the process (#156). The reply may not arrive, since the socket closes with it.
+  if (release()) {
+    send('Runtime.evaluate', { expression: "require('node:inspector').close()", includeCommandLineAPI: true }).catch(() => {})
+    await sleep(500)
+  }
   socket.close()
   return profile
 }
