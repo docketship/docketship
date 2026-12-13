@@ -113,7 +113,8 @@ export class FakeFilingGh {
     }
     if (args[0] === 'issue' && args[1] === 'view') {
       const [owner, name] = this.repo.split('/')
-      return JSON.stringify({ closedByPullRequestsReferences: (this.byNumber(Number(args[2])).closedBy ?? []).map((number) => ({ number, repository: { name, owner: { login: owner } } })) })
+      const held = this.byNumber(Number(args[2]))
+      return JSON.stringify({ state: held.state.toUpperCase(), closedByPullRequestsReferences: (held.closedBy ?? []).map((number) => ({ number, repository: { name, owner: { login: owner } } })) })
     }
     if (args[0] === 'issue' && args[1] === 'list') {
       const label = flagOf(args, '--label')

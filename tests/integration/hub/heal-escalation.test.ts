@@ -434,3 +434,100 @@ describe('docketship#172: a repair after a self-heal story closed with a merged 
     expect(r.heal.entries().filter((e) => e.invariant.endsWith(':closed') || e.invariant.endsWith(':quiet'))).toEqual([])
   })
 })
+
+// docketship#179: a self-heal story that closed before the hub could run `onStoryClosed` for it (the hub was down, or the follow-up above had not shipped) has a `heal:<invariant>:story` record and no
+// `:closed` record. `start` reads each invariant's newest story record, asks GitHub whether that story closed with a merged PR, and writes the missing closed record.
+describe('docketship#179: at start, a closed self-heal story with no closed-story record gets one', () => {
+  /** Files the story with three repairs, then closes it on GitHub with PR #77 merged at the rig's clock, with no `onStoryClosed` call: the hub never saw the close. */
+  async function closedUnseen(r: HealRig, mergedPr: Partial<{ state: 'OPEN' | 'MERGED' | 'CLOSED'; mergedAt: string | null }> = {}) {
+    for (const s of ['a', 'b', 'c']) await r.heal.run({ subject: `record:hub:${s}`, invariant: INVARIANT, cause: s }, repair)
+    const story = storiesOf(r, INVARIANT)[0]
+    if (story === undefined) throw new Error('no story was filed')
+    story.state = 'closed'
+    story.closedBy = [MERGED_PR]
+    r.gh.prs.set(MERGED_PR, { state: 'MERGED', mergedAt: r.clock.now.toISOString(), ...mergedPr })
+    return story
+  }
+  const closedRecords = (r: HealRig) => r.heal.all().filter((x) => x.rule === `heal:${INVARIANT}:closed`)
+
+  it('writes the closed record from the merged PR and its merge time, and arms the 7-day deadline', async () => {
+    const r = await healRig()
+    const story = await closedUnseen(r)
+    const mergedAt = r.clock.now.toISOString()
+    r.clock.now = new Date(r.clock.now.getTime() + 1 * DAY)
+
+    r.closedStory.start()
+    await r.closedStory.settled()
+
+    const [record] = closedRecords(r)
+    expect(closedRecords(r)).toHaveLength(1)
+    expect(record).toMatchObject({ threadId: `story:${STORY_REPO}#${story.number}`, key: `${STORY_REPO}#${MERGED_PR}`, value: mergedAt })
+    const live = r.timers.filter((t) => !t.cancelled)
+    expect(live).toHaveLength(1)
+    expect(live[0]?.delayMs).toBe(6 * DAY)
+    expect(story.comments).toEqual([])
+  })
+
+  it('comments on a repair inside 7 days of the merge, naming the repair subject, its time and the merged PR', async () => {
+    const r = await healRig()
+    const story = await closedUnseen(r)
+    const mergedAt = r.clock.now.toISOString()
+    r.closedStory.start()
+    await r.closedStory.settled()
+
+    r.clock.now = new Date(r.clock.now.getTime() + 2 * DAY)
+    expect(await r.heal.run({ subject: 'record:hub:z', invariant: INVARIANT, cause: 'z' }, repair)).toBe('repaired')
+
+    expect(r.gh.creates()).toHaveLength(1)
+    expect(story.comments).toHaveLength(1)
+    for (const wanted of ['record:hub:z', r.clock.now.toISOString(), `${STORY_REPO}#${MERGED_PR}`, mergedAt, INVARIANT]) expect(story.comments[0]).toContain(wanted)
+  })
+
+  it('writes no second record and no comment for a story that has a closed record, is still open, or closed with no merged PR; a second start adds nothing', async () => {
+    const seen = await healRig()
+    const seenStory = await closedUnseen(seen)
+    await seen.closedStory.onStoryClosed({ repo: STORY_REPO, number: seenStory.number })
+    seen.closedStory.start()
+    await seen.closedStory.settled()
+    expect(closedRecords(seen)).toHaveLength(1)
+    expect(seenStory.comments).toEqual([])
+
+    const open = await healRig()
+    for (const s of ['a', 'b', 'c']) await open.heal.run({ subject: `record:hub:${s}`, invariant: INVARIANT, cause: s }, repair)
+    open.closedStory.start()
+    await open.closedStory.settled()
+    expect(closedRecords(open)).toHaveLength(0)
+    expect(open.timers).toHaveLength(0)
+
+    const unmerged = await healRig()
+    const unmergedStory = await closedUnseen(unmerged, { state: 'CLOSED', mergedAt: null })
+    unmerged.closedStory.start()
+    await unmerged.closedStory.settled()
+    expect(closedRecords(unmerged)).toHaveLength(0)
+    expect(unmerged.timers).toHaveLength(0)
+    unmerged.clock.now = new Date(unmerged.clock.now.getTime() + 1 * DAY)
+    await unmerged.heal.run({ subject: 'record:hub:z', invariant: INVARIANT, cause: 'z' }, repair)
+    expect(unmergedStory.comments).toEqual([])
+
+    const twice = await healRig()
+    await closedUnseen(twice)
+    twice.closedStory.start()
+    await twice.closedStory.settled()
+    twice.closedStory.start()
+    await twice.closedStory.settled()
+    expect(closedRecords(twice)).toHaveLength(1)
+  })
+
+  it('reads only the newest story of an invariant: an older closed story that a newer one replaced gets no record', async () => {
+    const r = await healRig()
+    const older = await closedUnseen(r)
+    r.clock.now = new Date(r.clock.now.getTime() + 2 * DAY)
+    // The older story is closed and merged; a repeat files a newer story, which is open.
+    for (const s of ['d', 'e', 'f']) await r.heal.run({ subject: `record:hub:${s}`, invariant: INVARIANT, cause: s }, repair)
+    expect(storiesOf(r, INVARIANT)).toHaveLength(2)
+    r.closedStory.start()
+    await r.closedStory.settled()
+    expect(closedRecords(r)).toHaveLength(0)
+    expect(older.comments).toEqual([])
+  })
+})
