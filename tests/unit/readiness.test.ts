@@ -129,4 +129,24 @@ describe('runReadiness', () => {
     const skipped = await run({ passes: { repoToken: async () => ({ lines: ['skip repo-token: DOCKETSHIP_HUB_URL is not set (this machine reaches no hub)'], failed: 0, fix: null }) } })
     expect(skipped.results['repo-token']?.status).toBe('skip')
   })
+
+  // docketship#138: seven green PRs sat at "Auto-merges at" for 18 hours behind a stack hold; the hub's readiness run lists each stalled row with the reason its merge-stalled record names.
+  it('lists each stalled merge row with its hold reason: fail with one line per row, ok when none, n/a with no probe (docketship#138)', async () => {
+    const stalled = await run({
+      live: {
+        stalledMerges: async () => [
+          { subject: 'pr:acme/app#7', reason: 'it stacks on #52, which has not merged', at: '2026-12-13T09:00:00.000Z' },
+          { subject: 'pr:acme/app#9', reason: '#8 has an updated branch whose checks are running; one branch update at a time', at: '2026-12-13T09:05:00.000Z' },
+        ],
+      },
+    })
+    expect(stalled.results['merge-stalled']).toMatchObject({ status: 'fail', summary: 'merge-stalled: 2 auto PRs sit past their merge time with a hold' })
+    expect(resultLines(stalled.results['merge-stalled']!)).toEqual([
+      'fail merge-stalled pr:acme/app#7: it stacks on #52, which has not merged',
+      'fail merge-stalled pr:acme/app#9: #8 has an updated branch whose checks are running; one branch update at a time',
+    ])
+    expect(failedChecks(stalled).map((failure) => failure.id)).toEqual(['merge-stalled'])
+    expect((await run({ live: { stalledMerges: async () => [] } })).results['merge-stalled']).toMatchObject({ status: 'ok' })
+    expect((await run({ machine: machine() })).results['merge-stalled']?.status).toBe('n/a')
+  })
 })

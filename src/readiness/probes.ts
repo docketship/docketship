@@ -67,12 +67,23 @@ export interface LiveComponent {
   data?: unknown
 }
 
+/** docketship#138: one `auto` PR row that sits past its merge time with a `heal:merge-stalled` record; `reason` is the record's key, the blocker or lane hold that kept the lane from merging it. */
+export interface StalledMerge {
+  /** The row's subject key, `pr:owner/repo#N`. */
+  subject: string
+  reason: string
+  /** When the hub wrote the record. */
+  at: string
+}
+
 /** The live probes: each resolves what a surface read of that component found. A surface passes the ones it can read; a check with no probe reads `n/a`. */
 export interface LiveProbes {
   store?(): Promise<LiveComponent>
   relay?(): Promise<LiveComponent>
   hub?(): Promise<LiveComponent>
   machines?(): Promise<LiveComponent>
+  /** docketship#138: the `auto` PR rows the hub's `merge-stalled` check named; only the hub holds the rows and the ledger that say so. */
+  stalledMerges?(): Promise<readonly StalledMerge[]>
 }
 
 /** What the registry pass found: one output line per tracker, the stale and unreadable counts, and a problem when the registry itself could not be read. */

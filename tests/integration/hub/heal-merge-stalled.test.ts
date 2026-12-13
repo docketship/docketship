@@ -3,7 +3,7 @@
 // and otherwise escalates the row with that reason. The test drives a manual scheduler and a fake clock, so no timer runs and no row is scanned.
 import { describe, expect, it } from 'vitest'
 import { claimStuckHook } from '../../../packages/hub/src/claim-stuck.ts'
-import { createMergeStalled } from '../../../packages/hub/src/merge-stalled.ts'
+import { createMergeStalled, stalledMergesOf } from '../../../packages/hub/src/merge-stalled.ts'
 import { createRowDeadlines } from '../../../packages/hub/src/row-deadlines.ts'
 import { batchRecord, type BatchState } from '../../../src/core/batch-state.ts'
 import { deriveRows } from '../../../src/core/derive.ts'
@@ -346,6 +346,22 @@ describe('merge-stalled (docketship#2610)', () => {
       const records = await r.heal.heals('merge-stalled')
       expect(records).toEqual([expect.objectContaining({ threadId: PR_SUBJECT, key: 'it stacks on #8, which has not merged' })])
       expect(staleNoteOf(r.heal.heal.all(), PR_SUBJECT)).toBe('merge stalled: it stacks on #8, which has not merged')
+    })
+
+    it('lists the stalled row with its hold reason for the readiness run, and drops it once the row leaves auto or the record predates its merge time', async () => {
+      const r = await rig({ prs: [parent, pr({ baseRef: 'story/6', checks: 'success', createdAt: iso(-2 * 60 * MIN) })] })
+      r.sync()
+      r.clock.at = r.mergesAt() + HOLD_MS - MIN
+      await r.stalled.check(PR_SUBJECT)
+      expect(stalledMergesOf(r.rowsNow(), r.heal.heal.all())).toEqual([])
+      r.clock.at = r.mergesAt() + HOLD_MS
+      await r.stalled.check(PR_SUBJECT)
+      const listed = stalledMergesOf(r.rowsNow(), r.heal.heal.all())
+      expect(listed).toEqual([{ subject: PR_SUBJECT, reason: 'it stacks on #8, which has not merged', at: expect.any(String) }])
+      // A record written before the row's current "Auto-merges at" belongs to an earlier episode of the row.
+      expect(stalledMergesOf(r.rowsNow(), [{ threadId: PR_SUBJECT, rule: 'heal:merge-stalled', key: 'old reason', value: null, at: new Date(r.mergesAt() - MIN).toISOString() }])).toEqual([])
+      // A merged PR has no auto row, so its record is history.
+      expect(stalledMergesOf([], r.heal.heal.all())).toEqual([])
     })
 
     it('names the PR whose updated branch holds the base 30 minutes past the merge time', async () => {

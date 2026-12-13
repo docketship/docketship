@@ -19,10 +19,11 @@ import { mergeLane } from '../../../src/core/automation.ts'
 import { batchWaitOf } from '../../../src/core/batch-lane.ts'
 import { doneCheckWaitOf, isDoneCheckRecord } from '../../../src/core/done-check-gate.ts'
 import { readyChecks } from '../../../src/core/checks.ts'
-import { HEAL_INVARIANTS } from '../../../src/core/heal.ts'
+import { HEAL_INVARIANTS, healRule } from '../../../src/core/heal.ts'
 import { laneHoldOf } from '../../../src/core/merge-pause.ts'
 import { MERGE_UPDATED_RULE } from '../../../src/core/merge-update-hold.ts'
 import type { AutomationRecord, PolicySnapshot, PrSnapshot, Row, SubjectKey } from '../../../src/core/model.ts'
+import type { StalledMerge } from '../../../src/readiness/probes.ts'
 import { IN_FLIGHT_MS, type ClaimInspection, type EffectClaims } from '../../../src/state/effect-claims.ts'
 import type { HubHeal } from './heal.ts'
 import { queuedOf } from './queue-ejected.ts'
@@ -77,6 +78,28 @@ export interface MergeStalled {
   noteRefused(key: SubjectKey, headSha: string, reason: string): void
   /** Resolves when every check a deadline started has finished. */
   settled(): Promise<void>
+}
+
+/**
+ * docketship#138: the `auto` PR rows the readiness run lists as stalled. A row is stalled when its newest `heal:merge-stalled` record is no older than the row's current "Auto-merges at"; a record from before
+ * it belongs to an earlier episode, and a row that merged or left `auto` is not in `rows` as an auto row. The record's key is the reason.
+ */
+export function stalledMergesOf(rows: readonly Row[], automation: readonly AutomationRecord[]): StalledMerge[] {
+  const rule = healRule('merge-stalled')
+  const newest = new Map<string, AutomationRecord>()
+  for (const r of automation) {
+    if (r.rule !== rule || r.key === null) continue
+    const held = newest.get(r.threadId)
+    if (held === undefined || Date.parse(r.at) > Date.parse(held.at)) newest.set(r.threadId, r)
+  }
+  const stalled: StalledMerge[] = []
+  for (const row of rows) {
+    if (row.kind !== 'pr' || row.state.facts.kind !== 'auto') continue
+    const record = newest.get(row.key)
+    if (record?.key == null || Date.parse(record.at) < Date.parse(row.state.facts.mergesAt)) continue
+    stalled.push({ subject: row.key, reason: record.key, at: record.at })
+  }
+  return stalled
 }
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))

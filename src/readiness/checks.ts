@@ -44,7 +44,7 @@ export interface ReadinessReport {
 }
 
 /** The ids, in the order a text surface prints them. */
-const IDS = ['node', 'tailscale', 't3', 't3-database', 'claude', 'gh', 'github-app', 'state-store', 'agent-link', 'relay', 'registry', 'repo-token', 'aliases', 'mirror', 'labels', 'leak', 'store', 'hub', 'machines'] as const
+const IDS = ['node', 'tailscale', 't3', 't3-database', 'claude', 'gh', 'github-app', 'state-store', 'agent-link', 'relay', 'registry', 'repo-token', 'aliases', 'mirror', 'labels', 'leak', 'store', 'hub', 'machines', 'merge-stalled'] as const
 export type ReadinessId = (typeof IDS)[number]
 
 export interface ReadinessCheck {
@@ -133,6 +133,20 @@ const onPass = (pick: (passes: DoctorPasses) => (() => Promise<PassOutcome | nul
   return { status: 'ok', summary: `${id} found nothing to fix`, fix: null, lines: outcome.lines }
 }
 
+/** docketship#138: each `auto` PR row the hub's `merge-stalled` check named, one line per row with the reason its record carries. A lane hold (a stack, an update hold, a verify gate) 30 minutes past "Auto-merges at" reads here, and so do the 15-minute blockers (claim, lease, checks, conflict). */
+const onStalledMerges = async (ctx: ReadinessContext): Promise<ReadinessResult> => {
+  const probe = ctx.live?.stalledMerges
+  if (probe === undefined) return NOT_RUN
+  const stalled = await probe()
+  if (stalled.length === 0) return ok('merge-stalled no auto PR sits past its merge time with a hold')
+  return {
+    status: 'fail',
+    summary: `merge-stalled: ${stalled.length} auto PR${stalled.length === 1 ? '' : 's'} sit${stalled.length === 1 ? 's' : ''} past their merge time with a hold`,
+    fix: 'clear the hold each line names (merge or close the PR it stacks on, wait out a branch update), or merge the PR by hand',
+    lines: stalled.map((row) => `fail merge-stalled ${row.subject}: ${row.reason}`),
+  }
+}
+
 const checks: Record<ReadinessId, (ctx: ReadinessContext) => Promise<ReadinessResult>> = {
   node: onMachine((probes) => {
     const name = `node ${probes.nodeVersion}`
@@ -198,6 +212,7 @@ const checks: Record<ReadinessId, (ctx: ReadinessContext) => Promise<ReadinessRe
   store: onLive((live) => live.store, 'store', "check the hub's state store file and the free disk space, then restart the hub"),
   hub: onLive((live) => live.hub, 'hub', 'start the hub (`docketship hub serve`, or the service `docketship setup` installs) and check DOCKETSHIP_HUB_URL'),
   machines: onLive((live) => live.machines, 'machines', 'start the agent on each unreachable machine (`docketship agent run`)'),
+  'merge-stalled': onStalledMerges,
 }
 
 /** The one exported check list. */
