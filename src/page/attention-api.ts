@@ -24,13 +24,13 @@ export async function loadCleared(): Promise<AttentionRow[]> {
 }
 
 /** `GET /api/rows/{key}`: one row, wherever its section is now. `null` when the hub has no such row. Throws when the hub answers anything else but ok. */
-export async function loadRow(key: string): Promise<{ threadUrl?: string | null } | null> {
+export async function loadRow(key: string): Promise<Pick<AttentionRow, 'threadUrl' | 'about' | 'epic' | 'url' | 'title'> | null> {
   const path = `/api/rows/${encodeURIComponent(key)}`
   const hub = readHubConfig(document)
   const res = hub === null ? await browserFetch(path) : await browserFetch(`${hub.url}${path}`, { headers: bearerHeaders(hub) })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`GET ${path} answered ${res.status}`)
-  return (await res.json()) as { threadUrl?: string | null }
+  return (await res.json()) as Pick<AttentionRow, 'threadUrl' | 'about' | 'epic' | 'url' | 'title'>
 }
 
 /** One row as the "Why isn't it live?" card reads it: its key, state and the actions its buttons offer. */

@@ -30,6 +30,7 @@ import { BusyError, BusyLabel, failureOf, startThread, useBusy, type AskWhy } fr
 import { FRAME, hiddenNeedsOf, MONO, MoreLinks, Panel, st, StatusLine, useV2Theme, V2Frame } from './frame.js'
 import { Skeleton } from './skeleton.js'
 import { AGE_LABELS } from '../../core/needs-board.js'
+import { contextOf, goalOf, storyKeyOf, storyRefOf, type ContextRead } from './needs-v2-context.js'
 import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
 import { FRESH_MS, markReadsStale, readEntry, writeEntry } from './read-cache.js'
 import { startVisiblePoll } from './visible-poll.js'
@@ -82,7 +83,47 @@ function Fold({ id, label, side, children }: { id: string; label: string; side?:
 }
 
 const Cap = ({ children }: { children: ReactNode }): JSX.Element => <div className="v2-cap" style={st('letter-spacing: 0.05em; margin-bottom: 3px')}>{children}</div>
-const mono12 = `font-family: ${MONO}; font-size: 12px`
+/**
+ * docketship#53: where the card belongs (repo, epic, story, PR) and the epic's goal and the story's reason, one sentence each. A story card reads both from its own row. A PR card reads the story row it names
+ * (`closes`, else "refs #N"), and a story or PR card reads its epic row for the goal. The reads sit in this child so their answers re-render this line, not the page; a failed read leaves its sentence out.
+ */
+function CardWhere({ row, num, loadRow }: { row: AttentionRow; num: string | null; loadRow: NonNullable<NeedsV2Props['loadRow']> }): JSX.Element {
+  const [read, setRead] = useState<{ key: string; story: ContextRead | null; epic: ContextRead | null } | null>(null)
+  const rowKey = row.key ?? ''
+  useEffect(() => {
+    const readRow = (key: string): Promise<ContextRead | null> => loadRow(key).catch(() => null)
+    const ref = storyRefOf(row)
+    let stale = false
+    void (async () => {
+      const story = row.kind === 'pr' && ref !== null ? await readRow(storyKeyOf(ref)) : null
+      const epicRef = contextOf(row, story).epic
+      const epic = row.kind === 'epic' || epicRef === null || epicRef === undefined ? null : await readRow(epicRef.key)
+      if (!stale) setRead({ key: rowKey, story, epic })
+    })()
+    return () => { stale = true }
+  }, [rowKey, row.kind, loadRow])
+  const loaded = read !== null && read.key === rowKey ? read : null
+  const cx = contextOf(row, row.kind === 'pr' ? (loaded === null ? undefined : loaded.story) : null)
+  const epicGoal = goalOf(row.kind === 'epic' ? row : loaded?.epic)
+  return (
+    <>
+      <div data-testid="v2-needs-crumb" className="v2-muted" style={st('display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; font-size: 12px')}>
+        <span>{row.repo}</span>
+        {cx.epic === undefined ? null : cx.epic === null ? <><span aria-hidden="true">›</span><span>No epic linked</span></> : <><span aria-hidden="true">›</span><a data-crumb="epic" href={cx.epic.url} target="_blank" rel="noreferrer">{cx.epic.title}</a></>}
+        {cx.storyRef === null || cx.storyUrl === null ? null : <><span aria-hidden="true">›</span><a data-crumb="story" href={cx.storyUrl} target="_blank" rel="noreferrer">{cx.storyRef.startsWith(`${row.repo}#`) ? cx.storyRef.slice(row.repo.length) : cx.storyRef}</a></>}
+        {row.kind !== 'pr' || num === null || !row.url ? null : <><span aria-hidden="true">›</span><a data-crumb="pr" href={row.url} target="_blank" rel="noreferrer">{`#${num}`}</a></>}
+      </div>
+      {epicGoal === '' && cx.reason === '' ? null : (
+        <div data-ctx-sentences style={st('display: flex; flex-direction: column; gap: 4px; font-size: 13px')}>
+          {epicGoal === '' ? null : <div data-epic-goal><span className="v2-cap">EPIC GOAL</span>{` ${epicGoal}`}</div>}
+          {cx.reason === '' ? null : <div data-story-reason><span className="v2-cap">STORY REASON</span>{` ${cx.reason}`}</div>}
+        </div>
+      )}
+    </>
+  )
+}
+
+const mono12 =`font-family: ${MONO}; font-size: 12px`
 const CHIP = 'font-size: 11px; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 3px 10px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: baseline'
 const PICK_TAG = 'border: 1px solid var(--v2-amber-text); color: var(--v2-amber-text); border-radius: 999px; padding: 1px 8px'
 /** How long a Copy button reads "Copied" before it reads "Copy" again. */
@@ -695,6 +736,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   <span>{bubble}</span>
                 </div>
                 <div className="v2-nd-headline">{headline}</div>
+                <CardWhere row={row} num={num} loadRow={loadRow} />
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
                 {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “I did this” after you have done this step yourself. The thread is told it is done and carries on.</div>}
                 {facts === undefined ? null : (

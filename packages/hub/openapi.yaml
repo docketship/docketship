@@ -1868,6 +1868,7 @@ paths:
                 - why
                 - reviewScreenshotUrl
                 - closes
+                - refs
                 - waitingOn
                 - carriedLessons
                 - fixNote
@@ -5867,6 +5868,11 @@ paths:
                       - string
                       - "null"
                   closes:
+                    type: array
+                    items:
+                      type: string
+                  refs:
+                    description: 'A PR row with no closes only: the issues its body names with "refs #N", as owner/repo#N'
                     type: array
                     items:
                       type: string
@@ -22311,6 +22317,11 @@ components:
             - string
             - "null"
         closes:
+          type: array
+          items:
+            type: string
+        refs:
+          description: 'A PR row with no closes only: the issues its body names with "refs #N", as owner/repo#N'
           type: array
           items:
             type: string

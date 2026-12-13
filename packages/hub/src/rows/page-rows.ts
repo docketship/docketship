@@ -14,7 +14,7 @@ import { withAskRewrite, type AskRewrite } from '../../../../src/core/ask-rewrit
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
 import { fixWaitsOnStory, namingPersonStep, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStory } from '../../../../src/core/red-card.js'
 import { normalizeProject } from '../../../../src/config/project-path.js'
-import { aboutOf, goalOf } from './issue-body-summary.js'
+import { aboutOf, goalOf, refsOf } from './issue-body-summary.js'
 import type { PageDown, PageEnvironment, PageHealth, PageRow, PageTier, PageUnreachable } from '../../../../src/core/page-rows-types.js'
 import { ownerName } from '../../../../src/core/owner.js'
 
@@ -335,6 +335,12 @@ function pageRowGatherer(input: BuildPageRowsInput): (r: Row) => PageRowInputs {
   }
 }
 
+/** docketship#53: `{ refs }` for a PR body that names issues with "refs #N"; nothing when it names none. */
+function refsFor(body: string, repo: string): { refs?: string[] } {
+  const refs = refsOf(body, repo)
+  return refs.length === 0 ? {} : { refs }
+}
+
 /** The page row of `i`, which it reads alone. */
 function assemblePageRow(i: PageRowInputs): PageRow {
   const r = i.row
@@ -362,6 +368,7 @@ function assemblePageRow(i: PageRowInputs): PageRow {
     why: reason,
     reviewScreenshotUrl: i.reviewScreenshotUrl,
     closes: (pr?.closes ?? []).map(refOfKey),
+    ...(pr === undefined || (pr.closes.length > 0) ? {} : refsFor(pr.body, r.repo)),
     waitingOn: waitingOnOf(r),
     fixNote: i.fixNote,
     ...(i.staleNote === null ? {} : { staleNote: i.staleNote }),
