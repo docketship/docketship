@@ -301,7 +301,7 @@ export const COMMANDS: CliCommand[] = [
   },
   {
     name: 'hub',
-    usage: 'hub serve [--port N] | hub sandbox [--json] [--no-app-broker] | hub heap [--gc] [--url <url>] [--token <token>] | hub get <path> [--url <url>] [--token <token>] | hub call <service>[/<id>]:<verb> [json] [--url <url>] [--token <token>]',
+    usage: 'hub serve [--port N] [--host <address>] | hub sandbox [--json] [--no-app-broker] | hub heap [--gc] [--url <url>] [--token <token>] | hub get <path> [--url <url>] [--token <token>] | hub call <service>[/<id>]:<verb> [json] [--url <url>] [--token <token>]',
     run: async (argv) => (await import('../../packages/hub/src/cli-main.ts')).hubMain(argv),
   },
   {
