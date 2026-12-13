@@ -217,6 +217,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR flow and [the maintainer runbo
 | [Configuration](docs/configuration.md) | Find every `config.json` key and environment variable (`.env.example`) |
 | [Security](docs/security.md) | See which credential reaches which route |
 | [T3 Code](docs/t3-code.md) | Check the supported T3 Code range and what docketship reads from it |
+| [Repo onboarding](docs/repo-onboarding.md) | Add a second repo, including the GitHub App's repository access |
 | [Relay](docs/relay.md) | Deploy the optional Cloudflare Worker webhook relay |
 | [Backup](docs/backup.md) | Back up and restore the hub's state |
 | [Wall frame](docs/wall-frame.md) | Put the status frame on a spare screen (optional) |
