@@ -58,7 +58,7 @@ import { DONE_CHECK_LIMIT_MS } from '../../packages/core/src/run-limit.js'
 export const DONE_CHECK_CONTEXT = DONE_WHEN_CONTEXT
 const FLUX_CTL = path.join('scripts', 'flux-ctl')
 /** The limit on one Done-when command. docketship#5385: `--item-timeout <minutes>` replaces it for one run. */
-const ITEM_TIMEOUT_MS = 10 * 60_000
+export const ITEM_TIMEOUT_MS = 10 * 60_000
 /** docketship#5385: the clause an unrunnable item caused by the time limit ends with, so the PR comment says how to raise the limit. */
 const RAISE_LIMIT_HINT = 'raise it with `docketship done-check <owner/repo> <pr> --item-timeout <minutes>`, or with a `Done-check item limit: <minutes> minutes` line in the PR body'
 const timedOutReason = (timeoutMs: number): string => `timed out after ${timeoutMs / 60_000} min; ${RAISE_LIMIT_HINT}`
@@ -821,7 +821,7 @@ function neverHeldAnItem(source: BodySource): boolean {
  * repo's `.github/docketship.yml` on its default branch names it (any case, as GitHub reads names). A PR cannot add its repo to that file for its own run. The file is read once per run;
  * an absent or unreadable file names no repo.
  */
-function fluxRepoReader(io: Pick<DoneCheckIo, 'gh'>, repo: string, signal?: AbortSignal): () => Promise<boolean> {
+export function fluxRepoReader(io: Pick<DoneCheckIo, 'gh'>, repo: string, signal?: AbortSignal): () => Promise<boolean> {
   let held: Promise<boolean> | undefined
   const gh: Pick<GitHubPort, 'run'> = { run: (args, runOpts) => io.gh.run(args, { ...runOpts, timeoutMs: GH_TIMEOUT_MS, ...(signal === undefined ? {} : { signal }) }) }
   const lower = repo.toLowerCase()
@@ -854,7 +854,8 @@ function trustedAuthorsReader(io: Pick<DoneCheckIo, 'gh'>, repo: string, signal?
  * One untrusted source stops the whole run, so a status never reads green for a partial check. docketship#4278: an untrusted body that `neverHeldAnItem` leaves no part of the
  * check out, so it stops nothing; it reads as empty here, which keeps its text out of the status and its body unpatched.
  */
-async function readItems(io: Pick<DoneCheckIo, 'gh'>, repo: string, pr: number, closing: number[], signal?: AbortSignal): Promise<{ sources: BodySource[]; bodies: string[]; items: DoneCheckItem[]; ownerOpen: string[] } | { untrusted: string[]; actors: UntrustedActor[] }> {
+/** docketship#167: the looks-done dry run reads a story's items through the same trust check as a done-check run. */
+export async function readItems(io: Pick<DoneCheckIo, 'gh'>, repo: string, pr: number, closing: number[], signal?: AbortSignal): Promise<{ sources: BodySource[]; bodies: string[]; items: DoneCheckItem[]; ownerOpen: string[] } | { untrusted: string[]; actors: UntrustedActor[] }> {
   const sources: BodySource[] = []
   const numbers = closing.length > 0 ? closing : [pr]
   for (const number of closing) sources.push(await readSource(io, repo, number, `#${number}`, signal))
@@ -1165,7 +1166,8 @@ function refuseChanges<T extends PreparedCommand>(prepared: T, which: '' | 'join
 /**
  * docketship#4158: `holdsStatus` is asked only when the machine lacks the `.nvmrc` Node; true stops the run before any item starts, with `nodeMissing` set, so a machine that cannot run the items never posts over a result already on the commit.
  */
-async function runItemsInCheckout(items: DoneCheckItem[], subject: { repo: string; pr: number; sha: string; isFlux: () => Promise<boolean> }, checkout: Checkout, io: DoneCheckIo, mergeSha: string | null, holdsStatus: () => Promise<boolean>, itemTimeoutMs: number, signal?: AbortSignal): Promise<{ results: ItemResult[]; nodeNote: string } | { nodeMissing: string }> {
+/** docketship#167: the looks-done dry run runs its items in a scratch checkout the way a post-merge run does. */
+export async function runItemsInCheckout(items: DoneCheckItem[], subject: { repo: string; pr: number; sha: string; isFlux: () => Promise<boolean> }, checkout: Checkout, io: DoneCheckIo, mergeSha: string | null, holdsStatus: () => Promise<boolean>, itemTimeoutMs: number, signal?: AbortSignal): Promise<{ results: ItemResult[]; nodeNote: string } | { nodeMissing: string }> {
   const { pr, sha } = subject
   const { env, binDir, nodeNote, nodeMissing, cleanup } = checkoutEnv(checkout.dir, io)
   if (nodeMissing !== null) {

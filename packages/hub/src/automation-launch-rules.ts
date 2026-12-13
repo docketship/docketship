@@ -11,6 +11,7 @@ import { healBlocked, healRecord, type HealInput } from '../../../src/core/heal.
 import { restoreFailedValue, stuckOf, stuckThreadId } from '../../../src/core/retry.ts'
 import { pickWakeRepeats } from '../../../src/core/wake-gate.ts'
 import { postMergeFixText, postMergeQuestion, wakeRepeatQuestion, type ParkQuestion } from '../../../src/core/park-question.ts'
+import { looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneIntents } from '../../../src/core/looks-done.ts'
 import { pickPostMergeFixes, postMergeFixStarted, postMergeSubjectOf } from '../../../src/core/post-merge-fix.ts'
 import { pickBriefRewrites, rewriteInstruction, type BriefRewritePick } from '../../../src/core/brief-rewrite.ts'
 import { PARKED_ANSWER_TEXT, pickParkedAnswers, type ParkedAnswerPick } from '../../../src/core/parked-answer.ts'
@@ -101,6 +102,12 @@ interface Effect {
 }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** docketship#167: the paths a merged PR changed and the stories it closes, read together. */
+const changedPathsOf = async (changedPaths: (repo: string, pr: number) => Promise<string[]>, closingStories: (repo: string, pr: number) => Promise<number[]>, intent: { repo: string; pr: number }): Promise<{ changedPaths: string[]; closing: number[] }> => ({
+  changedPaths: await changedPaths(intent.repo, intent.pr),
+  closing: await closingStories(intent.repo, intent.pr),
+})
 const byNewest = (a: LaunchRecord, b: LaunchRecord): number => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)
 
 /** What the slot-spending picks read besides the rows: the hourly budget, the thread cap left, the repo policy gate, the queue test and the ledger's records. */
@@ -300,6 +307,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
   /** docketship#3992: `gh api repos/<repo>/collaborators/<login>` answers by {@link collaboratorKey}, kept {@link COLLABORATOR_TTL_MS} so a pass asks GitHub once per editor, not once per tick. */
   const collaboratorAnswers = new Map<string, { confirmed: boolean; at: number }>()
   const postMergesInFlight = new Set<string>(); const backoff = createRetryBackoff(options.now, warn)
+  const looksDoneInFlight = new Set<string>()
 
   /** The inputs of the picks that spend an hourly slot or a thread slot, as the bridge's tick builds them. */
   const slots = (d: LaunchInputs) => {
@@ -1352,6 +1360,49 @@ export function createLaunchRules(core: LaunchRuleCore) {
     }
   }
 
+  /**
+   * docketship#167 (epic #165): after a merge, each open story whose Done-when cites a path the PR changed, or that shares the epic of a story the PR closes, is dry-run once at the merge commit on the agent that holds
+   * the checkout. A story whose run items all pass gets the "looks done" question (its `## Parked` bullet and `needs-decision`); a story with an unmet `owner:` item gets it with that item named. Nothing closes a story.
+   * One `looks-done` record for the PR and merge commit keeps a story from a second run, and one `looks-done-pass` record keeps the merge's intent from a second read. The runs go on in the background, as `postMerges`' do.
+   */
+  async function looksDones(): Promise<void> {
+    const checks = options.checks
+    const gh = options.postMergeGh
+    if (checks === undefined || gh?.changedPaths === undefined) return
+    const d = await core.fresh()
+    if (d === null) return
+    for (const intent of pickLooksDoneIntents({ automation: d.ledger.automation, now: options.now() })) {
+      if (looksDoneInFlight.has(intent.mergeSha) || backoff.waiting(`looks-done|${intent.mergeSha}`) || !(await holds())) continue
+      const machineId = checks.machineOf(intent.repo)
+      if (machineId === undefined) continue
+      looksDoneInFlight.add(intent.mergeSha)
+      const release = (): void => void looksDoneInFlight.delete(intent.mergeSha)
+      const read = changedPathsOf(gh.changedPaths.bind(gh), gh.closingStories.bind(gh), intent)
+      void read
+        .then(async ({ changedPaths, closing }) => {
+          const epicsOfPr = [...new Set(d.github.issues.filter((i) => i.repo.toLowerCase() === intent.repo.toLowerCase() && closing.includes(i.number)).flatMap((i) => (i.epic === null ? [] : [i.epic])))]
+          const picks = pickLooksDone({ repo: intent.repo, pr: intent.pr, mergeSha: intent.mergeSha, changedPaths, closing, epicsOfPr, issues: d.github.issues, automation: d.ledger.automation })
+          for (const pick of picks) {
+            if (!(await holds())) return
+            const key = looksDoneKey(intent.pr, intent.mergeSha)
+            try {
+              const report = await checks.run({ check: 'looks-done', repo: intent.repo, pr: intent.pr, sha: intent.mergeSha, machineId, subject: pick.story, story: pick.number })
+              const verdict = report.looksDone === undefined ? 'none' : looksDoneVerdict(report.looksDone)
+              if (verdict === 'card' && report.looksDone !== undefined) await park(pick.story, looksDoneQuestion({ repo: intent.repo, story: pick.number, pr: intent.pr, sha: intent.mergeSha, report: report.looksDone }), `looks-done ${intent.repo}#${pick.number}`)
+              await record({ threadId: pick.story, rule: 'looks-done', key, value: verdict })
+            } catch (error) {
+              // The check wrote its `failed` record, so this story is not dry-run again for this merge.
+              warn(`hub launch: looks-done ${intent.repo}#${pick.number} after PR #${intent.pr} failed: ${message(error)}`)
+            }
+          }
+          await record({ threadId: intent.subject, rule: 'looks-done-pass', key: intent.mergeSha, value: 'done' })
+          backoff.cleared(`looks-done|${intent.mergeSha}`)
+        })
+        .catch((error: unknown) => backoff.failed(`looks-done|${intent.mergeSha}`, message(error), `hub launch: looks-done ${intent.repo}#${intent.pr} not read: ${message(error)}`))
+        .then(release, release)
+    }
+  }
+
   /** docketship#2314: a merge sha with three failed runs, or three starts and no outcome, gets the bridge's comment, one thread that finds the cause and fixes it (docketship#4678) or, in a repo with no autostart or after a failed launch, a park (docketship#4318) on each closing story, and one `escalated` record, under the launch lease. Starts with no outcome park nothing when the sha's status proves a pass, or while that status cannot be read (docketship#4620). They close as `none` when no body the run reads has a `cmd:` or `journey:` item, and park nothing while such a body cannot be read (docketship#4778). */
   async function escalatePostMerges(): Promise<void> {
     const gh = options.postMergeGh
@@ -1556,6 +1607,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
       await aiFixes(started)
       await doneChecks()
       await postMerges()
+      await looksDones()
       await escalatePostMerges()
     },
   }

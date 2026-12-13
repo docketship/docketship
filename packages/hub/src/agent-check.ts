@@ -3,6 +3,7 @@
 import type { CheckReport } from '@docketship/contracts'
 import { BadRequest, Conflict, NotFound, Timeout, Unavailable } from '@feathersjs/errors'
 import { DONE_WHEN_CONTEXT, untrustedBodyValue } from '../../../src/core/done-when-line.ts'
+import { looksDoneKey } from '../../../src/core/looks-done.ts'
 import type { AutomationRecord } from '../../../src/core/model.ts'
 import type { KeyValue, Leases } from '../../../src/state/state-store.ts'
 import type { AgentLink, CheckPayload } from './agent-link.ts'
@@ -85,10 +86,10 @@ type PostMergeRun = Pick<AgentCheckInput, 'subject' | 'repo' | 'pr' | 'sha'>
 const atOrAfter = (createdAt: string, since: string): boolean => Date.parse(createdAt) >= Math.floor(Date.parse(since) / 1000) * 1000
 
 export function createAgentCheck(deps: AgentCheckDeps): AgentCheck {
-  const record = (subject: string, rule: Exclude<AgentCheckInput['check'], 'batch-check'> | 'done-check-finished', sha: string, value: string | null, extra: Pick<AutomationRecord, 'doneWhen' | 'unsetVariableItems'> = {}): Promise<void> =>
+  const record = (subject: string, rule: Exclude<AgentCheckInput['check'], 'batch-check' | 'looks-done'> | 'done-check-finished', sha: string, value: string | null, extra: Pick<AutomationRecord, 'doneWhen' | 'unsetVariableItems'> = {}): Promise<void> =>
     deps.automation.record(deps.newId(), { threadId: subject, rule, key: sha, value, at: deps.now().toISOString(), ...extra })
   // A batch-check run writes no record (docketship#4685); `run` returns before it reaches a write.
-  const write = (input: AgentCheckInput, value: string | null): Promise<void> => (input.check === 'batch-check' ? Promise.resolve() : record(input.subject, input.check, input.sha, value, input.check === 'done-check' && input.doneWhen !== undefined ? { doneWhen: input.doneWhen } : {}))
+  const write = (input: AgentCheckInput, value: string | null): Promise<void> => (input.check === 'batch-check' || input.check === 'looks-done' ? Promise.resolve() : record(input.subject, input.check, input.sha, value, input.check === 'done-check' && input.doneWhen !== undefined ? { doneWhen: input.doneWhen } : {}))
   const keepDone = async (key: string): Promise<void> => {
     if (deps.claims !== null) await deps.claims.set(key, { done: true, at: deps.now().toISOString() })
   }
@@ -123,6 +124,27 @@ export function createAgentCheck(deps: AgentCheckDeps): AgentCheck {
       if (input.check === 'batch-check') {
         const reply = await deps.link.checkOn(input.machineId, { check: input.check, repo: input.repo, pr: input.pr, sha: input.sha }, deps.timeoutMs ?? BATCH_REPLY_MS)
         if (reply.check === undefined) throw new Error(`the agent of ${input.machineId} replied to the batch check without a report`)
+        return reply.check
+      }
+      // docketship#167: a story's dry run at a merge commit. It takes no verify lease (it proves nothing about the merge) and writes the story's own `looks-done` records: `null` at the start, then the outcome.
+      // A reply that never arrives (a dropped connection or a timeout) records `failed`: the dry run is once for each story and merge, so the pass does not send it again.
+      if (input.check === 'looks-done') {
+        if (input.story === undefined) throw new BadRequest('A looks-done check names the story to dry-run')
+        const story = `story:${input.repo}#${input.story}`
+        const key = looksDoneKey(input.pr, input.sha)
+        const note = (value: string | null): Promise<void> => deps.automation.record(deps.newId(), { threadId: story, rule: 'looks-done', key, value, at: deps.now().toISOString() })
+        await note(null)
+        let reply: Awaited<ReturnType<AgentLink['checkOn']>>
+        try {
+          reply = await deps.link.checkOn(input.machineId, { check: input.check, repo: input.repo, pr: input.pr, sha: input.sha, story: input.story, ...(input.project === undefined ? {} : { project: input.project }) }, deps.timeoutMs)
+        } catch (error) {
+          await note('failed')
+          throw error
+        }
+        if (reply.check === undefined) {
+          await note('failed')
+          throw new Error(`the agent of ${input.machineId} replied to the looks-done check without a report`)
+        }
         return reply.check
       }
       const postMerge = input.check === 'post-merge'

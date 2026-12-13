@@ -383,6 +383,8 @@ export const CheckReportSchema = z.object({
   postDeployOnly: z.boolean().optional(),
   /** docketship#4797: set when a post-merge run is red and every red item reads a variable the runner does not have. On a deployed merge the hub records `unset-variable` and sends no further run. */
   unsetVariableItems: z.array(z.object({ item: z.string(), reason: z.string() })).optional(),
+  /** docketship#167: a `looks-done` run's findings, as Done-when item texts: `passing` and `failing` are the items it ran, `notRun` the items it left unrun, `ownerOpen` the `owner:` items no one accepted. */
+  looksDone: z.object({ passing: z.array(z.string()), failing: z.array(z.string()), notRun: z.array(z.string()), ownerOpen: z.array(z.string()) }).optional(),
 })
 // docketship#4012: the journey run, in its own block.
 /** A `journey-run` reply's run: `sha` is the commit the run's scratch checkout held, `ms` the run's time and `buildMs` the build's (0 for a run that reused its sha's build). */
@@ -475,7 +477,9 @@ export const CheckSchema = z.object({
   kind: z.literal('check'),
   requestId,
   /** docketship#4685: `batch-check` runs the `checks.batch` checks of a merge batch's candidate `sha` (`pr` is a PR of the batch) and posts them as commit statuses; the reply's `passed` is the batch's own verdict. */
-  check: z.enum(['done-check', 'post-merge', 'batch-check']),
+  check: z.enum(['done-check', 'post-merge', 'batch-check', 'looks-done']),
+  /** docketship#167: for `looks-done`, the number of the open story whose Done-when the agent dry-runs at the merge commit `sha` of `pr`; the run writes nothing to GitHub. Other checks carry none. */
+  story: z.number().int().positive().optional(),
   repo: z.string().regex(REPO_RE),
   /** The story's project, by its registry name (never a path), so the agent runs in the checkout the bridge would. Absent: the first registry project of `repo`. */
   project: z.string().regex(/^[^/\\\0]+$/).refine((name) => name !== '.' && name !== '..', { message: 'project is a registry name, not a path' }).optional(),

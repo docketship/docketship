@@ -233,6 +233,90 @@ describe('hub launch class (docketship#2259)', () => {
     expect(writes.filter((w) => w.at(-1) === comment)).toHaveLength(checked.length)
   })
 
+  // docketship#167: a merge dry-runs the open stories whose Done-when cites a path it changed, once, and parks a "looks done" question on the ones that pass.
+  describe('looks-done after a merge (#167)', () => {
+    const sha = '1'.repeat(40)
+    const cited = (item: string): string => `## Done when\n\n${item}\n\n## Won't\n\n- Nothing.\n`
+    const stories: Record<number, string> = {
+      11: cited('- `cmd:` `./check.sh src/core/a.ts` exits 0'),
+      12: cited('- `cmd:` `./check.sh src/core/a.ts` exits 0'),
+      13: cited('- `cmd:` `./check.sh src/core/a.ts` exits 0\n- `owner:` open the card'),
+      14: cited('- `cmd:` `./check.sh src/other/b.ts` exits 0'),
+    }
+    const extra = Object.entries(stories).map(([n, body]) => ({ ...issue(Number(n)), body }))
+    const reports: Record<number, Record<string, unknown>> = {
+      11: { passing: ['cmd: `./check.sh src/core/a.ts` exits 0'], failing: [], notRun: [], ownerOpen: [] },
+      12: { passing: [], failing: ['cmd: `./check.sh src/core/a.ts` exits 0'], notRun: [], ownerOpen: [] },
+      13: { passing: ['cmd: `./check.sh src/core/a.ts` exits 0'], failing: [], notRun: [], ownerOpen: ['open the card'] },
+    }
+
+    async function afterMerge() {
+      const patches: Array<{ issue: number; body: string; fields: string[] }> = []
+      const labels: number[] = []
+      const dryRuns: number[] = []
+      const gh = {
+        run: async (args: readonly string[]) => {
+          const [verb, path] = [args[0], String(args[1])]
+          if (verb === 'pr' && args[1] === 'view') return { stdout: JSON.stringify({ closingIssuesReferences: [] }), stderr: '' }
+          if (verb === 'api' && path === `repos/${REPO}/pulls/50/files`) return { stdout: 'src/core/a.ts\nREADME.md\n', stderr: '' }
+          const issueRoute = /^repos\/acme\/app\/issues\/(\d+)(\/labels)?$/.exec(path)
+          if (verb === 'api' && issueRoute !== null) {
+            const number = Number(issueRoute[1])
+            if (issueRoute[2] !== undefined) {
+              labels.push(number)
+              return { stdout: '', stderr: '' }
+            }
+            const fields = args.filter((a) => a.startsWith('-') || a.startsWith('body='))
+            if (args.includes('PATCH')) {
+              patches.push({ issue: number, body: String(args.find((a) => a.startsWith('body='))), fields })
+              return { stdout: '', stderr: '' }
+            }
+            return { stdout: JSON.stringify({ body: stories[number] ?? '' }), stderr: '' }
+          }
+          return { stdout: args.includes('view') ? '{}' : '', stderr: '' }
+        },
+      }
+      const r = await rig({
+        autostart: false, gh, extraIssues: extra,
+        onCheck: (message) => {
+          if (message.check !== 'looks-done') return { passed: true, code: 0, sha, description: '1 passed', comment: null, closingIssueNumbers: [] }
+          const story = Number(message.story)
+          dryRuns.push(story)
+          const report = reports[story] ?? { passing: [], failing: [], notRun: [], ownerOpen: [] }
+          const failing = (report.failing as string[]).length > 0
+          return { passed: !failing, code: failing ? 1 : 0, sha, description: 'dry run', comment: null, closingIssueNumbers: [], looksDone: report }
+        },
+      })
+      await createAutomationWriter(r.ledger).record('intent-50', { threadId: `pr:${REPO}#50`, rule: 'post-merge-intent', key: sha, value: JSON.stringify({ repo: REPO, pr: 50, repoDir: '/work/app' }), at: iso('2026-11-06T11:59:00Z') })
+      for (let attempt = 0; attempt < 100 && (patches.length < 2 || labels.length < 2); attempt += 1) {
+        await r.pass()
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+      return { r, patches, labels, dryRuns }
+    }
+
+    it('dry-runs each open story whose Done-when cites a changed path, once, and parks the question on the stories that pass', async () => {
+      const { r, patches, labels, dryRuns } = await afterMerge()
+      expect(dryRuns).toEqual([11, 12, 13])
+      expect(patches.map((p) => p.issue).sort()).toEqual([11, 13])
+      expect(labels.sort()).toEqual([11, 13])
+      expect(patches.find((p) => p.issue === 11)?.body).toContain('Story #11 looks done after PR #50: close it?')
+      // A failing item gets no card, and a story with an unmet owner: item gets the card with that item named and no automatic close.
+      const owner = patches.find((p) => p.issue === 13)?.body ?? ''
+      expect(owner).toContain('open the card')
+      expect(owner).toContain("Claude's default: (b)")
+      // The hub writes only the body of a story: nothing closes it.
+      expect(patches.flatMap((p) => p.fields).filter((f) => f.startsWith('state='))).toEqual([])
+      // One dry run for each story and merge: later passes send none.
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await r.pass()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      expect(dryRuns).toEqual([11, 12, 13])
+      expect(patches).toHaveLength(2)
+    })
+  })
+
   // docketship#2951: the reserve is slots for James's own threads, which automation never fills.
   it('(#2951) withholds the reserve from autostart: maxThreads 4, one thread running and a reserve of 2 start one story, where a reserve of 0 starts two', async () => {
     const r = await rig({ reserveSlots: 2 })

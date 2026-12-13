@@ -47,6 +47,15 @@ describe('docketship#4768: the issue facts the done-check pick reads', () => {
   })
 })
 
+describe('docketship#167: the paths an open story cites, read once with the issue', () => {
+  it('carry the repo paths of the test: and cmd: Done-when items on an open issue, and none on a closed one', () => {
+    const body = '## Done when\n\n- `test:` `tests/unit/a.test.ts` covers `src/core/a.ts`\n- `cmd:` `node dist/cli.js health` exits 0\n'
+    const [open, closed] = issueFactsFromGraph(graphOf(issue(1, { body }), issue(2, { body, state: 'CLOSED' })), { now: NOW })
+    expect(open?.doneWhenPaths).toEqual(['tests/unit/a.test.ts', 'src/core/a.ts', 'dist/cli.js'])
+    expect(closed).not.toHaveProperty('doneWhenPaths')
+  })
+})
+
 const epic = (number: number, change: Partial<GraphIssue> = {}): GraphIssue => issue(number, { labels: ['epic'], ...change })
 const under = (number: number, parent: number, change: Partial<GraphIssue> = {}): GraphIssue =>
   issue(number, { parent: { number: parent, state: 'OPEN', labels: ['epic'] }, ...change })
