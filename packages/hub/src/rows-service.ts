@@ -141,6 +141,8 @@ export interface RowsOptions {
    * limit that held it, instead of reading no note. Absent, or null: the notes read no slot limit, as before.
    */
   fixSlots?: (at: Date) => FixSlots | null
+  /** docketship#145: moves whenever `fixSlots` would answer something different (the ledger, the machines' reports, the usage, the hour's window). A stamp whose version is unchanged keeps the last answer and does not call `fixSlots`. Absent: every stamp calls it. */
+  fixSlotsVersion?: () => number | string
   /** #2109: epic issue number to ladder prefix for a repo, from the docs/goals on its develop commit (the bridge's `readDevelopEpicPrefixes`); absent when unknown. Feeds `ladderId` and `epicCode`. Read when the rows are derived, so a new develop commit shows at the next derive. Default: none. */
   epicPrefixes?: (repo: string) => ReadonlyMap<number, string> | undefined
   /**
@@ -370,6 +372,8 @@ export const createRowsService = (deps: RowsDeps) => {
   let fixNotesNow: ReadonlyMap<SubjectKey, string> = new Map()
   /** docketship#5438: the launch runner's slot limits as the last stamp read them, so the notes built after it match the stamp. */
   let fixSlotsNow: FixSlots | null = null
+  /** docketship#145: the `fixSlotsVersion` the held `fixSlotsNow` was read under. */
+  let fixSlotsRead: { version: number | string } | undefined
   let projectsNow: ReadonlyArray<{ dir: string; repo: string }> = []
   /** docketship#2161: the machines' T3 environment ids, the repos whose last read failed and the autostart allowlist, as the last stamp read them. */
   let t3EnvironmentsNow: Record<string, string> = {}
@@ -404,7 +408,11 @@ export const createRowsService = (deps: RowsDeps) => {
     queueKeys = (await deps.startQueue?.()) ?? []
     viewerNow = (await deps.viewer?.()) ?? null
     fixNotesNow = deps.fixNotes?.() ?? new Map()
-    fixSlotsNow = deps.fixSlots?.(now()) ?? null
+    const slotsVersion = deps.fixSlotsVersion?.()
+    if (slotsVersion === undefined || fixSlotsRead?.version !== slotsVersion) {
+      fixSlotsNow = deps.fixSlots?.(now()) ?? null
+      fixSlotsRead = slotsVersion === undefined ? undefined : { version: slotsVersion }
+    }
     projectsNow = deps.projects?.() ?? []
     t3EnvironmentsNow = deps.threads.t3EnvironmentIds?.() ?? {}
     problemsNow = [[...deps.github.laggingRepos()].sort(), [...deps.github.unreadableRepos()].sort()]

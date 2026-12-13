@@ -453,6 +453,7 @@ export interface HubLedger {
 
 export function createHubLedger(deps: HubLedgerDeps): HubLedger {
   let shared: SharedRead | undefined
+  let autostartHeld: { from: SharedRead | undefined; list: readonly AutostartLaunch[] } | undefined
   /** The digest of each part as of its last read; compared instead of stringifying the whole ledger. */
   const partDigests: Record<string, string> = {}
   let sharedVersion = 0
@@ -605,10 +606,14 @@ export function createHubLedger(deps: HubLedgerDeps): HubLedger {
     autostartRepos: () => shared?.autostartRepos ?? null,
     threadLimitPrefs: () => shared?.threadLimitPrefs ?? {},
     autostartLaunches: () => {
+      // docketship#145: the read set is replaced, never edited, so the list built from it holds until the next read replaces it.
+      if (autostartHeld !== undefined && autostartHeld.from === shared) return autostartHeld.list
       const each = shared?.autostartRecords ?? []
       const seen = new Set(each.map((l) => l.threadId))
       const legacy = (shared?.launches ?? []).filter((l) => l.autostart === true && l.errorCode === null && l.kind === 'start' && !seen.has(l.threadId))
-      return [...each, ...legacy.map((l) => ({ threadId: l.threadId, subjectKey: l.subjectKey, machine: l.owner, attemptedAt: l.attemptedAt }))]
+      const list = [...each, ...legacy.map((l) => ({ threadId: l.threadId, subjectKey: l.subjectKey, machine: l.owner, attemptedAt: l.attemptedAt }))]
+      autostartHeld = { from: shared, list }
+      return list
     },
     refresh() {
       if (deps.shared === undefined || reading) return Promise.resolve()

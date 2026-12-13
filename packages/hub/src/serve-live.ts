@@ -233,14 +233,27 @@ export function ceilingOf(config: Pick<ReturnType<typeof loadConfig>, 'defaultCo
 }
 
 /** The policy snapshot `deriveRows` reads, built by the bridge's own `createPolicySource` over the cached registry, at most once a minute. A repo's committed override file comes from the hub's backfill (`repoFile`), as the bridge's reader supplies it (#2082). */
-function policyOf(projects: () => RegistryProject[], log: (message: string) => void, repoFile: (repo: string) => PolicyValues | null, ceiling: () => Ceiling | undefined): () => PolicySnapshot {
+function policyOf(projects: () => RegistryProject[], log: (message: string) => void, repoFile: (repo: string) => PolicyValues | null, ceiling: () => Ceiling | undefined): (() => PolicySnapshot) & { version: () => number } {
   const source = createPolicySource({ projects, repoFile, ceiling, warn: log })
-  let held: { at: number; snapshot: PolicySnapshot } | undefined
-  return () => {
+  let held: { at: number; snapshot: PolicySnapshot; json: string } | undefined
+  // docketship#145: the rows stamp reads a version, not the snapshot. The version moves when a rebuild (at most once a minute) yields a snapshot whose JSON differs from the held one.
+  let version = 0
+  const read = (): PolicySnapshot => {
     const at = Date.now()
-    if (held === undefined || at - held.at >= REGISTRY_TTL_MS) held = { at, snapshot: source.snapshot() }
+    if (held === undefined || at - held.at >= REGISTRY_TTL_MS) {
+      const snapshot = source.snapshot()
+      const json = JSON.stringify(snapshot)
+      if (held?.json !== json) version += 1
+      held = { at, snapshot, json }
+    }
     return held.snapshot
   }
+  return Object.assign(read, {
+    version: (): number => {
+      read()
+      return version
+    },
+  })
 }
 
 /**
