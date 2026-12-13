@@ -122,6 +122,8 @@ describe('docketship brief backfill writes as the App', () => {
 describe('docketship story file writes as the App', () => {
   const answer = (args: readonly string[]): string => {
     if (args[0] === 'issue' && args[1] === 'create') return 'https://github.com/o/r/issues/77\n'
+    // #166: `story file` looks up the epic's sub-issues before it creates the story.
+    if (args[0] === 'api' && args[1] === 'repos/o/r/issues/5/sub_issues?per_page=100') return '[]'
     if (args[0] === 'api' && /^repos\/o\/r\/issues\/\d+$/.test(args[1] ?? '') && args.length === 2) return JSON.stringify({ id: 9077, sub_issues_summary: { total: 1 } })
     return ''
   }

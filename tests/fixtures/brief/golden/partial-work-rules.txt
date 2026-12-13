@@ -17,4 +17,4 @@ Trigger rules (read a file with `docketship rule <file>` before you act on its t
 - a follow-up to file or a story to draft: rules/follow-ups.md
 - waiting on a command or a check-back: rules/waiting.md
 - a rebase or a conflict: rules/rebasing.md
-- writing or editing a Done-when: rules/done-when-drafting.md
+- writing or editing a Done-when or `## Overlap` line: rules/done-when-drafting.md

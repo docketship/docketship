@@ -12,9 +12,10 @@ import { BUILD_STEP_RE, doneWhenCmdFindings, findRefusedChanges, isDoneWhenItemL
 import { pnpmExecNames } from '../core/pnpm-exec.js'
 import { reachedPackage, uninstalledScripts } from '../core/script-imports.js'
 import { MACHINE_PATH_RE, findWrite, firstCommandWord, parseDoneCheckItems, repoBinsAt } from './done-check.js'
-import { ports } from '../ports/index.js'
+import { candidatesWithoutOverlap, missingOverlapMessage, type RelatedCandidate } from '../core/overlap.js'
+import { ports, type GitHubPort } from '../ports/index.js'
 
-export type DoneCheckLintRule = 'no-command' | 'names-done-check' | 'machine-path' | 'unbuilt-dist' | 'github-write' | RefusedChange['rule'] | 'placeholder' | 'unknown-command' | 'not-a-command' | 'unread-line' | 'open-quote' | 'later-span-not-run' | 'undeclared-program' | 'unbuilt-docketship' | 'uninstalled-import' | 'no-match-exit'
+export type DoneCheckLintRule = 'no-command' | 'names-done-check' | 'machine-path' | 'unbuilt-dist' | 'github-write' | RefusedChange['rule'] | 'placeholder' | 'unknown-command' | 'not-a-command' | 'unread-line' | 'open-quote' | 'later-span-not-run' | 'undeclared-program' | 'unbuilt-docketship' | 'uninstalled-import' | 'no-match-exit' | 'overlap'
 
 /** What the lint reads from the machine and the checkout; a test injects fixed ones. */
 export interface DoneCheckLintLookups {
@@ -155,27 +156,79 @@ export function lintDoneCheckItems(body: string, lookups: DoneCheckLintLookups =
   return findings
 }
 
-const LINT_USAGE = 'usage: docketship done-check --lint <body-file>\n'
+const LINT_USAGE = 'usage: docketship done-check --lint <body-file> [--repo <owner/repo> --parent <epic number> [--number <issue number>]]\n'
 
-/** `docketship done-check --lint <body-file>`: prints one line per finding and exits 1 when there is one, 2 when the file cannot be read. */
-export function lintMain(argv: string[], readBody: (file: string) => string): number {
-  const file = argv[0]
-  if (file === undefined || argv.length !== 1) {
-    process.stderr.write(LINT_USAGE)
+/** #166: what `--repo` and `--parent` read: the candidates the `story related` lookup returns for the body. A test injects a fake `gh`. */
+interface LintOverlapIo {
+  gh: Pick<GitHubPort, 'run'>
+  now: Date
+  out(text: string): void
+  err(text: string): void
+}
+
+const realIo = async (): Promise<LintOverlapIo> => {
+  const { ghPort } = await import('../producer/issue-graph/fetch.js')
+  return { gh: ghPort, now: new Date(ports().clock.now()), out: (t) => void process.stdout.write(t), err: (t) => void process.stderr.write(t) }
+}
+
+/** #166: one `overlap` finding per candidate the body's `## Overlap` section does not name. */
+function overlapFindings(body: string, candidates: readonly RelatedCandidate[]): DoneCheckLintFinding[] {
+  return candidatesWithoutOverlap(body, candidates).map((c) => ({ rule: 'overlap', item: `${c.pr ? 'PR ' : ''}#${c.number} "${c.title}" (${c.reason})`, message: missingOverlapMessage([c]) }))
+}
+
+/**
+ * `docketship done-check --lint <body-file>`: prints one line per finding and exits 1 when there is one, 2 when the file cannot be read or the flags are wrong.
+ * #166: with `--repo` and `--parent` it also runs the `story related` lookup for the body (`--number` leaves a filed story out of its own candidates) and reports each candidate the body's `## Overlap` section does not name.
+ */
+export async function lintMain(argv: string[], readBody: (file: string) => string, io?: LintOverlapIo): Promise<number> {
+  const err = io?.err ?? ((t: string): void => void process.stderr.write(t))
+  const out = io?.out ?? ((t: string): void => void process.stdout.write(t))
+  const [file, ...flags] = argv
+  const given = new Map<string, string>()
+  for (let i = 0; i < flags.length; i += 2) {
+    const flag = flags[i]
+    const value = flags[i + 1]
+    if ((flag !== '--repo' && flag !== '--parent' && flag !== '--number') || value === undefined) {
+      err(LINT_USAGE)
+      return 2
+    }
+    given.set(flag, value)
+  }
+  if (file === undefined || file.startsWith('--') || given.has('--repo') !== given.has('--parent') || (given.has('--number') && !given.has('--repo'))) {
+    err(given.has('--repo') !== given.has('--parent') ? `--repo and --parent go together\n${LINT_USAGE}` : LINT_USAGE)
+    return 2
+  }
+  const repo = given.get('--repo')
+  const parent = /^#?(\d+)$/.exec(given.get('--parent') ?? '')
+  const number = /^#?(\d+)$/.exec(given.get('--number') ?? '0')
+  if (repo !== undefined && (!/^[^/\s]+\/[^/\s]+$/.test(repo) || parent === null || number === null)) {
+    err(`--repo needs <owner/repo>, --parent and --number need an issue number\n${LINT_USAGE}`)
     return 2
   }
   let body: string
   try {
     body = readBody(file)
   } catch {
-    process.stderr.write(`done-check --lint: cannot read ${file}\n${LINT_USAGE}`)
+    err(`done-check --lint: cannot read ${file}\n${LINT_USAGE}`)
     return 2
   }
   const lookups = realLintLookups()
   const findings = lintDoneCheckItems(body, lookups)
+  if (repo !== undefined && parent !== null && number !== null) {
+    const real = io ?? (await realIo())
+    try {
+      const { lookupRelated } = await import('../cli/commands/story-related-cli.js')
+      const found = await lookupRelated(real.gh, repo, { number: Number(number[1]) === 0 ? null : Number(number[1]), body, epic: Number(parent[1]) }, real.now)
+      findings.push(...overlapFindings(body, found.candidates))
+      if (found.failedSearches.length > 0) err(`done-check --lint: the related-story search failed for ${found.failedSearches.join(', ')}; the overlap check may miss a candidate\n`)
+    } catch (error) {
+      err(`done-check --lint: the related-story lookup failed (${error instanceof Error ? error.message.split('\n')[0] : String(error)}); the overlap check did not run\n`)
+      return 2
+    }
+  }
   const usesPnpmExec = parseDoneCheckItems(body).some((item) => item.tag === 'cmd' && [item.command ?? '', ...item.joined.map((j) => j.command)].some((one) => pnpmExecNames(one).length > 0))
-  if (usesPnpmExec && lookups.repoBins() === null) process.stderr.write('done-check --lint: pnpm exec names are not checked here; run pnpm install in the repo root, then lint again\n')
-  for (const f of findings) process.stdout.write(`${f.rule}: ${f.message}\n  ${f.item}\n`)
-  process.stdout.write(`${findings.length} ${findings.length === 1 ? 'finding' : 'findings'}\n`)
+  if (usesPnpmExec && lookups.repoBins() === null) err('done-check --lint: pnpm exec names are not checked here; run pnpm install in the repo root, then lint again\n')
+  for (const f of findings) out(`${f.rule}: ${f.message}\n  ${f.item}\n`)
+  out(`${findings.length} ${findings.length === 1 ? 'finding' : 'findings'}\n`)
   return findings.length > 0 ? 1 : 0
 }
