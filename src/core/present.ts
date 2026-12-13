@@ -195,6 +195,19 @@ function restoreBlock(ending: Extract<Ending, { kind: 'worktree-missing' }>): Pi
 /** The hub's 403 for a credential that does not reach a route (`app.ts`: "A <kind> credential does not reach <route>"). */
 const HUB_CREDENTIAL_403 = /\bcredential does not reach\b/i
 
+/**
+ * docketship#58: hub faults whose fix has deployed. A thread that ended on the fault before `fixedAt` has nothing left to restore.
+ * `fixedAt` is the merge of the 0.1.6 release (#51), which carries PR #28 and PR #49; the hub records no deploy time, so the release merge stands in for it.
+ */
+const HUB_403_FIX ={ id: 'hub-403', fixedAt: '2026-12-12T23:31:31Z' } as const
+
+/** The fault a stopped thread's ending reports, when the fix of that fault deployed after the thread ended. */
+function staleFaultOf(work: BusyWork): Presentation['staleFault'] {
+  if (work.kind !== 'ended' || work.ending.kind !== 'waiting-on' || work.ending.wait.kind !== 'james' || work.endedAt === undefined) return undefined
+  if (!HUB_CREDENTIAL_403.test(work.ending.text)) return undefined
+  return Date.parse(work.endedAt) < Date.parse(HUB_403_FIX.fixedAt) ? { ...HUB_403_FIX } : undefined
+}
+
 function workPresentation(work: BusyWork): Presentation {
   const rule = WORK_TABLE[workKey(work)]
   const draining = work.kind === 'ended' && work.draining
@@ -215,11 +228,13 @@ function workPresentation(work: BusyWork): Presentation {
   const need = needsYou ?? rule.need
   const parkedQuestion = work.kind === 'ended' && work.ending.kind === 'question' && work.ending.parked === true
   const primary = gone !== null && own.some((a) => a.op === 'restore' && a.disabled !== undefined) ? 'retire' : waitingPr ? 'open-pr' : needsYou !== null ? 'reply' : parkedQuestion ? 'open-issue' : rule.primary
+  const staleFault = staleFaultOf(work)
   return {
     section: needsYou !== null ? 'needs-you' : rule.section,
     ...(need === undefined ? {} : { need }),
     ...(primary === undefined ? {} : { primary }),
-    label: workLabel(work),
+    label: staleFault === undefined ? workLabel(work) : `Stopped by a hub fault fixed on ${staleFault.fixedAt.slice(0, 10)}`,
+    ...(staleFault === undefined ? {} : { staleFault }),
     ...(expectText === undefined ? {} : { expect: expectText }),
     actions,
   }

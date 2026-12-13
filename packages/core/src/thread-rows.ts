@@ -101,7 +101,9 @@ function pastReply(f: ThreadFactsInput): Settled | null {
 const finished = (run: RunFacts): boolean => run.status === 'completed' || run.status === 'waiting'
 
 function endedWork(s: Settled, ending: Ending): Ended {
-  return { kind: 'ended', thread: { threadId: s.thread.threadId }, ending, draining: s.run.status === 'waiting', ...(unseenSinceReply(s.thread) ? { unseen: true as const } : {}) }
+  // docketship#58: a wait carries the time of the thread's last word, so the card can tell a wait that predates a hub fix.
+  const endedAt = ending.kind === 'waiting-on' ? (newestAssistantMessage(s.thread, false)?.createdAt ?? (s.thread.updatedAt || s.thread.createdAt)) : null
+  return { kind: 'ended', thread: { threadId: s.thread.threadId }, ending, draining: s.run.status === 'waiting', ...(endedAt === null ? {} : { endedAt }), ...(unseenSinceReply(s.thread) ? { unseen: true as const } : {}) }
 }
 
 /** The ended rows read a thread past its first reply with no open subagent holding it and no failed environment read. */
