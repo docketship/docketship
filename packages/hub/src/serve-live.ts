@@ -32,6 +32,7 @@ import { STATE_URL_ENV } from '../../../src/state/state-store.js'
 import { createHealth } from '../../../src/core/health.js'
 import { openStateStore } from '../../../src/state/open-state-store.js'
 import { storeProbeOf } from '../../../src/state/store-health.js'
+import { hubReadiness } from './readiness-live.ts'
 import { BUILD_ID, PICKER_VERSION } from '../../../src/version.js'
 import type { StoredAccountUsage } from '../../../src/usage/store.js'
 import { claudeSwapOnPath, hubAccountsOf, laneFromInstances, parseSwapList, selectModel, realSwapList } from '../../../src/model-select/index.js'
@@ -473,6 +474,7 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
   // The GitHub backfill writes its down state here; `system/health` reports it as `down`.
   const health = createHealth(() => new Date())
   const store = openStateStore(stateUrl)
+  const storeProbe = storeProbeOf(stateUrl, store)
   // docketship#2367: the relay is on when the hub's own session file exists (`hub relay-login` writes it) and off with one log line when it does not.
   // The hub never reads the bridge's session file (its refresh token is single-use), and it holds the relay connection only while it owns the `relay:owner` lease.
   const relay = hubRelaySource({ options, config, store, holder: holderId(), log, logError: (message) => console.error(message) })
@@ -561,7 +563,8 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     // The page's Sentry DSN comes from the hub's env or env file (`DOCKETSHIP_SENTRY_DSN`), so a DSN needs no rebuild of the page.
     page: builtPage(readEnv(env, 'SENTRY_DSN'), config.hub?.origin),
     store,
-    storeProbe: storeProbeOf(stateUrl, store),
+    storeProbe,
+    readiness: hubReadiness({ config, storeProbe, platform: process.platform, now: () => new Date() }),
     health,
     environmentLabels: () => environmentLabelsOf(config),
     ...(source === undefined ? {} : { source }),

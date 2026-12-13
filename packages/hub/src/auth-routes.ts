@@ -73,6 +73,8 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   projects: { find: MACHINE_READ },
   touchpoints: { find: READ },
   'system/updater': { find: READ },
+  // docketship#133: `docketship doctor` on a machine reads it with its API token.
+  'system/readiness': { find: READ },
   doctor: { find: READ },
   // docketship#3986: the hub's own heap; a read, so a read token reaches it. `gc=true` runs one collection in the hub process.
   'hub-resource': { get: READ },

@@ -35,6 +35,7 @@ Target layering is strictly acyclic (lower layers never import higher layers):
    - `src/config/`, `src/state/`, `src/policy/`: Config/registry resolution, SQLite & JSON `StateStore` persistence, layered `.github/docketship.yml` policy.
    - `src/github-mirror/`, `src/github-app/`, `src/github-writes/`, `src/producer/`: GitHub polling/webhooks, mirror storage, GitHub App token broker, write/merge operations, and issue/PR graph parsers.
    - `src/harness/`, `src/t3/`, `src/launch/`, `src/templates/`, `src/done-check/`: Harness-agnostic `SessionHarness` contract (`src/harness/t3/` primary, plus an early `src/harness/claude-code/` adapter), worktree/launch execution, markdown brief templates, and `done-check`.
+   - `src/readiness/`: the one readiness check list (`READINESS_CHECKS`) that `docketship doctor`, `health`, `setup`, `join` and the hub (`GET /api/system/readiness`, hourly) all run; a check whose probes a caller omits reads `n/a`.
    - `src/host/`, `src/util/`: Loopback/tailnet/appearance helpers and shared pure utilities.
 5. **Runtime Services & UI:**
    - `packages/hub/`: Feathers 5 + Express HTTP API (`/api/*`, OpenAPI 3.1), Socket.IO live updates, `/agent-link` server, auth/passkeys/API tokens, row service, and automation loops. Makes zero direct calls to T3 Code.

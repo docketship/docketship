@@ -1,22 +1,8 @@
 // #135: `docketship doctor`'s repo-token check. It requests an App installation token through the hub's `repos/:owner/:name:token` route with each credential
 // kind the machine's env file holds, and fails naming the kind and the route when the hub refuses one. Printing a credential or a returned token is out of scope:
 // a line names the env variable, the route and the HTTP status, never a value.
-import type { Fetch } from '../../ports/types.js'
+import type { RepoTokenCredential, RepoTokenProbe } from '../../readiness/probes.js'
 import { errorMessage } from '../../util/errors.js'
-
-/** One credential kind of the env file: the variable's name and its value. The value goes into the request's header and nowhere else. */
-export interface RepoTokenCredential {
-  name: 'DOCKETSHIP_API_TOKEN' | 'DOCKETSHIP_HUB_TOKEN'
-  value: string
-}
-
-export interface RepoTokenProbe {
-  /** `DOCKETSHIP_HUB_URL` from the process environment or the env file; undefined when neither sets it. */
-  hubUrl: string | undefined
-  /** The credential kinds the machine holds, one entry per non-empty variable. */
-  credentials: readonly RepoTokenCredential[]
-  fetch: Fetch
-}
 
 const KIND_FIX: Record<RepoTokenCredential['name'], string> = {
   DOCKETSHIP_API_TOKEN: 'mint a `write` token in the hub\'s Settings (or run `docketship join <code>`), or update the hub so its route table lets that credential kind reach `repos/:owner/:name:token` (`packages/hub/src/auth-routes.ts`)',

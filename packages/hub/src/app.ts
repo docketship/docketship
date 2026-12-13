@@ -43,6 +43,7 @@ import { RowFilesService } from './row-files-service.ts'
 import { RowPathService, type RowPathReader } from './row-path-service.ts'
 import { LifecycleService, RowLifecycleService } from './row-lifecycle-service.ts'
 import { createHealthService, type HealthOptions } from './health-service.ts'
+import { createReadinessService, type ReadinessOptions } from './readiness-service.ts'
 import { ThreadReplayService, type ReplayOptions } from './thread-replay.ts'
 import { ThreadsService } from './threads-service.ts'
 import { BindingsService, SeenService } from './seen-service.ts'
@@ -124,6 +125,8 @@ export interface HubOptions {
   replay?: ReplayOptions
   /** Where `GET /api/system/health` gets the registry's projects. The clock, policy and disabled repos come from `rows`. */
   health?: HealthOptions
+  /** docketship#133: the readiness run behind `GET /api/system/readiness`, and the loop that repeats it hourly. Absent: the route answers 404. */
+  readiness?: ReadinessOptions
   /** What `POST /api/system:refresh` runs. Defaults to nothing. */
   refresh?: (options: { whole: boolean }) => void | Promise<void>
   /** docketship#2362: told by `POST /api/system:presence` whether an open page is visible (`clientId` names the tab). Defaults to nothing. */
@@ -634,6 +637,7 @@ export const createHubApp = (options: HubOptions) => {
       async (_context: HookContext, next: () => Promise<void>) => {
         link.close()
         healthService.close()
+        readinessService.close()
         stopWake?.()
         stopObserve?.()
         await feed?.stop()
@@ -657,6 +661,7 @@ export const createHubApp = (options: HubOptions) => {
   const lessonVerbs = lessonStore === undefined ? undefined : createLessonPromotions({ lessons: lessonStore, gh: options.githubWrites?.gh, now: pageNow, policy: lessonPolicy })
   const lessonCards = lessonStore === undefined || lessonVerbs === undefined ? {} : { lessons: { facts: () => lessonStore.cardFacts(lowestPromoteHelped(lessonPolicies())), version: () => lessonStore.version(), carriedBrief: (story: string, threadId: string | null) => lessonStore.carriedBrief(story, threadId), verbs: lessonVerbs, autoPromotes: (repo: string) => options.lessonAutoPromote === true && !(options.rows?.disabledRepos?.() ?? []).some((off) => off.toLowerCase() === repo.toLowerCase()) && lessonPromoteMax(options.rows?.policy?.(), options.rows?.autostartRepos?.() ?? null, repo) !== null } }
   const rowsService = createRowsService({ ...lessonCards, github, threads: link, ...(options.launch === undefined ? {} : { launch: { options: options.launch, sentModels, gh: options.launch.gh ?? options.githubWrites?.gh, lessons: options.lessons } }), ...(options.log === undefined ? {} : { log: options.log }), fixPath: options.allowCommands === true, rerunsChecks: (options.launch?.gh ?? options.githubWrites?.gh) !== undefined, ...(options.githubWrites === undefined ? {} : { githubWrites: { ...options.githubWrites, ...(options.buildId === undefined || options.githubWrites.buildId !== undefined ? {} : { buildId: options.buildId }) }, reviewedSha: (key: string) => options.githubWrites?.reviewed.get(key) ?? null }), verbs: { link, reportedLaunches: (machineId) => new Set(link.reported().find((m) => m.machineId === machineId)?.ledger?.launches.flatMap((l) => (typeof l.threadId === 'string' ? [l.threadId] : [])) ?? []), ...(options.automation === undefined ? {} : { automation: options.automation }), ...(followUpModel === undefined ? {} : { followUpModel }) }, repoOffAt: async () => repoOffAtOf(await card.read()), turnRepoOn: async (repo, params) => { await repoSettings.switch({ repo, enabled: true }, params) }, ...options.rows })
+  const readinessService = createReadinessService(options.readiness, () => (options.now === undefined ? new Date() : new Date(options.now())))
   const healthService = createHealthService({ github, threads: link, rows: options.rows ?? {}, rowsService, ...options.health })
   sources.push({ path: 'api/rows', changes: rowsService.changes, rebase: rowsService.rebase, wakeAt: rowsService.wakeAt }, healthLiveSource('api/system', () => healthService.find({}), () =>
       JSON.stringify([github.version(), github.problem(), options.health?.registry?.down() ?? [], link.connected(), link.reported().map((machine) => machine.machineId), rowsService.lastError(), rowsService.cards().failing, healthService.stamp(), options.health?.answerPass?.() ?? null]),
@@ -776,6 +781,7 @@ export const createHubApp = (options: HubOptions) => {
     prefs: new PrefsService(options.settings?.readPrefs ?? (async () => ({})), rowWrites === undefined ? undefined : (key, value) => rowWrites.prefs.set(key, value), pageNow),
     viewer: new ViewerService(viewerAccess, pageNow),
     'system/updater': new UpdaterService(options.settings?.updaterProblem ?? (() => null)),
+    'system/readiness': readinessService,
     'hub-resource': new HubResourceService(options.heap),
     doctor: new DoctorService(() => options.heal?.records() ?? [], options.rows?.now ?? (() => new Date())),
     limits: new LimitsService(card, frameServices.limits),

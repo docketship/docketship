@@ -17,6 +17,7 @@ import { resolveFixedInstall, type FixedInstall, type FixedInstallStore } from '
 import { LAUNCHD_LABEL as HUB_LABEL, SYSTEMD_UNIT as HUB_UNIT } from './hub-service.js'
 import { runPreflight, tailscaleOptionalLine, type Probe, type SetupHarness } from './preflight.js'
 import { foundDirs } from './service-path.js'
+import { failureReport, type ReadinessReport, type ReadinessRequest } from '../readiness/checks.js'
 
 type Outcome<T> = ({ ok: true } & T) | { ok: false; message: string }
 
@@ -173,6 +174,8 @@ export interface SetupDeps {
   cliPath: string
   /** docketship#5178: the folder an npx run installs its fixed copy into, and the file effects on it. */
   fixedInstall: FixedInstallStore
+  /** docketship#133: runs the readiness check list against this machine and the hub setup installed. Optional so a caller with no probes skips the step. */
+  readiness?(request: ReadinessRequest): Promise<ReadinessReport>
   out(line: string): void
   err(line: string): void
 }
@@ -290,7 +293,20 @@ export async function setupMachine(args: string[], deps: SetupDeps): Promise<num
   const oldCopies: string[] = []
   const code = await runSetup(args, deps, oldCopies)
   if (oldCopies.length > 0) deps.out(`Kept the older docketship copy (${oldCopies.join(', ')}): it stays until the next setup that installs both services and the skills.`)
-  return code
+  return code === 0 && !args.includes('--dry-run') ? await checkReadiness(args, deps) : code
+}
+
+/** docketship#133: the last step of a setup that succeeded. A failed check exits 1 with its name and fix. */
+async function checkReadiness(args: string[], deps: SetupDeps): Promise<number> {
+  if (deps.readiness === undefined) return 0
+  const parsed = parseArgs(args)
+  if (!parsed.ok) return 0
+  const hubOnly = parsed.hubOnly || deps.hubOnlyMarked()
+  const hubUrl = `http://127.0.0.1:${parsed.port ?? loopbackPort(deps.existingEnv().DOCKETSHIP_HUB_URL) ?? DEFAULT_HUB_PORT}`
+  const report = await deps.readiness({ hubUrl, expect: { t3: !hubOnly && parsed.harness === 't3', claude: !hubOnly, tailscale: deps.platform === 'darwin', githubApp: false, stateStore: true } })
+  const lines = failureReport('setup', report)
+  for (const line of lines) deps.err(line)
+  return lines.length === 0 ? 0 : 1
 }
 
 /** `setupMachine`'s steps; `oldCopies` holds the older copy folders from the moment this run's copy is in place until the run removes them. */

@@ -6,6 +6,7 @@ import { planAgentService } from '../../src/onboard/agent-service.js'
 import { encodePairingCode } from '../../src/core/pairing-code.js'
 import type { FixedInstallStore } from '../../src/onboard/fixed-install.js'
 import { joinMachine, type JoinDeps } from '../../src/onboard/join.js'
+import { READINESS_IDS, type ReadinessExpect, type ReadinessReport } from '../../src/readiness/checks.js'
 
 const HUB = 'https://hub.example.com'
 const CODE = encodePairingCode(HUB, 'secret1')
@@ -239,5 +240,43 @@ describe('parseIssuedSession', () => {
     expect(files.map((file) => file.path)).toEqual(['/home/u/Library/LaunchAgents/com.docketship.docketship-agent.plist'])
     expect(files[0]?.content).toContain('<string>agent</string>')
     expect(files[0]?.content).toContain('/home/u/Library/Logs/docketship/agent.stdout.log')
+  })
+})
+
+describe('joinMachine: the readiness check list (docketship#133)', () => {
+  const report = (failing: Record<string, { summary: string; fix: string }> = {}): ReadinessReport => ({
+    checkedAt: '2026-12-13T10:00:00.000Z',
+    results: Object.fromEntries(READINESS_IDS.map((id) => [id, failing[id] === undefined ? { status: 'ok' as const, summary: `${id} fine`, fix: null } : { status: 'fail' as const, ...failing[id] }])) as ReadinessReport['results'],
+  })
+
+  it('ends by running the list against the joined hub and exits 0 when every check passes', async () => {
+    const asked: Array<{ hubUrl: string; expect: Partial<ReadinessExpect> }> = []
+    const r = rig({ readiness: async (request) => { asked.push(request); return report() } })
+    expect(await joinMachine(CODE, r.deps)).toBe(0)
+    expect(asked).toEqual([{ hubUrl: HUB, expect: { t3: true, claude: true, tailscale: false, githubApp: false, stateStore: false } }])
+    expect(r.err).toEqual([])
+  })
+
+  it('exits 1 and names each failed check with its fix, after the agent service is installed', async () => {
+    const r = rig({ readiness: async () => report({ claude: { summary: 'claude: command not found', fix: 'install Claude Code (https://claude.com/claude-code)' } }) })
+    expect(await joinMachine(CODE, r.deps)).toBe(1)
+    expect(r.calls).toContain(`install ${HUB}`)
+    const text = r.err.join('\n')
+    expect(text).toContain('1 readiness check failed')
+    expect(text).toContain('claude: command not found; fix: install Claude Code (https://claude.com/claude-code)')
+  })
+
+  it('expects no T3 Code under the claude-code harness', async () => {
+    const asked: Array<Partial<ReadinessExpect>> = []
+    const r = rig({ readiness: async (request) => { asked.push(request.expect); return report() } })
+    expect(await joinMachine(CODE, r.deps, { harness: 'claude-code' })).toBe(0)
+    expect(asked[0]).toMatchObject({ t3: false, claude: true })
+  })
+
+  it('does not run the list when the code was refused', async () => {
+    let runs = 0
+    const r = rig({ redeem: async () => ({ ok: false, message: 'the hub refused the code' }), readiness: async () => { runs += 1; return report() } })
+    expect(await joinMachine(CODE, r.deps)).toBe(1)
+    expect(runs).toBe(0)
   })
 })

@@ -201,6 +201,7 @@ describe('hub openapi.yaml', () => {
       'GET /api/setup-page',
       'GET /api/story-budget',
       'GET /api/system',
+      'GET /api/system/readiness',
       'GET /api/system/updater',
       'GET /api/system/{id}',
       'GET /api/templates',

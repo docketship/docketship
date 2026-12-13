@@ -102,6 +102,19 @@ logged() {
   return "$rc"
 }
 
+# `setup` and `join` end by running the readiness check list (docketship#133) and exit 1 when a check fails. A CI runner has stand-ins for the programs but no T3 Code server, so the t3 and
+# t3-database checks fail there. This runs the command as `logged` does and accepts exit 1 only when the readiness report lists no failed check other than those two.
+logged_ready() {
+  local slot=$1 name=$2 rc=0
+  logged "$@" || rc=$?
+  [ "$rc" = 0 ] && return 0
+  local log="$work/$slot-$name.log"
+  [ "$rc" = 1 ] || return "$rc"
+  grep -qE 'readiness checks? failed' "$log" || return "$rc"
+  if grep -E '^  - ' "$log" | grep -vE '^  - (t3|t3-database)[ :]' | grep -q .; then return "$rc"; fi
+  return 0
+}
+
 mode=full
 if [ "$os" = Linux ] && [ "$(ps -p 1 -o comm=)" != systemd ]; then mode=dry-run; fi
 
@@ -145,18 +158,18 @@ wait "$busy_pid" 2> /dev/null || true
 in_home hub "${check[@]}" uninstalled
 
 step "2. setup --yes installs the hub and the agent"
-logged hub setup "${ds[@]}" setup --yes || fail "setup --yes exited non-zero"
+logged_ready hub setup "${ds[@]}" setup --yes || fail "setup --yes exited non-zero"
 in_home hub "${check[@]}" installed "$version" hub agent
 in_home hub "${check[@]}" hub-up --settle 60
 logged hub health "${ds[@]}" health || fail "docketship health exited non-zero in the hub home"
 in_home hub "${check[@]}" health "$work/hub-health.log"
-logged hub setup-again "${ds[@]}" setup --yes || fail "the second setup --yes exited non-zero"
+logged_ready hub setup-again "${ds[@]}" setup --yes || fail "the second setup --yes exited non-zero"
 grep -q 'already installed' "$work/hub-setup-again.log" || fail "the second setup did not print 'already installed'"
 
 step "3. join <code> in a second home"
 code=$(in_home hub "${check[@]}" pair "$hub_url")
 [ "${GITHUB_ACTIONS:-}" = true ] && echo "::add-mask::$code"
-logged join join "${ds[@]}" join "$code" || fail "join exited non-zero"
+logged_ready join join "${ds[@]}" join "$code" || fail "join exited non-zero"
 in_home join "${check[@]}" installed "$version" agent
 digest=$(in_home join "${check[@]}" api-token-digest)
 in_home hub "${check[@]}" machine --digest "$digest"

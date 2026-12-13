@@ -9,6 +9,7 @@ import type { FixedInstallStore } from '../../src/onboard/fixed-install.js'
 import type { Probe } from '../../src/onboard/preflight.js'
 import { hubSettings } from '../../src/config/env-file.js'
 import { lanAddressOf, setupMachine, userNameOf, type SetupDeps } from '../../src/onboard/setup.js'
+import { READINESS_IDS, type ReadinessExpect, type ReadinessReport } from '../../src/readiness/checks.js'
 
 interface Rig {
   deps: SetupDeps
@@ -147,6 +148,57 @@ function rig(over: Partial<SetupDeps> = {}, broken: string[] = []): Rig {
     },
   }
 }
+
+describe('setupMachine: the readiness check list (docketship#133)', () => {
+  const report = (failing: Record<string, { summary: string; fix: string }> = {}): ReadinessReport => ({
+    checkedAt: '2026-12-13T10:00:00.000Z',
+    results: Object.fromEntries(READINESS_IDS.map((id) => [id, failing[id] === undefined ? { status: 'ok' as const, summary: `${id} fine`, fix: null } : { status: 'fail' as const, ...failing[id] }])) as ReadinessReport['results'],
+  })
+
+  it('ends by running the list against the hub it installed, and exits 0 when every check passes', async () => {
+    const asked: Array<{ hubUrl: string; expect: Partial<ReadinessExpect> }> = []
+    const r = rig({ readiness: async (request) => { asked.push(request); return report() } })
+    expect(await setupMachine([], r.deps)).toBe(0)
+    expect(asked).toEqual([{ hubUrl: 'http://127.0.0.1:8977', expect: { t3: true, claude: true, tailscale: true, githubApp: false, stateStore: true } }])
+    expect(r.err).toEqual([])
+  })
+
+  it('exits 1 and names each failed check with its fix, after the services are installed', async () => {
+    const r = rig({ readiness: async () => report({ gh: { summary: 'gh: command not found', fix: 'install gh (brew install gh) and run `gh auth login`' }, 'state-store': { summary: 'state-store: not configured', fix: 'run `docketship setup`' } }) })
+    expect(await setupMachine([], r.deps)).toBe(1)
+    expect(r.calls).toContain('install-hub 8977')
+    const text = r.err.join('\n')
+    expect(text).toContain('2 readiness checks failed')
+    expect(text).toContain('gh: command not found; fix: install gh (brew install gh) and run `gh auth login`')
+    expect(text).toContain('state-store: not configured; fix: run `docketship setup`')
+  })
+
+  it('runs the list on an already-installed machine too', async () => {
+    const r = rig({
+      existingEnv: () => ({ DOCKETSHIP_TOKEN: 'a', DOCKETSHIP_HUB_TOKEN: 'shared', DOCKETSHIP_API_TOKEN: 'named', DOCKETSHIP_HUB_URL: 'http://127.0.0.1:8977', DOCKETSHIP_STATE_URL: 'sqlite:/x', DOCKETSHIP_PASSWORD_SET: '1' }),
+      servicesInstalled: () => ({ hub: true, agent: true }),
+      configPresent: () => true,
+      readiness: async () => report({ hub: { summary: 'hub down: connection refused', fix: 'start the hub' } }),
+    })
+    expect(await setupMachine([], r.deps)).toBe(1)
+    expect(r.err.join('\n')).toContain('hub down: connection refused; fix: start the hub')
+  })
+
+  it('does not run the list on a dry run or when setup already failed', async () => {
+    let runs = 0
+    const readiness = async (): Promise<ReadinessReport> => { runs += 1; return report() }
+    expect(await setupMachine(['--dry-run'], rig({ readiness }).deps)).toBe(0)
+    expect(await setupMachine([], rig({ readiness, hubAnswers: async () => false }).deps)).toBe(1)
+    expect(runs).toBe(0)
+  })
+
+  it('does not expect T3 Code or Claude Code on a hub-only machine', async () => {
+    const asked: Array<Partial<ReadinessExpect>> = []
+    const readiness = async (request: { expect: Partial<ReadinessExpect> }): Promise<ReadinessReport> => { asked.push(request.expect); return report() }
+    expect(await setupMachine(['--hub-only'], rig({ readiness }).deps)).toBe(0)
+    expect(asked[0]).toMatchObject({ t3: false, claude: false, tailscale: true })
+  })
+})
 
 describe('setupMachine', () => {
   it('mints the T3 token, writes the env file, installs the hub then the agent, and prints the setup page URL', async () => {

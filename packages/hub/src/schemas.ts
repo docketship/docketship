@@ -187,6 +187,19 @@ const PageHealthSchema = z.object({
   relay: RelayHealthSchema.nullable().describe('Null where nothing watches a relay: the rows\' own health'),
   store: StoreHealthSchema.nullable().describe('Null where nothing probes the store: the rows\' own health'),
 })
+/** docketship#133: one check's result in the readiness list. */
+const ReadinessResultSchema = z.object({
+  status: z.enum(['ok', 'warn', 'fail', 'skip', 'n/a']).describe('`n/a`: the hub has no probe for the check. `skip`: it ran and found nothing to do. `warn`: degraded, not failed'),
+  summary: z.string(),
+  fix: z.string().nullable().describe('What the owner runs to clear a failure; null when nothing failed'),
+  lines: z.array(z.string()).optional(),
+  data: z.unknown().optional(),
+})
+/** The body of `GET /api/system/readiness`. */
+const ReadinessReportSchema = z.object({
+  checkedAt: z.string().describe('When the run that produced `results` finished'),
+  results: z.record(z.string(), ReadinessResultSchema).describe('One result per check id in the readiness list'),
+})
 /** The `system` `get('health')` query: `project` is a registry project path (a trailing slash is ignored). Any other key is a 400. */
 export const SystemHealthQuerySchema = z.strictObject({ project: z.string().optional() })
 
@@ -1474,6 +1487,10 @@ export const serviceSchemas = {
   },
   'system/updater': {
     find: { query: z.strictObject({}), result: UpdaterSchema, summary: 'Why this hub may be behind develop, or null' },
+  },
+  // docketship#133: the readiness check list (`src/readiness/checks.ts`), run when the hub starts and once an hour after.
+  'system/readiness': {
+    find: { query: z.strictObject({}), result: ReadinessReportSchema, summary: 'The newest results of the readiness check list the hub runs hourly, keyed by check id; the same ids `docketship doctor --json` and `docketship health --json` return' },
   },
   // docketship#2610: the hub's own checks. `heal` carries the repairs the hub made (reqts/self-healing.md): the 7-day count per invariant, and the last 24 h as a list.
   doctor: {

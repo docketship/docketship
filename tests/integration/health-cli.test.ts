@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../../src/cli/commands.js'
 import { runHealth } from '../../src/cli/commands/health-cli.js'
+import { READINESS_IDS } from '../../src/readiness/checks.js'
 import { createSqliteStateStore } from '../../src/state/sqlite-state-store.js'
 import { tmpDir } from '../helpers/tmp.js'
 
@@ -206,12 +207,12 @@ describe('docketship health: the hub does not answer', () => {
 })
 
 describe('docketship health --json', () => {
-  it('prints one object with exactly store, relay, hub, machines and checkedAt', async () => {
+  it('prints one object with exactly store, relay, hub, machines, checkedAt and results', async () => {
     const { run } = setup()
     const result = await run(['--json'])
     expect(result.code).toBe(0)
     const body = JSON.parse(result.out) as Record<string, unknown>
-    expect(Object.keys(body).sort()).toEqual(['checkedAt', 'hub', 'machines', 'relay', 'store'])
+    expect(Object.keys(body).sort()).toEqual(['checkedAt', 'hub', 'machines', 'relay', 'results', 'store'])
     expect(body.checkedAt).toBe('2026-12-03T10:00:00.000Z')
     expect(body.store).toMatchObject({ status: 'up', backend: 'sqlite', path: '/data/hub.sqlite' })
     expect(body.relay).toMatchObject({ status: 'up', repos: ['acme/app', 'acme/api'] })
@@ -223,8 +224,31 @@ describe('docketship health --json', () => {
     const result = await run(['--json'])
     expect(result.code).toBe(1)
     const body = JSON.parse(result.out) as Record<string, unknown>
-    expect(Object.keys(body).sort()).toEqual(['checkedAt', 'hub', 'machines', 'relay', 'store'])
+    expect(Object.keys(body).sort()).toEqual(['checkedAt', 'hub', 'machines', 'relay', 'results', 'store'])
     expect(body.machines).toBeNull()
+  })
+
+  it('docketship#133: results holds one entry per id in READINESS_IDS; the components it read carry their status and the rest read n/a', async () => {
+    const { run } = setup()
+    const result = await run(['--json'])
+    const body = JSON.parse(result.out) as { results: Record<string, { status: string; summary: string; fix: string | null }> }
+    expect(Object.keys(body.results)).toEqual([...READINESS_IDS])
+    expect(body.results.store).toMatchObject({ status: 'ok' })
+    expect(body.results.relay).toMatchObject({ status: 'ok' })
+    expect(body.results.hub).toMatchObject({ status: 'ok' })
+    expect(body.results.machines).toMatchObject({ status: 'ok' })
+    expect(body.results.node).toMatchObject({ status: 'n/a' })
+  })
+
+  it('docketship#133: a down store is a failed store result with a fix', async () => {
+    const down = { ...STORE_UP, status: 'down', reason: 'database is locked' }
+    const { run } = setup({ health: () => json(payload({ store: down })) })
+    const result = await run(['--json'])
+    expect(result.code).toBe(1)
+    const body = JSON.parse(result.out) as { results: Record<string, { status: string; summary: string; fix: string | null }> }
+    expect(body.results.store?.status).toBe('fail')
+    expect(body.results.store?.summary).toContain('database is locked')
+    expect(body.results.store?.fix).toEqual(expect.any(String))
   })
 })
 

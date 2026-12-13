@@ -35,6 +35,7 @@ Node 24 (`.nvmrc`); `pnpm exec` runs it. Never `npm` or `yarn`.
 - `src/github-mirror/`, `src/github-app/`, `src/github-writes/`, `src/producer/`: GitHub mirror, App token broker, GitHub write/merge actions, and issue/PR readers.
 - `src/harness/`, `src/t3/`, `src/launch/`, `src/templates/`, `src/done-check/`: harness-agnostic `SessionHarness` port (with T3 Code adapter), worktree/launch runners, markdown briefs (`_` partials), and `done-check`.
 - `src/cli.ts`, `src/cli/` (`src/cli/commands/`): CLI router and subcommand entrypoints (root `src/` stays capped at 5 entry/build files by `scripts/lint-boundaries.ts`).
+- `src/readiness/`: The one readiness check list (`READINESS_CHECKS`) that `doctor`, `health`, `setup`, `join` and the hub run; add a check there once and every surface runs it.
 - `src/host/`, `src/design/`, `src/frame/`, `src/sandbox/`, `src/verify/`, `src/raptor/`: host/tailnet helpers and optional side tools.
 - `relay/`: Optional Cloudflare Worker GitHub webhook relay.
 - `hooks/`, `skills/`: Claude Code hooks and installable skills.

@@ -7,6 +7,7 @@ import { dirname } from 'node:path'
 import { decodePairingCode } from '../core/pairing-code.js'
 import { resolveFixedInstall, type FixedInstallStore } from './fixed-install.js'
 import type { SetupHarness } from './preflight.js'
+import { failureReport, type ReadinessReport, type ReadinessRequest } from '../readiness/checks.js'
 
 type Outcome<T> = ({ ok: true } & T) | { ok: false; message: string }
 
@@ -37,6 +38,8 @@ export interface JoinDeps {
   cliPath: string
   /** docketship#5178: the folder an npx run installs its fixed copy into, and the file effects on it. */
   fixedInstall: FixedInstallStore
+  /** docketship#133: runs the readiness check list against this machine and the hub it joined. Optional so a caller with no probes skips the step. */
+  readiness?(request: ReadinessRequest): Promise<ReadinessReport>
   out(line: string): void
   err(line: string): void
 }
@@ -112,5 +115,10 @@ export async function joinMachine(code: string, deps: JoinDeps, options?: { harn
   deps.out(`Joined the hub at ${hubUrl}: ${installed.detail}.`)
   deps.out("This machine appears on the hub's setup page (This machine section) within a few seconds.")
   if (fixed !== undefined) deps.out(`The agent runs docketship ${fixed.version} from ${fixed.dir}, a copy npm does not prune. \`docketship uninstall\` removes it.`)
-  return 0
+  if (deps.readiness === undefined) return 0
+  // docketship#133: this machine runs an agent for a hub elsewhere, so the hub's GitHub App and state store are not its to have.
+  const report = await deps.readiness({ hubUrl, expect: { t3: harness === 't3', claude: true, tailscale: false, githubApp: false, stateStore: false } })
+  const lines = failureReport('join', report)
+  for (const line of lines) deps.err(line)
+  return lines.length === 0 ? 0 : 1
 }
