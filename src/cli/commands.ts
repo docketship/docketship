@@ -340,7 +340,7 @@ export const COMMANDS: CliCommand[] = [
   {
     name: 'github-app',
     hidden: true,
-    usage: 'github-app register [--port <n>] [--homepage <https://github.com/owner/repo>]',
+    usage: 'github-app register [--port <n>] [--homepage <https://github.com/owner/repo>] | github-app check [--registry <path>]',
     run: async (argv) => (await import('./github-app.js')).githubAppCommand(argv),
   },
   {
