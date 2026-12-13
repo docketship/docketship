@@ -746,6 +746,17 @@ describe('PriorityV2 saves and reads (docketship#5459)', () => {
     expect(api.load.mock.calls.filter(([repo]) => repo === 'acme/lib')).toHaveLength(1)
   })
 
+  it('reads each repo once on mount when a read takes 150 ms (docketship#104)', async () => {
+    // A loaded CI runner stretches the 15 ms read above; ten times as long must leave the same counts.
+    const later = <T,>(value: T): Promise<T> => new Promise((r) => setTimeout(() => r(value), 150))
+    const { api } = mount({ load: vi.fn((repo: string) => later(repo === A ? view() : otherView())) as unknown as PriorityApi['load'] })
+    await screen.findByText('Alpha')
+    await waitFor(() => expect(api.load).toHaveBeenCalledWith('acme/lib'))
+    await tick()
+    expect(api.load.mock.calls.filter(([repo]) => repo === A)).toHaveLength(1)
+    expect(api.load.mock.calls.filter(([repo]) => repo === 'acme/lib')).toHaveLength(1)
+  })
+
   it('reads each repo once even when the initial load settles before the tab effect flushes', async () => {
     // Reproduces the CI passive-effect race: after React commits the repo tabs with `views = {}` (scheduling the tab effect as a passive task),
     // the in-flight `readAll` load settles first, populating `viewsRef.current[repo]` and deleting `reading.current[repo]`. When the passive
