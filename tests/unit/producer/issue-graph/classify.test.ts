@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answeredEntries, classify, parkedQuestions } from '../../../../src/producer/issue-graph/classify.js';
+import { answeredEntries, classify, ladderFacts, parkedQuestions } from '../../../../src/producer/issue-graph/classify.js';
 import { fetchGraphAsync } from '../../../../src/producer/issue-graph/fetch.js';
 import { storedTitlePrefix } from '../../../../src/producer/issue-graph/ladder-id.js';
 import type { Classified, Graph, GraphIssue, Overlay, Policy } from '../../../../src/producer/issue-graph/schema.js';
@@ -636,5 +636,27 @@ describe('answeredEntries', () => {
 
   it('returns an empty list when the body has no ## Answered section', () => {
     expect(answeredEntries('## Parked\n- open?\n')).toEqual([])
+  })
+})
+
+// docketship#105: the page rows read three fields of each issue's classification (epic, ladder id, review screenshot). `ladderFacts` gives them without the lane work, so they must equal what `classify` gives.
+describe('ladderFacts', () => {
+  const pick = (rows: Classified[]) => rows.map((r) => ({ number: r.number, epic: r.epic, ladderId: r.ladderId, reviewScreenshotUrl: r.reviewScreenshotUrl }))
+  const merged = (body: string) => [{ number: 9, state: 'MERGED' as const, baseRefName: 'develop', body }]
+
+  it('equals classify on the recorded docketship page, with and without known epic prefixes', () => {
+    const g = recordedVerbatim()
+    expect(ladderFacts(g)).toEqual(pick(classify(g, {}, POLICY)))
+    const known = new Map([[102, 'PICKER'], [10, 'TEAM']])
+    expect(ladderFacts(g, { known })).toEqual(pick(classify(g, {}, POLICY, { known })))
+  })
+
+  it('equals classify for a closed issue, a merged PR with screenshots, a stub parent and a task under a story', () => {
+    const g = recordedVerbatim()
+    const withMerged = edit(edit(edit(g, 104, (i) => { i.prs = merged('Shipped.\n![before](https://x.test/a.png)\n![after](https://x.test/b.png)') }), 105, (i) => { i.state = 'CLOSED'; i.prs = merged('![gone](https://x.test/c.png)') }), 106, (i) => { i.parent = { number: 104, state: 'OPEN', labels: [] } })
+    const facts = ladderFacts(withMerged)
+    expect(facts).toEqual(pick(classify(withMerged, {}, POLICY)))
+    expect(facts.find((f) => f.number === 104)?.reviewScreenshotUrl).toBe('https://x.test/b.png')
+    expect(facts.find((f) => f.number === 105)?.reviewScreenshotUrl).toBeNull()
   })
 })
