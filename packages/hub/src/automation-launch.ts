@@ -238,7 +238,7 @@ export function createLaunchRunner(options: LaunchRunnerOptions) {
     const candidates = pool.rows()
     const reachable = candidates.filter((row) => !off.has(row.repo.toLowerCase()))
     const index = sources.automation?.()
-    const counts = withPromoteThreads(pool.counts(off), promoteThreadsOf(launches, d.threads), off)
+    const counts = withPromoteThreads(pool.counts(off), promoteThreadsOf(ledger, d.threads), off)
     return { at, github: d.github, ledger, policy: d.policy, threads: d.threads, launches, rows: reachable, allRows: candidates, running: counts, rowOf: pool.rowOf, ...(index === undefined ? {} : { fixRecordsOf: (key: SubjectKey) => index.fixRecordsOf(key) }) }
   }
   /** What a pass reads: the candidate rows, the maintained running-thread counts and a row lookup. */
@@ -264,9 +264,18 @@ export function createLaunchRunner(options: LaunchRunnerOptions) {
   }
   /** The hour's autostart launches, as `{ own, peer }`: those this hub's machine ran, and those every other machine ran. The machine rate takes `own`; the total rate takes both (`autostartBudget`). */
   const autostartsLastHour = (at: Date, records?: readonly LaunchRecord[]): { own: number; peer: number } => hourCounts(limitsNow(), sources.autostartLaunches(), records, options.machine, at)
+  /** docketship#106: the promote launches of a launch list, found by one scan of the list. The ledger serves the same array until it changes, so a read of an unchanged ledger takes the answer from here. */
+  const promoteRecords = new WeakMap<readonly LaunchRecord[], readonly LaunchRecord[]>()
+  const promoteRecordsOf = (list: readonly LaunchRecord[]): readonly LaunchRecord[] => {
+    const held = promoteRecords.get(list)
+    if (held !== undefined) return held
+    const found = list.filter((l) => l.kind === 'promote' && l.errorCode === null)
+    promoteRecords.set(list, found)
+    return found
+  }
   /** docketship#4855: a lesson's promote thread is on no derived row, so the pool never counts it: each one whose run is live holds a slot, found from its launch record. */
-  const promoteThreadsOf = (launches: readonly LaunchRecord[], threads: LaunchInputs['threads']): Array<{ key: string; repo: string }> => {
-    const promotes = launches.filter((l) => l.kind === 'promote' && l.errorCode === null)
+  const promoteThreadsOf = (ledger: LedgerSnapshot, threads: LaunchInputs['threads']): Array<{ key: string; repo: string }> => {
+    const promotes = [...promoteRecordsOf(ledger.launches), ...(ledger.foreign === undefined ? [] : promoteRecordsOf(ledger.foreign))]
     if (promotes.length === 0) return []
     const byId = new Map(threads.map((t) => [t.threadId, t]))
     return promotes.flatMap((l) => {
