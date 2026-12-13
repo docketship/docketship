@@ -52,7 +52,7 @@ export function doneWhenPaths(body: string): string[] {
 /** True when a changed path is the cited path, or lies under the cited directory (`src/core/` covers `src/core/a.ts`). */
 const covers = (cited: string, changed: string): boolean => changed === cited || (cited.endsWith('/') && changed.startsWith(cited))
 
-export interface LooksDonePick {
+interface LooksDonePick {
   story: SubjectKey
   number: number
   /** `path`: an item cites a path the merge changed. `epic`: the story shares the merged PR's epic. */
@@ -93,7 +93,7 @@ export function pickLooksDone(input: {
 }
 
 /** One Done-when item the dry run runs: a `cmd:` item as written, or a `test:` item that names a test file. */
-export interface LooksDoneRunItem {
+interface LooksDoneRunItem {
   tag: 'cmd' | 'test'
   /** `<tag>: <rest>`, as `parseDoneCheckItems` writes an item's text. */
   text: string
@@ -101,7 +101,7 @@ export interface LooksDoneRunItem {
   testPath?: string
 }
 
-export interface LooksDoneNotRun {
+interface LooksDoneNotRun {
   text: string
   reason: 'post-deploy' | 'journey' | 'names no test file' | 'names no command'
 }
@@ -157,7 +157,7 @@ export function looksDoneQuestion({ repo, story, pr, sha, report }: { repo: stri
 }
 
 /** A merge the pass has not read yet: the PR's subject key, its repo and number, and its merge commit. */
-export interface LooksDoneIntent {
+interface LooksDoneIntent {
   subject: SubjectKey
   repo: string
   pr: number
