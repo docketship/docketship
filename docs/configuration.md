@@ -268,7 +268,7 @@ The hub reads `.github/docketship.yml` through the GitHub contents API, so no cl
 | `merge_batch` | `{ max }` | none | Enables the opt-in Merge Lane to batch-test and bisect up to `max` green PRs together on a candidate branch before updating the base branch. |
 | `checks` | `{ batch }` | none | Check names the Merge Lane waits on when testing a candidate batch. |
 | `promotion_branch` | string | none | Base branch for promotion PRs (such as `main`); promotion PRs always wait for explicit human approval. |
-| `after_pr` | `checks` or `review` | `checks` | What a thread waits for after opening a PR. |
+| `after_pr` | `checks`, `ai-review` or `none` | `checks` | What a thread waits for after opening a PR: `checks` waits for CI, `ai-review` holds the PR until an AI pass clears it, `none` skips the CI wait. Any other value logs a warning and uses `checks`. |
 | `review_standard` | string | none | Optional review checklist guidance included in briefs. |
 | `reviewer_nudge` | boolean | `true` | Nudges reviewers on held PRs when configured. |
 | `verify` | object | none | Optional verification gate checked before closing a story. |
