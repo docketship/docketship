@@ -30,6 +30,7 @@ import {
   type ThreadFacts,
   type Work,
   type Sources,
+  type StoryProgress,
 } from './model.js';
 import { questionFingerprint } from './answer-pass.js'; import { hashOf } from './hash.js';
 import { mergeTries, spentMergeRecord } from './merge-spent.js';
@@ -566,7 +567,8 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
       const openChildren = issue.children.filter((c) => c.state === 'open').length;
       // reqts/parked-answer-pass.md: the `parked-answer` record of this very question (keyed by its fingerprint) says the hub sent it back once.
       const parkedAnswered = facts.kind === 'needs-owner' && facts.need === 'answer' && ownRecords.some((r) => r.rule === 'parked-answer' && r.key === questionFingerprint(facts.detail, repoPolicy.answerRuleVersion ?? ''));
-      const presentation = present(state, annotations, repoPolicy, { kind: issue.kind, number: issue.number, openChildren, epic: issue.kind === 'story' && issue.epic !== null, url: issue.url, decision: { brief: issue.brief ?? null, run: issue.run ?? null, title: issue.title, ...(issue.answered === undefined ? {} : { answeredEntries: issue.answered }), ...(parkedAnswered ? { parkedAnswered } : {}), ...(doneClaim === undefined ? {} : { doneClaim: { hold: doneClaim.hold ?? null, doneWhen: issue.askFacts?.doneWhen ?? [] } }), ...briefActivityOf(w, threads, launches, automationOf(threads), (id) => allThreads.get(id)) }, ...(grouped === null ? {} : { attemptGroup: grouped.input }) });
+      const progress = progressOf(issue, namingPrs);
+      const presentation = present(state, annotations, repoPolicy, { kind: issue.kind, number: issue.number, openChildren, epic: issue.kind === 'story' && issue.epic !== null, url: issue.url, decision: { brief: issue.brief ?? null, run: issue.run ?? null, title: issue.title, ...(issue.answered === undefined ? {} : { answeredEntries: issue.answered }), ...(parkedAnswered ? { parkedAnswered } : {}), ...(doneClaim === undefined ? {} : { doneClaim: { hold: doneClaim.hold ?? null, doneWhen: issue.askFacts?.doneWhen ?? [] } }), ...(progress === undefined ? {} : { progress }), ...briefActivityOf(w, threads, launches, automationOf(threads), (id) => allThreads.get(id)) }, ...(grouped === null ? {} : { attemptGroup: grouped.input }) });
       const row: Row = { ...(grouped === null ? {} : { attempts: grouped.rows }), key: issue.key, kind: issue.kind, repo: issue.repo, title: issue.title, url: issue.url, state, presentation, annotations, hidden: false, decided: tableDecision !== undefined && doneClaim === undefined ? { by: tableDecision.id, state: tableDecision.to } : decidedOf(issue, repoPolicy, now, closedAts, doneClaim, verifyHold) };
       const relaunch = cut !== null && isCutOff(state) && (retry === 'due' || retry === 'retrying') ? { threadId: cut, state: retry } : undefined;
       return { row, busy: w.kind !== 'none' && w.kind !== 'unknown' ? { threads: grouped === null ? threads : attemptThreads, launches, ...(relaunch === undefined ? {} : { relaunch }) } : null };
@@ -722,6 +724,18 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
   const ordered = [...rows.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const earliest = timers.length === 0 ? null : Math.min(...timers);
   return { rows: ordered, nextChangeAt: earliest === null ? null : new Date(earliest).toISOString(), ...(scope === undefined ? {} : { scope }) };
+}
+
+/** docketship#26: a story card's Done-when lines (met when ticked) and its linked PRs by number (open, merged, closed). Undefined for an epic, or a story with neither. */
+function progressOf(issue: IssueFacts, namingPrs: IssueFacts['closingPrs']): StoryProgress | undefined {
+  if (issue.kind !== 'story') return undefined;
+  const doneWhen = (issue.askFacts?.doneWhen ?? []).map(({ tag, text, kind, ticked }) => ({ tag, text, kind, met: ticked === true }));
+  const prs: StoryProgress['prs'] = [
+    ...[...issue.closingPrs, ...namingPrs].map((p) => ({ number: p.number, state: 'open' as const })),
+    ...(issue.mergedPrs ?? []).map((number) => ({ number, state: 'merged' as const })),
+    ...(issue.closedPrs ?? []).map((number) => ({ number, state: 'closed' as const })),
+  ].sort((a, b) => a.number - b.number);
+  return doneWhen.length === 0 && prs.length === 0 ? undefined : { doneWhen, prs };
 }
 
 /**

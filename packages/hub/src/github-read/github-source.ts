@@ -248,10 +248,11 @@ export function issueFactsFromGraph(graph: Graph, ctx: IssueFactsContext, only?:
   })
 }
 
-/** docketship#4798: `{ mergedPrs }` when the issue's closing list holds a merged PR, else nothing. */
-function mergedPrsOf(prs: ReadonlyArray<{ number: number; state: string }>): { mergedPrs: number[] } | Record<string, never> {
+/** docketship#4798: `{ mergedPrs }` when the issue's closing list holds a merged PR, else nothing. docketship#26: `closedPrs` likewise for a PR closed without a merge. */
+function mergedPrsOf(prs: ReadonlyArray<{ number: number; state: string }>): { mergedPrs?: number[]; closedPrs?: number[] } {
   const merged = prs.filter((p) => p.state === 'MERGED').map((p) => p.number)
-  return merged.length === 0 ? {} : { mergedPrs: merged }
+  const closed = prs.filter((p) => p.state === 'CLOSED').map((p) => p.number)
+  return { ...(merged.length === 0 ? {} : { mergedPrs: merged }), ...(closed.length === 0 ? {} : { closedPrs: closed }) }
 }
 
 /** docketship#2349: `{ review }` when a comment of the PR holds a review thread's findings block, else nothing, so a PR with no review thread keeps the snapshot it had. */

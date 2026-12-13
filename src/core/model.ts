@@ -119,7 +119,7 @@ export interface IssueFacts {
   epic: SubjectKey | null;
   dataFindings: DataFinding[];
   /** Open PRs that close this issue. */
-  closingPrs: PrRef[]; /** docketship#4798: the numbers of the PRs in the issue's own closing list that GitHub reports merged. Absent: none. */ mergedPrs?: number[];
+  closingPrs: PrRef[]; /** docketship#4798: the numbers of the PRs in the issue's own closing list that GitHub reports merged. Absent: none. */ mergedPrs?: number[]; /** docketship#26: the numbers of the PRs in the issue's own closing list that GitHub reports closed without a merge. Absent: none. */ closedPrs?: number[];
   /** TEAM-2 (#43): GitHub logins assigned to the issue; absent when the source carried none. */
   assignees?: string[];
   /** docketship#3025: who filed the issue; `isBot` is true for any account GitHub does not type `User`. Absent when the source carried none. `association` (docketship#3289) is GitHub's `authorAssociation`; absent when the read carried none. */
@@ -719,8 +719,16 @@ export interface Decision {
   threadAsk?: string;
   /** docketship#4067: what TypeSafe said about the thread's ask: its escalation risk (absent for none), whether the ask is still pending, and the thread's own words. */
   askRewrite?: { escalation?: string; pending: boolean; threadWords: string };
+  /** docketship#26: where a story stands next to the ask: each Done-when line met (its box is ticked) or unmet, and each linked PR with its state. Set on a story card that has either. */
+  progress?: StoryProgress;
   /** docketship#4067: the owner-approved card (`ApprovedCard`): head, color, chips, steps, recommendation and option labels. Set only on a card the 2026-11-24 sheet names. */
   approved?: { head: string; meta: string; tone: string; chips: Array<{ text: string; kind: string }>; steps: string[]; recommendation?: string; options: Array<{ label: string; op?: string }> };
+}
+
+/** docketship#26: the Story fold's facts. A Done-when line is met when its box is ticked; a line with no checkbox is unmet. */
+export interface StoryProgress {
+  doneWhen: Array<{ tag: string; text: string; kind: 'build' | 'owner'; met: boolean }>;
+  prs: Array<{ number: number; state: 'open' | 'merged' | 'closed' }>;
 }
 
 /** docketship#4075: what the Promote to rule card shows about its lesson. `firstSeen.on` is a UTC date; `from` names the thread or file the lesson came from. `stalePr` is the rule PR that stayed open past 14 days. */
@@ -1076,4 +1084,4 @@ export type SnoozeRecord = z.infer<typeof SnoozeRecordSchema>;
 export interface OwnerInput { text: string; command?: string; answered: boolean }
 
 /** The part of a story an Approve card shows: its outcome sentence and Done-when lines (`storyAskFacts`, src/core/story-ask.ts). `build` lines are `test`, `cmd` and `journey`; any other tag is the owner's. */
-export interface StoryAsk { outcome: string; doneWhen: Array<{ tag: string; text: string; kind: 'build' | 'owner'; /** docketship#4616: the line is written `- [ ]`. Absent: ticked, or a line with no checkbox. */ unticked?: true }> }
+export interface StoryAsk { outcome: string; doneWhen: Array<{ tag: string; text: string; kind: 'build' | 'owner'; /** docketship#4616: the line is written `- [ ]`. Absent: ticked, or a line with no checkbox. */ unticked?: true; /** docketship#26: the line is written `- [x]`. Absent: unticked, or a line with no checkbox. */ ticked?: true }> }
