@@ -3,7 +3,7 @@
 
 type OverlapVerb = 'supersedes' | 'extends' | 'distinct from'
 
-export interface OverlapLine {
+interface OverlapLine {
   verb: OverlapVerb
   number: number
 }

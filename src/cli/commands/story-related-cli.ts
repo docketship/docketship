@@ -51,7 +51,7 @@ export async function parentOf(repo: string, number: number, gh: Pick<GitHubPort
 }
 
 /** What `story related` looks up for: a filed story (`number`, whose body and epic are read) or a draft that has no issue yet (`number` null). */
-export interface RelatedSubject {
+interface RelatedSubject {
   number: number | null
   body: string
   /** The epic the story sits under; null when it has none. */
@@ -59,7 +59,7 @@ export interface RelatedSubject {
 }
 
 /** #166: the lookup's text and the candidates it names, for `story related`, `story file` and `done-check --lint`. */
-export interface RelatedLookup {
+interface RelatedLookup {
   text: string
   candidates: RelatedCandidate[]
   /** The cited paths whose issue search failed; the candidates may be missing issues that cite them. */

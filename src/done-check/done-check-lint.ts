@@ -159,7 +159,7 @@ export function lintDoneCheckItems(body: string, lookups: DoneCheckLintLookups =
 const LINT_USAGE = 'usage: docketship done-check --lint <body-file> [--repo <owner/repo> --parent <epic number> [--number <issue number>]]\n'
 
 /** #166: what `--repo` and `--parent` read: the candidates the `story related` lookup returns for the body. A test injects a fake `gh`. */
-export interface LintOverlapIo {
+interface LintOverlapIo {
   gh: Pick<GitHubPort, 'run'>
   now: Date
   out(text: string): void
@@ -172,7 +172,7 @@ const realIo = async (): Promise<LintOverlapIo> => {
 }
 
 /** #166: one `overlap` finding per candidate the body's `## Overlap` section does not name. */
-export function overlapFindings(body: string, candidates: readonly RelatedCandidate[]): DoneCheckLintFinding[] {
+function overlapFindings(body: string, candidates: readonly RelatedCandidate[]): DoneCheckLintFinding[] {
   return candidatesWithoutOverlap(body, candidates).map((c) => ({ rule: 'overlap', item: `${c.pr ? 'PR ' : ''}#${c.number} "${c.title}" (${c.reason})`, message: missingOverlapMessage([c]) }))
 }
 
