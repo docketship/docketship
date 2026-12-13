@@ -308,7 +308,7 @@ function approvedCardsOf(path: string): () => readonly ApprovedCard[] {
 }
 
 /** docketship#4067: one POST to TypeSafe's System One API with `TYPESAFE_API_KEY` (the bridge environment, else `~/.config/docketship/env`). Without the key the call throws, so a thread's ask keeps its words. */
-function typesafeCallOf(config: ReturnType<typeof loadConfig>): NonNullable<NonNullable<HubServeOptions['rows']>['askRewrite']> {
+function typesafeCallOf(config: ReturnType<typeof loadConfig>): (body: object) => Promise<unknown> {
   return async (body) => {
     const apiKey = envFromFile(process.env, join(dirname(config.prefsPath), 'env')).TYPESAFE_API_KEY
     if (apiKey === undefined || apiKey === '') throw new Error('TYPESAFE_API_KEY is unset')
@@ -591,7 +591,7 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     // docketship#2231: the launch verbs. The hub's own machine runs a press with no environment id unless `--default-machine` names another; the selector is the bridge's, over this machine's env file.
     launch: launched.launch,
     // A live hub recomputes its rows at most once a second while rows are held; reads in between get the held rows (hub saturation, 2026-11-09).
-    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
+    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), recommendationPick: typesafeCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
     policyFor: (repoFile) => {
       launched.bindRepoFile(repoFile)
       return policyOf(projects, log, repoFile, ceilingOf(config, log))

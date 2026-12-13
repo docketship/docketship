@@ -691,6 +691,13 @@ export interface Presentation {
   staleFault?: { id: string; fixedAt: string };
 }
 
+/** docketship#61: the input of the model read behind a drafted recommendation. `thread` and `prBody` are absent when the card has no such text. */
+export interface RecommendationRead {
+  options: Array<{ op: ActionOp; label: string; outcome: string }>;
+  thread?: string;
+  prBody?: string;
+}
+
 export interface Decision {
   question: string;
   why: string; /** docketship#3838: the unanswered `## Owner inputs` the approve card lists, each with an input box (or a Run block when it carries a command). */ inputs?: Array<{ text: string; command?: string }>; /** What the story does and its Done-when lines, marked build or owner; set on an Approve card, which shows them in place of the title line. */ story?: StoryAsk;
@@ -717,6 +724,8 @@ export interface Decision {
   recommendation?: string;
   /** docketship#55: set (to the label "drafted from the thread and PR") when the hub wrote `recommendation` because the thread and its brief wrote none. Absent when the thread's own text stands. */
   recommendationDrafted?: string;
+  /** docketship#61: what a model reads to pick the option a drafted recommendation names: the card's options, the thread's last message and the PR body. Set with `recommendationDrafted` when the card has two options and a text to read; the hub strips it after the read (`withRecommendationPick`). */
+  recommendationRead?: RecommendationRead;
   /** docketship#3189: what the hub holds about the PR, so the card never depends on the thread alone. */
   facts?: DecisionFacts;
   /** docketship#4067: the card's History section, newest first: a merge refusal whose cause cleared, a retry the hub made on its own. Absent when none happened. */

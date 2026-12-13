@@ -6,7 +6,7 @@ import { checkCounts, readyChecks } from './checks.js'
 import { matchesHoldGlob } from './facts.js'
 import { runCard, type RunRead } from './run-step.js'
 import { classifyFixNote, redDecision } from './red-card.js'
-import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RowState, StoryAsk, StoryProgress } from './model.js'
+import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RecommendationRead, RowState, StoryAsk, StoryProgress } from './model.js'
 import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
@@ -680,6 +680,14 @@ function draftRecommendation(options: Decision['options'], threadContext: string
   return `${lead}. ${facts.join(' ')}`
 }
 
+/** docketship#61: what the model read behind a drafted recommendation takes in: the card's options, the thread's last message and the PR body. Null with fewer than two options or no text to read. */
+function recommendationReadOf(options: Decision['options'], threadContext: string | undefined, sources: DraftSources | undefined): RecommendationRead | null {
+  const thread = threadContext?.trim() ?? ''
+  const prBody = sources?.prBody?.trim() ?? ''
+  if (options.length < 2 || (thread === '' && prBody === '')) return null
+  return { options: options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome })), ...(thread === '' ? {} : { thread }), ...(prBody === '' ? {} : { prBody }) }
+}
+
 export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
   const red = state.facts.kind === 'red' && state.kind !== 'busy'
   const frame = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
@@ -731,6 +739,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // docketship#55: no recommendation from the thread, its brief or a fact: the hub drafts one and labels it. It sets no pick, so it presses nothing.
   const written = noBriefPick || briefRec || fallbackRec !== null
   const draftedRec = written || context.draft === undefined ? null : draftRecommendation(options, endingWait?.context, context.draft)
+  const read = draftedRec === null ? null : recommendationReadOf(options, endingWait?.context, context.draft)
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
@@ -752,6 +761,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(noBriefPick && pr !== undefined ? { recommendation: heldRec === null ? noBriefRecommendation(pr) : heldRec.text } : {}),
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
     ...(draftedRec === null ? {} : { recommendation: draftedRec, recommendationDrafted: DRAFTED_LABEL }),
+    ...(read === null ? {} : { recommendationRead: read }),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
     ...(heldPr ? { facts: factsOf(pr, state.facts.kind === 'needs-review' ? state.facts.holds : []) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
