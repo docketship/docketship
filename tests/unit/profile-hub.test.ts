@@ -1,7 +1,10 @@
 // #3586: `scripts/profile-hub.ts` records a CPU profile of the running hub and summarizes it; the HUBLOAD stories measure a burst with it. The summary is the tested part: busy time leaves out
 // `(idle)`, a frame's inclusive time counts each sample once however deep the frame repeats, and a `--frame` pattern reports how many separate runs it had and their total.
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
-import { summarizeProfile, type CpuProfile } from '../../scripts/profile-hub.ts'
+import { WebSocketServer } from 'ws'
+import { record, summarizeProfile, type CpuProfile } from '../../scripts/profile-hub.ts'
 
 const frame = (functionName: string, url = '', lineNumber = 0) => ({ functionName, url, lineNumber })
 
@@ -43,4 +46,41 @@ describe('summarizeProfile', () => {
       { pattern: '^nothing', runs: 0, ms: 0 },
     ])
   })
+})
+
+/** A fake inspector on a free port: `/json/list` names its socket, and the socket answers every method but `Profiler.stop`, where it closes. */
+async function closingInspector(): Promise<{ port: number; close: () => Promise<void> }> {
+  const server = createServer((request, response) => {
+    const { port } = server.address() as AddressInfo
+    response.setHeader('content-type', 'application/json')
+    response.end(JSON.stringify(request.url === '/json/list' ? [{ webSocketDebuggerUrl: `ws://127.0.0.1:${port}/fake` }] : []))
+  })
+  const sockets = new WebSocketServer({ server })
+  sockets.on('connection', (socket) => {
+    socket.on('message', (data) => {
+      const { id, method } = JSON.parse(String(data)) as { id: number; method: string }
+      if (method === 'Profiler.stop') socket.terminate()
+      else socket.send(JSON.stringify({ id, result: {} }))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  return {
+    port: (server.address() as AddressInfo).port,
+    close: async () => {
+      sockets.close()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    },
+  }
+}
+
+describe('record', () => {
+  // #156: a 300 s run waited on a `Profiler.stop` reply over a socket that had closed, so the event loop emptied and Node exited 13 with no message.
+  it('fails naming the closed inspector when the socket closes before Profiler.stop answers', async () => {
+    const inspector = await closingInspector()
+    try {
+      await expect(record(4242, 0.01, { port: inspector.port, signal: () => {} })).rejects.toThrow(/inspector of pid 4242 closed its socket .*Profiler\.stop/)
+    } finally {
+      await inspector.close()
+    }
+  }, 5_000)
 })

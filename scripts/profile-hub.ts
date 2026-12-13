@@ -96,35 +96,57 @@ function print(summary: ProfileSummary): void {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+export interface RecordOptions {
+  /** The inspector's port; SIGUSR1 opens Node's default, 9229. */
+  port?: number
+  /** Opens the inspector of `pid`; tests pass a no-op. */
+  signal?: (pid: number) => void
+}
+
 /** Opens the inspector of `pid` with SIGUSR1 and records `seconds` of samples. */
-async function record(pid: number, seconds: number): Promise<CpuProfile> {
-  process.kill(pid, 'SIGUSR1')
+export async function record(pid: number, seconds: number, { port = 9229, signal = (target) => process.kill(target, 'SIGUSR1') }: RecordOptions = {}): Promise<CpuProfile> {
+  signal(pid)
   let url: string | undefined
   for (let tries = 0; tries < 50 && url === undefined; tries += 1) {
     await sleep(100)
     try {
-      const targets = (await (await fetch('http://127.0.0.1:9229/json/list')).json()) as Array<{ webSocketDebuggerUrl?: string }>
+      const targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as Array<{ webSocketDebuggerUrl?: string }>
       url = targets[0]?.webSocketDebuggerUrl
     } catch {
       // The inspector is not listening yet.
     }
   }
-  if (url === undefined) throw new Error(`the inspector of pid ${pid} did not open on 127.0.0.1:9229 (another process may hold the port)`)
+  if (url === undefined) throw new Error(`the inspector of pid ${pid} did not open on 127.0.0.1:${port} (another process may hold the port)`)
   const socket = new WebSocket(url)
   await new Promise<void>((resolve, reject) => {
     socket.onopen = () => resolve()
     socket.onerror = () => reject(new Error(`could not connect to ${url}`))
   })
   let next = 1
-  const replies = new Map<number, (result: unknown) => void>()
+  const replies = new Map<number, { method: string; resolve: (result: unknown) => void; reject: (error: Error) => void }>()
   socket.onmessage = (event) => {
     const message = JSON.parse(String(event.data)) as { id?: number; result?: unknown }
-    if (message.id !== undefined) replies.get(message.id)?.(message.result)
+    if (message.id === undefined) return
+    replies.get(message.id)?.resolve(message.result)
+    replies.delete(message.id)
   }
+  // A closed socket answers nothing: without this, a pending reply holds no handle open, the event loop empties, and Node exits 13 with no message (#156).
+  let closed: string | undefined
+  const fail = (why: string) => {
+    closed ??= why
+    for (const { method, reject } of replies.values()) reject(new Error(`the inspector of pid ${pid} closed its socket (${closed}) before it answered ${method}`))
+    replies.clear()
+  }
+  socket.onerror = (event) => fail(`error: ${(event as ErrorEvent).message || 'unknown'}`)
+  socket.onclose = (event) => fail(`close code ${event.code}${event.reason === '' ? '' : `, ${event.reason}`}`)
   const send = (method: string, params: Record<string, unknown> = {}): Promise<unknown> =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
+      if (closed !== undefined) {
+        reject(new Error(`the inspector of pid ${pid} closed its socket (${closed}) before it answered ${method}`))
+        return
+      }
       const id = next++
-      replies.set(id, resolve)
+      replies.set(id, { method, resolve, reject })
       socket.send(JSON.stringify({ id, method, params }))
     })
   await send('Profiler.enable')
@@ -135,7 +157,7 @@ async function record(pid: number, seconds: number): Promise<CpuProfile> {
   const { profile } = (await send('Profiler.stop')) as { profile: CpuProfile }
   await send('Profiler.disable')
   // Closes the port SIGUSR1 opened; the reply may not arrive, since the socket closes with it.
-  void send('Runtime.evaluate', { expression: "require('node:inspector').close()", includeCommandLineAPI: true })
+  send('Runtime.evaluate', { expression: "require('node:inspector').close()", includeCommandLineAPI: true }).catch(() => {})
   await sleep(500)
   socket.close()
   return profile
