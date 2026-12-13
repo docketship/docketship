@@ -18,6 +18,15 @@ interface RollupContext {
   status?: string | null
   conclusion?: string | null
   state?: string | null
+  completedAt?: string | null
+}
+
+/**
+ * docketship#46: a CheckRun has finished when its status is COMPLETED, or when it holds a conclusion and an end time. GitHub left `leak-scan` on docketship/docketship#42 at
+ * `IN_PROGRESS` with `SUCCESS` and a `completedAt` (its workflow run read completed/success), and the merge lane waited 29 hours. A run with no conclusion, or a conclusion and no end time, has not finished.
+ */
+export function checkRunFinished(run: { status?: string | null; conclusion?: string | null; completedAt?: string | null }): boolean {
+  return run.status === 'COMPLETED' || (!!run.conclusion && !!run.completedAt)
 }
 
 const PENDING_STATES: ReadonlySet<string> = new Set(['PENDING', 'EXPECTED'])
@@ -26,7 +35,7 @@ const PENDING_STATES: ReadonlySet<string> = new Set(['PENDING', 'EXPECTED'])
 export function rollupVerdict(contexts: readonly RollupContext[]): Checks {
   if (contexts.length === 0) return 'none'
   if (contexts.some((c) => isFailedConclusion(c.conclusion ?? c.state))) return 'failure'
-  const pending = contexts.some((c) => (c.status !== undefined && c.status !== null && c.status !== 'COMPLETED') || (c.state !== undefined && c.state !== null && PENDING_STATES.has(c.state)))
+  const pending = contexts.some((c) => (c.status !== undefined && c.status !== null && !checkRunFinished(c)) || (c.state !== undefined && c.state !== null && PENDING_STATES.has(c.state)))
   return pending ? 'pending' : 'success'
 }
 

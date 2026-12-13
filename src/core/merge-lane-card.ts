@@ -108,7 +108,7 @@ const QUEUED = new Set(['QUEUED', 'PENDING', 'WAITING', 'REQUESTED'])
 /** One required check on the candidate: a name the hub has not seen reads queued; a run that has not finished reads running (or queued, while GitHub has not started it). */
 function checkState(context: CandidateContext | undefined): LaneCheck['state'] {
   if (context === undefined) return 'queued'
-  const verdict = rollupVerdict([context.state === null || context.state === undefined ? { status: context.status ?? 'IN_PROGRESS', conclusion: context.conclusion ?? null } : { state: context.state }])
+  const verdict = rollupVerdict([context.state === null || context.state === undefined ? { status: context.status ?? 'IN_PROGRESS', conclusion: context.conclusion ?? null, completedAt: context.completedAt ?? null } : { state: context.state }])
   if (verdict === 'failure') return 'failed'
   if (verdict === 'success') return 'passed'
   return context.status !== undefined && context.status !== null && QUEUED.has(context.status) ? 'queued' : context.state === 'PENDING' ? 'queued' : 'running'
