@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // docketship#56: a PR card and the card of the story it closes name each other in a "Linked card" line.
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttentionRow } from '../../src/core/attention.js'
 import { NeedsV2 } from '../../src/page/v2/needs-v2.js'
@@ -48,5 +48,13 @@ describe('a PR card and its story card name each other (docketship#56)', () => {
     show([PR], PR.key!)
     await screen.findByTestId('v2-needs-card')
     expect(document.querySelector('[data-linked-card]')).toBeNull()
+  })
+
+  it('the Linked card button is found by its target name, and pressing it opens that card', async () => {
+    show([PR, STORY], PR.key!)
+    await screen.findByTestId('v2-needs-card')
+    fireEvent.click(screen.getByRole('button', { name: 'Story #25 Create the deploy secret' }))
+    await waitFor(() => expect(document.querySelector('[data-linked-card]')?.textContent).toContain('PR #44 Read the deploy secret in CI'))
+    expect(screen.getByRole('button', { name: 'PR #44 Read the deploy secret in CI' })).toBeTruthy()
   })
 })
