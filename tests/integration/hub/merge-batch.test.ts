@@ -53,7 +53,7 @@ describe('a batch of due PRs (docketship#4084)', () => {
     expect(r.progress.get(batch?.id ?? '', candidate)).toBeUndefined()
 
     await r.checked(candidate)
-    expect(r.progress.get(batch?.id ?? '', candidate)).toEqual([{ name: 'integration', status: 'IN_PROGRESS', conclusion: null, state: null }])
+    expect(r.progress.get(batch?.id ?? '', candidate)).toEqual([{ name: 'integration', status: 'IN_PROGRESS', conclusion: null, state: null, completedAt: null }])
     // A read at another sha is not this candidate's.
     expect(r.progress.get(batch?.id ?? '', 'some-other-sha')).toBeUndefined()
 

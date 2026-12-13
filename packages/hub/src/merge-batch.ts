@@ -229,7 +229,7 @@ export function createMergeBatch(options: MergeBatchOptions): MergeBatch {
       if (!page.pageInfo.hasNextPage || page.pageInfo.endCursor === null || page.pageInfo.endCursor === after) break
       after = page.pageInfo.endCursor
     }
-    return collapseContexts(nodes).map((n) => ({ name: n.name ?? n.context ?? '', status: n.status ?? null, conclusion: n.conclusion ?? null, state: n.state ?? null }))
+    return collapseContexts(nodes).map((n) => ({ name: n.name ?? n.context ?? '', status: n.status ?? null, conclusion: n.conclusion ?? null, state: n.state ?? null, completedAt: n.completedAt ?? null }))
   }
 
   /** Writes `state` as the batch's newest record. Two transitions of one pass share a clock reading, and the fold orders records by `at`, so each is at least 1 ms after the last. */

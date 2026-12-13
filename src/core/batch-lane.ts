@@ -68,6 +68,7 @@ export interface CandidateContext {
   status?: string | null
   conclusion?: string | null
   state?: string | null
+  completedAt?: string | null
 }
 
 /** The batch checks on one candidate sha. Every name in `checks` must report and pass: a missing check is not a passing check. A failed one fails the batch at once. Other contexts do not count. */

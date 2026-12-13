@@ -1,6 +1,6 @@
 import type { GitHubPort } from '../../../../src/ports/index.js'
 import { z } from 'zod'
-import { collapseContexts } from '../../../../src/core/checks.js'
+import { checkRunFinished, collapseContexts } from '../../../../src/core/checks.js'
 
 export type PrStateRead = 'OPEN' | 'MERGED' | 'CLOSED'
 
@@ -88,7 +88,7 @@ export async function readPrChecks(gh: Pick<GitHubPort, 'run'>, pr: { repo: stri
   let latest = 0
   let failed = false
   for (const check of checks) {
-    const terminal = check.__typename === 'CheckRun' ? check.status === 'COMPLETED' && !!check.conclusion : check.__typename === 'StatusContext' && ['SUCCESS', 'FAILURE', 'ERROR'].includes(check.state ?? '')
+    const terminal = check.__typename === 'CheckRun' ? checkRunFinished(check) && !!check.conclusion : check.__typename === 'StatusContext' && ['SUCCESS', 'FAILURE', 'ERROR'].includes(check.state ?? '')
     const at = Date.parse(check.__typename === 'CheckRun' ? check.completedAt ?? '' : check.createdAt ?? '')
     if (!terminal || !Number.isFinite(at)) return { headSha: headSha!, checks: 'pending', mergeable: mergeable!, completedAt: null }
     latest = Math.max(latest, at)
