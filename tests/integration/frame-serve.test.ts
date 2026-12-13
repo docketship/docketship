@@ -72,7 +72,7 @@ function bridgeBodies() {
   const rows = [
     ...NEEDS_TITLES.map((title, i) => makeRow({ n: 10 + i, kind: 'story', state: needs(i === 1 ? 'approve' : i === 2 ? 'review' : i === 3 ? 'verify' : 'answer'), over: { title, ...(i === 0 ? { threadUrl: 'https://t3.example/alpha/dk.x.10' } : {}), updatedAt: `2026-11-0${i + 1}T00:00:00.000Z` } })),
     makeRow({ n: 1, kind: 'pr', state: busy({ kind: 'working', thread, lastActivityAt: new Date(NOW.getTime() - 4 * MIN).toISOString() }), over: { threadMachine: 'This machine', title: 'SECRET-TITLE' } }),
-    makeRow({ n: 2, kind: 'pr', state: busy({ kind: 'asking', thread, question: 'SECRET-QUESTION' }), over: { threadMachine: 'Beta', title: 'Asked in the thread' } }),
+    makeRow({ n: 2, kind: 'pr', state: busy({ kind: 'asking', thread, question: 'Which SECRET-QUESTION should the thread use?' }), over: { threadMachine: 'Beta', title: 'Asked in the thread' } }),
   ]
   return {
     // #2113: the hub's rows page and health. These tests give the poller the same base URL for the bridge and the hub, so one fake answers both.
@@ -240,8 +240,8 @@ describe('the frame listener', () => {
     const withoutTop = JSON.stringify({ ...frame, home: { ...frame.home, needs: { ...frame.home.needs, top: [] } } })
     for (const { title } of top) expect(withoutTop).not.toContain(title)
     // #3325: Review shows a needs-you row's question, so it travels in `home.needs.top[].question`, behind the kiosk credential, and nowhere else.
-    expect(text).toContain('SECRET-QUESTION')
-    expect(withoutTop).not.toContain('SECRET-QUESTION')
+    expect(text).toContain('Which SECRET-QUESTION should the thread use?')
+    expect(withoutTop).not.toContain('Which SECRET-QUESTION should the thread use?')
   })
 })
 
@@ -621,7 +621,7 @@ describe('the board in /frame.json (reqts/frame-summary-screen.md)', () => {
     expect(needs.matrix?.ages).toEqual(['< 1 d', '1–2 d', '2–7 d', '> 7 d'])
     expect(needs.matrix?.rows.map((r) => r.name)).toEqual(['Do now', 'Quick', 'Deep', 'Hands-on', 'not yours'])
     expect(needs.summary).toBe(needsCardSummary(5, 0, 2))
-    expect(JSON.stringify(needs)).not.toContain('SECRET-QUESTION')
+    expect(JSON.stringify(needs)).not.toContain('Which SECRET-QUESTION should the thread use?')
   })
 
   it('leaves board null, and the rest of the frame, when /api/env fails; leaves only runway null when /api/runway fails', async () => {
@@ -671,8 +671,8 @@ describe('the home summaries in /frame.json (#3322)', () => {
         count: 5,
         summary: needsCardSummary(5, 0, 2),
         top: [
-          { title: 'Asked in the thread', repo: 'o/r', question: 'SECRET-QUESTION', threadUrl: null },
-          { title: 'Pick the cache TTL', repo: 'o/r', question: 'detail-answer', threadUrl: 'https://t3.example/alpha/dk.x.10' },
+          { title: 'Asked in the thread', repo: 'o/r', question: 'Which SECRET-QUESTION should the thread use?', threadUrl: null },
+          { title: 'Pick the cache TTL', repo: 'o/r', question: 'Answer what this story asks about detail-answer?', threadUrl: 'https://t3.example/alpha/dk.x.10' },
           { title: 'Approve the schema', repo: 'o/r', question: 'Approve this story so automation can build it?', threadUrl: null },
         ],
       },

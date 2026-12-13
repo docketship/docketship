@@ -721,6 +721,8 @@ export interface Decision {
   history?: string[];
   /** docketship#4067: the thread wrote this question itself (`answerFrame`); its text, so the hub can ask TypeSafe to pick a plainer one. */
   threadAsk?: string;
+  /** docketship#57: the thread's own question, kept when it failed the question lint and the hub drafted `question` from the ending. The Story fold shows it; `threadAsk` is then absent. */
+  threadQuestion?: string;
   /** docketship#4067: what TypeSafe said about the thread's ask: its escalation risk (absent for none), whether the ask is still pending, and the thread's own words. */
   askRewrite?: { escalation?: string; pending: boolean; threadWords: string };
   /** docketship#26: where a story stands next to the ask: each Done-when line met (its box is ticked) or unmet, and each linked PR with its state. Set on a story card that has either. */
