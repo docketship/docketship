@@ -12,6 +12,7 @@ import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
 import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
+import { draftQuestion, questionProblems } from './question-lint.js'
 
 /** What each button does, in the owner's words. Ops not listed here are links or row housekeeping and are not offered as choices. */
 const OUTCOME: Partial<Record<ActionOp, { label: string; outcome: string }>> = {
@@ -547,6 +548,16 @@ const IMPERATIVE_STATEMENT = /^(?:apply|copy|merge|add)\b/i
 // `tagged` is the question before `splitTag` took its class tag off (reqts/answer-pass-reads-tag.md): a `physical-action.` tag makes the question a step though the text names none.
 const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || (IMPERATIVE_STATEMENT.test(question) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
 
+/** docketship#57: a thread's own question that fails the question lint (no verb, or three words or fewer) gets a question the hub drafts from the ending; the thread's words ride along for the Story fold. A step for the owner (`Run ...`) is a task card, not a question, so the lint leaves it. */
+function draftedAsk(frame: Frame, subject: string): { question: string; words: string; tag?: string } | null {
+  if (frame.threadAsk === undefined) return null
+  const split = splitTag(breaksOf(frame.threadAsk))
+  const words = split.question.trim()
+  const plain = plainQuestion(words)
+  if (plain === '' || isOwnerStep(plain, frame.threadAsk) || questionProblems(plain).length === 0) return null
+  return { question: draftQuestion(plain, subject, CLASS_WORDS), words: capital(words), ...(split.tag === undefined ? {} : { tag: split.tag }) }
+}
+
 /** Splits the leading class tag off the question and marks an owner-only step as a task. Pure; `decisionFor` ends with it. */
 export function finishDecision(d: Decision, need: string): Decision {
   // docketship#4067: a thread's later paragraphs (`\n\nWhy: ...`) are context, so they join the why; the question is the first paragraph, free of raw error text.
@@ -612,8 +623,9 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
   const parkedTwice = context.parkedAnswered === true && state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer'
-  return finishDecision({
-    question: frame.question,
+  const drafted = draftedAsk(frame, pr !== undefined ? `PR #${pr.number}` : context.title === undefined ? 'this story' : `"${context.title}"`)
+  const decision = finishDecision({
+    question: drafted?.question ?? frame.question,
     why: parkedTwice ? `${frame.why} The thread parked this question twice: the hub sent it back once, and it came back.` : frame.why,
     options,
     ...(pick === undefined ? {} : { pick }),
@@ -630,6 +642,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
     ...(heldPr ? { facts: factsOf(pr) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
-    ...(frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
+    ...(drafted !== null || frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
   }, p.need ?? '')
+  return drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }
 }

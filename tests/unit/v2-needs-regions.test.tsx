@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // docketship#25: a Needs You card drops every region that carries no fact, prints one sentence once, and reads in four blocks: Ask, Do this, Why it's yours, Story.
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttentionRow } from '../../src/core/attention.js'
 import { NeedsV2 } from '../../src/page/v2/needs-v2.js'
@@ -68,5 +68,26 @@ describe('a Needs You card drops regions with no fact (docketship#25)', () => {
     show({ ...storyRow({ why: '' }), title: undefined })
     await cardText()
     expect([...document.querySelectorAll('[data-region]')].map((r) => r.getAttribute('data-region'))).toEqual(['ask', 'do'])
+  })
+})
+
+describe('a card whose thread question failed the lint (docketship#57)', () => {
+  const DRAFT = 'Answer what "Send the invite" asks about a credential or secret?'
+
+  it('shows the hub-drafted question as the headline and keeps the thread’s words in a Story fold', async () => {
+    show(storyRow({ question: DRAFT, threadQuestion: 'Secret?' }))
+    const text = await cardText()
+    expect(text).toContain(DRAFT)
+    const story = document.querySelector('[data-region="story"]')!
+    expect(story).not.toBeNull()
+    expect(story.textContent).not.toContain('Secret?')
+    fireEvent.click(story.querySelector('[data-fold="thread-words"] button')!)
+    expect(story.querySelector('[data-fold="thread-words"]')!.textContent).toContain('Secret?')
+  })
+
+  it('a card whose question passed the lint draws no thread-words fold', async () => {
+    show(storyRow())
+    await cardText()
+    expect(document.querySelector('[data-fold="thread-words"]')).toBeNull()
   })
 })

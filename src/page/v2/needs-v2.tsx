@@ -741,7 +741,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const progressed = d?.progress !== undefined && d.progress.doneWhen.length > 0
     const doneItems: Array<{ tag: string; text: string; kind: 'build' | 'owner'; met?: boolean }> = progressed ? d.progress!.doneWhen : d?.story?.doneWhen ?? []
     const linkedPrs = d?.progress?.prs ?? []
-    const hasStory = storyTitle || doneItems.length > 0 || linkedPrs.length > 0 || (d?.story !== undefined && d.story.outcome !== '') || whatRest !== '' || lesson !== undefined || (d?.history !== undefined && d.history.length > 0)
+    const hasStory = storyTitle || doneItems.length > 0 || linkedPrs.length > 0 || (d?.story !== undefined && d.story.outcome !== '') || whatRest !== '' || lesson !== undefined || d?.threadQuestion !== undefined || (d?.history !== undefined && d.history.length > 0)
     return (
       <Panel id="decision-card" label="Decision card" title="Decision card" style={`${FRAME} padding: 0; position: relative`} onDiscuss={discussPanel}>
         {(bubble) => (
@@ -908,6 +908,9 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     <div data-lesson-explain>{lessonExplainText(lesson)}</div>
                     <div data-lesson-callout className="v2-muted">{lesson.stalePr !== undefined ? `Rule PR #${lesson.stalePr.number} has been open for 14 days. Promote keeps it for 14 more; Retire closes it.` : `The rule PR adds ${lesson.rulePath}. Briefs stop carrying ${lesson.id} once it merges.`}</div>
                   </>
+                )}
+                {d?.threadQuestion === undefined ? null : (
+                  <Fold id="thread-words" label="THE THREAD’S WORDS"><div data-thread-question-words><Rich text={d.threadQuestion} /></div></Fold>
                 )}
                 {d?.history === undefined || d.history.length === 0 ? null : (
                   <Fold id="history" label={`HISTORY · ${d.history.length}`}>{d.history.map((line) => <div key={line} style={st('font-size: 12px')}>{line}</div>)}</Fold>

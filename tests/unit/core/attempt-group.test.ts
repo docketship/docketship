@@ -18,7 +18,7 @@ const thread = (index: number) => ({ threadId: `dk.abc.a${index}` })
 const working = (index: number): Work => ({ kind: 'working', thread: thread(index), lastActivityAt: NOW })
 const endedWork = (index: number): Work => ({ kind: 'ended', thread: thread(index), ending: { kind: 'claims-done' }, draining: false })
 const askedWork = (index: number, text = 'Keep the old column?'): Work => ({ kind: 'ended', thread: thread(index), ending: { kind: 'question', text }, draining: false })
-const askingWork = (index: number, question = 'Which index?'): Work => ({ kind: 'asking', thread: thread(index), question })
+const askingWork = (index: number, question = 'Which index should the attempt use?'): Work => ({ kind: 'asking', thread: thread(index), question })
 const openPr = (n: number, checks: AttemptPr['checks'] = 'success'): AttemptPr => ({ ref: `o/r#${n}`, state: 'open', checks })
 const worksOf = (...w: Work[]) => new Map(w.map((work, i) => [`dk.abc.a${i + 1}`, work]))
 const prsOf = (...p: Array<AttemptPr | null>) => new Map(p.flatMap((pr, i) => (pr === null ? [] : [[`dk.abc.a${i + 1}`, pr] as const])))
@@ -150,7 +150,7 @@ describe('present() for an attempt group', () => {
     const p = run(idle, input)
     expect(p).toMatchObject({ section: 'needs-you', need: 'answer', primary: 'reply', replyTo: { threadId: 'dk.abc.a2', index: 2 } })
     expect(p.label).toContain('Attempt 2')
-    expect(p.label).toContain('Which index?')
+    expect(p.label).toContain('Which index should the attempt use?')
     expect(p.actions.map((a) => a.op)).toEqual(expect.arrayContaining(['reply', 'open', 'stop']))
   })
 
@@ -174,12 +174,12 @@ describe('present() for an attempt group', () => {
   })
 
   it('a running group with attempt 2 asking presents a discuss action on that attempt\'s thread and a card naming attempt 2 and its question (#4666)', () => {
-    const input: AttemptGroupInput = { record: record(three), works: worksOf(working(1), askingWork(2, 'Which index?'), working(3)), prs: prsOf(), now: NOW }
+    const input: AttemptGroupInput = { record: record(three), works: worksOf(working(1), askingWork(2, 'Which index should the attempt use?'), working(3)), prs: prsOf(), now: NOW }
     const p = run(idle, input)
     expect(p.actions.map((a) => a.op)).toContain('discuss')
     expect(p.replyTo).toEqual({ threadId: 'dk.abc.a2', index: 2 })
     expect(p.decision?.question).toContain('Attempt 2')
-    expect(p.decision?.question).toContain('Which index?')
+    expect(p.decision?.question).toContain('Which index should the attempt use?')
     expect(p.decision?.options.map((o) => o.op)).toContain('reply')
   })
 
