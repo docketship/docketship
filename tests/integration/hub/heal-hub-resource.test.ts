@@ -369,6 +369,36 @@ describe('hub-resource: the stored ledger refresh (#3561)', () => {
     hubStore.close()
   })
 
+  // docketship#89: one `automation:` row written into a store of many reads and decodes that one row, and the ledger equals the one a fresh hub builds over the same store.
+  it('reads one row after one automation write into a store of 500 rows, and matches a fresh ledger', async () => {
+    const { hubStore, lists, write, ledger } = storedRig()
+    for (let i = 0; i < 500; i++) write('automation', `cmd-${String(i).padStart(4, '0')}`, { ...NUDGE, commandId: `cmd-${String(i).padStart(4, '0')}`, key: `m-${i}` })
+    await ledger.refresh()
+    lists.length = 0
+
+    const pages: number[] = []
+    const watched: Pick<HubStore, 'changedSince'> = { changedSince: (table, cursor, limit) => {
+      const page = hubStore.changedSince(table, cursor, limit)
+      pages.push(page.items.length)
+      return page
+    } }
+    const counted = createHubLedger({ shared: readOnlyView(createMemoryStateStore()), reported: () => [], reportedVersion: () => 0, warn: () => undefined, stored: watched, timers: { random: () => 0.5, schedule: () => () => undefined } })
+    await counted.refresh()
+    pages.length = 0
+    write('automation', 'cmd-9999', { ...NUDGE, commandId: 'cmd-9999', key: 'm-9999' })
+    await counted.refresh()
+    await ledger.refresh()
+
+    expect(pages.reduce((sum, n) => sum + n, 0)).toBe(1)
+    expect(lists).toEqual([])
+    const fresh = createHubLedger({ shared: readOnlyView(createMemoryStateStore()), reported: () => [], reportedVersion: () => 0, warn: () => undefined, stored: hubStore, timers: { random: () => 0.5, schedule: () => () => undefined } })
+    await fresh.refresh()
+    expect(counted.ledger()).toEqual(fresh.ledger())
+    expect(ledger.ledger()).toEqual(fresh.ledger())
+    expect(fresh.ledger().automation).toHaveLength(501)
+    hubStore.close()
+  })
+
   it('drops a launch after its launch row is removed, with no list', async () => {
     const { hubStore, lists, write, ledger } = storedRig()
     write('launch', 'story:Acme/App#7', LAUNCH)
