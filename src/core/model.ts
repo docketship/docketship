@@ -111,6 +111,8 @@ export interface IssueFacts {
   bodyEdit?: PrSnapshot['bodyEdit'];
   /** docketship#4768: `doneCheckDigest` of an open issue's body. Absent: the issue is closed, or the source computed none. */
   doneCheckDigest?: string;
+  /** docketship#167: the repo paths the `test:` and `cmd:` Done-when items of an open issue's body cite (`doneWhenPaths`), so a merge finds the stories it may have met without reading bodies. Absent: the issue is closed, or the source computed none. */
+  doneWhenPaths?: string[];
   /** Sub-issues of this issue. */
   children: IssueRef[];
   /** Validation of the epic's story list against GitHub's sub-issue connection. Absent when not read. */
@@ -352,6 +354,8 @@ export const RULE_NAMES = [
   /** docketship#4678: the hub started the fix thread of a merge sha whose post-merge check failed (record key: the sha, value `launched`). */
   'post-merge-fix',
   'post-merge-intent',
+  /** docketship#167: one story's dry run for one merge (`looksDoneKey`): `null` at the start, then `card` (the story got its question), `none` (an item failed or none could run) or `failed` (the run did not report). `looks-done-pass` (key: the merge sha) says the pass has read that merge's intent. */
+  'looks-done', 'looks-done-pass',
   'quota-lane',
   'quota-instance',
   'lane-ok',

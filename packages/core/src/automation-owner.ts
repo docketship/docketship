@@ -84,6 +84,9 @@ const CLASS_OF_RULE: Readonly<Record<string, AutomationClass>> = {
   'recommendation-write': 'launch',
   'done-check': 'launch', 'done-check-finished': 'launch',
   'post-merge': 'launch',
+  // docketship#167: the launch class dry-runs open stories after a merge and records each run, and the merge it has read.
+  'looks-done': 'launch',
+  'looks-done-pass': 'launch',
   'post-merge-fix': 'launch',
 }
 

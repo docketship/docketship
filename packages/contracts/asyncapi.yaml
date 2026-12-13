@@ -2390,6 +2390,42 @@ components:
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "looksDone": {
+                            "type": "object",
+                            "properties": {
+                              "passing": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "failing": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "notRun": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "ownerOpen": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "passing",
+                              "failing",
+                              "notRun",
+                              "ownerOpen"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -3743,8 +3779,14 @@ components:
                 "enum": [
                   "done-check",
                   "post-merge",
-                  "batch-check"
+                  "batch-check",
+                  "looks-done"
                 ]
+              },
+              "story": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
               },
               "repo": {
                 "type": "string",

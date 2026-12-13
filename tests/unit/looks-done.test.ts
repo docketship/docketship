@@ -1,0 +1,129 @@
+// docketship#167: after a merge, an open story whose Done-when cites a changed path, or that shares the merged PR's epic, is dry-run once and may get a "looks done" card.
+import { describe, expect, it } from 'vitest'
+import { doneWhenPaths, looksDonePlan, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneIntents, looksDoneKey } from '../../src/core/looks-done.js'
+import type { AutomationRecord } from '../../src/core/model.js'
+import { issueFacts } from '../helpers/core-row-source.js'
+
+const REPO = 'acme/widgets'
+const SHA = 'a'.repeat(40)
+
+const body = (items: string[]): string => `Intro.\n\n## Done when\n\n${items.join('\n')}\n\n## Won't\n\n- Nothing.\n`
+
+describe('doneWhenPaths (docketship#167)', () => {
+  it('reads each repo path from the backticked spans of test: and cmd: items, and ignores owner: items and spans outside Done-when', () => {
+    const text = `A story that mentions \`src/outside.ts\` in prose.\n\n## Done when\n\n- \`test:\` \`tests/unit/a.test.ts\` covers \`src/core/a.ts:12\`\n- \`cmd:\` \`node dist/cli.js check --file packages/hub/src/b.ts\` exits 0\n- \`owner:\` open \`src/owner-only.ts\`\n- test: the URL \`https://example.com/x/y\` is not a path\n\n## Won't\n\n- \`src/wont.ts\`\n`
+    expect(doneWhenPaths(text)).toEqual(['tests/unit/a.test.ts', 'src/core/a.ts', 'dist/cli.js', 'packages/hub/src/b.ts'])
+  })
+
+  it('returns no path for a body with no Done-when section', () => {
+    expect(doneWhenPaths('Just prose about `src/core/a.ts`.')).toEqual([])
+  })
+})
+
+describe('pickLooksDone (docketship#167)', () => {
+  const story = (number: number, over: Parameters<typeof issueFacts>[2] = {}) => issueFacts(REPO, number, { kind: 'story', hasDoneWhen: true, doneWhenPaths: [], epic: null, ...over })
+  const pick = (issues: ReturnType<typeof story>[], over: Partial<Parameters<typeof pickLooksDone>[0]> = {}) =>
+    pickLooksDone({ repo: REPO, pr: 40, mergeSha: SHA, changedPaths: ['src/core/a.ts', 'README.md'], closing: [], epicsOfPr: [], issues, automation: [], ...over })
+
+  it('picks an open story whose Done-when cites a changed path, once, naming the path', () => {
+    const picks = pick([story(7, { doneWhenPaths: ['src/core/a.ts'] }), story(8, { doneWhenPaths: ['src/core/other.ts'] })])
+    expect(picks).toEqual([{ story: `story:${REPO}#7`, number: 7, why: 'path', paths: ['src/core/a.ts'] }])
+  })
+
+  it('treats a cited directory as covering the files under it', () => {
+    expect(pick([story(7, { doneWhenPaths: ['src/core/'] })]).map((p) => p.number)).toEqual([7])
+    expect(pick([story(7, { doneWhenPaths: ['src/co'] })])).toEqual([])
+  })
+
+  it("picks an open story in the merged PR's epic that cites no changed path", () => {
+    const epic = `epic:${REPO}#1`
+    const picks = pick([story(7, { epic }), story(8, { epic: `epic:${REPO}#2` })], { epicsOfPr: [epic] })
+    expect(picks).toEqual([{ story: `story:${REPO}#7`, number: 7, why: 'epic', paths: [] }])
+  })
+
+  it('skips a story the PR closes, a closed story, a story with an open PR, a story with no Done-when and a story in another repo', () => {
+    const issues = [
+      story(7, { doneWhenPaths: ['src/core/a.ts'] }),
+      story(8, { doneWhenPaths: ['src/core/a.ts'], state: 'closed' }),
+      story(9, { doneWhenPaths: ['src/core/a.ts'], closingPrs: [{ repo: REPO, number: 41, url: `https://github.com/${REPO}/pull/41` }] }),
+      story(10, { doneWhenPaths: ['src/core/a.ts'], hasDoneWhen: false }),
+      issueFacts('acme/other', 11, { kind: 'story', hasDoneWhen: true, doneWhenPaths: ['src/core/a.ts'] }),
+    ]
+    expect(pick(issues, { closing: [7] })).toEqual([])
+  })
+
+  it('picks a story once for one merge: a looks-done record for the PR and sha means it was dry-run', () => {
+    const record: AutomationRecord = { threadId: `story:${REPO}#7`, rule: 'looks-done', key: looksDoneKey(40, SHA), value: null, at: '2026-12-13T12:00:00Z', messageId: null, status: 'sent' }
+    const issues = [story(7, { doneWhenPaths: ['src/core/a.ts'] }), story(8, { doneWhenPaths: ['src/core/a.ts'] })]
+    expect(pick(issues, { automation: [record] }).map((p) => p.number)).toEqual([8])
+    expect(pick(issues, { automation: [{ ...record, key: looksDoneKey(41, SHA) }] }).map((p) => p.number)).toEqual([7, 8])
+  })
+
+  it('lists path matches before epic matches and stops at the limit', () => {
+    const epic = `epic:${REPO}#1`
+    const issues = [story(5, { epic }), story(6, { epic }), story(7, { doneWhenPaths: ['src/core/a.ts'] })]
+    expect(pick(issues, { epicsOfPr: [epic], limit: 2 }).map((p) => [p.number, p.why])).toEqual([[7, 'path'], [5, 'epic']])
+  })
+})
+
+describe('looksDonePlan (docketship#167)', () => {
+  it('runs cmd: items and test: items that cite a test file, and leaves journey:, post-deploy and path-less test: items unrun', () => {
+    const plan = looksDonePlan(body([
+      '- `cmd:` `node dist/cli.js health` exits 0',
+      '- `test:` `tests/unit/a.test.ts` asserts the card',
+      '- `test:` a story with no test file named',
+      '- `cmd:` post-deploy `curl -sf https://example.com/health`',
+      '- `journey:` picker/needs-card',
+      '- `owner:` open the card',
+    ]))
+    expect(plan.run.map((i) => i.tag)).toEqual(['cmd', 'test'])
+    expect(plan.run[1]).toMatchObject({ tag: 'test', testPath: 'tests/unit/a.test.ts' })
+    expect(plan.notRun.map((n) => n.reason)).toEqual(['names no test file', 'post-deploy', 'journey'])
+  })
+})
+
+describe('looksDoneVerdict and looksDoneQuestion (docketship#167)', () => {
+  const report = (over: Partial<Parameters<typeof looksDoneVerdict>[0]> = {}) => ({ passing: ['`cmd:` `node dist/cli.js health` exits 0'], failing: [], notRun: [], ownerOpen: [], ...over })
+
+  it('shows a card when every run item passed and at least one ran', () => {
+    expect(looksDoneVerdict(report())).toBe('card')
+    expect(looksDoneVerdict(report({ ownerOpen: ['`owner:` open the card'] }))).toBe('card')
+  })
+
+  it('shows no card when an item failed or no item ran', () => {
+    expect(looksDoneVerdict(report({ failing: ['`cmd:` x'] }))).toBe('none')
+    expect(looksDoneVerdict(report({ passing: [] }))).toBe('none')
+  })
+
+  it('asks "Story #N looks done after PR #M: close it?" and lists each passing item', () => {
+    const q = looksDoneQuestion({ repo: REPO, story: 7, pr: 40, sha: SHA, report: report({ passing: ['item one', 'item two'] }) })
+    expect(q.id).toBe(`looks-done ${REPO}#7 ${looksDoneKey(40, SHA)}`)
+    expect(q.text).toContain('Story #7 looks done after PR #40: close it?')
+    expect(q.text).toContain('item one')
+    expect(q.text).toContain('item two')
+    expect(q.text).toMatch(/Options: \(a\) .*; \(b\) .*Claude's default: \(a\), because/)
+    expect(q.text).not.toContain('\n')
+  })
+
+  it('names an unmet owner: item and makes leaving the story open the default', () => {
+    const q = looksDoneQuestion({ repo: REPO, story: 7, pr: 40, sha: SHA, report: report({ ownerOpen: ['`owner:` open the card'] }) })
+    expect(q.text).toContain('`owner:` open the card')
+    expect(q.text).toMatch(/Claude's default: \(b\), because/)
+    expect(q.text).toMatch(/closes nothing automatically|no automatic close/i)
+  })
+})
+
+describe('pickLooksDoneIntents (docketship#167)', () => {
+  const NOW = new Date('2026-12-13T12:00:00Z')
+  const intent = (pr: number, sha: string, at: string): AutomationRecord => ({ threadId: `pr:${REPO}#${pr}`, rule: 'post-merge-intent', key: sha, value: JSON.stringify({ repo: REPO, pr, repoDir: '/work/widgets' }), at, messageId: null, status: 'sent' })
+  const passed = (pr: number, sha: string): AutomationRecord => ({ threadId: `pr:${REPO}#${pr}`, rule: 'looks-done-pass', key: sha, value: 'done', at: '2026-12-13T11:30:00Z', messageId: null, status: 'sent' })
+
+  it('picks a merge no pass has read, once, and leaves a merge older than a day', () => {
+    const records = [intent(40, SHA, '2026-12-13T11:00:00Z'), intent(41, 'b'.repeat(40), '2026-12-13T10:00:00Z'), intent(39, 'c'.repeat(40), '2026-12-11T10:00:00Z'), passed(41, 'b'.repeat(40))]
+    expect(pickLooksDoneIntents({ automation: records, now: NOW })).toEqual([{ subject: `pr:${REPO}#40`, repo: REPO, pr: 40, mergeSha: SHA }])
+  })
+
+  it('skips an intent whose value is not a repo and PR', () => {
+    expect(pickLooksDoneIntents({ automation: [{ ...intent(40, SHA, '2026-12-13T11:00:00Z'), value: 'not json' }], now: NOW })).toEqual([])
+  })
+})

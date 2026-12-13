@@ -27,7 +27,7 @@ import { doneWhenLineOf, doneWhenUnrunnableOnly } from '../../../../src/core/don
 import { doneWhenCmdLint, doneWhenRunnabilityLint } from '../../../../src/core/done-when-items.js'
 import { postMergeAsked } from '../../../../src/core/park-question.js'
 import { answeredEntries, blockedByCycle, classify, mergedPullRequest, parkedQuestions, unacceptedReviewItems } from '../../../../src/producer/issue-graph/classify.js'
-import { doneCheckDigest, hasDoneWhenSection } from '../../../../src/core/done-when-items.js'; import { ownerInputFacts } from '../../../../src/core/owner-inputs.js'; import { storyAskFacts } from '../../../../src/core/story-ask.js'; import type { StoryAsk } from '../../../../src/core/model.js'
+import { doneCheckDigest, hasDoneWhenSection } from '../../../../src/core/done-when-items.js'; import { doneWhenPaths } from '../../../../src/core/looks-done.js'; import { ownerInputFacts } from '../../../../src/core/owner-inputs.js'; import { storyAskFacts } from '../../../../src/core/story-ask.js'; import type { StoryAsk } from '../../../../src/core/model.js'
 import { issuesByNumber } from '../../../../src/producer/issue-graph/issue-index.js'
 import { blockerRefsOf, extractMarkerRefs } from '../../../../src/producer/issue-graph/marker-refs.js'
 import type { Graph, GraphIssue } from '../../../../src/producer/issue-graph/schema.js'
@@ -226,7 +226,7 @@ export function issueFactsFromGraph(graph: Graph, ctx: IssueFactsContext, only?:
       ...(issue.blockedBy.unlisted ? { unlistedBlockers: issue.blockedBy.unlisted } : {}),
       markerRefs: markerRefsOf(marker, graph),
       hasDoneWhen: hasDoneWhenSection(issue.body), ...(epic || closed ? {} : { ...ownerInputFacts(issue.body, issue.comments), ...askFactsOf(issue.body) }),
-      ...(issue.bodyEdit === undefined ? {} : { bodyEdit: issue.bodyEdit }), ...(closed ? {} : { doneCheckDigest: doneCheckDigest(issue.body) }),
+      ...(issue.bodyEdit === undefined ? {} : { bodyEdit: issue.bodyEdit }), ...(closed ? {} : { doneCheckDigest: doneCheckDigest(issue.body), doneWhenPaths: doneWhenPaths(issue.body) }),
       lint: [...(bold === null ? [] : [bold]), ...(related === null ? [] : [related]), ...cmdLint, ...(ctx.lint?.get(issue.number) ?? [])],
       parked,
       ...(closedAsks.length === 0 ? {} : { closedAsks }),
