@@ -27,6 +27,7 @@ import { internalStepOf } from './internal-failure.js'
 import { messageSteps, type MessageSteps } from './message-steps.js'
 import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, OWNER_WAIT_LINE } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
+import { writtenRecommendation } from './recommendation-line.js'
 import { quotaOf } from './quota-error.js'
 import { isOutageError } from './outage-retry.js'
 import { aliasSubject } from './repo-alias.js'
@@ -335,8 +336,13 @@ function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?:
   if (owned?.[1] !== undefined) {
     const question = owned[1].trim()
     // docketship#22: a message body above the line that reports a failed docketship write holds the only copy of the owner's commands; the limit nudge would send the thread to cut it, so no limit is set.
-    const limit = reportsWriteFailure(text.replace(line, '')) ? null : questionLimitViolation(question)
-    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }) }
+    const body = text.replace(line, '')
+    const failed = reportsWriteFailure(body)
+    const limit = failed ? null : questionLimitViolation(question)
+    // docketship#55: the thread's own recommendation (a `Recommendation:` line, or a "Claude recommends" sentence in the body or the question). A message that reports a failed docketship write gets no nudge for it, as for the limit.
+    const written = writtenRecommendation(body) ?? writtenRecommendation(question)
+    const context = firstParagraph(body)
+    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }), ...(written === null ? (failed ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(context === '' ? {} : { context }) }
   }
   const person = WAIT_PERSON.exec(line)
   if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
@@ -349,6 +355,12 @@ function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?:
 function stepsOf(text: string): { steps?: MessageSteps } {
   const steps = messageSteps(text)
   return steps === null ? {} : { steps }
+}
+
+/** docketship#55: the first paragraph of a message body that is neither a `Recommendation:` line nor empty, cut to 300 characters; '' when the body holds none. */
+function firstParagraph(body: string): string {
+  const paragraph = body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^\s*(?:[-*]\s+)?\**Recommendation:/i.test(l)).join(' ').replace(/\s+/g, ' ').trim()).find((p) => p !== '') ?? ''
+  return paragraph.length > 300 ? `${paragraph.slice(0, 299).trimEnd()}…` : paragraph
 }
 
 function lastParagraph(text: string): string {

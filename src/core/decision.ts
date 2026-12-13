@@ -11,6 +11,7 @@ import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
+import { firstSentence } from './question-limits.js'
 import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
 import { draftQuestion, questionProblems } from './question-lint.js'
 
@@ -448,6 +449,17 @@ export interface DecisionContext {
   doneClaim?: DoneClaimInput
   /** docketship#26: the story's Done-when progress and linked PR state; set on a story row that has either. */
   progress?: StoryProgress
+  /** docketship#55: what the hub drafts a recommendation from when the thread and its brief wrote none: the story, its epic and the PR. */
+  draft?: DraftSources
+}
+
+/** docketship#55: the facts a drafted recommendation names. Every field is optional; a card with none of them gets no draft. */
+interface DraftSources {
+  storyTitle?: string
+  storyOutcome?: string
+  epicTitle?: string
+  prTitle?: string
+  prBody?: string
 }
 
 /** The `PrDecisionInput` of a PR snapshot under a repo's hold paths. */
@@ -646,6 +658,28 @@ function askOf(state: RowState): string | null {
   return text === null || text === undefined ? null : splitTag(clean(text)).question
 }
 
+/** docketship#55: the label a card prints beside a recommendation the hub wrote. */
+const DRAFTED_LABEL = 'drafted from the thread and PR'
+
+const trimTo = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
+const firstLine = (text: string): string => trimTo(firstSentence(text.replace(/^#+\s.*$/gm, '').trim()), 200).replace(/[.?!]+$/, '')
+
+/**
+ * docketship#55 (the owner, 2026-12-13, replacing the 2026-11-18 "the hub never invents a pick" rule): when the thread and its brief wrote no recommendation, the hub writes one
+ * from the thread's last message, the PR body, the story and the epic. It names the card's first option as the lead and gives the facts it read as the reason; the card labels it as a draft.
+ * Null when the card has no option to name or no fact to give.
+ */
+function draftRecommendation(options: Decision['options'], threadContext: string | undefined, sources: DraftSources | undefined): string | null {
+  const lead = options[0]?.label
+  const facts = [
+    threadContext === undefined || threadContext.trim() === '' ? '' : `The thread's last message says: ${firstLine(threadContext)}.`,
+    sources?.prBody === undefined || sources.prBody.trim() === '' ? '' : `The PR says: ${firstLine(sources.prBody)}.`,
+    sources?.storyTitle === undefined || sources.storyTitle === '' ? '' : `The story is "${sources.storyTitle}"${sources.epicTitle === undefined || sources.epicTitle === '' ? '' : `, under the epic "${sources.epicTitle}"`}${sources.storyOutcome === undefined || sources.storyOutcome === '' ? '' : `, and it should leave this true: ${firstLine(sources.storyOutcome)}`}.`,
+  ].filter((f) => f !== '')
+  if (lead === undefined || lead === '' || facts.length === 0) return null
+  return `${lead}. ${facts.join(' ')}`
+}
+
 export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
   const red = state.facts.kind === 'red' && state.kind !== 'busy'
   const frame = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
@@ -678,7 +712,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // The owner, 2026-11-18 (reqts/no-invented-pick.md): the hub states a pick only with the fact behind it: the frame's reason, a parked default,
   // a recommendation the thread stated, or a Recommendation its brief carries. Without one the card has no pick and no recommendation.
   const briefRec = current !== null && current.parts.recommendation.trim() !== ''
-  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec
+  // docketship#55: the recommendation the thread wrote into its waiting message (`Recommendation:` line) backs the card like a stated one, and shows its own text with no drafted label.
+  const endingWait = state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending : undefined
+  const threadRec = endingWait?.recommendation?.trim() ?? ''
+  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
   const framePick = backed ? [frame.pick, frame.fallback].find((op) => op !== undefined && options.some((o) => o.op === op)) : undefined
   // docketship#3625: with no brief questions, the options of the thread's own open AskUserQuestion are the card's buttons.
   const asked = state.kind === 'busy' && state.work.kind === 'asking' ? state.work.questions : undefined
@@ -690,7 +727,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // A Merge the card offers disabled is not recommended; the Start review recommendation stands.
   const heldRec = counted?.pick === 'merge' && !options.some((o) => o.op === 'merge' && o.disabled === undefined) ? null : counted
   const pick = framePick ?? (noBriefPick ? (heldRec === null ? 'review' : heldRec.pick) : undefined)
-  const fallbackRec = noBriefPick || briefRec ? null : cardRecommendation(frame, options, pick)
+  const fallbackRec = noBriefPick || briefRec ? null : threadRec !== '' ? threadRec : cardRecommendation(frame, options, pick)
+  // docketship#55: no recommendation from the thread, its brief or a fact: the hub drafts one and labels it. It sets no pick, so it presses nothing.
+  const written = noBriefPick || briefRec || fallbackRec !== null
+  const draftedRec = written || context.draft === undefined ? null : draftRecommendation(options, endingWait?.context, context.draft)
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
@@ -711,6 +751,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(context.progress === undefined ? {} : { progress: context.progress }),
     ...(noBriefPick && pr !== undefined ? { recommendation: heldRec === null ? noBriefRecommendation(pr) : heldRec.text } : {}),
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
+    ...(draftedRec === null ? {} : { recommendation: draftedRec, recommendationDrafted: DRAFTED_LABEL }),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
     ...(heldPr ? { facts: factsOf(pr, state.facts.kind === 'needs-review' ? state.facts.holds : []) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),

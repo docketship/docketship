@@ -3,7 +3,7 @@ import { browserNow } from '../../adapters/browser.js'
 import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../../core/attention.js'
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
-import { cardQuestions, cardRecommendation, choicesPicked } from '../../core/card-contract.js'
+import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
 import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
 import { bindOption, verbNote, type OfferedVerb, type OptionBinding } from '../../core/option-binding.js'
@@ -135,7 +135,7 @@ const STALE_FAULTS: Record<string, { what: string; reply: string }> = {
 }
 const TAB = 'font: inherit; font-size: 12px; letter-spacing: 0.05em; padding: 6px 14px; border-radius: 999px; white-space: nowrap'
 
-type Rec = { lead: string; rest: string } | null
+type Rec = CardRec | null
 type Choose = (text: string) => Promise<unknown>
 type PressVerb = (op: OptionBinding & { kind: 'verb' }) => Promise<unknown>
 interface ChoiceProps { afterRun?: boolean; choose?: Choose; offered?: readonly OfferedVerb[]; press?: PressVerb }
@@ -164,13 +164,15 @@ const sameSentence = (a: string, b: string): boolean => {
 function Unpicked({ rec, choices }: { rec: Rec; choices: boolean }): JSX.Element | null {
   // docketship#25: a card with no recommendation prints nothing in its place.
   if (rec === null) return null
-  return <p data-no-pick className="v2-muted" style={st('margin: 0; font-size: 12px')}>{choices ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
+  // docketship#55: a recommendation the hub wrote says so, in the label.
+  const label = rec.drafted !== undefined ? `Claude recommends (${rec.drafted}): ` : choices ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '
+  return <p data-no-pick {...(rec.drafted === undefined ? {} : { 'data-drafted-rec': '' })} className="v2-muted" style={st('margin: 0; font-size: 12px')}>{label}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
 }
 
 /** One question's options; a Send on each one sends it (or presses the verb it names). */
 function ChoiceList({ question, rec, choose, offered = [], press, afterRun = false }: ChoiceProps & { question: BriefQuestion; rec: Rec }): JSX.Element {
   const marked = question.choices.some((c) => c.recommended === true)
-  const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && isPick(o.label, rec.lead))
+  const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && rec.drafted === undefined && isPick(o.label, rec.lead))
   const picked = question.choices.some(isCardPick)
   return (
     <div data-brief-options style={st('display: flex; flex-direction: column; gap: 10px')}>

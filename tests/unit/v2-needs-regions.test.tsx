@@ -46,6 +46,23 @@ describe('a Needs You card drops regions with no fact (docketship#25)', () => {
     expect(document.querySelector('[data-no-pick]')).toBeNull()
   })
 
+  // docketship#55: a hub-drafted recommendation carries the label "drafted from the thread and PR"; the thread's own recommendation carries none.
+  it('a card whose recommendation the hub drafted prints it under the label "drafted from the thread and PR"', async () => {
+    show(storyRow({ recommendation: 'Settle thread. The story L2L channels sits under the epic Cut the first prototype.', recommendationDrafted: 'drafted from the thread and PR' }))
+    const text = await cardText()
+    expect(text).toContain('The story L2L channels sits under the epic Cut the first prototype.')
+    expect(text.toLowerCase()).toContain('drafted from the thread and pr')
+    expect(document.querySelector('[data-drafted-rec]')).not.toBeNull()
+  })
+
+  it('a card whose thread wrote the recommendation prints its text and no drafted label', async () => {
+    show(storyRow({ recommendation: 'Settle thread. The owner already approved the merge.' }))
+    const text = await cardText()
+    expect(text).toContain('The owner already approved the merge.')
+    expect(text.toLowerCase()).not.toContain('drafted from')
+    expect(document.querySelector('[data-drafted-rec]')).toBeNull()
+  })
+
   it('each option prints its label once', async () => {
     show(storyRow())
     const text = await cardText()

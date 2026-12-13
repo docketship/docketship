@@ -614,7 +614,7 @@ export type Ending =
   | { kind: 'claims-done'; source?: EndingSource }
   /** `parked` marks a question that lives in the story's issue under `## Parked` (#751); the owner answers it there (#755). */
   | { kind: 'question'; text: string; parked?: true; source?: EndingSource }
-  | { kind: 'waiting-on'; /** The PR of a `checks` wait; null for every other kind. */ pr: PrRef | null; text: string; wait: Wait; source?: EndingSource; /** docketship#3252: set on a `james` wait whose text breaks the 1b question limits; names the sentence and its length. */ limit?: string; /** docketship#24: the fenced shell blocks, absolute paths and links of the thread's newest message, which a card with no brief shows. Absent when the message holds none. */ steps?: import('./message-steps.js').MessageSteps }
+  | { kind: 'waiting-on'; /** The PR of a `checks` wait; null for every other kind. */ pr: PrRef | null; text: string; wait: Wait; source?: EndingSource; /** docketship#3252: set on a `james` wait whose text breaks the 1b question limits; names the sentence and its length. */ limit?: string; /** docketship#55: the recommendation the thread wrote in the message (its `Recommendation:` line, or a "Claude recommends" sentence). Set on an owner wait only; absent when the message holds none. */ recommendation?: string; /** docketship#55: set on an owner wait whose message holds no recommendation, so the thread gets one nudge asking for it. */ unrecommended?: true; /** docketship#55: the first paragraph of the message body above the wait line, for the hub's drafted recommendation. Absent when the body is empty. */ context?: string; /** docketship#24: the fenced shell blocks, absolute paths and links of the thread's newest message, which a card with no brief shows. Absent when the message holds none. */ steps?: import('./message-steps.js').MessageSteps }
   | { kind: 'silent' }
   | { kind: 'missing' }
   | { kind: 'errored'; status: 'failed' | 'interrupted' | 'cancelled' | 'rolled_back'; /** docketship#4067: when the run that failed on a transient outage was requested; set only for an outage error (`isOutageError`). */ outageAt?: string; /** #817: set when the run failed on a provider quota error; `lane` is the lane that ran out, `resetAt` its reset instant if the error named one. */ reason?: 'quota'; lane?: 'claude' | 'openrouter'; resetAt?: string | null; /** #1012: the run's newest error text, so the row can say why instead of only that it failed. */ error?: string | null }
@@ -715,6 +715,8 @@ export interface Decision {
   noBrief?: string;
   /** docketship#3574: Claude's recommendation on a held PR with no current brief, in the brief Recommendation's shape (the option's label first, then the reason). */
   recommendation?: string;
+  /** docketship#55: set (to the label "drafted from the thread and PR") when the hub wrote `recommendation` because the thread and its brief wrote none. Absent when the thread's own text stands. */
+  recommendationDrafted?: string;
   /** docketship#3189: what the hub holds about the PR, so the card never depends on the thread alone. */
   facts?: DecisionFacts;
   /** docketship#4067: the card's History section, newest first: a merge refusal whose cause cleared, a retry the hub made on its own. Absent when none happened. */

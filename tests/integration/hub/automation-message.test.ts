@@ -278,10 +278,28 @@ describe('hub message class (docketship#2256)', () => {
       expect(r.inbox).toHaveLength(1)
     })
 
+    // docketship#55: a WAITING ON JAMES ending with no `Recommendation:` line gets one nudge asking for it, once per assistant message; a thread that wrote the line gets none.
+    it('nudges a thread whose WAITING ON JAMES message has no Recommendation line once, and nudges one that wrote the line not at all', async () => {
+      const waiting = (id: string, body: string): ThreadFacts => thread({ runs: [run('completed')], messages: [message(id, `${body}\nWAITING ON JAMES: Should the retry loop move into the shared client? The loop is in sync.ts (Claude cannot pick the owner)`)] })
+      const r = await rig({ threads: [waiting('n1', 'Parked the retry loop.')] })
+      await r.runner.pass()
+      expect(r.inbox).toHaveLength(1)
+      expect(r.inbox[0]).toMatchObject({ kind: 'message', threadId: THREAD })
+      expect(r.inbox[0]?.text).toContain('Recommendation: <option>, because <one fact>.')
+      expect(r.inbox[0]?.text).not.toBe(ENDING_NUDGE)
+      expect([...r.records.values()]).toMatchObject([{ rule: 'nudge', key: 'n1', status: 'sent' }])
+      await r.runner.pass()
+      await r.restart().pass()
+      expect(r.inbox).toHaveLength(1)
+      const written = await rig({ threads: [waiting('n2', 'Parked the retry loop.\nRecommendation: Move it, because the shared client already owns backoff.')] })
+      await written.runner.pass()
+      expect(written.inbox).toHaveLength(0)
+    })
+
     // docketship#3457: a brief stored on the story's issue that breaks the Recommendation rule gets one nudge per assistant message, naming the failed rule.
     it('nudges a thread whose stored brief breaks the Recommendation rule once per assistant message, naming the rule, and nudges a passing brief not at all', async () => {
       const brief = (recommendation: string): Brief => ({ head: null, parts: { what: 'Retry loop placement.', why: 'Owner-only: architecture', evidence: 'CI green', recommendation, options: '- Keep it: stays in sync.ts\n- Move it (Recommended): moves into the shared client' } })
-      const parked = (id: string): ThreadFacts => thread({ runs: [run('completed')], messages: [message(id, 'Parked the retry loop.\nWAITING ON JAMES: Should the retry loop move into the shared client? The loop is in sync.ts (Claude cannot pick the owner)')] })
+      const parked = (id: string): ThreadFacts => thread({ runs: [run('completed')], messages: [message(id, 'Parked the retry loop.\nRecommendation: Keep it, because the loop is small.\nWAITING ON JAMES: Should the retry loop move into the shared client? The loop is in sync.ts (Claude cannot pick the owner)')] })
       const r = await rig({ threads: [parked('b1')], issues: [issue({ brief: brief('Keep it, because the loop is small.') })] })
       await r.runner.pass()
       expect(r.inbox).toHaveLength(1)

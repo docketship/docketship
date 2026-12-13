@@ -202,6 +202,24 @@ export function lastParagraph(text: string): string {
 
 export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 
+// docketship#55: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
+const REC_LINE = /^\s*(?:[-*]\s+)?\**Recommendation:\**\s*(.+?)\s*$/im
+const REC_SENTENCE = /[^.?!\n]*\bClaude recommends\b[^.?!\n]*[.?!]?/i
+const WRITE_FAILURE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
+const reportsWriteFailure = (body: string): boolean => WRITE_FAILURE.test(body)
+
+function writtenRecommendation(body: string): string | null {
+  const line = REC_LINE.exec(body)?.[1]?.trim()
+  if (line !== undefined && line !== '') return line
+  const sentence = REC_SENTENCE.exec(body)?.[0]?.trim()
+  return sentence === undefined || sentence === '' ? null : sentence
+}
+
+function firstParagraph(body: string): string {
+  const paragraph = body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^\s*(?:[-*]\s+)?\**Recommendation:/i.test(l)).join(' ').replace(/\s+/g, ' ').trim()).find((p) => p !== '') ?? ''
+  return paragraph.length > 300 ? `${paragraph.slice(0, 299).trimEnd()}…` : paragraph
+}
+
 /** The typed wait on the last line that starts with `WAITING ON`; null for a line with no kind, an unknown kind, or no WAITING line. */
 export function parseWait(text: string, thread: ThreadFacts, input: { repo?: string; prs?: readonly Pick<PrSnapshot, 'repo' | 'number' | 'headRef'>[] }): WaitingOn | null {
   const line = lastWaitingLine(text)
@@ -221,7 +239,13 @@ export function parseWait(text: string, thread: ThreadFacts, input: { repo?: str
   const ref = line ? WAIT_REF.exec(line) : null
   if (ref?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: (ref[2] ?? '').trim(), wait: { kind: 'merge', ref: ref[1], trigger: 'close' } }
   const james = WAIT_JAMES.exec(line)
-  if (james?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: james[1].trim(), wait: { kind: 'james' } }
+  if (james?.[1] !== undefined) {
+    const question = james[1].trim()
+    const body = text.replace(line, '')
+    const written = writtenRecommendation(body) ?? writtenRecommendation(question)
+    const context = firstParagraph(body)
+    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: 'james' }, ...(written === null ? (reportsWriteFailure(body) ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(context === '' ? {} : { context }) }
+  }
   const person = WAIT_PERSON.exec(line)
   if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
   const until = WAIT_UNTIL.exec(line)
