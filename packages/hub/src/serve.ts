@@ -153,6 +153,20 @@ const HUB_LOOPBACK_HOST = '127.0.0.1'
 
 /** docketship#2500: a machine's reported load counts for this long; an agent that stopped reporting (it ended, or lost the link) holds nothing back after it. The agent reports every 10 s. */
 const LOAD_REPORT_MAX_AGE_MS = 120_000
+/** docketship#145: the longest the rows stamp keeps a read of the launch runner's slot limits when no input of them moved. */
+const FIX_SLOTS_WINDOW_MS = 10_000
+/** A number for each usage list the samples hand out, so a stamp compares lists by identity: a collect pass hands out a new list. */
+const usageIds = new WeakMap<object, number>()
+let usageIdSeq = 0
+const usageIdOf = (usage: readonly unknown[]): number => {
+  let id = usageIds.get(usage)
+  if (id === undefined) {
+    usageIdSeq += 1
+    id = usageIdSeq
+    usageIds.set(usage, id)
+  }
+  return id
+}
 
 export interface HubServeOptions {
   /** The TCP port; 0 picks a free one. */
@@ -197,7 +211,7 @@ export interface HubServeOptions {
   /** #2103: who is looking, for the rows' viewer rewrite; `rows.viewer` wins. Absent: rows stay as derived. */
   viewer?: () => Promise<Viewer | null> | Viewer | null
   /** Builds the policy snapshot's reader once the hub's GitHub reader exists, so it can read each repo's committed override file (`github.repoFile`). Wins over `rows.policy`. */
-  policyFor?: (repoFile: (repo: string) => PolicyValues | null) => () => PolicySnapshot
+  policyFor?: (repoFile: (repo: string) => PolicyValues | null) => (() => PolicySnapshot) & { /** docketship#145: moves when the snapshot's content does; the rows stamp reads it in place of the snapshot. */ version?: () => number | string }
   /** Milliseconds between the ledger's safety reads of the bridges' shared store (#2072). A change the bridges name in `ledger:changes` is read at once through a blocking read (#2584 P5); this period covers a writer that names none. 0 reads the store once at start. Default 5 minutes. */
   ledgerPollMs?: number
   /** docketship#4178: how long the hub waits for an agent's reply to a command. Default `DEFAULT_COMMAND_TIMEOUT_MS`. */
@@ -771,6 +785,12 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
         const hold = limits.autostartPausedAt !== null ? 'Starts wait: autostart is paused' : (limits.loadHold ?? limits.usageHold ?? null)
         return { maxThreads: autostartThreadCap(limits, 0), slotBudget: autostartBudgetNow({ limits, launches: ledger.autostartLaunches(), machine: launch.defaultMachine, at }), hold }
       },
+      // docketship#145: `fixSlots` reads the ledger's prefs and launches, each connected machine's load report, the usage samples, the pending starts and the clock (the hour's window and the report ages).
+      // The stamp calls it again when one of those moved, or the clock crossed a `FIX_SLOTS_WINDOW_MS` boundary, instead of on every read.
+      fixSlotsVersion: () => [
+        ledger.version(), link.version(), [...link.connected()].sort().map((machine) => `${machine}=${pendingStarts.count(machine)}`).join(','),
+        [...frameSamples.resources()].map(([id, held]) => `${id}@${held.receivedAt}`).join(','), usageIdOf(frameSamples.latestUsage()), Math.floor((options.now ?? Date.now)() / FIX_SLOTS_WINDOW_MS),
+      ].join('|'),
     }),
     ...options.rows,
     ...(writes === undefined ? {} : { writes, settle: () => ledger.settle() }),
@@ -789,7 +809,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     disabledRepos: options.rows?.disabledRepos ?? ledger.disabledRepos,
     // docketship#2161: the shared `autostart:repos` allowlist gates which red PRs the fix notes treat as Fix candidates; its changes move `ledger.version`.
     autostartRepos: options.rows?.autostartRepos ?? ledger.autostartRepos,
-    ...(options.policyFor === undefined ? {} : { policy: options.policyFor(github.repoFile) }),
+    ...(options.policyFor === undefined ? {} : (() => { const policy = options.policyFor(github.repoFile); return { policy, ...(options.rows?.policyVersion !== undefined || policy.version === undefined ? {} : { policyVersion: policy.version }) } })()),
     // docketship#4067: the hub checks GitHub for each needs-you card's issue or PR, and for a workflow change on the base branch of each red PR.
     ...(options.rows?.workflowChange === undefined && (github.readGh ?? options.gh) !== undefined ? { workflowChange: (repo: string, baseRef: string, since: string) => readWorkflowChange((github.readGh ?? options.gh)!, repo, baseRef, since) } : options.rows?.workflowChange === undefined ? {} : { workflowChange: options.rows.workflowChange }),
     ...(options.rows?.cardState === undefined && (github.readGh ?? options.gh) !== undefined ? { cardState: (repo: string, kind: 'story' | 'epic' | 'pr', number: number) => readSubjectState((github.readGh ?? options.gh)!, kind, repo, number) } : options.rows?.cardState === undefined ? {} : { cardState: options.rows.cardState }),
