@@ -5,6 +5,7 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { openHubStore } from '../../../src/adapters/hub-store.js'
 import { createCommandAnswerer } from '../../../src/adapters/answer-model.ts'
+import { ownRepoOutboundGuard } from '../../../src/adapters/leak-denylist-live.ts'
 import { curatorHealthLine, curatorOptionsOf } from './curator-live.ts'
 import { DEFAULT_CONFIG_DIR, loadConfig } from '../../../src/config/config.js'
 import { readEnv, withEnvFile } from '../../../src/config/env-file.js'
@@ -519,6 +520,8 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     version: PICKER_VERSION,
     buildId: BUILD_ID,
     allowCommands: options.allowCommands,
+    // docketship#140: text written into the own public repo is masked within one delivery of the write.
+    outboundGuard: ownRepoOutboundGuard,
     bindHubUsage: launched.bindHubUsage,
     // docketship#2428: the message class's wake text and nudge switch; the hub reads a wake receipt through the agent link.
     messageInputs: messageInputsOf({ personalDir, gh: ports().github, warn: (message) => console.warn(message) }),

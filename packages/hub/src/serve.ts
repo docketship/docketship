@@ -54,6 +54,8 @@ import { createBatchCheckProgress } from './batch-check-progress.ts'
 import { createHubResource, type HubResourceOptions } from './hub-resource.ts'
 import type { HeapReader } from './hub-resource-live.ts'
 import { createPromotionCap, type OpenedPr } from './promotion-cap.ts'
+import { createPublicRedact, type DeliveredText } from './public-redact.ts'
+import type { OutboundLeakOptions } from '../../../src/core/outbound-leak.ts'
 import { stuckWritesWith } from './stuck-automation.ts'
 import { createIssueStale, type MergedPr } from './issue-stale.ts'
 import { createLessonCredit, ghMergedPrFacts } from './lesson-credit.ts'
@@ -257,6 +259,11 @@ export interface HubServeOptions {
    * Absent: no pass, every question reaches the owner as before.
    */
   answerPass?: { answerer: AnswerPassOptions['answerer'] }
+  /**
+   * docketship#140: the masking options for text in a repo docketship files into publicly (`ownRepoOutboundGuard`), null for any other repo. With it, commands on and a `gh`, the hub masks private terms
+   * in an own-repo issue body, PR body or comment within one delivery (`public-redact.ts`). Absent: nothing is masked after the write.
+   */
+  outboundGuard?: (repo: string) => OutboundLeakOptions | null
   /**
    * docketship#4072 (reqts/lessons.md § Curator): the inputs and model call of a settled thread's curator. With it, and a `hubStore`, each thread the settle class settles goes to one curator run that writes `proposed`
    * lessons. Absent: no curator run. The digest is `AgentLink.digest` (docketship#4221), read from the hub's own link; `serve-live` wires the model command and the PR facts (docketship#4222).
@@ -611,6 +618,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   let onPrOpened: ((pr: OpenedPr) => Promise<void>) | undefined
   // A webhook `issue_comment created` delivery on an open PR, from a person, goes to the PR's thread or starts a Thread on this; built below, once `callRow` exists.
   let onPrComment: ((comment: PrComment) => Promise<void>) | undefined
+  // docketship#140: a webhook `issues`, `pull_request` or `issue_comment` delivery on the own repo has its private terms masked; built below with the App-token writer.
+  let onDeliveredText: ((delivery: DeliveredText) => Promise<void>) | undefined
   // reqts/self-healing.md `ci-startup-failure`: a webhook `check_suite completed` delivery reruns a failed run that started no jobs; built below with the heal runner.
   let onCheckSuiteCompleted: ((suite: FinishedCheckSuite) => Promise<void>) | undefined
   // docketship#4084: a finished check on a commit wakes the github class's merge batch when the commit is a candidate under test; built below with that class.
@@ -646,6 +655,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     },
     onPrOpened: (pr) => onPrOpened?.(pr),
     onPrComment: (comment) => onPrComment?.(comment),
+    onDeliveredText: (delivery) => onDeliveredText?.(delivery),
     // A repo switched off in Settings leaves no banner and marks nothing down.
     disabledRepos: () => (options.rows?.disabledRepos ?? ledger.disabledRepos)(),
     log: options.log,
@@ -753,6 +763,15 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       warn: options.log,
     })
     prOpenedHooks.push((pr) => promotionCap.onOpened(pr))
+  }
+  if (options.allowCommands === true && options.gh !== undefined && options.automationOwner !== undefined && options.outboundGuard !== undefined) {
+    const publicRedact = createPublicRedact({
+      gh: appWriter(options.gh),
+      holds: () => options.automationOwner?.holds('github') ?? Promise.resolve(false),
+      guard: options.outboundGuard,
+      warn: options.log,
+    })
+    onDeliveredText = (delivery) => publicRedact.onDelivery(delivery)
   }
   // Each hook runs on its own: one that fails does not skip the other.
   if (prOpenedHooks.length > 0) onPrOpened = async (pr) => void (await Promise.allSettled(prOpenedHooks.map((hook) => hook(pr))))
