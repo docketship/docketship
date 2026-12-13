@@ -1,0 +1,76 @@
+# Runs `docketship setup`, `join` and `uninstall` from the packed tarball on a fresh Linux and a fresh macOS machine (docketship#114, epic #72).
+# scripts/install-matrix.sh holds the steps and scripts/install-check.ts checks each one. Fake `t3`, `claude` and `gh` programs stand in for T3 Code, Claude Code
+# and the GitHub sign-in; docs/testing/install-checklist.md lists what stays a by-hand run.
+# A pull request triggers it only when install code changes, because a macOS runner minute bills ten times a Linux minute.
+name: Clean install
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - .github/workflows/clean-install.yml
+      - scripts/install-matrix.sh
+      - scripts/install-check.ts
+      - package.json
+      - pnpm-lock.yaml
+      - launchd/**
+      - src/cli/setup.ts
+      - src/cli/join.ts
+      - src/cli/uninstall.ts
+      - src/onboard/**
+      - src/adapters/setup-live.ts
+      - src/adapters/join-live.ts
+      - src/adapters/uninstall-live.ts
+      - src/adapters/service-install.ts
+      - src/adapters/fixed-install-live.ts
+      - src/adapters/hooks-install-live.ts
+      - src/adapters/skills-install-live.ts
+      - src/hooks/install.ts
+      - src/skills/install.ts
+      - packages/hub/src/setup-services.ts
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-install-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: clean install (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # `prepack` runs `pnpm build`, so the tarball holds the same files `npm publish` ships.
+      - name: Pack the tarball and run the install matrix on it
+        run: |
+          set -euo pipefail
+          pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+          scripts/install-matrix.sh "$RUNNER_TEMP"/pack/docketship-*.tgz
+
+  macos:
+    name: clean install (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pack the tarball and run the install matrix on it
+        run: |
+          set -euo pipefail
+          pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+          scripts/install-matrix.sh "$RUNNER_TEMP"/pack/docketship-*.tgz

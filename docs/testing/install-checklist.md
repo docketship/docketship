@@ -1,6 +1,6 @@
 # Manual install checklist
 
-This checklist is a by-hand install test on a fresh macOS VM and a fresh Linux VM, for the install parts that CI cannot reach. `.github/workflows/clean-install.yml` runs `setup`, `join` and `uninstall` on fresh macOS, Linux and WSL2 machines, but fake `t3`, `claude` and `gh` programs stand in for T3 Code, Claude Code and the GitHub sign-in there (#5160). The checklist covers the real T3 sign-in, `gh auth login` in a browser, `docketship github-app register`, the `/v2/setup` page and one story that reaches its PR.
+This checklist is a by-hand install test on a fresh macOS VM and a fresh Linux VM, for the install parts that CI cannot reach. `.github/workflows/clean-install.yml` runs `setup`, `join` and `uninstall` on a fresh macOS and a fresh Linux machine, but fake `t3`, `claude` and `gh` programs stand in for T3 Code, Claude Code and the GitHub sign-in there (#5160). The checklist covers the real T3 sign-in, `gh auth login` in a browser, `docketship github-app register`, the `/v2/setup` page and one story that reaches its PR.
 
 ## Machines
 
@@ -24,7 +24,7 @@ This checklist is a by-hand install test on a fresh macOS VM and a fresh Linux V
 
 ## Windows through WSL2
 
-Docketship runs on Windows through WSL2 only (`reqts/onboarding-t3-users.md`). The workflow's `wsl2` leg runs the Linux path inside Ubuntu 24.04 on WSL2. When the hosted runner cannot boot systemd inside WSL2, that leg runs `setup --dry-run` and preflight only and prints a warning. After such a run, check the WSL2 install by hand on a Windows 11 machine:
+Docketship runs on Windows through WSL2 only (`reqts/onboarding-t3-users.md`). `.github/workflows/clean-install.yml` has no WSL2 leg: a hosted runner cannot boot systemd inside WSL2. On a WSL2 machine without systemd as PID 1, `scripts/install-matrix.sh` runs `setup --dry-run` and preflight only and prints a warning. Check the WSL2 install by hand on a Windows 11 machine:
 
 1. In Ubuntu 24.04 on WSL2, put `[boot]` and `systemd=true` in `/etc/wsl.conf`, run `wsl --shutdown` from Windows, and open Ubuntu again. `ps -p 1 -o comm=` prints `systemd`.
 2. Inside WSL2, follow steps 1, 3, 4, 5 and 9 above with the Linux commands.
