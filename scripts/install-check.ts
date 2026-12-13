@@ -8,6 +8,7 @@
 //   pair <code-hub-url> [--url <u>]                                 prints a pairing code the hub issued (the env file's hub token authenticates)
 //   api-token-digest                                               (in the joined home) the digest of the DOCKETSHIP_API_TOKEN join wrote
 //   machine --digest <hex> [--url <u>] [--id <host>]               the hub lists that named API token, and the machine with a connected agent
+//   health <file>                                                   the saved output of `docketship health` has a `store up: sqlite <home>/.local/state/docketship/hub-state.sqlite` line and a relay line that is not down
 //   uninstalled [--no-jobs]                                         no service file, no fixed copy, no skill links; --no-jobs: launchd holds neither job either
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -108,6 +109,31 @@ export function machineProblems(machine: unknown, setupPage: unknown, apiTokens:
   const machines = isRecord(setupPage) ? setupPage.machines : undefined
   if (!Array.isArray(machines)) problems.push('GET /api/setup-page answered no machines list')
   else if (!machines.some((entry) => isRecord(entry) && entry.id === id)) problems.push(`GET /api/setup-page lists no machine ${id}`)
+  return problems
+}
+
+/**
+ * What the output of `docketship health` (docs/self-hosting.md, "Health checks") lacks after `setup` in a fresh home: a `store up: sqlite <home>/.local/state/docketship/hub-state.sqlite, ...` line
+ * and a `relay` line that is `off` (no relay configured, the fresh-home case) or `up`. `homes` lists every spelling of HOME.
+ */
+export function healthProblems(output: string, homes: readonly string[]): string[] {
+  const problems: string[] = []
+  const lines = output.split('\n').map((line) => line.trim())
+  const lineOf = (name: string): string | undefined => lines.find((line) => line.startsWith(`${name} `))
+  const reason = (line: string): string => {
+    const at = line.indexOf(': ')
+    return at === -1 ? '' : `: ${line.slice(at + 2)}`
+  }
+  const store = lineOf('store')
+  if (store === undefined) problems.push('the health output has no store line')
+  else if (store.startsWith('store down')) problems.push(`the store line reads down, not up${reason(store)}`)
+  else if (!store.startsWith('store up')) problems.push(`the store line reads neither up nor down: ${store}`)
+  else if (!homes.some((h) => store.startsWith(`store up: sqlite ${h}/.local/state/docketship/hub-state.sqlite`))) {
+    problems.push(`the store line names no sqlite file at ${homes[0] ?? ''}/.local/state/docketship/hub-state.sqlite: ${store}`)
+  }
+  const relay = lineOf('relay')
+  if (relay === undefined) problems.push('the health output has no relay line')
+  else if (relay.startsWith('relay down')) problems.push(`the relay line reads down${reason(relay)}`)
   return problems
 }
 
@@ -312,6 +338,15 @@ async function checkMachine(args: string[], io: Io): Promise<void> {
   for (const line of problems) io.problem(`after 90 s: ${line}`)
 }
 
+function checkHealth(args: string[], io: Io): void {
+  const file = args[0]
+  if (file === undefined) return io.problem('health needs the file that holds the output of docketship health')
+  if (!existsSync(file)) return io.problem(`health: ${file} does not exist`)
+  const problems = healthProblems(readFileSync(file, 'utf8'), homes())
+  for (const line of problems) io.problem(line)
+  if (problems.length === 0) io.out('docketship health names the sqlite store as up and a relay line that is not down')
+}
+
 function checkUninstalled(args: string[], io: Io): void {
   const paths = [...(Object.keys(SERVICES) as Service[]).map(serviceFile), join(home(), '.local/share/docketship'), ...SKILLS.map((skill) => join(home(), '.claude/skills', skill))]
   for (const path of paths) if (present(path)) io.problem(`${path} is still there`)
@@ -331,8 +366,9 @@ export async function main(argv: string[], io: Io): Promise<void> {
   if (command === 'pair') return issueCode(args, io)
   if (command === 'api-token-digest') return printApiTokenDigest(io)
   if (command === 'machine') return checkMachine(args, io)
+  if (command === 'health') return checkHealth(args, io)
   if (command === 'uninstalled') return checkUninstalled(args, io)
-  io.problem(`unknown command ${command ?? '(none)'}: stand-ins, installed, hub-up, pair, api-token-digest, machine or uninstalled`)
+  io.problem(`unknown command ${command ?? '(none)'}: stand-ins, installed, hub-up, pair, api-token-digest, machine, health or uninstalled`)
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # docketship#5160: one leg of the clean-install matrix (.github/workflows/clean-install.yml). From the packed tarball, as fresh homes, it runs:
 #   1. setup --yes while another program holds port 8977 (exit 1, names the port, writes nothing);
-#   2. setup --yes (hub and agent services run the fixed copy, GET /api/build answers 200, the hub stays up 60 s), then setup again ("already installed");
+#   2. setup --yes (hub and agent services run the fixed copy, GET /api/build answers 200, the hub stays up 60 s), then `docketship health` (a `store up: sqlite` line and a relay line, docketship#150), then setup again ("already installed");
 #   3. join <code> in a second home, with a code the hub issued (the hub then lists the named API token join wrote, and the machine with a connected agent);
 #   4. uninstall in both homes (no service, no fixed copy, no skill links);
 #   5. setup --hub-only --yes in a third home with no t3 or claude (hub service only, config hubOnly true), then uninstall.
@@ -148,6 +148,8 @@ step "2. setup --yes installs the hub and the agent"
 logged hub setup "${ds[@]}" setup --yes || fail "setup --yes exited non-zero"
 in_home hub "${check[@]}" installed "$version" hub agent
 in_home hub "${check[@]}" hub-up --settle 60
+logged hub health "${ds[@]}" health || fail "docketship health exited non-zero in the hub home"
+in_home hub "${check[@]}" health "$work/hub-health.log"
 logged hub setup-again "${ds[@]}" setup --yes || fail "the second setup --yes exited non-zero"
 grep -q 'already installed' "$work/hub-setup-again.log" || fail "the second setup did not print 'already installed'"
 
