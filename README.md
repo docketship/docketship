@@ -210,6 +210,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR flow and [the maintainer runbo
 | Guide | Read it to |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Install, register the optional GitHub App, add a second Mac |
+| [Self-hosting](docs/self-hosting.md) | Run docketship on one machine or two, with T3 Code, a backup and health checks |
 | [Tutorial](docs/tutorial.md) | Run one sample story from filing to merge |
 | [Concepts](docs/concepts.md) | Learn the words: project, epic, story, Done-when, policy, autostart, needs-you, thread |
 | [Writing stories](docs/writing-stories.md) | File a story docketship can build on the first try |
