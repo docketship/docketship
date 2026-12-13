@@ -695,11 +695,14 @@ function currentWork(thread: ThreadFacts, input: WorkInput): Work {
     const problem = issue?.kind !== 'epic' ? 'only an epic can wait on children' : problems[0] ?? (issue.epicChildren === undefined ? 'sub-issues not read' : issue.children?.length ? null : 'no children filed')
     if (problem !== null) ending = { kind: 'question', text: problem }
   }
+  // docketship#58: a wait carries the time of the thread's last word (the same rule as `endedWork` in packages/core/src/thread-rows.ts), so the card can tell a wait that predates a hub fix.
+  const endedAt = ending.kind === 'waiting-on' ? (newestAssistantMessage(thread, false)?.createdAt ?? (thread.updatedAt || thread.createdAt)) : null
   return {
     kind: 'ended',
     thread: ref,
     ending,
     draining: run.status === 'waiting',
+    ...(endedAt === null ? {} : { endedAt }),
     ...(unseenSinceReply(thread) ? { unseen: true as const } : {}),
     ...(thread.pendingBackgroundTasks !== undefined && thread.pendingBackgroundTasks > 0 ? { backgroundTasks: true as const } : {}),
   }

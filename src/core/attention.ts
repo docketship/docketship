@@ -5,7 +5,7 @@ import { dedupeNeeds } from './needs-dedupe.js'
 
 export interface AttentionRow {
   repo: string
-  presentation: { need?: string | null; label?: string | null; primary?: string | null; actions?: Array<{ op: string; confirm?: string; disabled?: string }>; decision?: Decision; cleared?: { kind: string; ref: string; text: string } }
+  presentation: { need?: string | null; label?: string | null; primary?: string | null; actions?: Array<{ op: string; confirm?: string; disabled?: string }>; decision?: Decision; cleared?: { kind: string; ref: string; text: string }; /** docketship#58: see `Presentation.staleFault`. */ staleFault?: { id: string; fixedAt: string } }
   /** The row's state, for building the decision on a hub that does not send one yet. */
   state?: RowState
   /** The row's own fields the Needs you card shows (the owner, 2026-11-11); the hub's rows carry them. */

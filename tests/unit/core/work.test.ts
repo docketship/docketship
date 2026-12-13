@@ -1007,6 +1007,7 @@ describe('work: five rules in order', () => {
         thread: { threadId: t.threadId },
         ending: { kind: 'waiting-on', pr: { repo: '', number: 3, url: '' }, text: '#3', wait: { kind: 'checks', pr: { repo: '', number: 3, url: '' } }, source: 'prose' },
         draining: true,
+        endedAt: expect.any(String), // docketship#58: a wait carries the time of the thread's last word
       })
     })
 

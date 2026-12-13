@@ -630,7 +630,7 @@ export type Work =
   | { kind: 'delegating'; thread: ThreadRef; children: number; lastActivityAt: string }
   | { kind: 'asking'; thread: ThreadRef; question: string; /** docketship#3625: the open request's questions with options. */ questions?: OpenQuestion[] }
   /** `unseen` is set only when true: the owner has not opened the thread since its newest assistant message (#550). `backgroundTasks` is set only when T3 holds local background tasks for the thread (awaited commands/monitors or open subagents), so slot caps still count it. */
-  | { kind: 'ended'; thread: ThreadRef; ending: Ending; draining: boolean; unseen?: true; backgroundTasks?: true }
+  | { kind: 'ended'; thread: ThreadRef; ending: Ending; draining: boolean; unseen?: true; backgroundTasks?: true; /** docketship#58: when a `waiting-on` thread said its last word (its newest assistant message, else the thread's last update). Absent on every other ending. */ endedAt?: string }
   | { kind: 'stalled'; thread: ThreadRef; why: 'no-first-reply' | 'quiet'; since: string }
   | { kind: 'failed'; launch: LaunchRef; why: LaunchFailure; at: string; /** #1045: the disabled instance and project a `config-blocked` record names, parsed from its error text. */ blocked?: { instance: string; project: string }; /** #1931: the step an `internal` record names, parsed from its error text. */ step?: string }
   | { kind: 'unknown'; why: SourceProblem };
@@ -685,6 +685,8 @@ export interface Presentation {
   decision?: Decision;
   /** docketship#4067: set when the hub moved the row out of needs-you because its cause cleared; the page's "Cleared since your last visit" strip lists it. `ref` is `#1730`; `text` the cause in the strip's words. */
   cleared?: { kind: 'closed' | 'merged' | 'retried' | 'other'; ref: string; text: string };
+  /** docketship#58: the thread stopped on a hub fault (`id`) that was fixed at `fixedAt`, before which the thread ended; the card reads as stale and the page offers one restart for every card of the fault. */
+  staleFault?: { id: string; fixedAt: string };
 }
 
 export interface Decision {

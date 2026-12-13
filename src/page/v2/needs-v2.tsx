@@ -128,6 +128,11 @@ const CHIP = 'font-size: 11px; border: 1px solid var(--v2-hairline); border-radi
 const PICK_TAG = 'border: 1px solid var(--v2-amber-text); color: var(--v2-amber-text); border-radius: 999px; padding: 1px 8px'
 /** How long a Copy button reads "Copied" before it reads "Copy" again. */
 const COPIED_MS = 1500
+/** docketship#58: what each stale hub fault is called on the Restart bar, and the reply that restarts a thread it stopped. */
+const STALE_REPLY = 'The hub fault that stopped this thread is fixed. Continue the story from where you stopped.'
+const STALE_FAULTS: Record<string, { what: string; reply: string }> = {
+  'hub-403': { what: 'the hub 403 on GitHub writes', reply: 'The hub fault that stopped this thread is fixed: GitHub writes returned 403 because the credential did not reach the token route (PRs #28 and #49). Run your GitHub write again and continue the story from where you stopped.' },
+}
 const TAB = 'font: inherit; font-size: 12px; letter-spacing: 0.05em; padding: 6px 14px; border-radius: 999px; white-space: nowrap'
 
 type Rec = { lead: string; rest: string } | null
@@ -556,6 +561,22 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     setNote(null)
     return runOp(key, op, args)
   }
+  /** docketship#58: the stale cards of each fault, in queue order. One Restart replies to every thread of one fault. */
+  const staleByFault = new Map<string, QueueItem[]>()
+  for (const q of queue) {
+    const fault = q.row.presentation.staleFault
+    if (fault !== undefined && q.row.key !== undefined) staleByFault.set(fault.id, [...(staleByFault.get(fault.id) ?? []), q])
+  }
+  const restartFault = async (id: string, items: QueueItem[]): Promise<unknown> => {
+    setNote(null)
+    let failed: unknown = null
+    for (const q of items) {
+      const result = await runOp(q.row.key ?? '', 'reply', { text: STALE_FAULTS[id]?.reply ?? STALE_REPLY })
+      if (failed === null && failureOf(result) !== null) failed = result
+    }
+    if (failed === null) setNote(`Restarted ${items.length} ${items.length === 1 ? 'thread' : 'threads'}`)
+    return failed ?? { ok: true }
+  }
   const closeCard = (key: string, op: ActionOp): void => {
     setCloseFailures((f) => { const next = { ...f }; delete next[key]; return next })
     void trackFor(key, runOp(key, op)).then(failureOf, errorText).then((failed) => { if (failed !== null) setCloseFailures((f) => ({ ...f, [key]: failed })) })
@@ -970,6 +991,12 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
             <button type="button" className="v2-ghost" aria-label="Next card" title="Next card (→); the last card of a tab steps on into the tab after it" disabled={at >= queue.length - 1} onClick={() => go(at + 1)} style={st('padding: 5px 12px')}>›</button>
           </div>
         </div>
+        {[...staleByFault].map(([id, items]) => (
+          <div key={id} className="v2-nd-note" data-page data-testid="v2-restart-stale" data-fault={id}>
+            <span>{`${items.length} ${items.length === 1 ? 'card' : 'cards'} stopped by ${STALE_FAULTS[id]?.what ?? 'a hub fault'}, since fixed · `}</span>
+            <Press kind="pill" busyText="Restarting…" title="Sends each of these threads a reply that tells it the fault is fixed" onPress={() => restartFault(id, items)}>{`Restart ${items.length} ${items.length === 1 ? 'thread' : 'threads'}`}</Press>
+          </div>
+        ))}
         {rows === null && !rowsFailed ? <LoadingCards discuss={discussPanel} /> : null}
         {item === undefined ? null : <Fragment key={item.row.key}>{renderCard(item)}</Fragment>}
         {/* docketship#5469: the Undo bar belongs to the held press, not to a card: filtering or emptying the queue leaves it up until the Close is sent or undone. */}
