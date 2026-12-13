@@ -11,7 +11,7 @@ import { healBlocked, healRecord, type HealInput } from '../../../src/core/heal.
 import { restoreFailedValue, stuckOf, stuckThreadId } from '../../../src/core/retry.ts'
 import { pickWakeRepeats } from '../../../src/core/wake-gate.ts'
 import { postMergeFixText, postMergeQuestion, wakeRepeatQuestion, type ParkQuestion } from '../../../src/core/park-question.ts'
-import { looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneIntents } from '../../../src/core/looks-done.ts'
+import { looksDoneBackfillKey, looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents } from '../../../src/core/looks-done.ts'
 import { pickPostMergeFixes, postMergeFixStarted, postMergeSubjectOf } from '../../../src/core/post-merge-fix.ts'
 import { pickBriefRewrites, rewriteInstruction, type BriefRewritePick } from '../../../src/core/brief-rewrite.ts'
 import { PARKED_ANSWER_TEXT, pickParkedAnswers, type ParkedAnswerPick } from '../../../src/core/parked-answer.ts'
@@ -308,6 +308,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
   const collaboratorAnswers = new Map<string, { confirmed: boolean; at: number }>()
   const postMergesInFlight = new Set<string>(); const backoff = createRetryBackoff(options.now, warn)
   const looksDoneInFlight = new Set<string>()
+  let looksDoneBackfilling = false
 
   /** The inputs of the picks that spend an hourly slot or a thread slot, as the bridge's tick builds them. */
   const slots = (d: LaunchInputs) => {
@@ -1384,22 +1385,59 @@ export function createLaunchRules(core: LaunchRuleCore) {
           const picks = pickLooksDone({ repo: intent.repo, pr: intent.pr, mergeSha: intent.mergeSha, changedPaths, closing, epicsOfPr, issues: d.github.issues, automation: d.ledger.automation })
           for (const pick of picks) {
             if (!(await holds())) return
-            const key = looksDoneKey(intent.pr, intent.mergeSha)
-            try {
-              const report = await checks.run({ check: 'looks-done', repo: intent.repo, pr: intent.pr, sha: intent.mergeSha, machineId, subject: pick.story, story: pick.number })
-              const verdict = report.looksDone === undefined ? 'none' : looksDoneVerdict(report.looksDone)
-              if (verdict === 'card' && report.looksDone !== undefined) await park(pick.story, looksDoneQuestion({ repo: intent.repo, story: pick.number, pr: intent.pr, sha: intent.mergeSha, report: report.looksDone }), `looks-done ${intent.repo}#${pick.number}`)
-              await record({ threadId: pick.story, rule: 'looks-done', key, value: verdict })
-            } catch (error) {
-              // The check wrote its `failed` record, so this story is not dry-run again for this merge.
-              warn(`hub launch: looks-done ${intent.repo}#${pick.number} after PR #${intent.pr} failed: ${message(error)}`)
-            }
+            await dryRunStory({ repo: intent.repo, story: pick, pr: intent.pr, sha: intent.mergeSha, machineId, key: looksDoneKey(intent.pr, intent.mergeSha), backfill: false })
           }
           await record({ threadId: intent.subject, rule: 'looks-done-pass', key: intent.mergeSha, value: 'done' })
           backoff.cleared(`looks-done|${intent.mergeSha}`)
         })
         .catch((error: unknown) => backoff.failed(`looks-done|${intent.mergeSha}`, message(error), `hub launch: looks-done ${intent.repo}#${intent.pr} not read: ${message(error)}`))
         .then(release, release)
+    }
+  }
+
+  /**
+   * One story's dry run on the agent that holds the checkout, then its record: `card` (and the park) when every run item passed, else `none`. The check writes the story's `null` start record and, when the agent does not reply,
+   * `failed`, so a story is not dry-run twice for one key. A failed run warns and moves on to the next story. `pr` is the merge's PR, or the story's own number for a backfill (the agent reads the story, not the PR).
+   */
+  async function dryRunStory(run: { repo: string; story: { story: SubjectKey; number: number }; pr: number; sha: string; machineId: string; key: string; backfill: boolean }): Promise<void> {
+    const checks = options.checks
+    if (checks === undefined) return
+    const { repo, story, pr, sha, machineId, key, backfill } = run
+    try {
+      const report = await checks.run({ check: 'looks-done', repo, pr, sha, machineId, subject: story.story, story: story.number, ...(backfill ? { backfill: true } : {}) })
+      const verdict = report.looksDone === undefined ? 'none' : looksDoneVerdict(report.looksDone)
+      if (verdict === 'card' && report.looksDone !== undefined) await park(story.story, looksDoneQuestion({ repo, story: story.number, pr: backfill ? null : pr, sha, report: report.looksDone }), `looks-done ${repo}#${story.number}`)
+      await record({ threadId: story.story, rule: 'looks-done', key, value: verdict })
+    } catch (error) {
+      warn(`hub launch: looks-done ${repo}#${story.number} ${backfill ? `at the head of the default branch (${sha.slice(0, 7)})` : `after PR #${pr}`} failed: ${message(error)}`)
+    }
+  }
+
+  /**
+   * docketship#175 (epic #165): a story that a merge met before the merge pass (#167) shipped has no merge left to start its dry run. For each repo whose `develop` head the hub has seen, the open stories with a Done-when,
+   * no open PR and no `looks-done` record are dry-run once at that head, at most 5 for one pass (`pickLooksDoneBackfill`), and a story whose run items all pass gets the same "looks done" question as a merge's. The check writes
+   * each story's `looks-done` record (key `backfill@<sha>`), so a story runs once and a second pass at the same head sends none. One batch runs at a time across repos, one story after another, in the background.
+   */
+  async function looksDoneBackfills(): Promise<void> {
+    const checks = options.checks
+    if (checks === undefined || looksDoneBackfilling) return
+    const d = await core.fresh()
+    if (d === null) return
+    for (const env of d.github.envs) {
+      if (env.branch !== WATCHED_BRANCH || backoff.waiting(`looks-done-backfill|${env.repo.toLowerCase()}`)) continue
+      const picks = pickLooksDoneBackfill({ repo: env.repo, issues: d.github.issues, automation: d.ledger.automation })
+      const machineId = checks.machineOf(env.repo)
+      if (picks.length === 0 || machineId === undefined || !(await holds())) continue
+      looksDoneBackfilling = true
+      void (async () => {
+        for (const pick of picks) {
+          if (!(await holds())) return
+          await dryRunStory({ repo: env.repo, story: pick, pr: pick.number, sha: env.sha, machineId, key: looksDoneBackfillKey(env.sha), backfill: true })
+        }
+      })()
+        .catch((error: unknown) => backoff.failed(`looks-done-backfill|${env.repo.toLowerCase()}`, message(error), `hub launch: looks-done backfill of ${env.repo} stopped: ${message(error)}`))
+        .then(() => void (looksDoneBackfilling = false), () => void (looksDoneBackfilling = false))
+      return
     }
   }
 
@@ -1608,6 +1646,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
       await doneChecks()
       await postMerges()
       await looksDones()
+      await looksDoneBackfills()
       await escalatePostMerges()
     },
   }

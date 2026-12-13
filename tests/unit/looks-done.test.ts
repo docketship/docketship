@@ -1,6 +1,6 @@
 // docketship#167: after a merge, an open story whose Done-when cites a changed path, or that shares the merged PR's epic, is dry-run once and may get a "looks done" card.
 import { describe, expect, it } from 'vitest'
-import { doneWhenPaths, looksDonePlan, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneIntents, looksDoneKey } from '../../src/core/looks-done.js'
+import { doneWhenPaths, looksDonePlan, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, looksDoneBackfillKey, looksDoneKey } from '../../src/core/looks-done.js'
 import type { AutomationRecord } from '../../src/core/model.js'
 import { issueFacts } from '../helpers/core-row-source.js'
 
@@ -125,5 +125,46 @@ describe('pickLooksDoneIntents (docketship#167)', () => {
 
   it('skips an intent whose value is not a repo and PR', () => {
     expect(pickLooksDoneIntents({ automation: [{ ...intent(40, SHA, '2026-12-13T11:00:00Z'), value: 'not json' }], now: NOW })).toEqual([])
+  })
+})
+
+// docketship#175: an open story that a merge met before #167 shipped gets one dry run at the default branch head, once per story.
+describe('pickLooksDoneBackfill (docketship#175)', () => {
+  const story = (number: number, over: Parameters<typeof issueFacts>[2] = {}) => issueFacts(REPO, number, { kind: 'story', hasDoneWhen: true, doneWhenPaths: [], epic: null, ...over })
+  const record = (n: number, key: string): AutomationRecord => ({ threadId: `story:${REPO}#${n}`, rule: 'looks-done', key, value: null, at: '2026-12-13T12:00:00Z', messageId: null, status: 'sent' })
+  const pick = (issues: ReturnType<typeof story>[], over: Partial<Parameters<typeof pickLooksDoneBackfill>[0]> = {}) => pickLooksDoneBackfill({ repo: REPO, issues, automation: [], ...over })
+
+  it('picks each open story of the repo that has a Done-when, in issue order, at most 5', () => {
+    const issues = [1, 2, 3, 4, 5, 6, 7].map((n) => story(n))
+    expect(pick(issues).map((p) => p.number)).toEqual([1, 2, 3, 4, 5])
+    expect(pick(issues, { limit: 2 }).map((p) => p.number)).toEqual([1, 2])
+  })
+
+  it('skips a story with an open PR, a closed story, a story with no Done-when, an epic and a story of another repo', () => {
+    const issues = [
+      story(7, { closingPrs: [{ repo: REPO, number: 41, url: `https://github.com/${REPO}/pull/41` }] }),
+      story(8, { state: 'closed' }),
+      story(9, { hasDoneWhen: false }),
+      issueFacts(REPO, 10, { key: `epic:${REPO}#10`, kind: 'epic', hasDoneWhen: true }),
+      issueFacts('acme/other', 11, { kind: 'story', hasDoneWhen: true }),
+      story(12),
+    ]
+    expect(pick(issues).map((p) => p.number)).toEqual([12])
+  })
+
+  it('skips a story that has a looks-done record of any key: one the backfill already ran, and one a merge ran', () => {
+    const issues = [story(7), story(8), story(9)]
+    const automation = [record(7, looksDoneBackfillKey('a'.repeat(40))), record(8, looksDoneKey(40, SHA))]
+    expect(pick(issues, { automation }).map((p) => p.number)).toEqual([9])
+  })
+})
+
+describe('looksDoneQuestion for a backfill (docketship#175)', () => {
+  it('names the default branch commit where a merge card names the PR, and keys the question by the backfill key', () => {
+    const q = looksDoneQuestion({ repo: REPO, story: 7, pr: null, sha: SHA, report: { passing: ['item one'], failing: [], notRun: [], ownerOpen: [] } })
+    expect(q.text).toContain('Story #7 looks done at the head of the default branch: close it?')
+    expect(q.text).toContain(SHA)
+    expect(q.text).not.toContain('PR #')
+    expect(q.id).toBe(`looks-done ${REPO}#7 ${looksDoneBackfillKey(SHA)}`)
   })
 })
