@@ -7,6 +7,7 @@
 import { AutomationRecordSchema, type AutomationRecord, type IssueFacts, type LaunchRecord, type PrSnapshot, type SnoozeRecord, type Sources, type SubjectKey, type ThreadFacts } from '../../../src/core/model.ts'
 import { storyOfSubject } from '../../../src/core/attempt-launch.ts'
 import { storyNumberOfBranch } from '../../../src/core/story-branch.ts'
+import { isStackParent } from '../../../src/core/facts.ts'
 import { AutomationIndex, launchSubjects, type PrBrief, type SourceLookup } from '../../../src/core/source-lookup.ts'
 
 /** The store key (`repo#number`, lowercase repo) of a story, epic or PR subject, or undefined for any other subject. */
@@ -440,7 +441,7 @@ export function createMaintainedLookup(options: { threadById: (threadId: string)
       return prByHeld(refs).map(briefOf)
     },
     openPrOfHead: (repo, headRef) => inOrder(prs, byHead.get(headRef) ?? [], (other) => other.repo === repo)[0],
-    openBaseOf: (pr) => inOrder(prs, byHead.get(pr.baseRef) ?? [], (other) => other.repo === pr.repo && other.key !== pr.key)[0],
+    openBaseOf: (pr) => inOrder(prs, byHead.get(pr.baseRef) ?? [], (other) => other.repo === pr.repo && other.key !== pr.key && isStackParent(other))[0],
     thread: (id) => options.threadById(id),
     launchedHere: (id) => launches.all(id).length > 0,
     automation: () => (loaded ? automationIndex() : undefined),
