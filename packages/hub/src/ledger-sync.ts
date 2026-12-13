@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import type { ThreadRecord, AutomationRecord, LaunchRecord, LedgerSnapshot, SnoozeRecord } from '../../../src/core/model.ts'
 import { AutomationRecordSchema, LaunchRecordSchema, SnoozeRecordSchema } from '../../../src/core/model.ts'
 import { reuseIfUnchanged } from '../../../src/core/reuse-parsed.ts'
+import { isPromoteLaunch, registerPromoteLaunches } from './launch-lists.ts'
 import { adoptedOf, ADOPTED_SET, foreignLaunchOf, hubLaunchOf, SharedAutomationSchema, SharedLaunchSchema, AUTOSTART_LAUNCH_SET, AutostartLaunchSchema, type AutostartLaunch, type SharedLaunch } from '../../../src/launch/shared-ledger.ts'
 import { queueKeysOf, START_QUEUE_SET } from '../../../src/launch/shared-start-queue.ts'
 import { AUTOSTART_REPOS_KEY, DISABLED_REPOS_KEY, parseAutostartRepos, parseDisabledRepos } from '../../../src/state/prefs-store.ts'
@@ -330,6 +331,8 @@ const byAt = (a: AutomationRecord, b: AutomationRecord): number => (a.at < b.at 
 interface ParsedReport {
   /** The launches that are not `adopted` binds, in report order. */
   launches: LaunchRecord[]
+  /** docketship#106: the promote launches among `launches`, found once when the report is parsed. */
+  promotes: LaunchRecord[]
   /** The binds the report's `adopted` launches carry, thread id to subject key. */
   adopted: Record<string, string>
   snoozes: SnoozeRecord[]
@@ -346,7 +349,7 @@ const parsedReports = new WeakMap<ReportedLedger, ParsedReport>()
 function parsedReport(report: ReportedLedger, warn: Warn): ParsedReport {
   const held = parsedReports.get(report)
   if (held !== undefined) return held
-  const parsed: ParsedReport = { launches: [], adopted: {}, snoozes: [], automation: [] }
+  const parsed: ParsedReport = { launches: [], promotes: [], adopted: {}, snoozes: [], automation: [] }
   for (const raw of report.launches) {
     const result = LaunchRecordSchema.safeParse(raw)
     if (!result.success) warn(`hub: reported launch skipped: ${result.error.message.slice(0, 200)}`)
@@ -354,7 +357,10 @@ function parsedReport(report: ReportedLedger, warn: Warn): ParsedReport {
       // docketship#2935: a record the schema left as it was is kept as reported, not as a second copy.
       const launch = reuseIfUnchanged(raw, result.data)
       if (launch.kind === 'adopted') parsed.adopted[launch.threadId] = launch.subjectKey
-      else parsed.launches.push(launch)
+      else {
+        parsed.launches.push(launch)
+        if (isPromoteLaunch(launch)) parsed.promotes.push(launch)
+      }
     }
   }
   for (const raw of report.snoozes) {
@@ -371,6 +377,17 @@ function parsedReport(report: ReportedLedger, warn: Warn): ParsedReport {
   return parsed
 }
 
+/** docketship#106: the promote launches of one shared read, found once per read; a merge of the same read again filters this short list, not every shared launch. */
+const sharedPromotes = new WeakMap<readonly SharedLaunch[], readonly SharedLaunch[]>()
+
+function sharedPromotesOf(launches: readonly SharedLaunch[]): readonly SharedLaunch[] {
+  const held = sharedPromotes.get(launches)
+  if (held !== undefined) return held
+  const found = launches.filter(isPromoteLaunch)
+  sharedPromotes.set(launches, found)
+  return found
+}
+
 /**
  * The ledger `deriveRows` reads: the machines' picker.db reports as the local ledger, with the shared store's records layered over them. Foreign launches are the shared launches whose thread no machine reports as its own launch; with a
  * store read, the store's snoozes are the source; shared automation records the machines lack (by command id) join the list, oldest first.
@@ -380,22 +397,31 @@ export function mergeLedger(reports: readonly ReportedLedger[], shared: SharedRe
   const adopted: Record<string, string> = {}
   const snoozes = new Map<string, SnoozeRecord>()
   const automation: AutomationRecord[] = []
+  const promotes: LaunchRecord[] = []
   for (const report of reports) {
     const parsed = parsedReport(report, warn)
     for (const launch of parsed.launches) launches.push(launch)
+    for (const launch of parsed.promotes) promotes.push(launch)
     Object.assign(adopted, parsed.adopted, report.adopted)
     for (const snooze of parsed.snoozes) snoozes.set(snooze.subjectKey, snooze)
     for (const record of parsed.automation) automation.push(record)
   }
-  if (shared === undefined) return { launches, adopted, snoozes: [...snoozes.values()], automation }
+  if (shared === undefined) {
+    const merged: LedgerSnapshot = { launches, adopted, snoozes: [...snoozes.values()], automation }
+    registerPromoteLaunches(merged, { local: promotes, foreign: [] })
+    return merged
+  }
   const mine = new Set(launches.map((l) => l.threadId))
   // docketship#2292: a launch the hub recorded (owner `hub:<host>`) is the hub's own, so its row reads Starting; every other bridge's launch reads closed.
   const others = shared.launches.filter((l) => !mine.has(l.threadId))
   launches.push(...others.filter((l) => l.owner.startsWith('hub:')).map(hubLaunchOf))
   const foreign = others.filter((l) => !l.owner.startsWith('hub:')).map(foreignLaunchOf)
+  const otherPromotes = sharedPromotesOf(shared.launches).filter((l) => !mine.has(l.threadId))
+  promotes.push(...otherPromotes.filter((l) => l.owner.startsWith('hub:')).map(hubLaunchOf))
+  const foreignPromotes = otherPromotes.filter((l) => !l.owner.startsWith('hub:')).map(foreignLaunchOf)
   const known = new Set(automation.flatMap((r) => (r.commandId === undefined ? [] : [r.commandId])))
   const extra = shared.automation.filter(([id]) => !known.has(id)).map(([, record]) => record)
-  return {
+  const merged: LedgerSnapshot = {
     launches,
     // A bridge's bind (picker.db, reported by its agent) wins over the shared record; the shared set fills the threads picker.db does not hold.
     adopted: { ...shared.adopted, ...adopted },
@@ -403,6 +429,8 @@ export function mergeLedger(reports: readonly ReportedLedger[], shared: SharedRe
     automation: extra.length === 0 ? automation : [...automation, ...extra].sort(byAt),
     ...(foreign.length === 0 ? {} : { foreign }),
   }
+  registerPromoteLaunches(merged, { local: promotes, foreign: foreignPromotes })
+  return merged
 }
 
 export interface HubLedgerDeps {

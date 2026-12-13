@@ -7,6 +7,7 @@
 import type { ParkQuestion } from '../../../src/core/park-question.ts'
 import { hubWorld } from './automation-world.ts'
 import { createLaunchPool, type LaunchCounts } from './launch-pool.ts'
+import { promoteLaunches } from './launch-lists.ts'
 import type { RowFeed } from './row-feed.ts'
 import { createLaunchRules, type LaunchInputs } from './automation-launch-rules.ts'
 import type { AgentCheck } from './agent-check.ts'
@@ -264,18 +265,10 @@ export function createLaunchRunner(options: LaunchRunnerOptions) {
   }
   /** The hour's autostart launches, as `{ own, peer }`: those this hub's machine ran, and those every other machine ran. The machine rate takes `own`; the total rate takes both (`autostartBudget`). */
   const autostartsLastHour = (at: Date, records?: readonly LaunchRecord[]): { own: number; peer: number } => hourCounts(limitsNow(), sources.autostartLaunches(), records, options.machine, at)
-  /** docketship#106: the promote launches of a launch list, found by one scan of the list. The ledger serves the same array until it changes, so a read of an unchanged ledger takes the answer from here. */
-  const promoteRecords = new WeakMap<readonly LaunchRecord[], readonly LaunchRecord[]>()
-  const promoteRecordsOf = (list: readonly LaunchRecord[]): readonly LaunchRecord[] => {
-    const held = promoteRecords.get(list)
-    if (held !== undefined) return held
-    const found = list.filter((l) => l.kind === 'promote' && l.errorCode === null)
-    promoteRecords.set(list, found)
-    return found
-  }
   /** docketship#4855: a lesson's promote thread is on no derived row, so the pool never counts it: each one whose run is live holds a slot, found from its launch record. */
   const promoteThreadsOf = (ledger: LedgerSnapshot, threads: LaunchInputs['threads']): Array<{ key: string; repo: string }> => {
-    const promotes = [...promoteRecordsOf(ledger.launches), ...(ledger.foreign === undefined ? [] : promoteRecordsOf(ledger.foreign))]
+    const held = promoteLaunches(ledger)
+    const promotes = [...held.local, ...held.foreign].filter((l) => l.errorCode === null)
     if (promotes.length === 0) return []
     const byId = new Map(threads.map((t) => [t.threadId, t]))
     return promotes.flatMap((l) => {
