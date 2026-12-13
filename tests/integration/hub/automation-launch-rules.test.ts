@@ -1,6 +1,7 @@
 // docketship#2288 (reqts/hub-automation.md, story 7): the launch class's rules on the hub, over the bridge's own picks.
 // The runner derives rows with the real `deriveRows` from the snapshots a test feeds it; the ports (launch verb, automation writer, agent check, effect claims over a memory store) are fakes
 // that record what the runner asked for. No test starts T3, `gh` or a bridge. Each case mirrors the bridge's own integration test of that rule (tests/integration/*.test.ts).
+import { FIX_NEW_PR_WAIT_MS } from '../../../src/launch/autostart.js'
 import type { Server } from 'node:http'
 import { WebSocket } from 'ws'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -2140,6 +2141,18 @@ describe('hub Fix thread for a PR held on open ai-review findings (docketship#24
     await r.runner.pass()
     await r.runner.pass()
     expect(fixLaunches(r)).toHaveLength(1)
+  })
+
+  // docketship#2: the author thread of a PR that opened seconds ago has not linked it, so a Fix beside it would be a second author.
+  it('launches no ai-fix for a PR that opened 44 s before the tick, and one once the PR is older than FIX_NEW_PR_WAIT_MS', async () => {
+    const opened = (ageMs: number) => new Date(NOW.getTime() - ageMs).toISOString()
+    const fresh = held([pr(1, 'sha-1-a', { createdAt: opened(44_000) })])
+    await fresh.runner.pass()
+    expect(fixLaunches(fresh)).toEqual([])
+    expect(ruleRecords(fresh, 'ai-fix')).toEqual([])
+    const aged = held([pr(1, 'sha-1-a', { createdAt: opened(FIX_NEW_PR_WAIT_MS + 1_000) })])
+    await aged.runner.pass()
+    expect(fixLaunches(aged)).toHaveLength(1)
   })
 
   it('gives a new head sha its own Fix, and stops at three per PR', async () => {

@@ -249,7 +249,7 @@ const doneCheckPolicyOf = (d: LaunchInputs, s: Pick<LaunchSlots, 'policyOf'>): P
 }
 
 /** docketship#2433: the `ai-fix` pick reads the same gate and review standard as the review pick. */
-const aiFixInput = (d: LaunchInputs, s: LaunchSlots): Parameters<typeof pickAiFixes>[0] => aiReviewInput(d, s)
+const aiFixInput = (d: LaunchInputs, s: LaunchSlots): Parameters<typeof pickAiFixes>[0] => ({ ...aiReviewInput(d, s), now: d.at })
 
 /** docketship#3583: the stories that get a rewrite thread, as many as the thread cap leaves room for. */
 const briefRewritePicks = (d: LaunchInputs, s: LaunchSlots): BriefRewritePick[] => pickBriefRewrites({ rows: d.rows, issues: d.github.issues, automation: s.automation, queued: s.queued, gated: (repo) => s.policyOf(repo.toLowerCase())?.autostart != null, owned: new Set(retryPicks(d, s).map((p) => p.key)) }).slice(0, Math.max(0, s.cap - runningAll(d)))

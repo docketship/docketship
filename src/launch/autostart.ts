@@ -1417,7 +1417,10 @@ export function pickAiFixes(input: {
   queued: (key: SubjectKey) => boolean
   /** docketship#3904: true when a live thread holds the worktree of this PR's head branch with uncommitted edits, so an `ai-fix` launch there would be refused and the refusal would spend the head sha. Absent: no worktree is held. */
   worktreeHeld?: (pr: PrSnapshot) => boolean
+  /** docketship#2: the clock the {@link FIX_NEW_PR_WAIT_MS} hold reads. Absent: the ports' clock. */
+  now?: Date
 }): AiFixPick[] {
+  const nowMs = (input.now ?? new Date(ports().clock.now())).getTime()
   const prOf = new Map(input.prs.map((pr) => [pr.key, pr]))
   let slots = Math.min(input.maxThreads - runningThreadCount(input.rows), input.slotBudget ?? Number.POSITIVE_INFINITY)
   const picks: AiFixPick[] = []
@@ -1432,6 +1435,8 @@ export function pickAiFixes(input: {
     if (reviewOf(pr.review ?? null, policy.reviewStandard, pr.headSha).kind !== 'open') continue
     const launched = new Set(input.automation.filter((r) => r.rule === 'ai-fix' && r.threadId === row.key && r.key !== null).map((r) => r.key))
     if (launched.has(pr.headSha) || launched.size >= AI_FIX_THREAD_CAP) continue
+    // docketship#2: the PR's author thread may not have linked it yet, so no live-thread check sees it.
+    if (nowMs - Date.parse(pr.createdAt) < FIX_NEW_PR_WAIT_MS) continue
     if (input.worktreeHeld?.(pr) === true) continue
     picks.push({ key: row.key, repo: row.repo, headSha: pr.headSha })
     slots -= 1
