@@ -7,7 +7,7 @@ import { due } from '../../../src/core/automation.ts'
 import { formatVerifyValue, verifyArmedSubject, verifyArmingDue, type VerifyNotRunWhy, type VerifyState } from '../../../src/core/verify-gate.ts'
 import { RunLimitError, withRunLimit } from '../../core/src/run-limit.ts'
 import { cancelledSettles } from '../../../src/core/cancelled-settles.ts'
-import type { AutomationAction, AutomationRecord, LaunchRecord, SubjectKey, ThreadFacts } from '../../../src/core/model.ts'
+import type { AutomationAction, AutomationRecord, SubjectKey, ThreadFacts } from '../../../src/core/model.ts'
 import { ARCHIVE_SETTLE_RULES, lastActivityAt, quietEnoughToArchive, threadQuietToArchive, type QuietThreads } from '../../../src/core/quiet-archive.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
 import { markSettledStoryReady, writeExternalWaitMarker } from './automation/perform.ts'
@@ -19,7 +19,7 @@ import { LEASE_LOST, backoffUntil, isPinRefusal, resendDelivery, startDelivery, 
 import { scopedDueInput } from './automation-scope.ts'
 import { hubWorld, type HubWorld, type AutomationSources, type HubRead } from './automation-world.ts'
 import type { RowFeed } from './row-feed.ts'
-import { launchedThreadIds } from './launch-lists.ts'
+import { launchedThreadIds, promoteLaunches } from './launch-lists.ts'
 import { createSettleLedger, type SettleReads } from './settle-ledger.ts'
 import { createClosedSweep, type ClosedSweepReads } from './closed-sweep.ts'
 import type { StopWakesPr, ThreadVerb } from './agent-link.ts'
@@ -123,8 +123,8 @@ export function createSettleRunner(options: SettleRunnerOptions) {
   let carry = new Set<SubjectKey>()
   /** The subjects this pass evaluates: the feed's changed subjects and `carry`. Set at the start of a pass. */
   let working: ReadonlySet<SubjectKey> = new Set()
-  // docketship#4926: what the archive reconcile reads of a thread is kept per thread object (the hub keeps one object per unchanged thread), and what it reads of the launch lists per list,
-  // so a pass over an unchanged world reads no message and no launch record.
+  // docketship#4926: what the archive reconcile reads of a thread is kept per thread object (the hub keeps one object per unchanged thread),
+  // so a pass over an unchanged world reads no message.
   const activity = new WeakMap<ThreadFacts, number>()
   const quietThreads: QuietThreads = new WeakMap()
   const activityOf = (thread: ThreadFacts): number => {
@@ -134,19 +134,6 @@ export function createSettleRunner(options: SettleRunnerOptions) {
     activity.set(thread, at)
     return at
   }
-  /** A value read from a list, kept while the hub hands over the same list at the same length (a ledger merge builds new lists; `settle-ledger.ts` keys its reads the same way). */
-  const perList = <T>(read: (list: readonly LaunchRecord[]) => T) => {
-    const held = new WeakMap<readonly LaunchRecord[], { length: number; value: T }>()
-    return (list: readonly LaunchRecord[]): T => {
-      const found = held.get(list)
-      if (found !== undefined && found.length === list.length) return found.value
-      const value = read(list)
-      held.set(list, { length: list.length, value })
-      return value
-    }
-  }
-  /** docketship#4855: the subjects of promote launches. */
-  const promotingIn = perList((list) => list.filter((l) => l.kind === 'promote').map((l) => l.subjectKey))
 
   const put = async (id: string, record: AutomationRecord): Promise<void> => {
     await options.automation.record(id, record)
@@ -501,7 +488,8 @@ export function createSettleRunner(options: SettleRunnerOptions) {
       // The feed is drained only by a pass that holds the lease, so a subject taken here is evaluated here; a pass that fails keeps them for the next one.
       const batch = await options.sources.rowFeed.take(FEED_CONSUMER)
       // docketship#4855: a lesson has no derived row, so the feed never names a promote thread's subject. Its launch record does.
-      const promoting = promotingIn(options.sources.ledger().launches)
+      // docketship#106: the promote launches come from the ledger's own list, found when the ledger was merged, not from a scan of every launch.
+      const promoting = promoteLaunches(options.sources.ledger()).local.map((l) => l.subjectKey)
       working = new Set([...batch.subjects, ...carry, ...promoting])
       carry = new Set(working)
       const first = await current(working)
