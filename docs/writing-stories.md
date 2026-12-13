@@ -138,6 +138,16 @@ docketship story file acme/widgets --parent 40 --title "Export the widget list a
 
 A story with no epic parent reads as a data problem ("no epic") on its row.
 
+## Moving stories to another tracker
+
+`docketship story move <from-repo> <to-repo> <N>...` moves open stories from one repo to another. For each story it first dry-runs the `cmd:` Done-when items against the target repo's `develop` (a scratch worktree of the checkout in `--repo-dir`, default the current directory; nothing is posted). A story whose Done-when lines are all `cmd:` items that pass is listed as `looks done` and not filed. A body from an author the done-check trust rules refuse runs nothing.
+
+The rest are filed through the same path as `story file`: each gets a `## Related` list for the target repo (the source list is dropped), private terms are masked when the target repo is public, and a `## Overlap` section in the source body is kept. The target epic is the one whose title matches the source story's epic, created when missing; `--parent <epic>` names one instead. An `on-hold` label is copied, and created in the target repo when it lacks it. `--branch <name>` replaces `develop`. A closed story is listed and not moved.
+
+```bash
+docketship story move acme/old-tracker acme/widgets 71 79 81 --repo-dir ~/Sites/widgets
+```
+
 `blocked by:` names a story that must merge first. The line is for readers. The hub reads GitHub's `blocked_by` link, which you add with the blocker's issue id (the number the API calls `id`, not the `#` number):
 
 ```bash

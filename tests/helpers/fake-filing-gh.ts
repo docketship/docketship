@@ -35,6 +35,8 @@ export class FakeFilingGh {
   failOn: string[][] = []
   /** True makes every sub-issue link fail after the issue it links exists. */
   failLink = false
+  /** The repo's labels, as `gh label list` returns them; `gh label create` adds one. */
+  labelNames: string[] = []
   /** Sub-issues an epic holds that no test seeds as an issue, by epic number. */
   private readonly elsewhere = new Map<number, number>()
   private next: number
@@ -86,7 +88,11 @@ export class FakeFilingGh {
   private handle(args: string[]): string {
     this.calls.push(args)
     if (this.failOn.some((words) => words.every((w, i) => args[i] === w))) throw new Error(`fake gh: ${args.slice(0, 3).join(' ')} failed`)
-    if (args[0] === 'label') return ''
+    if (args[0] === 'label' && args[1] === 'list') return JSON.stringify(this.labelNames.map((name) => ({ name })))
+    if (args[0] === 'label') {
+      if (args[1] === 'create' && args[2] !== undefined && !this.labelNames.includes(args[2])) this.labelNames.push(args[2])
+      return ''
+    }
     if (args[0] === 'pr' && args[1] === 'list') return '[]'
     if (args[0] === 'issue' && args[1] === 'list') {
       const label = flagOf(args, '--label')
@@ -137,6 +143,6 @@ export class FakeFilingGh {
       issue.body = body.slice('body='.length)
       return '{}'
     }
-    return JSON.stringify({ id: ID_BASE + issue.number, number: issue.number, body: issue.body, sub_issues_summary: { total: this.subIssueTotal(issue.number) } })
+    return JSON.stringify({ id: ID_BASE + issue.number, number: issue.number, title: issue.title, state: issue.state, labels: issue.labels.map((name) => ({ name })), body: issue.body, sub_issues_summary: { total: this.subIssueTotal(issue.number) } })
   }
 }

@@ -70,7 +70,7 @@ export async function runStoryFile(argv: string[], io: StoryFileIo): Promise<num
   }
 }
 
-async function resolvePublicGuard(repo: string): Promise<OutboundLeakOptions> {
+export async function resolvePublicGuard(repo: string): Promise<OutboundLeakOptions> {
   const denylist = readLocalLeakDenylist()
   try {
     const { stdout } = await ghPort.run(['api', `repos/${repo}`, '--jq', '.private'])
