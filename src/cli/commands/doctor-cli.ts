@@ -23,6 +23,7 @@ import { checkRepoToken, type RepoTokenCredential, type RepoTokenProbe } from '.
 import { readEnv, withEnvFile } from '../../config/env-file.js'
 import { nodeSatisfies, runMachineChecks, type DoctorProbes } from './doctor-machine.js'
 import { ports } from '../../ports/index.js'
+import { openHubStore } from '../../adapters/hub-store.js'
 import { defaultT3DbPath, withT3Db } from '../../t3/db.js'
 import { SUPPORTED_T3 } from '../../t3/supported.js'
 import { z } from 'zod'
@@ -30,6 +31,8 @@ import { z } from 'zod'
 import { errorMessage } from '../../util/errors.js'
 import { parseCommandArgs } from '../args.js'
 import { srcRootUrl } from '../../util/src-root-url.js'
+import { hubStorePathIn } from '../../../packages/hub/src/repo-rename.js'
+import { checkAliases, checkMirror, readRepo, type DoctorHub } from './doctor-readiness.js'
 
 /** Where this module's paths resolve from: its old `src/` root file in source, the bundle chunk once built (`src/util/src-root-url.ts`). */
 const SRC_ROOT_URL = srcRootUrl(import.meta.url, 2)
@@ -50,6 +53,8 @@ export interface DoctorIo {
   nodeVersion?: string
   /** #3307: the machine checks' probes (Node, Tailscale, T3, Claude Code, `gh`, config). Absent: the machine checks do not run; `doctorMain` passes the real ones. */
   machine?: DoctorProbes
+  /** docketship#137: the hub store at `<stateDir>/hub.sqlite`. Absent: the mirror check does not run; `doctorMain` passes the real one, and the check skips a machine with no hub store file. */
+  hub?: DoctorHub
 }
 
 const errorLine = (error: unknown): string => errorMessage(error)
@@ -59,6 +64,7 @@ interface Check {
   project: string
   repo: string
   full: string | null
+  archived: boolean
   error: string | null
 }
 
@@ -121,12 +127,16 @@ async function runChecks(configPath: string, registry: string | undefined, write
   let layout: ReturnType<typeof layoutFor> | undefined
   let defaultConfigPath: string | undefined
   let noRelay = false
+  let aliases: Array<{ from: string; to: string }> = []
+  let stateDir: string | undefined
   let machine = io.machine
   try {
     const config = loadConfig(configPath)
     noRelay = config.relay === undefined
     if (machine !== undefined) machine = { ...machine, t3Url: machine.t3Url ?? config.t3Url, config: machine.config ?? { githubApp: config.githubApp !== undefined, stateStore: config.stateStore === undefined ? undefined : /^([a-z][a-z0-9+.-]*):/i.exec(config.stateStore.url)?.[1]?.toLowerCase() ?? 'unknown', relay: config.relay !== undefined } }
     registryPath ??= config.registryPath
+    aliases = config.repoAliases ?? []
+    stateDir = config.stateDir
     layout = layoutFor(config)
     defaultConfigPath = config.defaultConfigPath
   } catch (error) {
@@ -160,10 +170,10 @@ async function runChecks(configPath: string, registry: string | undefined, write
     if (repo === null) continue
     try {
       // REST follows a transfer redirect and `full_name` carries the canonical owner; a GraphQL read cannot.
-      const full = (await gh.run(['api', `repos/${repo}`, '--jq', '.full_name'])).stdout.trim()
-      checks.push({ project: project.name, repo, full, error: null })
+      const { full, archived } = await readRepo(gh, repo)
+      checks.push({ project: project.name, repo, full, archived, error: null })
     } catch (error) {
-      checks.push({ project: project.name, repo, full: null, error: errorLine(error) })
+      checks.push({ project: project.name, repo, full: null, archived: false, error: errorLine(error) })
     }
   }
 
@@ -174,6 +184,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
   const exceeding = await readExceedingCeiling(projects, defaultConfigPath, gh)
   let stale = 0
   let unreadable = 0
+  let archived = 0
   for (const check of checks) {
     if (check.error !== null) {
       unreadable += 1
@@ -181,12 +192,31 @@ async function runChecks(configPath: string, registry: string | undefined, write
     } else if (check.full !== null && check.full.toLowerCase() !== check.repo.toLowerCase()) {
       stale += 1
       io.out(`stale ${check.repo} -> ${check.full}`)
+    } else if (check.archived) {
+      archived += 1
+      io.out(`archived ${check.repo}`)
     } else {
       io.out(`ok ${check.repo}`)
     }
   }
 
   for (const line of exceeding) io.out(line)
+
+  // docketship#137: an alias onto an archived or missing repo, and hub rows for numbers a registered repo lacks.
+  const aliasFaults = await checkAliases(gh, aliases)
+  for (const line of aliasFaults) io.out(line)
+  let mirrorRemaining = 0
+  const hubPath = stateDir === undefined ? undefined : hubStorePathIn(stateDir)
+  if (io.hub !== undefined && hubPath !== undefined && io.hub.exists(hubPath)) {
+    const hub = io.hub.open(hubPath, { readOnly: !write })
+    try {
+      const report = await checkMirror(gh, hub, checks.filter((check) => check.error === null).map((check) => check.repo), write)
+      for (const line of report.lines) io.out(line)
+      mirrorRemaining = report.remaining
+    } finally {
+      hub.close()
+    }
+  }
 
   if (write && stale > 0) {
     try {
@@ -214,7 +244,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
 
   if (noRelay) io.out(NO_RELAY_NOTICE)
 
-  return stale === 0 && unreadable === 0 && machineFailures === 0 && tokenFailures === 0 ? 0 : 1
+  return stale === 0 && unreadable === 0 && archived === 0 && aliasFaults.length === 0 && mirrorRemaining === 0 && machineFailures === 0 && tokenFailures === 0 ? 0 : 1
 }
 
 /** docketship#4088: `exceeds-ceiling <repo>: <key> <declared>, ceiling <cap> (<layer>)` for each repo whose registry entry or repo file declares `auto_merge`, `risk` or `scope_risk.story` beyond the workspace ceiling. No ceiling: no repo file is read. */
@@ -297,5 +327,5 @@ function liveProbes(packageRoot: string | undefined): DoctorProbes {
 }
 
 export async function doctorMain(argv: string[], packageRoot?: string): Promise<number> {
-  return runDoctor(argv, { out: (line) => console.log(line), err: (line) => console.error(line), packageRoot, machine: liveProbes(packageRoot) })
+  return runDoctor(argv, { out: (line) => console.log(line), err: (line) => console.error(line), packageRoot, machine: liveProbes(packageRoot), hub: { exists: existsSync, open: (path, opts) => openHubStore({ path, ...(opts.readOnly ? { readOnly: true } : {}) }) } })
 }
