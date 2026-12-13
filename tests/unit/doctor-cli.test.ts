@@ -7,6 +7,9 @@ import { runDoctor } from '../../src/cli/commands/doctor-cli.js'
 import { fakeGitHub, type GitHubScript } from '../helpers/fakes/github.js'
 import { tmpDir } from '../helpers/tmp.js'
 
+/** A config path that does not exist, so a run reads none of this machine's `~/.config/docketship/config.json` (its `repoAliases` would make doctor read the aliased repos). */
+const NO_CONFIG = join(tmpDir('docketship-doctor-noconfig-'), 'no-such-config.json')
+
 function fixture(tracker: string): string {
   const dir = tmpDir('docketship-doctor-')
   const path = join(dir, 'projects.json')
@@ -29,13 +32,13 @@ describe('docketship doctor (#1119)', () => {
     }
     const { lines, io: doctorIo } = io(run)
 
-    expect(await runDoctor(['--registry', path], doctorIo)).toBe(1)
+    expect(await runDoctor(['--registry', path, '--config', NO_CONFIG], doctorIo)).toBe(1)
     expect(lines.join('\n')).toContain('stale old/name -> new/name')
     expect(seen).toEqual(['old/name'])
     expect(JSON.parse(readFileSync(path, 'utf8'))[0].tracker).toBe('github old/name')
 
     lines.length = 0
-    expect(await runDoctor(['--registry', path, '--write'], doctorIo)).toBe(0)
+    expect(await runDoctor(['--registry', path, '--config', NO_CONFIG, '--write'], doctorIo)).toBe(0)
     expect(lines.join('\n')).toContain('wrote 1 tracker')
     expect(JSON.parse(readFileSync(path, 'utf8'))[0].tracker).toBe('github new/name')
   })
@@ -44,7 +47,7 @@ describe('docketship doctor (#1119)', () => {
     const path = fixture('github acme/app')
     const { lines, io: doctorIo } = io(async () => 'acme/app\n')
 
-    expect(await runDoctor(['--registry', path], doctorIo)).toBe(0)
+    expect(await runDoctor(['--registry', path, '--config', NO_CONFIG], doctorIo)).toBe(0)
     expect(lines).toEqual(['ok acme/app', 'run docketship health for live checks'])
   })
 
@@ -54,7 +57,7 @@ describe('docketship doctor (#1119)', () => {
       throw new Error("gh: Could not resolve to a Repository with the name 'gone/repo'.")
     })
 
-    expect(await runDoctor(['--registry', path, '--write'], doctorIo)).toBe(1)
+    expect(await runDoctor(['--registry', path, '--config', NO_CONFIG, '--write'], doctorIo)).toBe(1)
     expect(lines.join('\n')).toContain('unreadable gone/repo: gh: Could not resolve')
     expect(JSON.parse(readFileSync(path, 'utf8'))[0].tracker).toBe('github gone/repo')
   })
@@ -131,7 +134,7 @@ describe('docketship doctor names the health command (docketship#5125)', () => {
   it('prints `run docketship health for live checks` as its last line, after the registry checks and the relay notice', async () => {
     const path = fixture('github acme/app')
     const { lines, io: doctorIo } = io(async () => 'acme/app\n')
-    expect(await runDoctor(['--registry', path], doctorIo)).toBe(0)
+    expect(await runDoctor(['--registry', path, '--config', NO_CONFIG], doctorIo)).toBe(0)
     expect(lines.at(-1)).toBe('run docketship health for live checks')
   })
 
@@ -140,7 +143,7 @@ describe('docketship doctor names the health command (docketship#5125)', () => {
     const { lines, io: doctorIo } = io(async () => {
       throw new Error('gh: Could not resolve')
     })
-    expect(await runDoctor(['--registry', path], doctorIo)).toBe(1)
+    expect(await runDoctor(['--registry', path, '--config', NO_CONFIG], doctorIo)).toBe(1)
     expect(lines.at(-1)).toBe('run docketship health for live checks')
   })
 })

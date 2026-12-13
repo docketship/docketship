@@ -37,7 +37,7 @@ function probes(over: Partial<DoctorProbes> = {}, columns: Record<string, string
 
 async function doctor(machine: DoctorProbes): Promise<{ code: number; text: string }> {
   const lines: string[] = []
-  const code = await runDoctor(['--registry', registry()], { out: (line) => void lines.push(line), err: (line) => void lines.push(line), machine })
+  const code = await runDoctor(['--registry', registry(), '--config', join(tmpDir('docketship-doctor-noconfig-'), 'no-such-config.json')], { out: (line) => void lines.push(line), err: (line) => void lines.push(line), machine })
   return { code, text: lines.join('\n') }
 }
 
