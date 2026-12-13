@@ -2683,3 +2683,59 @@ describe('done-check comment edited in place (#5402)', () => {
     expect(store[0]!.body.split('\n')[0]).toContain('ran no command: untrusted body')
   })
 })
+
+// docketship#103: the scratch worktree has no `.venv`, and `nice` exits 127 for a file it cannot exec, so the reason named `nice`.
+describe('done-check items that call the repo virtualenv (#103)', () => {
+  /** A repo checkout whose `.venv/bin/python` is a stub that prints a pytest count line; a fake git makes the scratch worktree a plain dir. */
+  function repoWithVenv(): { repoDir: string; git: GitRunner } {
+    const repoDir = tmpDir('done-check-repo-')
+    fs.mkdirSync(path.join(repoDir, '.venv', 'bin'), { recursive: true })
+    fs.writeFileSync(path.join(repoDir, '.venv', 'bin', 'python'), '#!/bin/sh\necho "337 passed, 8 skipped"\n', { mode: 0o755 })
+    const git: GitRunner = {
+      run: async (args) => {
+        if (args[0] === 'worktree' && args[1] === 'add') fs.mkdirSync(args[args.indexOf('--quiet') + 1] as string, { recursive: true })
+        if (args[0] === 'rev-parse') return { stdout: `${SHA}\n`, stderr: '' }
+        if (args[0] === 'worktree' && args[1] === 'remove') fs.rmSync(args[3] as string, { recursive: true, force: true })
+        return { stdout: '', stderr: '' }
+      },
+      runSync: () => ({ stdout: '', stderr: '' }),
+    }
+    return { repoDir, git }
+  }
+
+  it('runs a `.venv/bin/python` item in a scratch worktree that links the repo checkout\'s .venv, and leaves that .venv in place', async () => {
+    const { repoDir, git } = repoWithVenv()
+    const { io, calls } = fakeIo(doneWhen('`cmd:` `nice -n 10 .venv/bin/python -m pytest -q`'), { checkout: worktreeCheckout(repoDir, git) })
+    expect(await runDoneCheck(['o/r', '9'], io)).toBe(0)
+    expect(statusCall(calls)).toContain('state=success')
+    expect(commentCall(calls)?.[6]).toContain('337 passed, 8 skipped')
+    expect(fs.existsSync(path.join(repoDir, '.venv', 'bin', 'python'))).toBe(true)
+  })
+
+  it('names the missing file, not `nice`, when the exit text is `No such file or directory` for another path', async () => {
+    const plain = tmpDir('done-check-plain-')
+    fs.writeFileSync(path.join(plain, 'plain.sh'), '#!/bin/sh\necho "nice: .venv/bin/python: No such file or directory" >&2\nexit 127\n', { mode: 0o755 })
+    fs.writeFileSync(path.join(plain, 'gnu.sh'), '#!/bin/sh\necho "nice: ‘.venv/bin/python’: No such file or directory" >&2\nexit 127\n', { mode: 0o755 })
+    for (const script of ['plain.sh', 'gnu.sh']) {
+      const { io, calls } = fakeIo(doneWhen(`\`cmd:\` \`./${script}\``), { checkout: async () => ({ dir: plain, cleanup: async () => {} }) })
+      expect(await runDoneCheck(['o/r', '9'], io)).toBe(1)
+      const comment = commentCall(calls)?.[6]
+      expect(comment).toContain('**unrunnable**: file not found: .venv/bin/python')
+      expect(comment).not.toContain('command not found')
+    }
+  })
+
+  it('names the missing file for a real `nice` run in a worktree with no .venv', async () => {
+    const { io, calls } = fakeIo(doneWhen('`cmd:` `nice -n 10 .venv/bin/python -m pytest -q`'))
+    expect(await runDoneCheck(['o/r', '9'], io)).toBe(1)
+    expect(commentCall(calls)?.[6]).toContain('**unrunnable**: file not found: .venv/bin/python')
+  })
+
+  it('still reads `command not found: nosuchprogram` when the command word itself is missing', async () => {
+    const { io, calls } = fakeIo(doneWhen('`cmd:` `nosuchprogram --x`'))
+    expect(await runDoneCheck(['o/r', '9'], io)).toBe(1)
+    const comment = commentCall(calls)?.[6]
+    expect(comment).toContain('**unrunnable**: command not found: nosuchprogram')
+    expect(comment).not.toContain('file not found')
+  })
+})

@@ -22,7 +22,7 @@
 // and no body to hold posts no status. When the head still carries a pending `untrusted body` status, it replaces that with `success` only if it read every body the
 // status names and none of the bodies it read ever held an item.
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { z } from 'zod'
@@ -32,7 +32,7 @@ import { storyNumberOfBranch } from '../core/story-branch.js'
 import { isDocketshipAppLogin } from '../core/trust.js'
 import { bodyLinksIssueOpen, closingIssuesFromBody } from '../github-mirror/closing-keywords.js'
 import { awaitsRunOutput } from '../core/run-step.js'
-import { BUILD_STEP_RE, VERIFY_LIVE_ITEM, cmdWordMessage, findRefusedChanges, findWrite, firstCommandWord, isNumberClaim, runsDoneCheck, runsUnbuiltDocketship, scanDoneWhenItems, unfilledPlaceholder, unreadCmdLineFindings, type JoinedCommand } from '../core/done-when-items.js'
+import { BUILD_STEP_RE, VERIFY_LIVE_ITEM, cmdWordMessage, findRefusedChanges, findWrite, firstCommandWord, isNumberClaim, missingFileOf, runsDoneCheck, runsUnbuiltDocketship, scanDoneWhenItems, unfilledPlaceholder, unreadCmdLineFindings, type JoinedCommand } from '../core/done-when-items.js'
 import { declaredBins, missingUndeclaredProgram } from '../core/pnpm-exec.js'
 import { unsetVariables } from '../core/unset-variables.js'
 import type { UnsetVariableItem } from '../core/model.js'
@@ -345,6 +345,9 @@ async function runItem(item: DoneCheckItem, sha: string, steps: readonly Prepare
     cutLines += ran.cutLines ?? 0
     // #2037: the shell's 127 means the command word is not a program, as when a prose span such as `Run the schema migration` was read as the command. It is a bad item, not failing code.
     if (ran.code === COMMAND_NOT_FOUND_EXIT && step.expectExit !== COMMAND_NOT_FOUND_EXIT) {
+      // docketship#103: `nice .venv/bin/python` exits 127 for the missing file, so the reason names that file, not `nice`.
+      const missing = missingFileOf(ran.output, firstCommandWord(step.command))
+      if (missing !== null) return { item, status: 'unrunnable', reason: `file not found: ${missing}`, lines, cutLines }
       return { item, status: 'unrunnable', reason: `command not found: ${firstCommandWord(step.command) ?? step.command}`, lines, cutLines }
     }
     // docketship#4327: a command the runner stopped at its time limit says nothing about the code, so it is unrunnable here, and a Fix thread's push cannot change it.
@@ -1450,6 +1453,9 @@ async function addScratchWorktree(git: GitRunner, repoDir: string, prefix: strin
     await cleanup()
     throw error
   }
+  // docketship#103: a bare worktree has no `.venv`, so an item that calls `.venv/bin/python` links the one the repo checkout holds. Cleanup removes only the link.
+  const venv = path.join(repoDir, '.venv')
+  if (existsSync(venv) && !existsSync(path.join(dir, '.venv'))) symlinkSync(venv, path.join(dir, '.venv'), 'dir')
   return { dir, cleanup }
 }
 
