@@ -18,4 +18,4 @@ The container runs the hub and nothing else. The Dockerfile and `docker-compose.
 
 ### Updating
 
-Pull a new image tag and recreate the container: set `DOCKETSHIP_VERSION` to the new release in the build, then `docker compose up -d --build`. `docketship update` does not apply here, because it writes launchd or systemd units, and the container has neither. Config and state survive on the named volumes.
+Pull a new image tag and recreate the container: build with the new release as the `DOCKETSHIP_VERSION` build arg (`docker compose build --build-arg DOCKETSHIP_VERSION=<release> hub`), then `docker compose up -d`. `docketship update` does not apply here, because it writes launchd or systemd units, and the container has neither. Config and state survive on the named volumes.
