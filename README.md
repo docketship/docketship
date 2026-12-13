@@ -36,7 +36,7 @@ npx docketship setup --harness claude-code  # experimental: Claude Code without 
 4. **Complete `/v2/setup`:** the page walks through eight sections (**Who**, **This machine**, **Limits**, **Models**, **Repos**, **Repo setup**, **Events**, and **First view**). Select tracked repos in the **Repos** section, set slot caps in the **Limits** section, and open **Needs you** from the **First view** section.
 5. **File a story:** open the hub URL (in T3 Code's Browser panel or any tailnet browser), ask Claude to file a story with `docketship story file`, and press **Start** or add the `approved` label.
 
-For shared repos or agents that do not load skills, `docketship skills instructions` prints a block to paste into `AGENTS.md` or `CLAUDE.md`. Add a second machine with `npx docketship join <code>` ([docs/getting-started.md](docs/getting-started.md)), or walk one story end to end in [docs/tutorial.md](docs/tutorial.md).
+For shared repos or agents that do not load skills, `docketship skills instructions` prints a block to paste into `AGENTS.md` or `CLAUDE.md`. Self-hosting the hub in a container: [docs/self-hosting.md](docs/self-hosting.md#container); agents still run on the machines, because they need that machine's T3 Code, Claude Code and `gh`. Add a second machine with `npx docketship join <code>` ([docs/getting-started.md](docs/getting-started.md)), or walk one story end to end in [docs/tutorial.md](docs/tutorial.md).
 
 ---
 
