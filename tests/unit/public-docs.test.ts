@@ -21,6 +21,7 @@ const GUIDES = [
   'security',
   't3-code',
   'relay',
+  'repo-onboarding',
   'backup',
   'wall-frame',
   'faq',

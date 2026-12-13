@@ -90,6 +90,7 @@ Open the hub address in T3 Code's Browser panel. Rows are your stories and epics
 
 - [tutorial.md](tutorial.md): one story from filing to merge.
 - [writing-stories.md](writing-stories.md): file stories docketship builds on the first try.
+- [repo-onboarding.md](repo-onboarding.md): add a second repo, including the GitHub App's repository access.
 - [configuration.md](configuration.md): limits, policy and every key.
 - [security.md](security.md): which credential reaches which route.
 - `docketship update` moves you to the latest release on npm. `docketship uninstall` removes the services, hooks, and skills.
