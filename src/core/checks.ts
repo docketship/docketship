@@ -46,6 +46,22 @@ export function readyChecks(pr: Pick<PrSnapshot, 'checks' | 'checkContexts'>, ti
   return verdict === 'pending' || ready.some((name) => !reported.has(name)) ? 'pending' : 'success'
 }
 
+/** docketship#54: how many of a PR head's required checks pass, fail and have not finished. With `checks.ready` set only the contexts it names count, as in `readyChecks`; otherwise every context counts. Null when the read carried no contexts. */
+export function checkCounts(pr: Pick<PrSnapshot, 'checkContexts'>, tiers: CheckTiers | undefined): { passing: number; failing: number; pending: number; failingNames: string[] } | null {
+  const all = pr.checkContexts
+  if (all === undefined || all.length === 0) return null
+  const ready = tiers?.ready
+  const named = ready === undefined || ready.length === 0 ? null : new Set(ready)
+  const counted = named === null ? all : all.filter((c) => named.has(c.name))
+  const counts = { passing: 0, failing: 0, pending: 0, failingNames: [] as string[] }
+  for (const c of counted) {
+    const verdict = c.state === null ? (c.conclusion === null ? 'pending' : isFailedConclusion(c.conclusion) ? 'failing' : 'passing') : PENDING_STATES.has(c.state) ? 'pending' : isFailedConclusion(c.state) ? 'failing' : 'passing'
+    counts[verdict] += 1
+    if (verdict === 'failing') counts.failingNames.push(c.name)
+  }
+  return counts
+}
+
 /**
  * docketship#4081, #4563: `pr` as a PR head reads under `tiers`: `checks` is `readyChecks`' verdict, `failingChecks` lists only the failing contexts named in `ready`, and `checksRunning`
  * holds only while a ready context still runs. The same object when the tiers change nothing, so a repo with no `checks.ready` key reads exactly the snapshot it was given.

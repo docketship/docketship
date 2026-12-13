@@ -2,7 +2,7 @@
 // Pure: the row's state and its presentation become a plain question, why it is the owner's, the options with what each does, and Claude's pick when the facts settle it.
 import { blockerOfHold, isUnlistedBlocker, UNLISTED_BLOCKER } from './blocker-hold.js'
 import { isBriefCurrent, isBriefSuperseded, type Brief } from './brief.js'
-import { readyChecks } from './checks.js'
+import { checkCounts, readyChecks } from './checks.js'
 import { matchesHoldGlob } from './facts.js'
 import { runCard, type RunRead } from './run-step.js'
 import { classifyFixNote, redDecision } from './red-card.js'
@@ -407,6 +407,12 @@ export interface PrDecisionInput {
   createdAt: string
   closes: string[]
   fileStats?: Array<{ path: string; additions: number; deletions: number }>
+  /** docketship#54: the first paragraph of the PR body. */
+  summary?: string
+  /** docketship#54: the head's required checks, counted. */
+  checkCounts?: NonNullable<DecisionFacts['checks']>
+  /** docketship#54: a promotion PR's commit headlines. */
+  releasePrs?: string[]
 }
 
 /** docketship#3189: the brief and the PR facts a card carries. `brief` null or absent: the thread wrote none. */
@@ -444,13 +450,52 @@ export interface DecisionContext {
 }
 
 /** The `PrDecisionInput` of a PR snapshot under a repo's hold paths. */
-export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
-  return { number: pr.number, headSha: pr.headSha, checks: readyChecks(pr, tiers), files: pr.files, filesTruncated: pr.filesTruncated, holdPaths: [...holdPaths], createdAt: pr.createdAt, closes: pr.closes, ...(pr.fileStats === undefined ? {} : { fileStats: pr.fileStats }) }
+export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'> & Partial<Pick<PrSnapshot, 'body' | 'releasePrs'>>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
+  const counts = checkCounts(pr, tiers)
+  const summary = summaryOf(pr.body)
+  return {
+    number: pr.number, headSha: pr.headSha, checks: readyChecks(pr, tiers), files: pr.files, filesTruncated: pr.filesTruncated, holdPaths: [...holdPaths], createdAt: pr.createdAt, closes: pr.closes,
+    ...(pr.fileStats === undefined ? {} : { fileStats: pr.fileStats }),
+    ...(summary === null ? {} : { summary }),
+    ...(counts === null ? {} : { checkCounts: counts }),
+    ...(pr.releasePrs === undefined || pr.releasePrs.length === 0 ? {} : { releasePrs: pr.releasePrs }),
+  }
+}
+
+const SUMMARY_MAX = 280
+
+/** docketship#54: the first paragraph of a PR body, with HTML comments (docketship markers) removed and long text cut at a word. Null when the body has no paragraph. */
+function summaryOf(body: string | undefined): string | null {
+  const paragraph = (body ?? '').replace(/<!--[\s\S]*?-->/g, '').split(/\n\s*\n/).map((p) => p.trim()).find((p) => p !== '' && !/^#{1,6}\s/.test(p))
+  if (paragraph === undefined) return null
+  const flat = paragraph.replace(/\s*\n\s*/g, ' ')
+  return flat.length <= SUMMARY_MAX ? flat : `${flat.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, '')}\u2026`
+}
+
+/** docketship#54: why a merge hold is a hold, from the repo policy key behind it. A rule the hub has no words for reads as the rule itself. */
+function holdReason(rule: string): string {
+  if (rule === 'needs-review label') return 'The PR carries the needs-review label, which asks for a human look before it merges.'
+  const path = /^touches (.+)$/.exec(rule)
+  if (path !== null) return `The repo policy lists ${path[1]} under merge_hold.hold_paths, and this PR changes a file that matches it.`
+  const pattern = /^hold: (.+)$/.exec(rule)
+  if (pattern !== null) return `The repo policy's merge_hold.hold pattern ${pattern[1]} matches the PR's title, body or branch.`
+  const label = /^story label (.+)$/.exec(rule)
+  if (label !== null) return `The PR closes a story labelled ${label[1]}, which the repo policy lists under merge_hold.labels.`
+  const gate = /^awaiting (.+) approval$/.exec(rule)
+  if (gate !== null) return `An approvals gate in the repo policy waits for ${gate[1]} to approve.`
+  const risk = /^risk (some|high)$/.exec(rule)
+  if (risk !== null) return `The repo policy sets risk to ${risk[1]}, so no PR in it merges without ${ownerName()}.`
+  const promotion = /^develop -> (.+)$/.exec(rule)
+  if (promotion !== null) return `The repo policy names ${promotion[1]} as its promotion branch, and a release to it always waits for ${ownerName()}.`
+  if (rule === 'no CI') return 'The repo policy expects checks after a PR opens, and this PR has none.'
+  if (rule === 'file list truncated') return 'GitHub listed only part of the changed files, so the hub cannot show that no held path is touched.'
+  return rule
 }
 
 const short = (sha: string | null): string => (sha === null ? 'the head' : sha.slice(0, 7))
 
-function factsOf(pr: PrDecisionInput): DecisionFacts {
+function factsOf(pr: PrDecisionInput, holds: readonly string[] = []): DecisionFacts {
+  const rules = pathHolds(holds).filter((h) => blockerOfHold(h) === null)
   const stats = new Map((pr.fileStats ?? []).map((s) => [s.path, s]))
   const counted = pr.fileStats !== undefined
   const heldFiles = pr.files.filter((file) => pr.holdPaths.some((glob) => matchesHoldGlob(file, glob))).map((path) => ({ path, added: stats.get(path)?.additions ?? null, removed: stats.get(path)?.deletions ?? null }))
@@ -461,6 +506,10 @@ function factsOf(pr: PrDecisionInput): DecisionFacts {
     size: { files: pr.files.length, added: sum((s) => s.additions), removed: sum((s) => s.deletions), truncated: pr.filesTruncated },
     createdAt: pr.createdAt,
     closes: pr.closes,
+    ...(pr.summary === undefined ? {} : { summary: pr.summary }),
+    ...(pr.checkCounts === undefined ? {} : { checks: pr.checkCounts }),
+    ...(rules.length === 0 ? {} : { holds: rules.map((rule) => ({ rule, reason: holdReason(rule) })) }),
+    ...(pr.releasePrs === undefined ? {} : { releases: pr.releasePrs }),
   }
 }
 
@@ -492,6 +541,26 @@ function noBriefRecommendation(pr: PrDecisionInput): string {
   const f = factsOf(pr)
   const lines = f.size.added === null || f.size.removed === null ? '' : ` +${f.size.added} \u2212${f.size.removed}`
   return `Start review. CI is ${ciWords[pr.checks]} at ${short(pr.headSha)} and the diff is ${f.size.files} file${f.size.files === 1 ? '' : 's'}${lines}; a thread reads the held files and writes the brief.`
+}
+
+/** docketship#54: the hold rules the hub reads as plain holds: a path, label, pattern, approval or risk rule, none of which a merge refusal, an open blocker, a missing CI or a truncated file list adds to. */
+const isPlainHold = (hold: string): boolean => refusalOfHold(hold) === null && blockerOfHold(hold) === null && hold !== 'no CI' && hold !== 'file list truncated'
+
+/**
+ * docketship#54: the recommendation on a held PR no thread has briefed, when its check counts are known and every hold is a plain one. Merge when every counted check passes (the hold is the only
+ * blocker); Fix the checks, naming the failing ones, when any fails. Null otherwise, and the card keeps the Start review recommendation.
+ */
+function heldRecommendation(pr: PrDecisionInput, holds: readonly string[]): { pick?: 'merge'; text: string } | null {
+  const counts = pr.checkCounts
+  if (counts === undefined || holds.length === 0 || !holds.every(isPlainHold)) return null
+  const sha = short(pr.headSha)
+  if (counts.failing > 0) {
+    const names = counts.failingNames
+    return { text: `Fix the checks. ${names.join(', ')} ${names.length === 1 ? 'fails' : 'fail'} at ${sha}; Merge stays off until ${names.length === 1 ? 'it passes' : 'they pass'}.` }
+  }
+  if (counts.pending > 0 || counts.passing === 0 || pr.checks !== 'success') return null
+  const plural = holds.length > 1
+  return { pick: 'merge', text: `Merge. ${counts.passing} of ${counts.passing} checks pass at ${sha} and the merge hold${plural ? 's' : ''} on ${heldList(holds)} ${plural ? 'are the only things' : 'is the only thing'} holding it.` }
 }
 
 /** docketship#3657: a red env row's one button, the Fix action, unless the hub disabled it. */
@@ -606,7 +675,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const heldPr = state.facts.kind === 'needs-review' && pr !== undefined
   // docketship#3574: a held PR with no current brief still shows a recommendation, built from the hub's own facts: no thread has read the held files, so Start review is the pick.
   const noBriefPick = current === null && heldPr && options.some((o) => o.op === 'review')
-  const pick = framePick ?? (noBriefPick ? 'review' : undefined)
+  const counted = noBriefPick && pr !== undefined && state.facts.kind === 'needs-review' ? heldRecommendation(pr, state.facts.holds) : null
+  // A Merge the card offers disabled is not recommended; the Start review recommendation stands.
+  const heldRec = counted?.pick === 'merge' && !options.some((o) => o.op === 'merge' && o.disabled === undefined) ? null : counted
+  const pick = framePick ?? (noBriefPick ? (heldRec === null ? 'review' : heldRec.pick) : undefined)
   const fallbackRec = noBriefPick || briefRec ? null : cardRecommendation(frame, options, pick)
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
@@ -625,10 +697,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(frame.inputs === undefined ? {} : { inputs: frame.inputs }),
     ...(frame.story === undefined ? {} : { story: frame.story }),
     ...(context.progress === undefined ? {} : { progress: context.progress }),
-    ...(noBriefPick && pr !== undefined ? { recommendation: noBriefRecommendation(pr) } : {}),
+    ...(noBriefPick && pr !== undefined ? { recommendation: heldRec === null ? noBriefRecommendation(pr) : heldRec.text } : {}),
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
-    ...(heldPr ? { facts: factsOf(pr) } : {}),
+    ...(heldPr ? { facts: factsOf(pr, state.facts.kind === 'needs-review' ? state.facts.holds : []) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
     ...(frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
   }, p.need ?? '')

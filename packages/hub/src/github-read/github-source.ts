@@ -376,6 +376,7 @@ export function prSnapshotsFromWorkGraph(graph: WorkGraph, reviewedSha: (prKey: 
         closes: (closesOf.get(node.key) ?? []).flatMap((e) => subjectOf(e.to) ?? []),
         reviewedSha: reviewedSha(node.key),
         ...(node.fileStats === undefined ? {} : { fileStats: node.fileStats }),
+        ...(node.releasePrs === undefined ? {} : { releasePrs: node.releasePrs }),
         ...briefOf(node.comments ?? []),
         ...runOf(node.comments ?? [], [], node.repo, undefined, node.number),
         ...reviewOf(node.comments),
