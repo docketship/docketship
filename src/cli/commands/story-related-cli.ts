@@ -40,7 +40,7 @@ function isNotFound(error: unknown): boolean {
   return /\b404\b/.test(text)
 }
 
-async function parentOf(repo: string, number: number, gh: Pick<GitHubPort, 'run'>): Promise<number | null> {
+export async function parentOf(repo: string, number: number, gh: Pick<GitHubPort, 'run'>): Promise<number | null> {
   try {
     return ParentSchema.parse(JSON.parse((await gh.run(['api', `repos/${repo}/issues/${number}/parent`])).stdout)).number
   } catch (error) {
@@ -128,8 +128,9 @@ export async function runStoryRelated(argv: string[], io: StoryRelatedIo): Promi
 /** The `story` subcommand of `docketship`, against the real `gh`: `story related` and `story file`. */
 export async function storyMain(argv: string[]): Promise<number> {
   if (argv[0] === 'file') return (await import('./story-file-cli.js')).storyFileMain(argv.slice(1))
+  if (argv[0] === 'move') return (await import('./story-move-cli.js')).storyMoveMain(argv.slice(1))
   if (argv[0] !== 'related') {
-    process.stderr.write(`${USAGE}       docketship story file <owner/repo> --parent <epic number> --title <title> --body-file <path>\n       docketship story edges <owner/repo>\n`)
+    process.stderr.write(`${USAGE}       docketship story file <owner/repo> --parent <epic number> --title <title> --body-file <path>\n       docketship story move <from-repo> <to-repo> <N>... [--parent <epic>] [--branch <name>] [--repo-dir <dir>]\n       docketship story edges <owner/repo>\n`)
     return 2
   }
   // gh's own stderr stays out of the listing: a story with no epic answers the parent lookup with a 404, which parentOf expects.

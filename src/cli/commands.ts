@@ -132,7 +132,7 @@ export const COMMANDS: CliCommand[] = [
   {
     name: 'story',
     hidden: true,
-    usage: 'story related <owner/repo> <N> | story file <owner/repo> --parent <epic> --title <t> --body-file <f> | story edges <owner/repo>',
+    usage: 'story related <owner/repo> <N> | story file <owner/repo> --parent <epic> --title <t> --body-file <f> | story move <from-repo> <to-repo> <N>... | story edges <owner/repo>',
     run: async (argv) => argv[0] === 'edges'
       ? (await import('./commands/story-edges-cli.js')).storyEdgesMain(argv.slice(1))
       : (await import('./commands/story-related-cli.js')).storyMain(argv),

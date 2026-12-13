@@ -542,6 +542,34 @@ export async function executeDoneCheck(argv: string[], io: DoneCheckIo, opts: { 
   }
 }
 
+/** docketship#168: what a dry run of one story's Done-when found. `untrusted`: the body's author or editor is not trusted, so no command ran. `ran`: `results` is empty when the story has no `cmd:` item. */
+export type StoryDryRun =
+  | { kind: 'untrusted'; refs: string[] }
+  | { kind: 'ran'; results: ItemResult[]; ownerOpen: string[]; bodies: string[]; journeys: number }
+
+/**
+ * docketship#168: runs the `cmd:` items of story `story.number` in `story.repo` at commit `sha` of the checkout `io.checkoutAt` makes, which need not be the story's own repo
+ * (`story move` runs a story of the old tracker against the new tracker's `develop`). `<merge sha>` reads `sha`. It posts no status, comment or body edit, and it runs nothing
+ * from a body the trust rules of a PR run refuse. `journey:` items are counted, not run.
+ */
+export async function dryRunStory(io: DoneCheckIo, story: { repo: string; number: number }, sha: string, opts: { signal?: AbortSignal } = {}): Promise<StoryDryRun> {
+  const read = await readItems(io, story.repo, story.number, [story.number], opts.signal)
+  if ('untrusted' in read) return { kind: 'untrusted', refs: read.untrusted }
+  const cmds = read.items.filter((item) => item.tag === 'cmd')
+  const journeys = read.items.length - cmds.length
+  const found = { ownerOpen: read.ownerOpen, bodies: read.bodies, journeys }
+  if (cmds.length === 0) return { kind: 'ran', results: [], ...found }
+  if (io.checkoutAt === undefined) throw new Error('a story dry run needs a checkout of the commit (io.checkoutAt)')
+  const checkout = await io.checkoutAt(sha, opts.signal)
+  try {
+    const ran = await runItemsInCheckout(cmds, { repo: story.repo, pr: story.number, sha, isFlux: async () => false }, checkout, io, sha, async () => false, ITEM_TIMEOUT_MS, opts.signal)
+    if ('nodeMissing' in ran) throw new Error(ran.nodeMissing)
+    return { kind: 'ran', results: ran.results, ...found }
+  } finally {
+    await checkout.cleanup()
+  }
+}
+
 /** docketship#4331: true when the newest `docketship/done-when` status on the commit is `pending` with exactly `description`. A read that fails reads as false, so the comment posts as before. */
 async function hasPendingStatus(io: DoneCheckIo, repo: string, sha: string, description: string, signal?: AbortSignal): Promise<boolean> {
   try {
