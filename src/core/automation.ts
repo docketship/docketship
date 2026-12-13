@@ -1024,9 +1024,11 @@ export function dueCandidates(input: MergeLaneInput): { byRepo: Map<string, Rank
 /**
  * docketship#1146: the merge lane merges one PR per repo per tick, the first of {@link dueCandidates}. `queued` maps each held-back PR's row to the reason it waits.
  * docketship#4084: a PR a merge batch holds arrives in `mergeSkip`.
+ * docketship#138: `held` lists the rows of `queued` that {@link dueCandidates} holds by name (a stack, an update hold, a verify gate), apart from the rows that only wait their turn or a pause; `merge-stalled` names those after 30 minutes.
  */
-export function mergeLane(input: MergeLaneInput): { actions: AutomationAction[]; queued: Map<SubjectKey, string> } {
+export function mergeLane(input: MergeLaneInput): { actions: AutomationAction[]; queued: Map<SubjectKey, string>; held: ReadonlySet<SubjectKey> } {
   const { byRepo, held: queued } = dueCandidates(input)
+  const held = new Set(queued.keys())
   const actions: AutomationAction[] = []
   for (const [repo, ranked] of byRepo) {
     // docketship#4082: a paused or frozen repo merges nothing; its PRs keep their rows and every other repo's lane runs.
@@ -1042,7 +1044,7 @@ export function mergeLane(input: MergeLaneInput): { actions: AutomationAction[];
     const why = first.overlap === 0 ? '' : `, which shares files with ${first.overlap} open PR${first.overlap === 1 ? '' : 's'}`
     for (const other of rest) queued.set(other.snap.key, `one merge per repo per tick: #${snap.number} merges first${why}`)
   }
-  return { actions, queued }
+  return { actions, queued, held }
 }
 
 /**
