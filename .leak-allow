@@ -44,7 +44,6 @@ src/core/card-text.ts denylist denylist identifier or legacy token in lower or u
 src/core/design-judge.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/core/hold-stamp.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/core/stuck-automation.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
-src/launch/autostart.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/launch/fix-ending.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/page/row-actions.tsx denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/policy/owner-only.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
