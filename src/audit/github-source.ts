@@ -7,7 +7,7 @@ import type { MergedPr } from '../verify/daily.js'
 import type { AuditIssue, AuditPr, AuditWindow } from './types.js'
 
 import { errorMessage } from '../util/errors.js'
-interface RollupNode { name?: string; context?: string; status?: string; conclusion?: string; state?: string; startedAt?: string }
+interface RollupNode { name?: string; context?: string; status?: string; conclusion?: string; state?: string; startedAt?: string; completedAt?: string }
 interface GhPr {
   number: number; url: string; title: string; isDraft: boolean; mergeable: string; reviewDecision: string; headRefName: string; baseRefName: string; headRefOid: string
   labels: Array<{ name: string }>; createdAt: string; body: string; files: Array<{ path: string; changeType?: string }>; commits: Array<{ committedDate: string }>; statusCheckRollup: RollupNode[]

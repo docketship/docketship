@@ -95,6 +95,8 @@ const RULE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'post-merge': 'Runs a story\'s post-merge check on the merge commit.',
   'post-merge-fix': 'Starts a Fix thread for a merge commit whose post-merge check failed.',
   'post-merge-intent': 'Records the merge commit and checkout a post-merge check will run on.',
+  'looks-done': 'Dry-runs an open story\'s Done-when at a merge commit and asks the owner to close it when every item that can run passed.',
+  'looks-done-pass': 'Records that the hub has read a merge for open stories it may have met.',
   'quota-lane': 'Blocks a provider lane after a thread ended on a quota error.',
   'quota-instance': 'Blocks one provider account after a quota error.',
   'lane-ok': 'Clears a lane block after a thread ran on it again.',

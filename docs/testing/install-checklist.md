@@ -19,15 +19,16 @@ This checklist is a by-hand install test on a fresh macOS VM and a fresh Linux V
    - A second `npx docketship setup` prints `docketship is already installed on this machine`.
 6. Run `npx docketship github-app register --homepage https://github.com/<owner>/<repo>`. Finish the App page in the browser, install the App on one repo, then restart the hub with the command setup printed.
 7. Open `<hub URL>/v2/setup` and sign in with the password. Walk sections 1 to 8. In section 8 (First view), Open Needs me opens the Needs me view.
-8. On a repo section 5 tracks, file one story with a `## Done when` section and start it from the picker. A thread opens in T3, and the story reaches an open PR.
-9. Run `npx docketship uninstall --yes`. No `com.docketship.*` job (macOS) or `docketship-*` unit (Linux) remains, and `~/.local/share/docketship` is gone.
+8. With the repo from step 7 tracked, run `npx docketship health`. It exits 0 and prints a `store up: sqlite <home>/.local/state/docketship/hub-state.sqlite` line and a `relay off: not configured` line (a relay line that is `up` is also correct when you configured a relay). `docs/self-hosting.md` "Health checks" lists the other lines.
+9. On a repo section 5 tracks, file one story with a `## Done when` section and start it from the picker. A thread opens in T3, and the story reaches an open PR.
+10. Run `npx docketship uninstall --yes`. No `com.docketship.*` job (macOS) or `docketship-*` unit (Linux) remains, and `~/.local/share/docketship` is gone.
 
 ## Windows through WSL2
 
 Docketship runs on Windows through WSL2 only (`reqts/onboarding-t3-users.md`). `.github/workflows/clean-install.yml` has no WSL2 leg: a hosted runner cannot boot systemd inside WSL2. On a WSL2 machine without systemd as PID 1, `scripts/install-matrix.sh` runs `setup --dry-run` and preflight only and prints a warning. Check the WSL2 install by hand on a Windows 11 machine:
 
 1. In Ubuntu 24.04 on WSL2, put `[boot]` and `systemd=true` in `/etc/wsl.conf`, run `wsl --shutdown` from Windows, and open Ubuntu again. `ps -p 1 -o comm=` prints `systemd`.
-2. Inside WSL2, follow steps 1, 3, 4, 5 and 9 above with the Linux commands.
+2. Inside WSL2, follow steps 1, 3, 4, 5 and 10 above with the Linux commands.
 
 ## The CI leg on a VM
 

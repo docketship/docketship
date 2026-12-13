@@ -33,8 +33,12 @@ export class FakeFilingGh {
   pathHits: Array<{ number: number; title: string; state: string; closedAt: string | null }> = []
   /** Calls whose first words match one of these lists fail (the body PATCH, for one). */
   failOn: string[][] = []
+  /** Labels the repo lacks: a read of one answers 404 until a create adds it (docketship#136). Every other label reads as present. */
+  readonly absentLabels = new Set<string>()
   /** True makes every sub-issue link fail after the issue it links exists. */
   failLink = false
+  /** The repo's labels, as `gh label list` returns them; `gh label create` adds one. */
+  labelNames: string[] = []
   /** Sub-issues an epic holds that no test seeds as an issue, by epic number. */
   private readonly elsewhere = new Map<number, number>()
   private next: number
@@ -86,7 +90,11 @@ export class FakeFilingGh {
   private handle(args: string[]): string {
     this.calls.push(args)
     if (this.failOn.some((words) => words.every((w, i) => args[i] === w))) throw new Error(`fake gh: ${args.slice(0, 3).join(' ')} failed`)
-    if (args[0] === 'label') return ''
+    if (args[0] === 'label' && args[1] === 'list') return JSON.stringify(this.labelNames.map((name) => ({ name })))
+    if (args[0] === 'label') {
+      if (args[1] === 'create' && args[2] !== undefined && !this.labelNames.includes(args[2])) this.labelNames.push(args[2])
+      return ''
+    }
     if (args[0] === 'pr' && args[1] === 'list') return '[]'
     if (args[0] === 'issue' && args[1] === 'list') {
       const label = flagOf(args, '--label')
@@ -110,6 +118,15 @@ export class FakeFilingGh {
     }
     if (args[0] !== 'api') throw new Error(`fake gh: unexpected call ${args.join(' ')}`)
     const path = args[1] === '--paginate' ? (args[2] ?? '') : (args.find((a) => a.startsWith('repos/')) ?? '')
+    const labelRead = /^repos\/[^/]+\/[^/]+\/labels\/(.+)$/.exec(path)
+    if (labelRead !== null && !args.includes('-X')) {
+      if (this.absentLabels.has(decodeURIComponent(labelRead[1] ?? ''))) throw refused('gh: Not Found (HTTP 404)')
+      return '{}'
+    }
+    if (/^repos\/[^/]+\/[^/]+\/labels$/.test(path) && args.includes('POST')) {
+      this.absentLabels.delete((args.find((a) => a.startsWith('name=')) ?? '').slice('name='.length))
+      return '{}'
+    }
     const parent = /^repos\/.+\/issues\/(\d+)\/parent$/.exec(path)
     if (parent !== null) {
       const up = this.byNumber(Number(parent[1])).parent
@@ -137,6 +154,6 @@ export class FakeFilingGh {
       issue.body = body.slice('body='.length)
       return '{}'
     }
-    return JSON.stringify({ id: ID_BASE + issue.number, number: issue.number, body: issue.body, sub_issues_summary: { total: this.subIssueTotal(issue.number) } })
+    return JSON.stringify({ id: ID_BASE + issue.number, number: issue.number, title: issue.title, state: issue.state, labels: issue.labels.map((name) => ({ name })), body: issue.body, sub_issues_summary: { total: this.subIssueTotal(issue.number) } })
   }
 }

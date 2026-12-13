@@ -49,3 +49,18 @@ describe('webhookState for an issues delivery (docketship#3344)', () => {
     expect(webhookState('issues', { action: 'edited', issue: payload.issue })).toEqual({ action: 'edited', issue: payload.issue })
   })
 })
+
+describe('webhookState for a pull_request_review_comment and a pull_request_review delivery (docketship#154)', () => {
+  it('carries the comment id and body, and nothing else of the comment', () => {
+    expect(webhookState('pull_request_review_comment', { action: 'created', comment: { id: 31, body: 'nit', path: 'a.ts', user: { login: 'x' } } })).toEqual({ action: 'created', comment: { id: 31, body: 'nit' } })
+  })
+
+  it('carries the review id and body and the PR number its path names, and nothing else', () => {
+    expect(webhookState('pull_request_review', { action: 'submitted', pull_request: { number: 9, title: 'p' }, review: { id: 55, body: 'ok', state: 'approved' } })).toEqual({ action: 'submitted', pull_request: { number: 9 }, review: { id: 55, body: 'ok' } })
+  })
+
+  it('leaves the id out when the payload has none, and sends no patch for a payload with no string body', () => {
+    expect(webhookState('pull_request_review_comment', { action: 'created', comment: { body: 'nit' } })).toEqual({ action: 'created', comment: { body: 'nit' } })
+    expect(webhookState('pull_request_review', { action: 'submitted', review: { id: 55, body: null } })).toBeNull()
+  })
+})

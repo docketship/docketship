@@ -435,20 +435,20 @@ describe('POST /github/webhook', () => {
     expect(frames[1]?.state.check_run.pull_requests.map((pr) => pr.number)).toEqual([5, 6])
   })
 
-  it('sends the body of a pull_request_review_comment and a pull_request_review in the state patch', async () => {
+  it('sends the id and body of a pull_request_review_comment and a pull_request_review (and its PR number) in the state patch', async () => {
     const org = relay.uid('org')
     const seen = `${org}/seen`
     const alice = relay.github.addAccount(relay.uid('alice'), [[seen]])
     const { bridge } = await bridgeFor(alice)
     const [comment, review] = [relay.uid('d'), relay.uid('d')]
 
-    await relay.deliver({ id: comment, repo: seen, event: 'pull_request_review_comment', payload: { action: 'created', pull_request: { number: 7 }, comment: { body: 'inline' }, repository: { full_name: seen } } })
-    await relay.deliver({ id: review, repo: seen, event: 'pull_request_review', payload: { action: 'submitted', pull_request: { number: 7 }, review: { body: 'overall' }, repository: { full_name: seen } } })
+    await relay.deliver({ id: comment, repo: seen, event: 'pull_request_review_comment', payload: { action: 'created', pull_request: { number: 7 }, comment: { id: 31, body: 'inline', path: 'a.ts' }, repository: { full_name: seen } } })
+    await relay.deliver({ id: review, repo: seen, event: 'pull_request_review', payload: { action: 'submitted', pull_request: { number: 7 }, review: { id: 55, body: 'overall', state: 'commented' }, repository: { full_name: seen } } })
 
     await bridge.waitFor(3)
     const frames = bridge.frames.slice(1).map((frame) => JSON.parse(frame) as { state?: unknown })
-    expect(frames[0]?.state).toEqual({ action: 'created', comment: { body: 'inline' } })
-    expect(frames[1]?.state).toEqual({ action: 'submitted', review: { body: 'overall' } })
+    expect(frames[0]?.state).toEqual({ action: 'created', comment: { id: 31, body: 'inline' } })
+    expect(frames[1]?.state).toEqual({ action: 'submitted', pull_request: { number: 7 }, review: { id: 55, body: 'overall' } })
   })
 
   it('sends no pr field on the frame of a delivery that names no pull request', async () => {

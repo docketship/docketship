@@ -14,6 +14,7 @@ import { BranchCheckedOutError, findWorktreeForBranch, gitCwdFor, nodeGitRunner,
 import { basename } from 'node:path'
 import type { BatchCheckRun } from '../../../src/launch/batch-check.js'
 import { statusDescription, type DoneCheckRun } from '../../../src/done-check/done-check.js'
+import type { LooksDoneRun } from '../../../src/done-check/looks-done-run.js'
 import { DONE_CHECK_LIMIT_MS } from '../../core/src/run-limit.js'
 import type { JourneyRunOutcome } from '../../../src/verify/swarm.js'
 import type { MachineOps } from './machine-ops.js'
@@ -54,6 +55,8 @@ export interface CheckRuns {
   run(check: 'done-check' | 'post-merge', input: { repo: string; pr: number; sha: string; repoDir: string }, signal?: AbortSignal): Promise<DoneCheckRun>
   /** docketship#4685: runs the `checks.batch` checks of the candidate `sha` in a scratch worktree of `repoDir` and posts one commit status per check. Absent: a `batch-check` command fails with `invalid`. */
   runBatch?(input: { repo: string; sha: string; repoDir: string }, signal?: AbortSignal): Promise<BatchCheckRun>
+  /** docketship#167: dry-runs open story `story` at merge commit `sha` of `pr` in a scratch worktree of `repoDir` and writes nothing to GitHub. Absent: a `looks-done` command fails with `invalid`. */
+  looksDone?(input: { repo: string; story: number; pr: number; sha: string; repoDir: string }, signal?: AbortSignal): Promise<LooksDoneRun>
 }
 
 /** docketship#2855: the done-check runs in flight on this agent, by `repo#pr@sha`, so a `check-abort` from the hub reaches the run it names. */
@@ -96,6 +99,26 @@ async function runBatchWithinLimit(run: NonNullable<CheckRuns['runBatch']>, inpu
   const timer = setTimeout(() => controller.abort(new Error(reason)), BATCH_CHECK_LIMIT_MS)
   try {
     return await run({ repo: input.repo, sha: input.sha, repoDir: input.repoDir }, controller.signal)
+  } catch (error) {
+    if (controller.signal.aborted) throw new CommandError('internal', controller.signal.reason instanceof Error ? controller.signal.reason.message : reason)
+    throw error
+  } finally {
+    clearTimeout(timer)
+    if (running.get(key) === controller) running.delete(key)
+  }
+}
+
+/**
+ * docketship#167: one story's dry run, under the same abort registry and limit as a done-check run. The hub's limit on the run fires first and sends `check-abort`; this limit is the backstop.
+ */
+async function runLooksDoneWithinLimit(run: NonNullable<CheckRuns['looksDone']>, input: { repo: string; story: number; pr: number; sha: string; repoDir: string }, limitMs: number, running: RunningChecks): Promise<LooksDoneRun> {
+  const controller = new AbortController()
+  const key = runningKey(input)
+  running.set(key, controller)
+  const reason = `the looks-done run of ${input.repo}#${input.story} at ${input.sha.slice(0, 7)} passed its ${Math.round(limitMs / 1000)} s limit and was aborted`
+  const timer = setTimeout(() => controller.abort(new Error(reason)), limitMs)
+  try {
+    return await run(input, controller.signal)
   } catch (error) {
     if (controller.signal.aborted) throw new CommandError('internal', controller.signal.reason instanceof Error ? controller.signal.reason.message : reason)
     throw error
@@ -590,6 +613,16 @@ export function createT3Commands(options: T3CommandsOptions): T3Commands {
           if (checks.runBatch === undefined) throw new CommandError('invalid', 'this agent runs no batch check')
           const batch = await runBatchWithinLimit(checks.runBatch.bind(checks), { repo: command.repo, pr: command.pr, sha: command.sha, repoDir }, runningChecks)
           return { check: { passed: batch.passed, code: batch.passed ? 0 : 1, sha: batch.sha, description: batch.description, comment: null, closingIssueNumbers: [] } }
+        }
+        if (command.check === 'looks-done') {
+          if (checks.looksDone === undefined) throw new CommandError('invalid', 'this agent runs no looks-done check')
+          if (command.story === undefined) throw new CommandError('invalid', 'a looks-done check names the story to dry-run')
+          const dry = await runLooksDoneWithinLimit(checks.looksDone.bind(checks), { repo: command.repo, story: command.story, pr: command.pr, sha: command.sha, repoDir }, options.checkLimitMs ?? DONE_CHECK_LIMIT_MS, runningChecks)
+          if (dry.kind === 'untrusted') return { check: { passed: false, code: 1, sha: null, description: 'the story body is untrusted; nothing run', comment: null, closingIssueNumbers: [], untrusted: true } }
+          if (dry.kind === 'node-missing') return { check: { passed: false, code: 1, sha: null, description: dry.why, comment: null, closingIssueNumbers: [] } }
+          const { report } = dry
+          const passed = report.failing.length === 0 && report.passing.length > 0
+          return { check: { passed, code: passed ? 0 : 1, sha: dry.sha, description: `${report.passing.length} passed, ${report.failing.length} failed, ${report.notRun.length} not run`, comment: null, closingIssueNumbers: [], looksDone: report } }
         }
         const result = await runWithinLimit(command.check, checks, { repo: command.repo, pr: command.pr, sha: command.sha, repoDir }, options.checkLimitMs ?? DONE_CHECK_LIMIT_MS, runningChecks)
         // The run refuses before it checks anything out when the PR's head or merge commit is not the one the hub named.

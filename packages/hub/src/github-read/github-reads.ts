@@ -3,7 +3,7 @@
 import type { GitHubPort } from '../../../../src/ports/index.js'
 import type { PoolRate } from './rate-budget.js'
 import { z } from 'zod'
-import { collapseContexts, isFailedConclusion } from '../../../../src/core/checks.js'
+import { checkRunFinished, collapseContexts, isFailedConclusion } from '../../../../src/core/checks.js'
 import type { RequiredCheckPr } from '../../../../src/core/model.js'
 
 /** The answer to `issues?since=<newest held updatedAt>&state=all` with the held ETag. `changed` lists the issues the answer holds, or `null` when it is too long to read one by one. */
@@ -149,7 +149,7 @@ export async function readRequiredChecks(gh: Pick<GitHubPort, 'run'>, repo: stri
     // #1927: a re-run check leaves its earlier run in the rollup, so only the newest run per check name counts.
     for (const item of collapseContexts(contextNodes)) {
       if (item.__typename === 'CheckRun') {
-        const state = item.status !== 'COMPLETED' || item.conclusion === null ? 'pending' : ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(item.conclusion) ? 'success' : isFailedConclusion(item.conclusion) ? 'failure' : 'pending'
+        const state = !checkRunFinished(item) || item.conclusion === null ? 'pending' : ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(item.conclusion) ? 'success' : isFailedConclusion(item.conclusion) ? 'failure' : 'pending'
         checks.push({ name: item.name, state, required: item.isRequired })
       } else {
         const state = item.state === 'SUCCESS' ? 'success' : isFailedConclusion(item.state) ? 'failure' : 'pending'

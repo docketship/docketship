@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runDoctor } from '../../src/cli/commands/doctor-cli.js'
+import { DOCKETSHIP_LABELS, labelNamed } from '../../src/core/docketship-labels.js'
 import { fakeGitHub, type GitHubScript } from '../helpers/fakes/github.js'
 import { tmpDir } from '../helpers/tmp.js'
 
@@ -17,9 +18,11 @@ function fixture(tracker: string): string {
   return path
 }
 
-function io(run: NonNullable<GitHubScript['run']>) {
+/** A repo that holds every listed label unless `held` says otherwise: the label list read (`gh api --paginate .../labels`) answers `held`, every other call goes to `run`. */
+function io(run: NonNullable<GitHubScript['run']>, held: readonly string[] = DOCKETSHIP_LABELS.map((label) => label.name)) {
   const lines: string[] = []
-  return { lines, io: { out: (line: string) => void lines.push(line), err: (line: string) => void lines.push(line), gh: fakeGitHub({ run }) } }
+  const script: NonNullable<GitHubScript['run']> = (args, opts) => (args.includes('--paginate') ? held.join('\n') : run(args, opts))
+  return { lines, io: { out: (line: string) => void lines.push(line), err: (line: string) => void lines.push(line), gh: fakeGitHub({ run: script }) } }
 }
 
 describe('docketship doctor (#1119)', () => {
@@ -60,6 +63,45 @@ describe('docketship doctor (#1119)', () => {
     expect(await runDoctor(['--registry', path, '--config', NO_CONFIG, '--write'], doctorIo)).toBe(1)
     expect(lines.join('\n')).toContain('unreadable gone/repo: gh: Could not resolve')
     expect(JSON.parse(readFileSync(path, 'utf8'))[0].tracker).toBe('github gone/repo')
+  })
+})
+
+describe('docketship doctor: the docketship labels (docketship#136)', () => {
+  const heldBut = (...absent: string[]): string[] => DOCKETSHIP_LABELS.map((label) => label.name).filter((name) => !absent.includes(name))
+
+  it('fails for a repo missing on-hold, naming the label', async () => {
+    const path = fixture('github acme/app')
+    const { lines, io: doctorIo } = io(async () => 'acme/app\n', heldBut('on-hold'))
+    expect(await runDoctor(['--registry', path], doctorIo)).toBe(1)
+    expect(lines.join('\n')).toContain('missing-labels acme/app: on-hold')
+    expect(lines.join('\n')).toContain('rerun with --write to create them')
+    expect(doctorIo.gh.runs.filter((run) => run.includes('POST'))).toEqual([])
+  })
+
+  it('creates the missing label with the list colour and description under --write, and exits 0', async () => {
+    const path = fixture('github acme/app')
+    const { lines, io: doctorIo } = io(async () => 'acme/app\n', heldBut('on-hold', 'approved'))
+    expect(await runDoctor(['--registry', path, '--write'], doctorIo)).toBe(0)
+    const create = (name: string): string[] => ['api', 'repos/acme/app/labels', '-X', 'POST', '-f', `name=${name}`, '-f', `color=${labelNamed(name)!.color}`, '-f', `description=${labelNamed(name)!.description}`]
+    expect(doctorIo.gh.runs.filter((run) => run.includes('POST'))).toEqual([create('approved'), create('on-hold')])
+    expect(lines.join('\n')).toContain('created labels on acme/app: approved, on-hold')
+  })
+
+  it('exits 1 when a create fails, and names the error', async () => {
+    const path = fixture('github acme/app')
+    const { lines, io: doctorIo } = io(async (args) => {
+      if (args.includes('POST')) throw new Error('gh: Resource not accessible by integration (HTTP 403)')
+      return 'acme/app\n'
+    }, heldBut('on-hold'))
+    expect(await runDoctor(['--registry', path, '--write'], doctorIo)).toBe(1)
+    expect(lines.join('\n')).toContain('Resource not accessible by integration')
+  })
+
+  it('reads the labels of no repo that is stale or unreadable', async () => {
+    const path = fixture('github old/name')
+    const { io: doctorIo } = io(async () => 'new/name\n', heldBut('on-hold'))
+    await runDoctor(['--registry', path], doctorIo)
+    expect(doctorIo.gh.runs.filter((run) => run.includes('--paginate'))).toEqual([])
   })
 })
 

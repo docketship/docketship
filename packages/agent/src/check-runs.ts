@@ -2,6 +2,7 @@
 // The argv is built here from the command's validated fields, so no string from the hub reaches a shell.
 import { runBatchCheck } from '../../../src/launch/batch-check.js'
 import type { DoneCheckIo, DoneCheckRun } from '../../../src/done-check/done-check.js'
+import { runLooksDone } from '../../../src/done-check/looks-done-run.js'
 import { parseGithubRepo } from '../../../src/producer/picker/tracker.js'
 import type { CheckRuns } from './commands.js'
 import { createLineStamper } from './stamp-stderr.js'
@@ -34,6 +35,8 @@ export function createCheckRuns(deps: CheckRunsDeps): CheckRuns {
     },
     // docketship#4685: the candidate sha is on the remote already (the hub pushed it), so the run checks out that commit and posts its statuses from the real `gh`.
     runBatch: ({ repo, sha, repoDir }, signal) => runBatchCheck(repo, sha, deps.io(repoDir), { ...(signal === undefined ? {} : { signal }), ...(deps.batchLogDir === undefined ? {} : { logDir: deps.batchLogDir }) }),
+    // docketship#167: a story's dry run at the merge commit reads and writes nothing on GitHub beyond the trust check's reads; the hub parks the card.
+    looksDone: ({ repo, story, pr, sha, repoDir }, signal) => runLooksDone(timedIo(repoDir), { repo, story, pr, sha }, signal === undefined ? {} : { signal }),
     run(check, { repo, pr, sha, repoDir }, signal) {
       // done-check reads the PR head itself: `--expect-sha` makes it refuse before the checkout when the head moved. post-merge leaves its comment to the hub.
       const withSignal = signal === undefined ? {} : { signal }

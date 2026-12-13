@@ -1037,7 +1037,7 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
     async checkOn(machineId, payload, timeoutMs = CHECK_COMMAND_TIMEOUT_MS) {
       const socket = connections.get(machineId)
       if (socket === undefined || socket.readyState !== WebSocket.OPEN) throw agentNotConnected(machineId, 'check')
-      return sendCommand(socket, machineId, (requestId) => ({ v: 1, kind: 'check', requestId, check: payload.check, repo: payload.repo, pr: payload.pr, sha: payload.sha, ...(payload.project === undefined ? {} : { project: payload.project }) }), timeoutMs)
+      return sendCommand(socket, machineId, (requestId) => ({ v: 1, kind: 'check', requestId, check: payload.check, repo: payload.repo, pr: payload.pr, sha: payload.sha, ...(payload.project === undefined ? {} : { project: payload.project }), ...(payload.story === undefined ? {} : { story: payload.story }) }), timeoutMs)
     },
     async checkAbortOn(machineId, payload, timeoutMs = CHECK_ABORT_TIMEOUT_MS) {
       const socket = connections.get(machineId)
