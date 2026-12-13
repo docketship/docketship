@@ -757,7 +757,7 @@ export const WORKTREE_HELD_NOTE = "a live thread holds this PR's worktree with u
 /**
  * docketship#2: how long a PR must have been open before the Fix pick may launch on it. An author thread that opens a PR from a checkout whose branch differs from the head ref (a thread on `prod`) binds to
  * no row until it links the PR, and the dirty-worktree probe matches `t.branch === pr.headRef`, so for those first minutes neither guard sees it. A PR 44 s old got a second author thread beside the first.
- * The value is not measured: the hub journal holds no link time, so the delay between PR open and first link is an open item of the issue.
+ * The value is not measured yet. docketship#67: the hub journal now holds a `t3.pr-link` event per first PR link (`packages/hub/src/journal-writers.ts`) with the PR-open time and the gap; the owner sets this from at least 20 of them.
  */
 export const FIX_NEW_PR_WAIT_MS = 10 * 60_000
 /** docketship#2: the note of a red PR row held back because the PR opened less than FIX_NEW_PR_WAIT_MS ago. The head sha stays unspent, so the next tick after the wait picks the row. */
