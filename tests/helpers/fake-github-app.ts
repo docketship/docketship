@@ -57,8 +57,10 @@ export function fakeGithub(installations: FakeInstallation[], nowMs: () => numbe
     requests.push({ method, path: url.pathname, authorization, body: typeof init?.body === 'string' ? init.body : '' });
     if (method === 'GET' && url.pathname === '/app/installations') {
       if (listFailure) return json(500, { message: 'list down' });
-      return json(200, current.map((i) => ({ id: i.id, account: { login: i.login }, repository_selection: i.selected ? 'selected' : 'all' })));
+      return json(200, current.map((i) => ({ id: i.id, account: { login: i.login }, repository_selection: i.selected ? 'selected' : 'all', ...(i.permissions === undefined ? {} : { permissions: i.permissions }) })));
     }
+    // #134: the App's own record, which names the slug the settings and install URLs hang from.
+    if (method === 'GET' && url.pathname === '/app') return json(200, { slug: 'docketship-test' });
     const mint = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(url.pathname);
     if (method === 'POST' && mint) {
       if (mintFailure !== null) return json(500, { message: mintFailure });
