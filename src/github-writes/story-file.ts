@@ -6,7 +6,8 @@ import { findOutboundLeaks, redactOutbound, type OutboundLeakOptions } from '../
 import type { GhRunOptions, GitHubPort } from '../ports/index.js'
 import { ensureLabels } from './ensure-labels.js'
 import { findIssueUrl } from './issue-ref.js'
-import { findRelated } from '../cli/commands/story-related-cli.js'
+import { findRelated, lookupRelated } from '../cli/commands/story-related-cli.js'
+import { candidatesWithoutOverlap, missingOverlapMessage, parseOverlapLines, supersededNumbers, type RelatedCandidate } from '../core/overlap.js'
 
 interface FileStoryInput {
   repo: string
@@ -17,6 +18,8 @@ interface FileStoryInput {
   labels?: readonly string[]
   /** Optional outbound leak check policy; secrets are always blocked, and when `isPublic` is true private paths/hosts/denylist terms are blocked too. */
   publicGuard?: OutboundLeakOptions
+  /** #166: refuse the filing unless the body's `## Overlap` section names each candidate the `story related` lookup returns, and close each `supersedes` story once the new one exists. The `story file` command sets it; the hub's automated filers leave it off. */
+  requireOverlap?: boolean
 }
 
 interface FiledStory {
@@ -125,6 +128,7 @@ export async function fileStory(gh: Gh, given: FileStoryInput, now: Date, opts?:
     const open = await openRedCheckNaming(gh, input.repo, input.body, opts)
     if (open !== null) throw new StoryFileError(`an open ${RED_CHECK_LABEL} story already names ${open.file}: ${open.url}; nothing was created`)
   }
+  const superseded = input.requireOverlap === true ? await checkOverlap(gh, input, now) : []
   await ensureLabels(gh, input.repo, input.labels ?? [], opts)
   const labels = (input.labels ?? []).flatMap((label) => ['--label', label])
   const { stdout } = await gh.run(['issue', 'create', '--repo', input.repo, '--title', input.title, '--body', input.body, ...labels], opts)
@@ -147,12 +151,47 @@ export async function fileStory(gh: Gh, given: FileStoryInput, now: Date, opts?:
       unwritten = errorText(error)
     }
   }
-  const related = unwritten === null ? '' : ` Its ## Related section was not written (${unwritten}).`
+  const unclosed = await closeSuperseded(gh, input.repo, superseded, url, opts)
+  const closeHint = unclosed.length === 0 ? '' : ` It supersedes ${unclosed.map((u) => `#${u.number} (${u.error})`).join(', ')}, which stayed open: close each with gh issue close <number> --repo ${input.repo} --reason "not planned" --comment "Superseded by ${url}".`
+  const related = (unwritten === null ? '' : ` Its ## Related section was not written (${unwritten}).`) + closeHint
   if (unlinked !== null) {
     throw new StoryIncompleteError(url, `created ${url}, which has no parent: the link under #${input.parent} failed (${unlinked}). Filing again would create a second issue; link this one with: gh issue edit ${number} --repo ${input.repo} --parent <epic number>.${related}`)
   }
-  if (unwritten !== null) throw new StoryIncompleteError(url, `created ${url} under #${input.parent}. Filing again would create a second issue.${related}`)
+  if (unwritten !== null || unclosed.length > 0) throw new StoryIncompleteError(url, `created ${url} under #${input.parent}. Filing again would create a second issue.${related}`)
   return { number, url }
+}
+
+/**
+ * #166: refuses the filing, before anything is created, unless every candidate the lookup returns for this draft has an `## Overlap` line. Returns the stories the
+ * body supersedes. A lookup that fails, or that skips a path search, refuses too: the gate cannot pass on candidates it did not see.
+ */
+async function checkOverlap(gh: Gh, input: FileStoryInput, now: Date): Promise<number[]> {
+  let found: Awaited<ReturnType<typeof lookupRelated>>
+  try {
+    found = await lookupRelated(gh, input.repo, { number: null, body: input.body, epic: input.parent }, now)
+  } catch (error) {
+    throw new StoryFileError(`the related-story lookup failed (${errorText(error)}), so the "## Overlap" lines cannot be checked; nothing was created. File again`)
+  }
+  if (found.failedSearches.length > 0) throw new StoryFileError(`the related-story search failed for ${found.failedSearches.join(', ')}, so the "## Overlap" lines cannot be checked; nothing was created. File again`)
+  const missing = candidatesWithoutOverlap(input.body, found.candidates)
+  if (missing.length > 0) throw new StoryFileError(`${missingOverlapMessage(missing)}; nothing was created`)
+  const byNumber = new Map<number, RelatedCandidate>(found.candidates.map((c) => [c.number, c]))
+  const prs = parseOverlapLines(input.body).filter((l) => l.verb === 'supersedes' && byNumber.get(l.number)?.pr === true)
+  if (prs.length > 0) throw new StoryFileError(`${prs.map((l) => `#${l.number}`).join(', ')} ${prs.length === 1 ? 'is a PR' : 'are PRs'}, and a PR is not closed as not planned: write \`extends\` or \`distinct from\` for it; nothing was created`)
+  return supersededNumbers(input.body)
+}
+
+/** #166: closes each superseded story as not planned with a comment linking the new story; returns the stories that would not close, with the reason. */
+async function closeSuperseded(gh: Gh, repo: string, numbers: readonly number[], url: string, opts?: GhRunOptions): Promise<Array<{ number: number; error: string }>> {
+  const failed: Array<{ number: number; error: string }> = []
+  for (const number of numbers) {
+    try {
+      await gh.run(['issue', 'close', String(number), '--repo', repo, '--reason', 'not planned', '--comment', `🤖 docketship\n\nSuperseded by ${url}.`], opts)
+    } catch (error) {
+      failed.push({ number, error: errorText(error) })
+    }
+  }
+  return failed
 }
 
 async function writeRelated(gh: Gh, input: FileStoryInput, number: number, now: Date, opts?: GhRunOptions): Promise<void> {

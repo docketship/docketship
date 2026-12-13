@@ -41,6 +41,10 @@ export class FakeFilingGh {
   readonly prs = new Map<number, FilingPr>()
   /** Candidate stories the `story related` path search returns, whatever the path. */
   pathHits: Array<{ number: number; title: string; state: string; closedAt: string | null }> = []
+  /** Open PRs `pr list` returns, as `gh pr list --json number,title,headRefName,body,files` prints them. */
+  openPrs: Array<{ number: number; title: string; headRefName: string; body: string; files: Array<{ path: string }> }> = []
+  /** Every `gh issue close` the code under test ran. */
+  readonly closes: Array<{ number: number; reason: string; comment: string }> = []
   /** Calls whose first words match one of these lists fail (the body PATCH, for one). */
   failOn: string[][] = []
   /** Labels the repo lacks: a read of one answers 404 until a create adds it (docketship#136). Every other label reads as present. */
@@ -105,7 +109,7 @@ export class FakeFilingGh {
       if (args[1] === 'create' && args[2] !== undefined && !this.labelNames.includes(args[2])) this.labelNames.push(args[2])
       return ''
     }
-    if (args[0] === 'pr' && args[1] === 'list') return '[]'
+    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify(this.openPrs)
     if (args[0] === 'pr' && args[1] === 'view') {
       const held = this.prs.get(Number(args[2]))
       if (held === undefined) throw refused(`gh: Could not resolve to a PullRequest with the number of ${args[2]}. (HTTP 404)`)
@@ -114,6 +118,12 @@ export class FakeFilingGh {
     if (args[0] === 'issue' && args[1] === 'view') {
       const [owner, name] = this.repo.split('/')
       return JSON.stringify({ closedByPullRequestsReferences: (this.byNumber(Number(args[2])).closedBy ?? []).map((number) => ({ number, repository: { name, owner: { login: owner } } })) })
+    }
+    if (args[0] === 'issue' && args[1] === 'close') {
+      const number = Number(args[2])
+      this.byNumber(number).state = 'closed'
+      this.closes.push({ number, reason: flagOf(args, '--reason') ?? '', comment: flagOf(args, '--comment') ?? '' })
+      return ''
     }
     if (args[0] === 'issue' && args[1] === 'list') {
       const label = flagOf(args, '--label')

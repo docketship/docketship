@@ -21,7 +21,10 @@ const ARGS = [REPO, '--parent', '1', '--title', 'feat: a story', '--body-file', 
 
 describe('docketship story file', () => {
   it('creates the issue as a sub-issue of the epic, writes ## Related from the lookup, and prints the URL last', async () => {
+    // #166: a candidate needs an `## Overlap` line before the story files.
+    const body = `${BODY}\n## Overlap\n\n- extends #5\n- distinct from #6: another file\n`
     const r = await run(ARGS, {
+      body,
       setup: (gh) => {
         gh.issues.push({ number: 5, title: 'Sibling', body: '', labels: [], state: 'open', parent: 1, comments: [] })
         gh.pathHits = [{ number: 6, title: 'Cites the file', state: 'OPEN', closedAt: null }]
@@ -31,11 +34,11 @@ describe('docketship story file', () => {
     const created = r.gh.creates()
     expect(created).toHaveLength(1)
     // The link is its own call, so a failed link cannot swallow the URL the create prints.
-    expect(created[0]).toEqual(['issue', 'create', '--repo', REPO, '--title', 'feat: a story', '--body', BODY])
+    expect(created[0]).toEqual(['issue', 'create', '--repo', REPO, '--title', 'feat: a story', '--body', body])
     expect(r.gh.calls).toContainEqual(['api', `repos/${REPO}/issues/1/sub_issues`, '-X', 'POST', '-F', 'sub_issue_id=5000009'])
     const filed = r.gh.issues.find((i) => i.number === 9)
     expect(filed?.parent).toBe(1)
-    expect(filed?.body.startsWith(BODY)).toBe(true)
+    expect(filed?.body.startsWith(body)).toBe(true)
     expect(filed?.body).toMatch(/\n## Related\n/)
     expect(filed?.body).toContain('- #5: Sibling (same epic #1). unjudged')
     expect(filed?.body).toContain('- #6: Cites the file (cites src/cli.ts). unjudged')
@@ -143,7 +146,8 @@ describe('docketship story file', () => {
 describe('docketship story file --label mechanical/red-check', () => {
   const RED = 'mechanical/red-check'
   const RED_ARGS = [...ARGS, '--label', RED]
-  const redBody = (test: string) => `The \`${test}\` run fails on develop.\n\n## Done when\n\n- test: \`${test}\` passes\n\n## Won't\n\n- y\n`
+  // #166: the open story #5 these tests seed sits under the same epic, so it is a candidate and needs an `## Overlap` line.
+  const redBody = (test: string) => `The \`${test}\` run fails on develop.\n\n## Done when\n\n- test: \`${test}\` passes\n\n## Won't\n\n- y\n\n## Overlap\n\n- distinct from #5: another test file\n`
   const openRed = (gh: FakeFilingGh, number: number, body: string, labels: string[] = [RED], state: 'open' | 'closed' = 'open') =>
     void gh.issues.push({ number, title: `red ${number}`, body, labels, state, parent: 1, comments: [] })
 
@@ -186,7 +190,7 @@ describe('docketship story file --label mechanical/red-check', () => {
   })
 
   it('files the story when the duplicate lookup itself fails, since a refused filing loses the follow-up', async () => {
-    const r = await run(RED_ARGS, { body: redBody('tests/unit/example.test.ts'), setup: (gh) => void gh.failOn.push(['issue', 'list']) })
+    const r = await run(RED_ARGS, { body: redBody('tests/unit/example.test.ts'), setup: (gh) => void gh.failOn.push(['issue', 'list', '--repo', REPO, '--label']) })
     expect(r.code).toBe(0)
     expect(r.gh.creates()).toHaveLength(1)
   })

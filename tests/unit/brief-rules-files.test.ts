@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { runRule } from '../../src/cli/commands/rule-cli.js'
 import { BARE_PROFILE, FULL_PROFILE } from '../../src/core/provider-profile.js'
@@ -77,6 +77,20 @@ describe('docketship#4271: `docketship rule <file>` prints a rules file with the
     const result = run(['done-when-drafting'])
     expect(result.code).toBe(0)
     expect(result.out).toContain('A `journey:` line holds only `<feature>/<name>`; notes go on an indented line below it.')
+  })
+  it('#166: the Done-when drafting rules tell a thread that drafts or rewrites a story to run story related and write one ## Overlap line per candidate', () => {
+    const result = run(['done-when-drafting'])
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('docketship story related')
+    expect(result.out).toContain('## Overlap')
+    expect(result.out).toContain('`supersedes #N`, `extends #N` or `distinct from #N: <reason>`')
+    expect(result.out).toContain('--parent')
+    expect(result.out).not.toContain('{{')
+  })
+  it('#166: the brief goldens for the stories a thread drafts show the Overlap instruction', () => {
+    const golden = (name: string): string => readFileSync(new URL(`../fixtures/brief/golden/${name}.txt`, import.meta.url), 'utf8')
+    expect(golden('define-issue')).toContain('## Overlap')
+    expect(golden('full-start-issue')).toContain('a Done-when or `## Overlap` line: rules/done-when-drafting.md')
   })
   it('a rule that names the story-file command prints it, not its {{storyFile}} token', () => {
     const result = run(['follow-ups'])

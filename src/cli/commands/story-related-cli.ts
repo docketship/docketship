@@ -7,6 +7,7 @@ import { ports, type GitHubPort } from '../../ports/index.js'
 import { citedRepoPaths } from '../../core/issue-body.js'
 import { ghPort } from '../../producer/issue-graph/fetch.js'
 import { isOwnPr, touches } from '../../github-writes/story-pr.js'
+import type { RelatedCandidate } from '../../core/overlap.js'
 
 const RECENT_CLOSED_DAYS = 60
 /** A hot file (src/launch/start.ts) is cited by most stories; past this many issue lines the rest collapse into one count line. */
@@ -49,10 +50,32 @@ export async function parentOf(repo: string, number: number, gh: Pick<GitHubPort
   }
 }
 
+/** What `story related` looks up for: a filed story (`number`, whose body and epic are read) or a draft that has no issue yet (`number` null). */
+export interface RelatedSubject {
+  number: number | null
+  body: string
+  /** The epic the story sits under; null when it has none. */
+  epic: number | null
+}
+
+/** #166: the lookup's text and the candidates it names, for `story related`, `story file` and `done-check --lint`. */
+export interface RelatedLookup {
+  text: string
+  candidates: RelatedCandidate[]
+  /** The cited paths whose issue search failed; the candidates may be missing issues that cite them. */
+  failedSearches: string[]
+}
+
 /** Story #4312: the lookup's text for `number` in `repo` (candidate lines, or one `no candidates found` line), shared by `story related` and `story file`. */
 export async function findRelated(gh: Pick<GitHubPort, 'run'>, repo: string, number: number, now: Date): Promise<string> {
   const issue = IssueSchema.parse(JSON.parse((await gh.run(['api', `repos/${repo}/issues/${number}`])).stdout))
-  const paths = citedRepoPaths(issue.body ?? '')
+  return (await lookupRelated(gh, repo, { number, body: issue.body ?? '', epic: await parentOf(repo, number, gh) }, now)).text
+}
+
+/** #166: the same lookup for a subject the caller already holds, so a draft with no issue number yet gets its candidates before the story is filed. */
+export async function lookupRelated(gh: Pick<GitHubPort, 'run'>, repo: string, subject: RelatedSubject, now: Date): Promise<RelatedLookup> {
+  const { number, epic } = subject
+  const paths = citedRepoPaths(subject.body)
   const candidates = new Map<number, Candidate>()
   const add = (n: number, title: string, state: string, closedAt: string | null, reason: string): void => {
     if (n === number) return
@@ -61,7 +84,6 @@ export async function findRelated(gh: Pick<GitHubPort, 'run'>, repo: string, num
     else if (!existing.reasons.includes(reason)) existing.reasons.push(reason)
   }
 
-  const epic = await parentOf(repo, number, gh)
   if (epic !== null) {
     for (const sibling of SubIssuesSchema.parse(JSON.parse((await gh.run(['api', `repos/${repo}/issues/${epic}/sub_issues?per_page=100`])).stdout))) {
       add(sibling.number, sibling.title, sibling.state.toLowerCase(), null, `same epic #${epic}`)
@@ -93,14 +115,18 @@ export async function findRelated(gh: Pick<GitHubPort, 'run'>, repo: string, num
   const lines = ranked
     .slice(0, MAX_CANDIDATES)
     .map(([n, c]) => `#${n} ${c.state}${c.state === 'open' || c.closedAt === null ? '' : ` ${c.closedAt.slice(0, 10)}`} "${c.title}": ${c.reasons.join('; ')}`)
+  const named: RelatedCandidate[] = ranked.slice(0, MAX_CANDIDATES).map(([n, c]) => ({ number: n, title: c.title, pr: false, reason: c.reasons.join('; ') }))
 
   if (ranked.length > MAX_CANDIDATES) lines.push(`... ${ranked.length - MAX_CANDIDATES} more candidates with fewer shared reasons, closed, or older`)
 
   if (paths.length > 0) {
     const prs = PrsSchema.parse(JSON.parse((await gh.run(['pr', 'list', '--repo', repo, '--state', 'open', '--json', 'number,title,headRefName,body,files', '--limit', '100'])).stdout))
-    for (const pr of prs.filter((p) => !isOwnPr(p, number)).sort((a, b) => a.number - b.number)) {
+    for (const pr of prs.filter((p) => number === null || !isOwnPr(p, number)).sort((a, b) => a.number - b.number)) {
       const hit = paths.find((cited) => pr.files.some((f) => touches(f.path, cited)))
-      if (hit !== undefined) lines.push(`PR #${pr.number} "${pr.title}": changes ${pr.files.find((f) => touches(f.path, hit))?.path ?? hit}`)
+      if (hit === undefined) continue
+      const changed = pr.files.find((f) => touches(f.path, hit))?.path ?? hit
+      lines.push(`PR #${pr.number} "${pr.title}": changes ${changed}`)
+      named.push({ number: pr.number, title: pr.title, pr: true, reason: `changes ${changed}` })
     }
   }
 
@@ -109,9 +135,9 @@ export async function findRelated(gh: Pick<GitHubPort, 'run'>, repo: string, num
   if (lines.length === 0) {
     const epicSearch = epic === null ? 'parent epic lookup found no epic' : `siblings under epic #${epic}`
     const pathSearch = paths.length === 0 ? 'no cited repo paths, so no path or PR search' : `issues (open, closed within ${RECENT_CLOSED_DAYS} days) and open PRs for ${paths.join(', ')}`
-    return `no candidates found; search run: ${epicSearch}; ${pathSearch}\n`
+    return { text: `no candidates found; search run: ${epicSearch}; ${pathSearch}\n`, candidates: [], failedSearches: failed }
   }
-  return `${lines.join('\n')}\n`
+  return { text: `${lines.join('\n')}\n`, candidates: named, failedSearches: failed }
 }
 
 export async function runStoryRelated(argv: string[], io: StoryRelatedIo): Promise<number> {

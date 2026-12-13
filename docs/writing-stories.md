@@ -128,6 +128,16 @@ Check open stories and pull requests under the same epic for shared files before
 
 Note any unresolved conflict under `## Parked` in the issue body so it reaches **Needs you**.
 
+## Overlap
+
+`docketship story file` runs the same lookup before it creates the issue. When the lookup returns a story or an open pull request, the body needs one `## Overlap` line for each of them, or the command exits non-zero, creates nothing and prints each missing candidate's number and title:
+
+- `- supersedes #38`: this story replaces #38. After it files the new story, `story file` closes #38 as not planned with a comment that links the new story.
+- `- extends #39`: this story builds on #39 and keeps it open.
+- `- distinct from #40: it exports the list, #40 imports it.`: a reason is required.
+
+A pull request candidate takes `extends` or `distinct from`. No command decides which line is right; the author does. To check a draft before filing, run `docketship done-check --lint story.md --repo acme/widgets --parent 40`, which prints an `overlap` finding for each candidate without a line (add `--number <N>` for a story that is already filed, so it does not list itself).
+
 ## Epic and blocked by
 
 The `Epic:` line tells a reader which epic the story serves. The hub finds the epic through GitHub's sub-issue link, so file the story linked to its epic with `docketship story file` (note: `gh issue create` has no `--parent` flag):

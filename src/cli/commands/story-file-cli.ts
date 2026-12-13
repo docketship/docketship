@@ -59,7 +59,7 @@ export async function runStoryFile(argv: string[], io: StoryFileIo): Promise<num
   }
   try {
     const publicGuard = io.publicGuard === undefined ? undefined : await io.publicGuard(repo)
-    const filed = await fileStory(gh, { repo, parent: epic === null ? NaN : Number(epic[1]), title, body: io.readFile(bodyFile), labels, ...(publicGuard === undefined ? {} : { publicGuard }) }, io.now)
+    const filed = await fileStory(gh, { repo, parent: epic === null ? NaN : Number(epic[1]), title, body: io.readFile(bodyFile), labels, requireOverlap: true, ...(publicGuard === undefined ? {} : { publicGuard }) }, io.now)
     io.out(`${filed.url}\n`)
     return 0
   } catch (error) {
