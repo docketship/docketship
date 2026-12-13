@@ -8,6 +8,7 @@ import type { JoinDeps } from '../onboard/join.js'
 import { planAgentService } from '../onboard/agent-service.js'
 import { foundDirs } from '../onboard/service-path.js'
 import { installSkillsForSetup } from '../skills/install.js'
+import { liveReadiness } from '../readiness/live.js'
 import { errorMessage } from '../util/errors.js'
 import { fixedInstallRoot, fixedInstallStore } from './fixed-install-live.js'
 import { applyServicePlan } from './service-install.js'
@@ -110,6 +111,7 @@ export function realJoinDeps(out: (line: string) => void, err: (line: string) =>
   return {
     platform: process.platform,
     existingEnv: () => withEnvFile({}, ENV_FILE),
+    readiness: (request) => liveReadiness(request),
     mintT3Token: () => mintT3Session('docketship-agent'),
     revokeT3Session: async (sessionId) => {
       try {

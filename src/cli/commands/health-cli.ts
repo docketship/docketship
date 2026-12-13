@@ -10,6 +10,8 @@ import { ports } from '../../ports/index.js'
 import { openStateStore } from '../../state/open-state-store.js'
 import { probeStore, type StoreHealth } from '../../state/store-health.js'
 import { errorMessage } from '../../util/errors.js'
+import { failedChecks, runReadiness } from '../../readiness/checks.js'
+import type { LiveComponent, LiveProbes } from '../../readiness/probes.js'
 
 const USAGE = 'usage: docketship health [--json] [--hub <url>] [--config <path>]\n'
 
@@ -301,10 +303,20 @@ export async function runHealth(argv: string[], io: HealthIo): Promise<number> {
 
   const checkedAt = new Date(now()).toISOString()
   const report: HealthReport = { store, relay, hub, machines, checkedAt }
+  // docketship#133: the components are checks of the readiness list; `--json` also carries the list's results, keyed by id.
+  const component = (line: { status: Status; reason: string | null }): LiveComponent => ({ status: line.status, reason: line.reason, data: line })
+  const unreachable = machines?.unreachable.map((machine) => `${machine.label} (${machine.reason})`) ?? []
+  const live: LiveProbes = {
+    store: async () => component(store),
+    relay: async () => component(relay),
+    hub: async () => component(hub),
+    machines: async () => (machines === null ? { status: 'unknown', reason: 'the hub did not answer', data: null } : { ...component({ status: machines.status, reason: unreachable.length === 0 ? null : `unreachable: ${unreachable.join(', ')}` }), data: machines }),
+  }
+  const readiness = await runReadiness({ live }, () => new Date(now()))
   // The text goes through the scrubber as a whole, so no reason a library wrote can carry the token or a URL's credentials.
-  const text = values.json === true ? `${JSON.stringify(report)}\n` : `${linesOf(report, now()).join('\n')}\n`
+  const text = values.json === true ? `${JSON.stringify({ ...report, results: readiness.results })}\n` : `${linesOf(report, now()).join('\n')}\n`
   io.out(scrub(text))
-  return store.status === 'down' || hub.status === 'down' || (relay.configured && relay.status === 'down') ? 1 : 0
+  return failedChecks(readiness).length > 0 ? 1 : 0
 }
 
 /** The `health` subcommand of `docketship`. */

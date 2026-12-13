@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runDoctor } from '../../src/cli/commands/doctor-cli.js'
 import { DOCKETSHIP_LABELS, labelNamed } from '../../src/core/docketship-labels.js'
+import { READINESS_IDS } from '../../src/readiness/checks.js'
 import { fakeGitHub, type GitHubScript } from '../helpers/fakes/github.js'
 import { tmpDir } from '../helpers/tmp.js'
 
@@ -187,5 +188,53 @@ describe('docketship doctor names the health command (docketship#5125)', () => {
     })
     expect(await runDoctor(['--registry', path, '--config', NO_CONFIG], doctorIo)).toBe(1)
     expect(lines.at(-1)).toBe('run docketship health for live checks')
+  })
+})
+
+describe('docketship doctor --json (docketship#133)', () => {
+  const NODE_OK = { nodeVersion: '24.1.0', nodeRange: '>=24' }
+
+  function json(lines: string[]): { checkedAt: string; results: Record<string, { status: string; summary: string; fix: string | null }> } {
+    return JSON.parse(lines.join('\n')) as ReturnType<typeof json>
+  }
+
+  it('prints only results keyed by every id in READINESS_IDS, with the checks it has no probes for read as n/a', async () => {
+    const path = fixture('github acme/app')
+    const { lines, io: doctorIo } = io(async () => 'acme/app\n')
+    expect(await runDoctor(['--registry', path, '--json'], doctorIo)).toBe(0)
+    const body = json(lines)
+    expect(Object.keys(body.results)).toEqual([...READINESS_IDS])
+    expect(body.results.registry).toMatchObject({ status: 'ok' })
+    expect(body.results.store).toMatchObject({ status: 'n/a' })
+    expect(typeof body.checkedAt).toBe('string')
+  })
+
+  it('names a failed check with its fix and exits 1', async () => {
+    const path = fixture('github gone/repo')
+    const { lines, io: doctorIo } = io(async () => {
+      throw new Error('gh: Could not resolve')
+    })
+    expect(await runDoctor(['--registry', path, '--json'], doctorIo)).toBe(1)
+    const registry = json(lines).results.registry
+    expect(registry?.status).toBe('fail')
+    expect(registry?.summary).toContain('1 unreadable')
+    expect(registry?.fix).toContain('read access')
+  })
+
+  it('carries the machine checks when the machine probes are passed', async () => {
+    const path = fixture('github acme/app')
+    const { lines, io: doctorIo } = io(async () => 'acme/app\n')
+    const machine = { ...NODE_OK, run: async () => { throw new Error('not found') }, t3Environment: async () => { throw new Error('down') }, t3DbPath: '/x', t3Columns: () => null, hubToken: 'unset' as const }
+    expect(await runDoctor(['--registry', path, '--json'], { ...doctorIo, machine })).toBe(1)
+    const body = json(lines)
+    expect(body.results.node?.status).toBe('ok')
+    expect(body.results.gh?.status).toBe('fail')
+    expect(body.results.gh?.fix).toContain('gh auth login')
+  })
+
+  it('rejects --json with --offline', async () => {
+    const { lines, io: doctorIo } = io(async () => '')
+    expect(await runDoctor(['--offline', '--json'], doctorIo)).toBe(1)
+    expect(lines.join('\n')).toContain('usage: docketship doctor')
   })
 })

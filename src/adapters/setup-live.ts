@@ -14,6 +14,7 @@ import { buildOnboardContext } from '../onboard/context.js'
 import { hubOnlyIn, setHubOnly, setHubOrigin, writeMachineConfig } from '../onboard/steps.js'
 import { repointHookLinks } from '../hooks/install.js'
 import { installSkillsForSetup } from '../skills/install.js'
+import { liveReadiness } from '../readiness/live.js'
 import { errorMessage } from '../util/errors.js'
 import { fixedInstallRoot, fixedInstallStore } from './fixed-install-live.js'
 import { askOnTerminal, realHooksDeps } from './hooks-install-live.js'
@@ -151,6 +152,7 @@ export function realSetupDeps(out: (line: string) => void, err: (line: string) =
     paths: { env: ENV_FILE, config: buildOnboardContext().configPath, hubLog: hubStderrLogOf(home) },
     generatePassword: () => randomBytes(18).toString('base64url'),
     hubAnswers,
+    readiness: (request) => liveReadiness(request),
     now: () => Date.now(),
     sleep,
     readText: (path) => {
