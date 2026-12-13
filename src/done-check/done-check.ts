@@ -507,13 +507,14 @@ export async function executeDoneCheck(argv: string[], io: DoneCheckIo, opts: { 
   const closing = sameRepoNumbers(view.closingIssuesReferences, repo)
   const story = storyNumberOfBranch(view.headRefName)
   if (story !== null && closing.length === 0 && (await losesStory(io, repo, story, view.body ?? '', opts.signal))) return refuseMissingLine(io, repo, pr, sha, story, opts)
+  const isFlux = fluxRepoReader(io, repo, opts.signal)
   const read = await readItems(io, repo, pr, closing, opts.signal)
   if ('untrusted' in read) return refuseUntrusted(io, repo, pr, sha, read.untrusted, read.actors, opts)
   const { bodies, items, ownerOpen } = read
   if (items.length === 0) {
     if (opts.comment !== false) await commentSkippedCmdLines(io, repo, pr, sha, bodies, opts.signal)
     const clearedDoneWhen = await clearStaleFailure(io, repo, sha, opts.signal)
-    const clearedJourneys = await clearStaleJourneys(io, repo, sha, opts.signal)
+    const clearedJourneys = await clearStaleJourneys(io, repo, sha, isFlux, opts.signal)
     const liftedHold = await liftUntrustedHold(io, repo, { number: pr, sha, closing }, opts.signal)
     if (clearedDoneWhen || clearedJourneys || liftedHold) return { code: 0, outcome: null, noItems: true }
     io.err(`no cmd: or journey: Done-when items for ${repo}#${pr} at ${sha.slice(0, 7)}; no status posted\n`)
@@ -523,13 +524,13 @@ export async function executeDoneCheck(argv: string[], io: DoneCheckIo, opts: { 
   opts.signal?.throwIfAborted()
   const checkout = await io.checkout(pr, sha, opts.signal)
   try {
-    const ran = await runItemsInCheckout(items, { repo, pr, sha }, checkout, io, null, () => hasDoneWhenStatus(io, repo, sha, opts.signal), itemTimeoutMs, opts.signal)
+    const ran = await runItemsInCheckout(items, { repo, pr, sha, isFlux }, checkout, io, null, () => hasDoneWhenStatus(io, repo, sha, opts.signal), itemTimeoutMs, opts.signal)
     if ('nodeMissing' in ran) return holdForMissingNode(io, repo, pr, sha, ran.nodeMissing)
     const { results, nodeNote } = ran
     const passed = allPassed(results)
     const comment = commentBody(sha, nodeNote, results, limitNote)
     await ghRead(io, ['api', `repos/${repo}/statuses/${sha}`, '-f', `state=${passed ? 'success' : 'failure'}`, '-f', `context=${DONE_CHECK_CONTEXT}`, '-f', `description=${statusDescription(results, ownerOpen)}`], opts.signal)
-    await postJourneysStatus(io, repo, sha, results, opts.signal)
+    await postJourneysStatus(io, repo, sha, results, isFlux, opts.signal)
     if (opts.comment !== false) await postDoneCheckComment(io, repo, pr, comment, opts.signal)
     if (opts.comment !== false) await commentNotACommand(io, repo, closing, sha, items, results, opts.signal)
     if (opts.comment !== false) await commentSkippedCmdLines(io, repo, pr, sha, bodies, opts.signal)
@@ -815,6 +816,26 @@ function neverHeldAnItem(source: BodySource): boolean {
   return source.history !== undefined && [source.body, ...source.history].every((body) => scanDoneWhenItems(body).length === 0)
 }
 
+/**
+ * docketship#112: whether `repo` is a flux repo, whose `journey:` items run through its own `scripts/flux-ctl`. True when `FLUX_JOURNEY_REPOS` holds it or `journeys.flux_ctl_repos` in the
+ * repo's `.github/docketship.yml` on its default branch names it (any case, as GitHub reads names). A PR cannot add its repo to that file for its own run. The file is read once per run;
+ * an absent or unreadable file names no repo.
+ */
+function fluxRepoReader(io: Pick<DoneCheckIo, 'gh'>, repo: string, signal?: AbortSignal): () => Promise<boolean> {
+  let held: Promise<boolean> | undefined
+  const gh: Pick<GitHubPort, 'run'> = { run: (args, runOpts) => io.gh.run(args, { ...runOpts, timeoutMs: GH_TIMEOUT_MS, ...(signal === undefined ? {} : { signal }) }) }
+  const lower = repo.toLowerCase()
+  return () => (held ??= FLUX_JOURNEY_REPOS.has(repo)
+    ? Promise.resolve(true)
+    : readRepoFile(repo, null, gh, 0).then(
+        (file) => (file.policy?.journeys?.flux_ctl_repos ?? []).some((named) => named.toLowerCase() === lower),
+        (error: unknown) => {
+          if (signal?.aborted === true) throw error
+          return false
+        },
+      ))
+}
+
 /** The `trusted_authors` of the repo's `.github/docketship.yml` on its default branch, read once per run. A PR cannot add itself to it; an unreadable or invalid file adds no trust. */
 function trustedAuthorsReader(io: Pick<DoneCheckIo, 'gh'>, repo: string, signal?: AbortSignal): () => Promise<readonly string[]> {
   let held: Promise<readonly string[]> | undefined
@@ -937,8 +958,8 @@ const RED_JOURNEYS_STATES: ReadonlySet<string> = new Set(['failure', 'error'])
  * docketship#4815: a run with no `journey:` item posts no journey result, so a red `docketship/journeys` that an earlier run left at `sha` is replaced here. True when it was. Only a flux
  * repo's head is read. No status, a success and a status worded otherwise stay.
  */
-async function clearStaleJourneys(io: DoneCheckIo, repo: string, sha: string, signal?: AbortSignal): Promise<boolean> {
-  if (!FLUX_JOURNEY_REPOS.has(repo)) return false
+async function clearStaleJourneys(io: DoneCheckIo, repo: string, sha: string, isFlux: () => Promise<boolean>, signal?: AbortSignal): Promise<boolean> {
+  if (!(await isFlux())) return false
   const held = await heldStatus(io, repo, sha, JOURNEYS_CONTEXT, signal)
   if (held === null || !RED_JOURNEYS_STATES.has(held.state) || !ITEM_RUN_RE.test(held.description ?? '')) return false
   await postSuccess(io, repo, sha, JOURNEYS_CONTEXT, 'no journey: item is left to run; the earlier result no longer applies', signal)
@@ -997,6 +1018,7 @@ async function runAtMergeCommit(repo: string, pr: number, atSha: string, io: Don
     return { code: 1, outcome: null, shaMismatch: sha }
   }
   const closing = sameRepoNumbers(view.closingIssuesReferences, repo)
+  const isFlux = fluxRepoReader(io, repo, opts.signal)
   const read = await readItems(io, repo, pr, closing, opts.signal)
   if ('untrusted' in read) return refuseUntrusted(io, repo, pr, sha, read.untrusted, read.actors, opts)
   const { bodies, items, ownerOpen } = read
@@ -1008,7 +1030,7 @@ async function runAtMergeCommit(repo: string, pr: number, atSha: string, io: Don
   opts.signal?.throwIfAborted()
   const checkout = await io.checkoutAt(sha, opts.signal)
   try {
-    const ran = await runItemsInCheckout(items, { repo, pr, sha }, checkout, io, sha, () => hasDoneWhenStatus(io, repo, sha, opts.signal), itemTimeoutMs, opts.signal)
+    const ran = await runItemsInCheckout(items, { repo, pr, sha, isFlux }, checkout, io, sha, () => hasDoneWhenStatus(io, repo, sha, opts.signal), itemTimeoutMs, opts.signal)
     if ('nodeMissing' in ran) return holdForMissingNode(io, repo, pr, sha, ran.nodeMissing)
     const { nodeNote } = ran
     const results = await markAwaitingDeploy(io, repo, bodies, closing, ran.results, opts.signal)
@@ -1143,7 +1165,7 @@ function refuseChanges<T extends PreparedCommand>(prepared: T, which: '' | 'join
 /**
  * docketship#4158: `holdsStatus` is asked only when the machine lacks the `.nvmrc` Node; true stops the run before any item starts, with `nodeMissing` set, so a machine that cannot run the items never posts over a result already on the commit.
  */
-async function runItemsInCheckout(items: DoneCheckItem[], subject: { repo: string; pr: number; sha: string }, checkout: Checkout, io: DoneCheckIo, mergeSha: string | null, holdsStatus: () => Promise<boolean>, itemTimeoutMs: number, signal?: AbortSignal): Promise<{ results: ItemResult[]; nodeNote: string } | { nodeMissing: string }> {
+async function runItemsInCheckout(items: DoneCheckItem[], subject: { repo: string; pr: number; sha: string; isFlux: () => Promise<boolean> }, checkout: Checkout, io: DoneCheckIo, mergeSha: string | null, holdsStatus: () => Promise<boolean>, itemTimeoutMs: number, signal?: AbortSignal): Promise<{ results: ItemResult[]; nodeNote: string } | { nodeMissing: string }> {
   const { pr, sha } = subject
   const { env, binDir, nodeNote, nodeMissing, cleanup } = checkoutEnv(checkout.dir, io)
   if (nodeMissing !== null) {
@@ -1159,7 +1181,7 @@ async function runItemsInCheckout(items: DoneCheckItem[], subject: { repo: strin
       return { nodeMissing }
     }
   }
-  const flux = FLUX_JOURNEY_REPOS.has(subject.repo) ? createFluxStack(checkout.dir, env, sha, io, itemTimeoutMs, signal) : null
+  const flux = (await subject.isFlux()) ? createFluxStack(checkout.dir, env, sha, io, itemTimeoutMs, signal) : null
   try {
     const ciNode = binDir === null ? null : path.join(binDir, 'node')
     const results: ItemResult[] = []
@@ -1268,11 +1290,11 @@ function createFluxStack(dir: string, env: NodeJS.ProcessEnv, sha: string, io: D
 }
 
 /** docketship#4144, #4154: posts `docketship/journeys` for the `journey:` items of a flux PR. `failure` when a journey failed, `error` when none failed and one did not run, `success` otherwise. A run with no `journey:` item only clears an earlier red one (#4815). */
-async function postJourneysStatus(io: DoneCheckIo, repo: string, sha: string, results: ItemResult[], signal?: AbortSignal): Promise<void> {
-  if (!FLUX_JOURNEY_REPOS.has(repo)) return
+async function postJourneysStatus(io: DoneCheckIo, repo: string, sha: string, results: ItemResult[], isFlux: () => Promise<boolean>, signal?: AbortSignal): Promise<void> {
+  if (!(await isFlux())) return
   const journeys = results.filter((r) => r.item.tag === 'journey')
   if (journeys.length === 0) {
-    await clearStaleJourneys(io, repo, sha, signal)
+    await clearStaleJourneys(io, repo, sha, isFlux, signal)
     return
   }
   const count = (s: ItemStatus): number => journeys.filter((r) => r.status === s).length

@@ -30,7 +30,7 @@ export const ApprovalsSchema = z.array(ApprovalGateSchema).refine((gates) => new
 
 /** reqts/approvals-policy.md: where a repo keeps its journey features and what runs them. */
 export const JourneysPolicySchema = z
-  .object({ features_dir: z.string().min(1).optional(), runner: z.enum(['sandbox', 'cmd']).optional(), cmd: z.string().min(1).optional() })
+  .object({ features_dir: z.string().min(1).optional(), flux_ctl_repos: z.array(z.string().min(1)).optional(), runner: z.enum(['sandbox', 'cmd']).optional(), cmd: z.string().min(1).optional() })
   .strict()
   .refine((j) => j.runner !== 'cmd' || j.cmd !== undefined, 'runner cmd needs cmd')
 export type JourneysValues = z.infer<typeof JourneysPolicySchema>
