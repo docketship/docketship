@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MINIMAL_CONFIG } from '../../src/config/config.js'
+import { ConfigSchema, MINIMAL_CONFIG } from '../../src/config/config.js'
 import { ports, type Ports } from '../../src/ports/index.js'
 import { hubReadiness } from '../../packages/hub/src/readiness-live.ts'
 import { liveReadiness } from '../../src/readiness/live.js'
@@ -59,7 +59,7 @@ describe('liveReadiness: the state-store check', () => {
 
 // docketship#138: the hub's own readiness run lists the stalled merge rows the running hub hands it; a run without them reads n/a.
 describe('hubReadiness: the merge-stalled check', () => {
-  const run = hubReadiness({ config: MINIMAL_CONFIG, storeProbe: null, platform: 'darwin', now: () => new Date('2026-12-13T10:00:00.000Z') })
+  const run = hubReadiness({ config: ConfigSchema.parse(MINIMAL_CONFIG), storeProbe: null, platform: 'darwin', now: () => new Date('2026-12-13T10:00:00.000Z') })
 
   it('lists each stalled row with its hold reason', async () => {
     const report = await run({ stalledMerges: async () => [{ subject: 'pr:acme/app#7', reason: 'it stacks on #52, which has not merged', at: '2026-12-13T09:00:00.000Z' }] })
