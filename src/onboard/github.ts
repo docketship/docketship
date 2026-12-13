@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import type { OnboardContext, RepoCandidate } from './types.js'
 
 import { errorMessage } from '../util/errors.js'
+import { labelNamed } from '../core/docketship-labels.js'
+import { createLabel } from '../github-writes/ensure-labels.js'
 // ONBOARD-2 (#3): every lookup goes through the REST API, so none draws from the GraphQL budget that epic #7 caps (reqts/onboarding-wizard.md "Detection cost").
 
 
@@ -104,7 +106,7 @@ export async function readRepoState(ctx: OnboardContext, repo: string): Promise<
 }
 
 export async function createEpicLabel(ctx: OnboardContext, repo: string): Promise<void> {
-  await ctx.gh.run(['api', `repos/${repo}/labels`, '-X', 'POST', '-f', 'name=epic', '-f', 'color=5319e7', '-f', 'description=A docketship epic: a goal with stories under it'])
+  await createLabel(ctx.gh, repo, labelNamed('epic')!)
 }
 
 export async function createStarterEpic(ctx: OnboardContext, repo: string, doneWhen: string): Promise<string> {

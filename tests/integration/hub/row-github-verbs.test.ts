@@ -27,6 +27,7 @@ import { createMemoryStateStore } from '../../../src/state/memory-state-store.js
 import { LOG_FROM_START, type StateStore } from '../../../src/state/state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
 import { FLAGGED_CARDS_EPIC } from '../../../src/github-writes/story-epics.js'
+import { labelNamed } from '../../../src/core/docketship-labels.js'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -44,7 +45,7 @@ const VERBS = ['close', 'release', 'undefer', 'reopen', 'activate', 'approve', '
 
 interface WorldIssue { title: string; /** The issue body; default: a Done-when and a Related section. */ body?: string; labels: string[]; state: 'OPEN' | 'CLOSED'; comments: Array<{ id: number; body: string }>; /** GitHub's `updatedAt`; a write moves it (the fake gh), default {@link SEEDED_AT}. */ updatedAt?: string }
 interface WorldPr { title: string; headRef: string; headSha: string; checks: OpenPr['checks']; closes: number[]; labels: string[]; base?: string; /** The head is behind a base that requires up-to-date branches, so `gh pr merge` refuses it. */ behind?: boolean }
-interface World { issues: Map<number, WorldIssue>; prs: Map<number, WorldPr>; /** The text of `.github/docketship.yml`, or null for none. */ repoFile: string | null; /** While set, the single-item reads the hub makes after a write throw. */ failReads: boolean; /** Issues the whole-repo list read answers with instead of the world's own copy: a lagging list. */ staleList: Map<number, WorldIssue> }
+interface World { issues: Map<number, WorldIssue>; prs: Map<number, WorldPr>; /** The text of `.github/docketship.yml`, or null for none. */ repoFile: string | null; /** While set, the single-item reads the hub makes after a write throw. */ failReads: boolean; /** Issues the whole-repo list read answers with instead of the world's own copy: a lagging list. */ staleList: Map<number, WorldIssue>; /** Labels the repo lacks (docketship#136): a read of one answers 404 until a create adds it. */ absentLabels: Set<string> }
 
 /** The `updatedAt` every seeded issue starts with, and the one a write by the fake gh moves it past. */
 const SEEDED_AT = '2026-11-04T08:00:00Z'
@@ -88,6 +89,7 @@ const seedWorld = (): World => ({
   repoFile: null,
   failReads: false,
   staleList: new Map<number, WorldIssue>(),
+  absentLabels: new Set<string>(),
 })
 
 const graphIssueOf = (number: number, issue: WorldIssue): GraphIssue => ({
@@ -124,6 +126,11 @@ const fakeGh = (world: World, events: string[]) => {
       if (world.repoFile === null) throw Object.assign(new Error('HTTP 404'), { stdout: 'HTTP/2.0 404 Not Found\r\n\r\n' })
       return `HTTP/2.0 200 OK\r\nEtag: "v1"\r\n\r\n${world.repoFile}`
     }
+    const labelRead = /^repos\/[^/]+\/[^/]+\/labels\/(.+)$/.exec(args.length === 2 ? (b ?? '') : '')
+    if (a === 'api' && labelRead !== null) {
+      if (world.absentLabels.has(decodeURIComponent(labelRead[1] ?? ''))) throw new Error('gh: Not Found (HTTP 404)')
+      return '{}'
+    }
     if (a === 'repo' && b === 'view') return JSON.stringify({ defaultBranchRef: { name: 'develop' } })
     const comments = /^repos\/[^/]+\/[^/]+\/issues\/(\d+)\/comments$/.exec(args.find((arg) => arg.startsWith('repos/')) ?? '')
     if (a === 'api' && args.includes('--paginate') && comments?.[1] !== undefined) {
@@ -151,6 +158,7 @@ const fakeGh = (world: World, events: string[]) => {
     if (commented !== undefined && text !== undefined) commented.comments.push({ id: 900 + commented.comments.length, body: text.slice('body='.length) })
     const patched = a === 'api' && args.includes('PATCH') && args.includes('state=closed') ? /issues\/(\d+)$/.exec(args[1] ?? '')?.[1] : undefined
     if (patched !== undefined) { const closed = world.issues.get(Number(patched)); if (closed !== undefined) closed.state = 'CLOSED' }
+    if (a === 'api' && args.includes('POST') && /^repos\/[^/]+\/[^/]+\/labels$/.test(args[1] ?? '')) world.absentLabels.delete((args.find((arg) => arg.startsWith('name=')) ?? '').slice('name='.length))
     if (issue !== undefined && b === 'edit' && args.includes('--add-label')) issue.labels.push(args[args.indexOf('--add-label') + 1] as string)
     // A label removal on the issue: the label leaves it and GitHub moves its `updatedAt`.
     const unlabelled = a === 'api' && args.includes('DELETE') ? /issues\/(\d+)\/labels\/([^/]+)$/.exec(args[1] ?? '') : null
@@ -395,8 +403,20 @@ describe('#2230: the GitHub write verbs on rows/{id}', () => {
   it('approve on a thread\'s "Approve story N so Claude can add the label?" adds `approved` to that story and resumes the thread (docketship#5481)', async () => {
     const rig = await startHub()
     expect((await post(rig, keyOf('story', 22), 'approve')).status).toBe(200)
-    expect(login(rig)).toEqual([['issue', 'edit', '22', '--repo', REPO, '--add-label', 'approved']])
+    expect(login(rig)).toEqual([['api', `repos/${REPO}/labels/approved`], ['issue', 'edit', '22', '--repo', REPO, '--add-label', 'approved']])
     expect(rig.inbox.filter((m) => m.kind === 'message')).toEqual([expect.objectContaining({ threadId: APPROVE_STORY_THREAD.threadId, text: 'James applied the approved label. Continue the story.' })])
+  })
+
+  // docketship#136: a repo without the listed label gets it created, with the list's colour and description, before the add.
+  it('approve creates the approved label first when the repo lacks it, then adds it', async () => {
+    const rig = await startHub({ seed: (world) => world.absentLabels.add('approved') })
+    expect((await post(rig, keyOf('story', 22), 'approve')).status).toBe(200)
+    const entry = labelNamed('approved')!
+    expect(login(rig)).toEqual([
+      ['api', `repos/${REPO}/labels/approved`],
+      ['api', `repos/${REPO}/labels`, '-X', 'POST', '-f', 'name=approved', '-f', `color=${entry.color}`, '-f', `description=${entry.description}`],
+      ['issue', 'edit', '22', '--repo', REPO, '--add-label', 'approved'],
+    ])
   })
 
   // docketship#2273: replaces the bridge test 'applies a PR label to the named closing PR, not its story' (tests/integration/row-action-route.test.ts).

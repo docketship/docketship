@@ -18,6 +18,7 @@ import { mergeVerdictIn } from '../../../src/core/facts.ts'
 import { jamesStep, matchesJamesPr } from '../../../src/core/present.ts'
 import { parseIssueUrl } from '../../../src/github-writes/issue-ref.ts'
 import { activateOption } from '../../../src/github-writes/activate.ts'
+import { ensureLabels } from '../../../src/github-writes/ensure-labels.ts'
 import { closeIssue } from '../../../src/github-writes/issue-actions.ts'
 import type { PressDeps } from '../../../src/github-writes/carried-press.ts'
 import { createMerger, MergeRefusedError, type MergeLanding, type MergeResult } from '../../../src/github-writes/merge-pr.ts'
@@ -327,6 +328,7 @@ export const createRowGithubVerbs = (deps: RowGithubVerbDeps) => {
       if (!wantsPr && issue === null) throw new Conflict('no issue to approve')
       const target = pr === undefined ? ['issue', 'edit', String(issue?.number), '--repo', issue?.repo ?? ''] : ['pr', 'edit', String(pr.number), '--repo', pr.repo]
       try {
+        await ensureLabels(loginGh, issue?.repo ?? pr?.repo ?? row.repo, [step.label])
         await loginGh.run([...target, '--add-label', step.label])
       } catch (error) {
         return asFeathers(error)

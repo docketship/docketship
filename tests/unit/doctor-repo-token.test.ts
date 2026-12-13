@@ -9,6 +9,7 @@ import { runDoctor } from '../../src/cli/commands/doctor-cli.js'
 import type { DoctorProbes } from '../../src/cli/commands/doctor-machine.js'
 import { SUPPORTED_T3 } from '../../src/t3/supported.js'
 import { T3_READ_SCHEMA } from '../../src/t3/read-schema.js'
+import { DOCKETSHIP_LABELS } from '../../src/core/docketship-labels.js'
 import { fakeGitHub } from '../helpers/fakes/github.js'
 import { tmpDir } from '../helpers/tmp.js'
 
@@ -59,7 +60,7 @@ function probes(repoToken: DoctorProbes['repoToken']): DoctorProbes {
 async function doctor(repoToken: DoctorProbes['repoToken']): Promise<{ code: number; text: string }> {
   const lines: string[] = []
   const out = (line: string): void => void lines.push(line)
-  const code = await runDoctor(['--registry', registry()], { out, err: out, gh: fakeGitHub({ run: async () => 'acme/app\n' }), machine: probes(repoToken) })
+  const code = await runDoctor(['--registry', registry()], { out, err: out, gh: fakeGitHub({ run: async (args) => (args.includes('--paginate') ? DOCKETSHIP_LABELS.map((label) => label.name).join('\n') : 'acme/app\n') }), machine: probes(repoToken) })
   return { code, text: lines.join('\n') }
 }
 

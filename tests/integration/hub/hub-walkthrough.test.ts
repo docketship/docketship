@@ -7,6 +7,7 @@ import { createRowWrites } from '../../../packages/hub/src/row-writes.ts'
 import { readSharedPrefs } from '../../../packages/hub/src/settings-services.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import type { StateStore } from '../../../src/state/state-store.js'
+import { labelNamed } from '../../../src/core/docketship-labels.js'
 import { listenHub } from '../../helpers/hub-listen.js'
 
 const TOKEN = 'test-token'
@@ -34,6 +35,8 @@ interface RigOptions {
   gh?: boolean
   /** Throws on the call whose arguments start with these. */
   ghFails?: string[]
+  /** Labels the repo lacks (docketship#136): a read of one answers 404 until a create adds it. */
+  absentLabels?: string[]
 }
 
 async function rig(options: RigOptions = {}): Promise<Rig> {
@@ -44,10 +47,14 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
   const link = createAgentLink({ store: createMemoryThreadStore(), timeoutMs: 1000, log: () => undefined, newId: () => 'req' })
   const writes = options.allowCommands === false ? undefined : createRowWrites({ store: shared, now: () => NOW, warn: () => undefined, host: 'hub-test' })
   let issue = 100
+  const absent = new Set(options.absentLabels ?? [])
   const gh = {
     run: async (args: readonly string[]): Promise<{ stdout: string; stderr: string }> => {
       ghCalls.push([...args])
       if (options.ghFails !== undefined && options.ghFails.every((word, i) => args[i] === word)) throw new Error(`gh ${args.slice(0, 2).join(' ')} failed`)
+      const labelRead = /^repos\/[^/]+\/[^/]+\/labels\/(.+)$/.exec(args.length === 2 ? (args[1] ?? '') : '')
+      if (args[0] === 'api' && labelRead !== null && absent.has(decodeURIComponent(labelRead[1] ?? ''))) throw new Error('gh: Not Found (HTTP 404)')
+      if (args[0] === 'api' && args.includes('POST') && /\/labels$/.test(args[1] ?? '')) absent.delete((args.find((a) => a.startsWith('name=')) ?? '').slice(5))
       if (args[0] === 'issue' && args[1] === 'create') {
         issue += 1
         const repo = args[args.indexOf('--repo') + 1] ?? ''
@@ -148,13 +155,15 @@ describe('POST /api/walkthrough:file', () => {
   })
 
   it('creates the epic and story labels first, so a repo without them still files', async () => {
-    const r = await rig()
+    const r = await rig({ absentLabels: ['epic', 'story'] })
     await finishSetup(r)
     await post(r, '/api/walkthrough:file', { repo: 'Acme/App' })
-    const labels = r.ghCalls.filter((args) => args[0] === 'label' && args[1] === 'create').map((args) => args[2])
-    expect(labels).toEqual(['epic', 'story'])
+    const created = r.ghCalls.filter((args) => args[0] === 'api' && args.includes('POST') && args[1] === 'repos/Acme/App/labels').map((args) => args.find((a) => a.startsWith('name=')))
+    expect(created).toEqual(['name=epic', 'name=story'])
+    // Both labels exist before the first issue is created, with the list's colour (docketship#136).
     const firstCreate = r.ghCalls.findIndex((args) => args[0] === 'issue')
-    expect(r.ghCalls.slice(0, firstCreate).map((args) => args[0])).toEqual(['label', 'label'])
+    expect(r.ghCalls.slice(0, firstCreate).filter((args) => args.includes('POST')).length).toBe(2)
+    expect(r.ghCalls.slice(0, firstCreate)).toContainEqual(['api', 'repos/Acme/App/labels', '-X', 'POST', '-f', 'name=epic', '-f', `color=${labelNamed('epic')!.color}`, '-f', `description=${labelNamed('epic')!.description}`])
   })
 
   it('answers the story url and records the story under walkthrough:story', async () => {

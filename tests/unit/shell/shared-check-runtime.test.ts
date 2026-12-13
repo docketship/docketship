@@ -7,7 +7,9 @@ import { statusCommentText, storyMarkerOf } from '../../../src/producer/common/s
 const repo = 'acme/app'
 const check = (state: 'failure' | 'success', required = true) => ({ name: 'test', state, required })
 
-function world(risk: string | undefined = 'some') {
+function world(risk: string | undefined = 'some', absentLabels: string[] = []) {
+  const absent = new Set(absentLabels)
+  const labelWrites: string[] = []
   const records: AutomationRecord[] = []
   const markers = new Map<number, string>()
   const writes: number[] = []
@@ -23,6 +25,16 @@ function world(risk: string | undefined = 'some') {
     const tokenRepo = opts?.repo
     const path = args.find((a) => a.startsWith('repos/')) ?? ''
     if (path && (args.includes('POST') || args.includes('PATCH') || args.some((a) => a.startsWith('body='))) && tokenRepo !== undefined) throw new Error('write used the read-only app token')
+    if (/\/labels\/[^/]+$/.test(path) && !args.includes('POST')) {
+      if (absent.has(decodeURIComponent(path.split('/').at(-1)!))) throw new Error('gh: Not Found (HTTP 404)')
+      return '{}'
+    }
+    if (path === `repos/${repo}/labels` && args.includes('POST')) {
+      const name = args.find((a) => a.startsWith('name='))!.slice(5)
+      absent.delete(name)
+      labelWrites.push(name)
+      return '{}'
+    }
     if (path.includes('/pulls?')) return checks.map((p) => JSON.stringify({ number: p.number, sha: p.headSha })).join('\n')
     if (args[1] === 'graphql') {
       const number = Number(args.find((a) => a.startsWith('number='))?.slice(7))
@@ -71,7 +83,7 @@ function world(risk: string | undefined = 'some') {
     return github
   }
   const tick = () => reconcileSharedChecks(deps, snapshot(), [])
-  return { tick, labels, records, markers, writes, opened, creates: () => creates, closes: () => closes, setChecks: (v: RequiredCheckPr[]) => { checks = v }, disallow: () => { allowed = false } }
+  return { tick, labels, labelWrites, records, markers, writes, opened, creates: () => creates, closes: () => closes, setChecks: (v: RequiredCheckPr[]) => { checks = v }, disallow: () => { allowed = false } }
 }
 
 describe('shared check wiring (#981)', () => {
@@ -162,6 +174,13 @@ describe('shared check story labels (#1689)', () => {
   it('files the red-check story approved in a repo whose story-scope risk is low', async () => {
     const w = world('low')
     await w.tick()
+    expect(w.labels).toEqual([['approved', 'mechanical/red-check']])
+  })
+
+  it('creates a listed label the repo lacks before it files the story with it (docketship#136)', async () => {
+    const w = world('low', ['approved', 'mechanical/red-check'])
+    await w.tick()
+    expect(w.labelWrites).toEqual(['approved', 'mechanical/red-check'])
     expect(w.labels).toEqual([['approved', 'mechanical/red-check']])
   })
 

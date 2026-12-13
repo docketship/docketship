@@ -5,6 +5,7 @@ import { waitReason } from '../../../../src/core/automation.js'
 import { filingLabels } from '../../../../src/core/filing-labels.js'
 import type { AutomationRecord, GithubSnapshot, LedgerSnapshot, Row } from '../../../../src/core/model.js'
 import type { GitHubPort } from '../../../../src/ports/index.js'
+import { ensureLabels } from '../../../../src/github-writes/ensure-labels.js'
 import { readLiveIssue } from '../../../../src/github-writes/marker-sync.js'
 import { planStatusWrite, storyMarkerOf } from '../../../../src/producer/common/status-comment.js'
 import { statusWriteCalls } from '../../../../src/producer/picker/issue-marker-write.js'
@@ -76,7 +77,9 @@ export async function reconcileSharedChecks(deps: SharedCheckDeps, github: Githu
             if (match !== undefined) filed = { number: match.number, created: match.body?.includes(provenance(key)) === true }
             else {
               const body = `${provenance(key)}\nRequired check \`${name}\` fails on every open PR:\n\n${prs.map((p) => `- #${p.number}`).join('\n')}\n`
-              const result = issueSchema.parse(JSON.parse((await deps.gh.run(['api', `repos/${repo}/issues`, '-X', 'POST', '-f', `title=${titleOf(name)}`, '-f', `body=${body}`, ...filingLabels({ finding: 'red-check', risk: deps.risk(repo) }).flatMap((label) => ['-f', `labels[]=${label}`])])).stdout))
+              const labels = filingLabels({ finding: 'red-check', risk: deps.risk(repo) })
+              await ensureLabels(deps.gh, repo, labels)
+              const result = issueSchema.parse(JSON.parse((await deps.gh.run(['api', `repos/${repo}/issues`, '-X', 'POST', '-f', `title=${titleOf(name)}`, '-f', `body=${body}`, ...labels.flatMap((label) => ['-f', `labels[]=${label}`])])).stdout))
               filed = { number: result.number, created: true }
               open.push(result)
               deps.changed(repo)
