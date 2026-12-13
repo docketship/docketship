@@ -66,16 +66,16 @@ export async function mergedPrClosing(gh: Pick<GitHubPort, 'run'>, repo: string,
   return (await mergedPrRefClosing(gh, repo, number))?.number ?? null
 }
 
-/** {@link mergedPrClosing} with the merged PR's own repo, which a cross-repo close names. */
-export async function mergedPrRefClosing(gh: Pick<GitHubPort, 'run'>, repo: string, number: number): Promise<{ repo: string; number: number } | null> {
+/** {@link mergedPrClosing} with the merged PR's own repo, which a cross-repo close names, and its merge time (docketship#172; null when GitHub answers none). */
+export async function mergedPrRefClosing(gh: Pick<GitHubPort, 'run'>, repo: string, number: number): Promise<{ repo: string; number: number; mergedAt: string | null } | null> {
   const read = JSON.parse((await gh.run(['issue', 'view', String(number), '--repo', repo, '--json', 'closedByPullRequestsReferences'], { repo })).stdout) as { closedByPullRequestsReferences?: ClosedByRef[] }
   for (const ref of read.closedByPullRequestsReferences ?? []) {
     if (typeof ref.number !== 'number') continue
     const owner = ref.repository?.owner?.login
     const name = ref.repository?.name
     const prRepo = typeof owner === 'string' && typeof name === 'string' ? `${owner}/${name}` : repo
-    const live = JSON.parse((await gh.run(['pr', 'view', String(ref.number), '--repo', prRepo, '--json', 'state'], { repo: prRepo })).stdout) as { state?: unknown }
-    if (live.state === 'MERGED') return { repo: prRepo, number: ref.number }
+    const live = JSON.parse((await gh.run(['pr', 'view', String(ref.number), '--repo', prRepo, '--json', 'state,mergedAt'], { repo: prRepo })).stdout) as { state?: unknown; mergedAt?: unknown }
+    if (live.state === 'MERGED') return { repo: prRepo, number: ref.number, mergedAt: typeof live.mergedAt === 'string' ? live.mergedAt : null }
   }
   return null
 }

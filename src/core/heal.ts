@@ -43,12 +43,12 @@ export function healBlocked(automation: readonly AutomationRecord[], subject: st
   return automation.some((r) => r.rule === rule && r.threadId === subject && (cause === undefined || r.key === cause) && now.getTime() - Date.parse(r.at) < HEAL_CAP_MS)
 }
 
-/** The heal records of the last {@link HEAL_WINDOW_DAYS} days, counted by invariant. Every invariant in {@link HEAL_INVARIANTS} is listed, at 0 when it has not repaired. A story-filing record (`heal:<invariant>:story`) is not a repair and is not counted. */
+/** The heal records of the last {@link HEAL_WINDOW_DAYS} days, counted by invariant. Every invariant in {@link HEAL_INVARIANTS} is listed, at 0 when it has not repaired. A story-filing record (`heal:<invariant>:story`) and a closed-story record (`:closed`, `:quiet`) are not repairs and are not counted. */
 export function healCounts(automation: readonly AutomationRecord[], now: Date): Record<string, number> {
   const since = now.getTime() - HEAL_WINDOW_DAYS * 86_400_000
   const counts: Record<string, number> = Object.fromEntries(Object.keys(HEAL_INVARIANTS).map((invariant) => [invariant, 0]))
   for (const r of automation) {
-    if (!isHealRule(r.rule) || isStoryRule(r.rule) || Date.parse(r.at) <= since) continue
+    if (!isHealRule(r.rule) || isMarkerRule(r.rule) || Date.parse(r.at) <= since) continue
     const invariant = invariantOf(r.rule)
     counts[invariant] = (counts[invariant] ?? 0) + 1
   }
@@ -61,6 +61,18 @@ const STORY_SUFFIX = ':story'
 export const storyRule = (invariant: string): HealRule => healRule(`${invariant}${STORY_SUFFIX}`)
 
 const isStoryRule = (rule: HealRule): boolean => rule.endsWith(STORY_SUFFIX)
+
+const CLOSED_SUFFIX = ':closed'
+const QUIET_SUFFIX = ':quiet'
+
+/** docketship#172: the rule of the record that says a self-heal story for `invariant` closed with a merged PR. Its `threadId` is the story's key, its `key` the merged PR (`owner/repo#N`) and its `value` the merge time. */
+export const closedRule = (invariant: string): HealRule => healRule(`${invariant}${CLOSED_SUFFIX}`)
+
+/** docketship#172: the rule of the record that says the hub commented that the repair stopped, once per closed story. */
+export const quietRule = (invariant: string): HealRule => healRule(`${invariant}${QUIET_SUFFIX}`)
+
+/** A record that is bookkeeping about a story, not a repair: the filing, the close and the quiet comment. */
+const isMarkerRule = (rule: HealRule): boolean => [STORY_SUFFIX, CLOSED_SUFFIX, QUIET_SUFFIX].some((suffix) => rule.endsWith(suffix))
 
 /** What the hub says about an invariant it repairs: the repair, its default reversal, and the test that names it in a filed story's Done when. */
 export interface HealInvariantInfo {
@@ -181,7 +193,7 @@ export function healEntries(automation: readonly AutomationRecord[], now: Date, 
     if (held === undefined || at > held.at) stories.set(invariant, { at, key: r.key })
   }
   return automation
-    .filter((r) => isHealRule(r.rule) && !isStoryRule(r.rule) && Date.parse(r.at) > since)
+    .filter((r) => isHealRule(r.rule) && !isMarkerRule(r.rule) && Date.parse(r.at) > since)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     .map((r) => {
       const invariant = invariantOf(r.rule as HealRule)

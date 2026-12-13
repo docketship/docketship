@@ -35,6 +35,7 @@ import { createHubApp, type HubOptions } from './app.ts'
 import { createHubGithub, GH_SIGNED_OUT, type HubGithubOptions } from './github.ts'
 import { claimStuckHook, isThisHub } from './claim-stuck.ts'
 import { createCiStartupFailure, type FinishedCheckSuite } from './ci-startup-failure.ts'
+import { createClosedStoryFollowUp } from './closed-story-follow-up.ts'
 import { createClosedWithOpenPr, type ClosedStory } from './closed-with-open-pr.ts'
 import { createEpicClosedUnverified } from './epic-closed-unverified.ts'
 import { ruleVersionOf } from './owner-only-version.ts'
@@ -701,6 +702,26 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     options.allowCommands === true && options.gh !== undefined && options.automationOwner !== undefined
       ? createEpicClosedUnverified({ heal, gh: options.gh, holds: () => options.automationOwner?.holds('github') ?? Promise.resolve(false), warn: options.log })
       : undefined
+  // docketship#172: a self-heal story that closed with a merged PR gets a comment when its invariant repairs again within 7 days of the merge, or when the 7 days pass with no repair. The ledger is loaded by now, so `start` re-arms the deadlines a restart dropped.
+  const closedStoryFollowUp =
+    options.allowCommands === true && options.gh !== undefined && options.automationOwner !== undefined
+      ? createClosedStoryFollowUp({
+          heal,
+          gh: options.gh,
+          deadlines: createRowDeadlines({
+            now: () => (options.now ?? Date.now)(),
+            schedule: (fire, delayMs) => {
+              const timer = setTimeout(fire, Math.min(delayMs, 2 ** 31 - 1))
+              timer.unref()
+              return () => clearTimeout(timer)
+            },
+          }),
+          now: () => new Date((options.now ?? Date.now)()),
+          holds: () => options.automationOwner?.holds('github') ?? Promise.resolve(false),
+          warn: options.log,
+        })
+      : undefined
+  closedStoryFollowUp?.start()
   /** The story a thread is bound to, or undefined for a thread of no story. */
   const storyOfThread = (threadId: string): ClosedStory | undefined => {
     const match = /^story:([^#]+)#(\d+)$/.exec(subjectOfThread(threadId) ?? '')
@@ -752,8 +773,9 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     await epicClosedUnverified?.onStoryClosed(story)
     await questionOnClosed?.onStoryClosed(story)
     await outcomeFold?.onStoryClosed(story)
+    await closedStoryFollowUp?.onStoryClosed(story)
   }
-  if (closedWithOpenPr !== undefined || epicClosedUnverified !== undefined || questionOnClosed !== undefined || outcomeFold !== undefined) onIssueClosed = onStoryClosedHooks
+  if (closedWithOpenPr !== undefined || epicClosedUnverified !== undefined || questionOnClosed !== undefined || outcomeFold !== undefined || closedStoryFollowUp !== undefined) onIssueClosed = onStoryClosedHooks
   // docketship#2610: the same invariant's second event, a webhook `pull_request opened` delivery; it runs beside the promotion cap below.
   const prOpenedHooks: Array<(pr: OpenedPr) => Promise<void>> = []
   if (closedWithOpenPr !== undefined) prOpenedHooks.push((pr) => closedWithOpenPr.onPrOpened(pr))
