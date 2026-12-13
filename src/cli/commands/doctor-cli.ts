@@ -23,7 +23,7 @@ import { NO_RELAY_NOTICE } from '../../onboard/relay-notice.js'
 import { nodeSatisfies, type DoctorPasses, type DoctorProbes, type PassOutcome, type RegistryOutcome } from '../../readiness/probes.js'
 import { resultLines, runReadiness, type ReadinessContext } from '../../readiness/checks.js'
 import { ports } from '../../ports/index.js'
-import { liveMachineProbes, repoTokenProbe, withConfig } from '../../readiness/live.js'
+import { liveMachineProbes, repoTokenProbe, stateUrlFromEnv, withConfig } from '../../readiness/live.js'
 import { openHubStore } from '../../adapters/hub-store.js'
 import { hubStorePathIn } from '../../../packages/hub/src/repo-rename.js'
 import { checkRepoToken } from './doctor-repo-token.js'
@@ -53,6 +53,8 @@ export interface DoctorIo {
   machine?: DoctorProbes
   /** docketship#137: the hub store at `<stateDir>/hub.sqlite`. Absent: the mirror check does not run; `doctorMain` passes the real one, and the check skips a machine with no hub store file. */
   hub?: DoctorHub
+  /** DOCKETSHIP_STATE_URL, the store `setup` names in the env file; `stateStore.url` in the config beats it. `doctorMain` passes the real one. */
+  stateUrl?: string
 }
 
 const errorLine = (error: unknown): string => errorMessage(error)
@@ -137,7 +139,7 @@ async function runChecks(configPath: string, registry: string | undefined, write
   try {
     const config = loadConfig(configPath)
     noRelay = config.relay === undefined
-    if (machine !== undefined) machine = withConfig(machine, config)
+    if (machine !== undefined) machine = withConfig(machine, config, io.stateUrl)
     registryPath ??= config.registryPath
     aliases = config.repoAliases ?? []
     stateDir = config.stateDir
@@ -344,5 +346,5 @@ async function readExceedingCeiling(projects: ReturnType<typeof readRegistry>, d
 }
 
 export async function doctorMain(argv: string[], packageRoot?: string): Promise<number> {
-  return runDoctor(argv, { out: (line) => console.log(line), err: (line) => console.error(line), packageRoot, machine: { ...liveMachineProbes(packageRoot), repoToken: repoTokenProbe() }, hub: { exists: existsSync, open: (path, opts) => openHubStore({ path, ...(opts.readOnly ? { readOnly: true } : {}) }) } })
+  return runDoctor(argv, { out: (line) => console.log(line), err: (line) => console.error(line), packageRoot, machine: { ...liveMachineProbes(packageRoot), repoToken: repoTokenProbe() }, stateUrl: stateUrlFromEnv(), hub: { exists: existsSync, open: (path, opts) => openHubStore({ path, ...(opts.readOnly ? { readOnly: true } : {}) }) } })
 }

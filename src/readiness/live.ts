@@ -62,12 +62,18 @@ export function repoTokenProbe(): RepoTokenProbe {
   return { hubUrl: readEnv(env, 'HUB_URL'), credentials, fetch: (input, init) => ports().env.fetch(input, init) }
 }
 
-/** The machine probes with what the loaded config adds: its `t3Url` and which of the GitHub App, the state store and the relay it names. */
-export function withConfig(probes: DoctorProbes, config: Config): DoctorProbes {
+/** DOCKETSHIP_STATE_URL from the process environment or the env file (`setup` writes it there); undefined when neither sets it. */
+export function stateUrlFromEnv(envFile?: string): string | undefined {
+  return readEnv(withEnvFile(ports().env.all(), envFile), 'STATE_URL')
+}
+
+/** The machine probes with what the loaded config adds: its `t3Url` and which of the GitHub App, the state store and the relay it names. `envStateUrl` is DOCKETSHIP_STATE_URL, the store `setup` names in the env file; `stateStore.url` in the config beats it. */
+export function withConfig(probes: DoctorProbes, config: Config, envStateUrl?: string): DoctorProbes {
+  const stateUrl = config.stateStore?.url ?? envStateUrl
   return {
     ...probes,
     t3Url: probes.t3Url ?? config.t3Url,
-    config: probes.config ?? { githubApp: config.githubApp !== undefined, stateStore: config.stateStore === undefined ? undefined : /^([a-z][a-z0-9+.-]*):/i.exec(config.stateStore.url)?.[1]?.toLowerCase() ?? 'unknown', relay: config.relay !== undefined },
+    config: probes.config ?? { githubApp: config.githubApp !== undefined, stateStore: stateUrl === undefined ? undefined : /^([a-z][a-z0-9+.-]*):/i.exec(stateUrl)?.[1]?.toLowerCase() ?? 'unknown', relay: config.relay !== undefined },
   }
 }
 
@@ -87,11 +93,12 @@ async function probeHub(hubUrl: string, token: string | undefined): Promise<Live
 /** What `setup` and `join` run at their end: the machine checks against this machine's config, and the hub at `request.hubUrl`. */
 export async function liveReadiness(request: ReadinessRequest, configPath: string = join(DEFAULT_CONFIG_DIR, 'config.json')): Promise<ReadinessReport> {
   let machine = liveMachineProbes()
+  const envFile = join(configPath, '..', 'env')
   try {
-    machine = withConfig(machine, loadConfig(configPath))
+    machine = withConfig(machine, loadConfig(configPath), stateUrlFromEnv(envFile))
   } catch {
     // No loadable config: the github-app and state-store checks read it as missing, which `setup` writes.
   }
-  const token = hubTargetOf({ envFile: join(configPath, '..', 'env') }, () => ports().env.all())?.token
+  const token = hubTargetOf({ envFile }, () => ports().env.all())?.token
   return runReadiness({ machine, live: { hub: () => probeHub(request.hubUrl, token) }, expect: request.expect }, () => new Date(ports().clock.now()))
 }
