@@ -6,7 +6,7 @@ import { createMergeRefusalClear } from '../../../packages/hub/src/merge-refusal
 import { createQueueEjected } from '../../../packages/hub/src/queue-ejected.ts'
 import { createRowDeadlines } from '../../../packages/hub/src/row-deadlines.ts'
 import { deriveRows } from '../../../src/core/derive.ts'
-import { testOf } from '../../../src/core/heal.ts'
+import { healCounts, testOf } from '../../../src/core/heal.ts'
 import { DEFAULT_REPO_POLICY, type AutomationRecord, type PrSnapshot, type Row } from '../../../src/core/model.ts'
 import { batchRig, greenPr } from '../../helpers/batch-github-rig.js'
 import { healRig, STORY_REPO, type HealRig } from '../../helpers/hub-heal-rig.js'
@@ -297,5 +297,140 @@ describe('docketship#5009: a repair the writer records itself files one story on
 describe('docketship#5009: the story a repair files names a test that exists', () => {
   it.each(['queue-ejected', 'batch-failed', 'batch-tree-mismatch', 'superseded', 'cause-cleared', 'merge-cause-cleared'])('%s', (invariant) => {
     expect(existsSync(fileURLToPath(new URL(`../../../${testOf(invariant)}`, import.meta.url)))).toBe(true)
+  })
+})
+
+// docketship#172: a closed self-heal story holds no record of whether its fix stopped the repair. When the story closes with a merged PR, a repair of the invariant within 7 days of the merge
+// comments on the closed story, and 7 days with no repair comment once that the repair stopped. The merge reads through the fake `gh`; the 7-day deadline is a recorded timer the test fires.
+const DAY = 24 * H
+const MERGED_PR = 77
+
+/** Files the story with three repairs, closes it, and lets the hub see the close with PR #77 merged at the rig's clock. */
+async function closeStoryWithMergedPr(r: HealRig, mergedPr: Partial<{ state: 'OPEN' | 'MERGED' | 'CLOSED'; mergedAt: string | null }> = {}) {
+  for (const s of ['a', 'b', 'c']) await r.heal.run({ subject: `record:hub:${s}`, invariant: INVARIANT, cause: s }, repair)
+  const story = storiesOf(r, INVARIANT)[0]
+  if (story === undefined) throw new Error('no story was filed')
+  story.state = 'closed'
+  story.closedBy = [MERGED_PR]
+  r.gh.prs.set(MERGED_PR, { state: 'MERGED', mergedAt: r.clock.now.toISOString(), ...mergedPr })
+  await r.closedStory.onStoryClosed({ repo: STORY_REPO, number: story.number })
+  return story
+}
+
+describe('docketship#172: a repair after a self-heal story closed with a merged PR comments on the closed story', () => {
+  it('comments within 7 days of the merge, naming the repair subject, its time and the merged PR', async () => {
+    const r = await healRig({ closedStory: true })
+    const story = await closeStoryWithMergedPr(r)
+    const mergedAt = r.clock.now.toISOString()
+    expect(story.comments).toEqual([])
+
+    r.clock.now = new Date(r.clock.now.getTime() + 2 * DAY)
+    expect(await r.heal.run({ subject: 'record:hub:z', invariant: INVARIANT, cause: 'z' }, repair)).toBe('repaired')
+
+    expect(story.state).toBe('closed')
+    expect(r.gh.creates()).toHaveLength(1)
+    expect(story.comments).toHaveLength(1)
+    for (const wanted of ['record:hub:z', r.clock.now.toISOString(), `${STORY_REPO}#${MERGED_PR}`, mergedAt, INVARIANT]) expect(story.comments[0]).toContain(wanted)
+  })
+
+  it('comments on every repair inside the window and never at 7 days or later', async () => {
+    const r = await healRig({ closedStory: true })
+    const story = await closeStoryWithMergedPr(r)
+    r.clock.now = new Date(r.clock.now.getTime() + 1 * DAY)
+    await r.heal.run({ subject: 'record:hub:y', invariant: INVARIANT, cause: 'y' }, repair)
+    r.clock.now = new Date(r.clock.now.getTime() + 2 * DAY)
+    await r.heal.run({ subject: 'record:hub:x', invariant: INVARIANT, cause: 'x' }, repair)
+    expect(story.comments).toHaveLength(2)
+    r.clock.now = new Date(r.clock.now.getTime() + 5 * DAY)
+    await r.heal.run({ subject: 'record:hub:w', invariant: INVARIANT, cause: 'w' }, repair)
+    expect(story.comments).toHaveLength(2)
+  })
+
+  it('comments once that the repair stopped when 7 days pass with no repair, naming the merged PR and the 7-day window', async () => {
+    const r = await healRig({ closedStory: true })
+    const story = await closeStoryWithMergedPr(r)
+    const live = r.timers.filter((t) => !t.cancelled)
+    expect(live).toHaveLength(1)
+    expect(live[0]?.delayMs).toBe(7 * DAY)
+
+    r.clock.now = new Date(r.clock.now.getTime() + 7 * DAY)
+    live[0]?.fire()
+    await r.closedStory.settled()
+    expect(story.comments).toHaveLength(1)
+    for (const wanted of [`${STORY_REPO}#${MERGED_PR}`, '7 days', INVARIANT]) expect(story.comments[0]).toContain(wanted)
+
+    // The hub sees the same close twice (the webhook and its own close), and a restart reads the markers again: no second comment.
+    await r.closedStory.onStoryClosed({ repo: STORY_REPO, number: story.number })
+    live[0]?.fire()
+    await r.closedStory.settled()
+    r.closedStory.start()
+    expect(r.timers.filter((t) => !t.cancelled)).toHaveLength(1)
+    expect(story.comments).toHaveLength(1)
+  })
+
+  it('comments no stop when a repair came inside the 7 days', async () => {
+    const r = await healRig({ closedStory: true })
+    const story = await closeStoryWithMergedPr(r)
+    r.clock.now = new Date(r.clock.now.getTime() + 3 * DAY)
+    await r.heal.run({ subject: 'record:hub:z', invariant: INVARIANT, cause: 'z' }, repair)
+    expect(story.comments).toHaveLength(1)
+    r.clock.now = new Date(r.clock.now.getTime() + 4 * DAY)
+    r.timers.filter((t) => !t.cancelled).forEach((t) => t.fire())
+    await r.closedStory.settled()
+    expect(story.comments).toHaveLength(1)
+    expect(story.comments[0]).not.toContain('stopped')
+  })
+
+  it('re-arms the 7-day deadline from the ledger after a restart', async () => {
+    const r = await healRig({ closedStory: true })
+    const story = await closeStoryWithMergedPr(r)
+    r.timers.forEach((t) => void (t.cancelled = true))
+    r.clock.now = new Date(r.clock.now.getTime() + 1 * DAY)
+    r.closedStory.start()
+    const live = r.timers.filter((t) => !t.cancelled)
+    expect(live).toHaveLength(1)
+    expect(live[0]?.delayMs).toBe(6 * DAY)
+    r.clock.now = new Date(r.clock.now.getTime() + 6 * DAY)
+    live[0]?.fire()
+    await r.closedStory.settled()
+    expect(story.comments).toHaveLength(1)
+    expect(story.comments[0]).toContain('7 days')
+  })
+
+  it('adds no comment of this kind while the story is open: the existing comment on the open story stays the only one', async () => {
+    const r = await healRig({ closedStory: true })
+    for (const s of ['a', 'b', 'c']) await r.heal.run({ subject: `record:hub:${s}`, invariant: INVARIANT, cause: s }, repair)
+    await r.heal.run({ subject: 'record:hub:d', invariant: INVARIANT, cause: 'd' }, repair)
+    const [story] = storiesOf(r, INVARIANT)
+    expect(story?.state).toBe('open')
+    expect(story?.comments).toHaveLength(1)
+    expect(story?.comments[0]).toContain('Another repair of')
+    expect(r.timers).toHaveLength(0)
+  })
+
+  it('leaves a story closed with no merged PR alone', async () => {
+    const r = await healRig({ closedStory: true })
+    await closeStoryWithMergedPr(r, { state: 'CLOSED', mergedAt: null })
+    expect(r.timers).toHaveLength(0)
+    r.clock.now = new Date(r.clock.now.getTime() + 1 * DAY)
+    await r.heal.run({ subject: 'record:hub:z', invariant: INVARIANT, cause: 'z' }, repair)
+    expect(storiesOf(r, INVARIANT)[0]?.comments).toEqual([])
+  })
+
+  it('counts the marker and quiet records as neither a repair nor a story filing', async () => {
+    const r = await healRig({ closedStory: true })
+    await closeStoryWithMergedPr(r)
+    const closedAt = r.clock.now
+    r.clock.now = new Date(closedAt.getTime() + 7 * DAY)
+    r.timers.filter((t) => !t.cancelled).forEach((t) => t.fire())
+    await r.closedStory.settled()
+    const rules = r.heal.all().map((x) => x.rule)
+    expect(rules).toContain(`heal:${INVARIANT}:closed`)
+    expect(rules).toContain(`heal:${INVARIANT}:quiet`)
+    // Read with the clock at the close, where the three repairs are inside the counting window.
+    const counts = healCounts(r.heal.all(), closedAt)
+    expect(counts[INVARIANT]).toBe(3)
+    expect(Object.keys(counts).filter((k) => k.endsWith(':closed') || k.endsWith(':quiet'))).toEqual([])
+    expect(r.heal.entries().filter((e) => e.invariant.endsWith(':closed') || e.invariant.endsWith(':quiet'))).toEqual([])
   })
 })

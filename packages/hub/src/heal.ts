@@ -53,6 +53,10 @@ export interface HubHeal {
    * (the ledger may not show it yet), then files or comments the invariant's story exactly as `run` does. It never throws: a failure is warned and the repair stands.
    */
   escalate(repair: HealRepair): Promise<void>
+  /** docketship#172: `listener` runs after each repair the hub counts (one `run` made, or one `escalate` laid over the ledger), before a story is filed or commented. A listener that throws is warned and the repair stands. */
+  onRepaired(listener: (repair: HealRepair) => Promise<void>): void
+  /** docketship#172: writes one record to the shared automation set and to the hub's own overlay, as a repair's record is written; `all` holds it when this resolves. */
+  write(record: AutomationRecord): Promise<void>
   /** One log line the story of `invariant` quotes; the line is also warned. */
   log(invariant: string, line: string): void
   /** The repairs of the last 24 h, newest first, over the merged ledger and this module's own writes. */
@@ -69,6 +73,7 @@ export function createHubHeal(options: HubHealOptions): HubHeal {
   /** The records this module wrote, by command id, laid over the merged ledger. */
   const own = new Map<string, AutomationRecord>()
   const lines = new Map<string, string[]>()
+  const listeners: Array<(repair: HealRepair) => Promise<void>> = []
 
   const all = (): readonly AutomationRecord[] => {
     const merged = options.records().filter((r) => r.commandId === undefined || !own.has(r.commandId))
@@ -135,7 +140,10 @@ export function createHubHeal(options: HubHealOptions): HubHeal {
     await options.afterWrite?.().catch(() => undefined)
   }
 
-  async function escalate(input: HubHealInput): Promise<void> {
+  /** `input.at` is the time a writer stamped on its own record; a repair `run` made has none, and reads the clock. */
+  async function escalate(input: HubHealInput & { at?: string }): Promise<void> {
+    const repaired: HealRepair = { subject: input.subject, invariant: input.invariant, cause: input.cause, at: input.at ?? options.now().toISOString(), commandId: '' }
+    for (const listener of listeners) await listener(repaired).catch((error: unknown) => warn(`hub heal: a reader of the ${input.invariant} repair failed: ${errorText(error)}`))
     const gh = options.gh
     if (gh === undefined || input.story === false) return
     const now = options.now()
@@ -198,6 +206,10 @@ export function createHubHeal(options: HubHealOptions): HubHeal {
       }
       return outcome
     },
+    onRepaired(listener) {
+      listeners.push(listener)
+    },
+    write: (record) => deps.ledger.recordAutomation(record, options.newId()),
     log(invariant, line) {
       lines.set(invariant, [...(lines.get(invariant) ?? []), line].slice(-LOG_LINES_KEPT))
       warn(line)

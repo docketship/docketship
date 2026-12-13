@@ -12,6 +12,14 @@ export interface FilingIssue {
   state: 'open' | 'closed'
   parent: number | null
   comments: string[]
+  /** docketship#172: the PR numbers `gh issue view --json closedByPullRequestsReferences` lists for this issue. */
+  closedBy?: number[]
+}
+
+/** docketship#172: a PR as `gh pr view --json state,mergedAt` reads it. */
+export interface FilingPr {
+  state: 'OPEN' | 'MERGED' | 'CLOSED'
+  mergedAt: string | null
 }
 
 /** An issue's database id differs from its number; the sub-issue link takes the id. */
@@ -29,6 +37,8 @@ export class FakeFilingGh {
   readonly issues: FilingIssue[] = []
   readonly epics: FilingIssue[] = []
   readonly calls: string[][] = []
+  /** docketship#172: the PRs `pr view` answers for, by number. */
+  readonly prs = new Map<number, FilingPr>()
   /** Candidate stories the `story related` path search returns, whatever the path. */
   pathHits: Array<{ number: number; title: string; state: string; closedAt: string | null }> = []
   /** Calls whose first words match one of these lists fail (the body PATCH, for one). */
@@ -96,6 +106,15 @@ export class FakeFilingGh {
       return ''
     }
     if (args[0] === 'pr' && args[1] === 'list') return '[]'
+    if (args[0] === 'pr' && args[1] === 'view') {
+      const held = this.prs.get(Number(args[2]))
+      if (held === undefined) throw refused(`gh: Could not resolve to a PullRequest with the number of ${args[2]}. (HTTP 404)`)
+      return JSON.stringify(held)
+    }
+    if (args[0] === 'issue' && args[1] === 'view') {
+      const [owner, name] = this.repo.split('/')
+      return JSON.stringify({ closedByPullRequestsReferences: (this.byNumber(Number(args[2])).closedBy ?? []).map((number) => ({ number, repository: { name, owner: { login: owner } } })) })
+    }
     if (args[0] === 'issue' && args[1] === 'list') {
       const label = flagOf(args, '--label')
       const search = flagOf(args, '--search') ?? ''
