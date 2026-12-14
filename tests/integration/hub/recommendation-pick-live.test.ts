@@ -18,7 +18,7 @@ const asking: AgentThread = { ...threadOf(PR, 'p-beta', { threadId: ID, branch: 
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 const until = async (check: () => boolean | Promise<boolean>): Promise<void> => { for (let i = 0; i < 200 && !(await check()); i += 1) await sleep(20) }
-interface Decision { recommendation?: string; recommendationDrafted?: string; options: Array<{ op: string; label: string }> }
+interface Decision { recommendation?: string; recommendationDrafted?: string; options: Array<{ op: string; label: string }>; questions?: Array<{ options: Array<{ label: string }> }> }
 const decision = async (url: string): Promise<Decision | undefined> =>
   ((await (await fetch(`${url}/api/rows/${encodeURIComponent(KEY)}`, { headers: auth })).json()) as { presentation: { decision?: Decision } }).presentation.decision
 
@@ -36,7 +36,9 @@ describe('a Needs You card with no written recommendation gets TypeSafe pick (do
     expect(calls.length).toBeGreaterThan(0)
     const d = await decision(r.hub.url)
     expect(d?.recommendationDrafted).toBeDefined()
-    expect(d?.recommendation).toMatch(new RegExp(`^${d!.options.find((o) => o.op === pickOp)!.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. `))
+    // docketship#209: the card's one question replaces its buttons, so the pick ranges over the question's choices (`choice:<n>`), not Reply and Settle.
+    const label = d!.options.find((o) => o.op === pickOp)?.label ?? d!.questions![0]!.options[Number(pickOp.replace('choice:', ''))]!.label
+    expect(d?.recommendation).toMatch(new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. `))
   })
 })
 

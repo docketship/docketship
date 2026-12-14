@@ -50,3 +50,43 @@ describe('buildPageRows with a TypeSafe pick', () => {
     expect(prCard().recommendationRead).toBeUndefined()
   })
 })
+
+// docketship#209: After this names the option the card recommends. TypeSafe answers After this from every option, so a pick on one option can sit beside "After Start review: ..." of another.
+describe('buildPageRows After this against the pick', () => {
+  const afterOf = (op: string | undefined, after: string) => {
+    const feed = rowFeed({
+      issues: [issueFacts(REPO, 8, { title: 'Ship the app', labels: ['approved'] })],
+      prs: [prSnapshot(REPO, 40, { body: 'Widens the channels to 6 mm.', checks: 'failure', closes: [`story:${REPO}#8`] })],
+      threads: [], policy: { [REPO]: { risk: 'low' as const } },
+    })
+    const sources = feed.pageRows.sources()
+    if (sources === null) throw new Error('no sources')
+    const rows = buildPageRows({
+      rows: feed.pageRows.rows(), github: sources.github, project: () => '', threadUrlFor: () => null, laggingRepos: new Set(), now: sources.at,
+      viewer: { login: 'example-owner', role: 'maintainer' },
+      recommendationPickOf: (() => op) as never,
+      cardInsightOf: (() => ({ after })) as never,
+    })
+    const d = rows.find((r) => r.key === `pr:${REPO}#40`)!.presentation.decision!
+    return { d, label: (name: string) => d.options.find((o) => o.op === name)!.label, outcome: (name: string) => d.options.find((o) => o.op === name)!.outcome }
+  }
+
+  it('replaces an After this that names another option with the picked option and its outcome', () => {
+    const r = afterOf('close-pr', 'After Start review: a thread reviews the PR and reports back.')
+    expect(r.d.after).toBe(`After ${r.label('close-pr')}: ${r.outcome('close-pr').replace(/\.$/, '')}.`)
+  })
+
+  it('replaces "The PR merges" when the pick is not Merge', () => {
+    const r = afterOf('close-pr', 'The PR merges and closes #8.')
+    expect(r.d.after?.startsWith(`After ${r.label('close-pr')}: `)).toBe(true)
+  })
+
+  it('keeps an After this that already names the picked option', () => {
+    const r = afterOf('close-pr', 'After Close PR: the PR closes unmerged, and its change does not land.')
+    expect(r.d.after).toBe('After Close PR: the PR closes unmerged, and its change does not land.')
+  })
+
+  it('keeps the After this the model chose when no option is picked', () => {
+    expect(afterOf(undefined, 'After Start review: a thread reviews the PR.').d.after).toBe('After Start review: a thread reviews the PR.')
+  })
+})

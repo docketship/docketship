@@ -818,17 +818,6 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const written = noBriefPick || briefRec || fallbackRec !== null
   // docketship#184: a PR card's What it changes carries the diff stat of its snapshot with no model read; the same read as the recommendation's adds the model's sentence, Risk and After this.
   const diff = pr === undefined ? undefined : diffOf(pr)
-  // docketship#199: a card whose thread wrote the `Claude recommends:` line is `written`, so its read carries no options: TypeSafe picks nothing and Haiku writes nothing. The insight read (What it changes, Risk, After this) still runs.
-  const insight = insightReadOf({
-    ...(endingWait?.context === undefined ? {} : { thread: endingWait.context }),
-    ...(context.draft?.prBody === undefined ? {} : { prBody: context.draft.prBody }),
-    ...(context.draft?.storyTitle === undefined ? {} : { storyTitle: context.draft.storyTitle }),
-    ...(context.draft?.storyOutcome === undefined ? {} : { storyOutcome: context.draft.storyOutcome }),
-    ...(context.draft?.epicTitle === undefined ? {} : { epicTitle: context.draft.epicTitle }),
-    ...(diff === undefined ? {} : { diff }),
-    options,
-    ...(pr === undefined ? {} : { closes: pr.closes ?? [], ci: pr.checks, heldFiles: (pr.files ?? []).filter((file) => (pr.holdPaths ?? []).some((glob) => matchesHoldGlob(file, glob))).length }),
-  })
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
@@ -855,9 +844,61 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
     ...(drafted !== null || frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
   }, p.need ?? '')
-  // The read carries the question and why the card shows, so it is built from the finished decision. With no option to name, the insight questions still ride on a read with no options.
-  const optionRead = written ? null : recommendationReadOf(options, decision.question, decision.why, endingWait?.context, context.draft)
-  const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { question: decision.question, why: decision.why, options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
-  const withRead = read === null ? decision : { ...decision, recommendationRead: pr?.base === undefined ? read : { ...read, base: pr.base } }
-  return withDoneOption(drafted === null ? withRead : { ...withRead, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
+  // docketship#209: the read is built from the card's final choices: the buttons after `withDoneOption` added its own, or the one question's choices the card renders in their place.
+  const final = withDoneOption(drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
+  const choices = finalChoices(final)
+  const known = knownChoice(final, choices)
+  // docketship#199: a card whose thread wrote the `Claude recommends:` line is `written`, so its read carries no options: TypeSafe picks nothing and Haiku writes nothing. The insight read (What it changes, Risk, After this) still runs.
+  // docketship#209: an After this candidate names only the choice the card recommends; with none known it names every choice.
+  const insight = insightReadOf({
+    ...(endingWait?.context === undefined ? {} : { thread: endingWait.context }),
+    ...(context.draft?.prBody === undefined ? {} : { prBody: context.draft.prBody }),
+    ...(context.draft?.storyTitle === undefined ? {} : { storyTitle: context.draft.storyTitle }),
+    ...(context.draft?.storyOutcome === undefined ? {} : { storyOutcome: context.draft.storyOutcome }),
+    ...(context.draft?.epicTitle === undefined ? {} : { epicTitle: context.draft.epicTitle }),
+    ...(diff === undefined ? {} : { diff }),
+    options: known === undefined ? choices : [known],
+    ...(pr === undefined ? {} : { closes: known !== undefined && known.action !== 'merge' ? [] : pr.closes ?? [], ci: pr.checks, heldFiles: (pr.files ?? []).filter((file) => (pr.holdPaths ?? []).some((glob) => matchesHoldGlob(file, glob))).length }),
+  })
+  // The read carries the question and why the card shows. A task card has no choice to recommend, a card that already recommends a choice needs no model pick, and a card of several questions has no one choice to name.
+  // With no option to name, the insight questions still ride on a read with no options.
+  const noPick = written || final.task !== undefined || known !== undefined || ((final.questions?.length ?? 0) > 0 && choices.every((c) => !c.fromQuestion))
+  const optionRead = noPick ? null : recommendationReadOf(choices, final.question, final.why, endingWait?.context, context.draft)
+  const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { question: final.question, why: final.why, options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
+  return read === null ? final : { ...final, recommendationRead: pr?.base === undefined ? read : { ...read, base: pr.base } }
+}
+
+// docketship#209: the helpers below sit at the end of this file; their import sits with them.
+import { isPick, RECOMMENDED } from './brief-options.js'
+
+/** docketship#209: a choice the model read names. `op` keys it for the pick; `action` is the row verb it binds, when it binds one; `fromQuestion` marks a choice of the card's structured question. */
+interface ReadChoice { op: ActionOp; label: string; outcome: string; action?: string; fromQuestion?: boolean; recommended?: boolean }
+
+/**
+ * docketship#209: the choices the owner sees on the finished card. One single-select question replaces the buttons, so its options are the choices (keyed `choice:<n>`, since the pick keys each by a distinct op).
+ * Any other card shows its buttons, including the ones `withDoneOption` added. A card of several questions, or of a multi-select one, still lists its buttons here and `decisionFor` offers the model no pick over them.
+ */
+function finalChoices(d: Decision): ReadChoice[] {
+  const [only] = d.questions ?? []
+  if (d.questions?.length === 1 && only !== undefined && !only.multiSelect && only.options.length > 0) {
+    // The synthetic op is not an ActionOp; `RecommendationRead` keys its options by one and the pick only compares the keys.
+    return only.options.map((o, i) => ({ op: `choice:${i}` as ActionOp, label: o.label.replace(RECOMMENDED, ' ').trim(), outcome: o.description.replace(/[.\s]+$/, ''), fromQuestion: true, recommended: RECOMMENDED.test(o.label), ...(o.op === undefined ? {} : { action: o.op }) }))
+  }
+  return d.options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome, action: o.op }))
+}
+
+/**
+ * docketship#209: the choice the finished card already recommends: its pick, a `(Recommended)` mark, or the choice its written recommendation leads with. Undefined when the card recommends none.
+ * The pick binds to a button (`d.options`), the mark to a question choice, the lead to either.
+ */
+function knownChoice(d: Decision, choices: readonly ReadChoice[]): ReadChoice | undefined {
+  const button = (o: Decision['options'][number]): ReadChoice => ({ op: o.op, label: o.label, outcome: o.outcome, action: o.op })
+  const picked = d.pick === undefined ? undefined : d.options.find((o) => o.op === d.pick)
+  if (picked !== undefined) return choices.find((c) => c.action === d.pick) ?? button(picked)
+  const marked = choices.find((c) => c.recommended === true)
+  if (marked !== undefined) return marked
+  const text = d.brief !== undefined && d.brief.recommendation !== '' ? d.brief.recommendation : d.recommendation ?? ''
+  const lead = text.search(/\.\s/) < 0 ? text.replace(/\.$/, '') : text.slice(0, text.search(/\.\s/))
+  if (lead.trim() === '') return undefined
+  return choices.find((c) => isPick(c.label, lead)) ?? d.options.filter((o) => isPick(o.label, lead)).map(button)[0]
 }
