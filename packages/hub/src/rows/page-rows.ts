@@ -459,8 +459,21 @@ function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPi
     // docketship#184: the insight the same call answered lays over the card; the diff stat a PR card already carries stays when the read kept no `changes`.
     // docketship#200: Claude's reason and After this sentence lay over the picked card last, so they win over TypeSafe's wording and its After this candidate.
     const op = pickOf?.(read)
-    return { ...row, presentation: { ...row.presentation, decision: withCardReason(withInsight(withRecommendationPick(decision, op), insightOf?.(read)), read, op, reasonOf?.(read)) } }
+    return { ...row, presentation: { ...row.presentation, decision: withCardReason(withInsight(withRecommendationPick(decision, op), afterOfPick(insightOf?.(read), read, op)), read, op, reasonOf?.(read)) } }
   })
+}
+
+/**
+ * docketship#209: TypeSafe answers After this from every option, so a pick on one option can sit beside the After this of another (`After Start review: ...` under `Claude recommends: Merge`).
+ * With a pick, an After this that names a different option, or says the PR merges when the pick is not Merge, gives way to the picked option's own outcome. Claude's sentence still lays over it afterwards.
+ */
+function afterOfPick<T extends { after?: string }>(insight: T | undefined, read: RecommendationRead, op: string | undefined): T | undefined {
+  const picked = op === undefined ? undefined : read.options.find((o) => o.op === op)
+  if (insight?.after === undefined || picked === undefined) return insight
+  const names = insight.after.startsWith(`After ${picked.label}:`)
+  const merges = op !== 'merge' && insight.after.startsWith('The PR merges')
+  const another = insight.after.startsWith('After ') && !names
+  return names || !(another || merges) ? insight : { ...insight, after: `After ${picked.label}: ${picked.outcome.replace(/[.\s]+$/, '')}.` }
 }
 
 /** docketship#4481: a story row a post-merge run waits on shows the deploy-wait card. A row with no wait stays the object it was. */
