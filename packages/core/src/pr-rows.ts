@@ -92,12 +92,27 @@ function fnmatchRegex(pattern: string): RegExp {
   return new RegExp(`^${out}$`)
 }
 
-function matchesHoldGlob(path: string, pattern: string): boolean {
-  try {
-    return fnmatchRegex(pattern).test(path)
-  } catch {
-    return false
+/**
+ * docketship#197: each merge-hold glob and `hold` pattern, compiled once. The rows compute matches every glob against every changed file of every PR it scans; compiling one per file spent
+ * 678 ms of a 15 s `hub-resource` profile. A pattern that does not compile holds null. Private copy of the one in src/core/facts.ts.
+ */
+const compiled = new Map<string, RegExp | null>()
+function compiledOnce(key: string, build: () => RegExp): RegExp | null {
+  let re = compiled.get(key)
+  if (re === undefined) {
+    try {
+      re = build()
+    } catch {
+      re = null
+    }
+    compiled.set(key, re)
   }
+  return re
+}
+const holdRegex = (pattern: string): RegExp | null => compiledOnce(`hold\0${pattern}`, () => new RegExp(pattern, 'i'))
+
+function matchesHoldGlob(path: string, pattern: string): boolean {
+  return compiledOnce(`glob\0${pattern}`, () => fnmatchRegex(pattern))?.test(path) === true
 }
 
 /** docketship#2349: the hold an `ai-review` repo puts on a PR until its findings block clears the repo's standard at the head sha. packages/core keeps its own copy of `reviewOf` (src/core/review-standard.ts). */
@@ -172,12 +187,10 @@ function holdsOf(pr: PrSnapshot, policy: RepoPolicy, closedIssues: readonly Issu
   }
   const text = [pr.title, holdMatchText(pr.body), pr.headRef].join('\n')
   for (const pattern of hold) {
-    try {
-      if (new RegExp(pattern, 'i').test(text)) holds.push(`hold: ${pattern}`)
-    } catch {
-      // A malformed pattern fails closed; the registry owner fixes the pattern.
-      holds.push(`invalid hold pattern: ${pattern}`)
-    }
+    const re = holdRegex(pattern)
+    // A malformed pattern fails closed; the registry owner fixes the pattern.
+    if (re === null) holds.push(`invalid hold pattern: ${pattern}`)
+    else if (re.test(text)) holds.push(`hold: ${pattern}`)
   }
   for (const label of policy.mergeHold.labels) {
     if (closedIssues.some((issue) => issue.labels.includes(label))) holds.push(`story label ${label}`)

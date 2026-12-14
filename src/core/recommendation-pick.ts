@@ -28,8 +28,21 @@ const FIT_CRITERIA = { true: "The text supports one of the options as the owner'
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
+/**
+ * docketship#197: per read object, its key. The hub asks for a card's key in `sync`, in the pick lookup and in the insight lookup on every rows compute; each serialized and hashed the read,
+ * thread message and PR body included (812 ms of a 15 s `hub-resource` profile). A read is not changed after it is built, so its key is computed once.
+ */
+const keys = new WeakMap<RecommendationRead, string>()
+
 /** The key a kept pick goes by: the same question, options, thread message and PR body are one read. */
-export const pickKey = (read: RecommendationRead): string => hashOf(JSON.stringify(read))
+export const pickKey = (read: RecommendationRead): string => {
+  let key = keys.get(read)
+  if (key === undefined) {
+    key = hashOf(JSON.stringify(read))
+    keys.set(read, key)
+  }
+  return key
+}
 
 interface TypeSafeQuestion {
   type: 'choice' | 'noul'
