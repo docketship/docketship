@@ -4,6 +4,7 @@ import { blockerOfHold, isUnlistedBlocker, UNLISTED_BLOCKER } from './blocker-ho
 import { isBriefCurrent, isBriefSuperseded, type Brief } from './brief.js'
 import { diffStat, insightReadOf } from './card-insight.js'
 import { checkCounts, readyChecks } from './checks.js'
+import { reportsPassedVerification } from './epic-verified.js'
 import { matchesHoldGlob } from './facts.js'
 import { runCard, type RunRead } from './run-step.js'
 import { classifyFixNote, redDecision } from './red-card.js'
@@ -75,7 +76,7 @@ function doneClaimedFrame(claim: DoneClaimInput | undefined): Frame {
 }
 
 /** What `framing` returns: the question, why it is the owner's, the pick, and the one fact behind the pick when the hub has one. */
-interface Frame { question: string; /** docketship#4067: set when `question` is the thread's own words, so the hub can ask TypeSafe for a plainer one. */ threadAsk?: string; /** docketship#3838: the unanswered owner inputs an approve card lists. */ inputs?: Array<{ text: string; command?: string }>; /** docketship#3792: a budget park, whose Answer button grants a new budget window. */ budget?: true; why: string; pick?: ActionOp; fallback?: ActionOp; /** The reason after the pick's label in the card's recommendation. */ reason?: string; /** What the story does and its Done-when lines, for an Approve card. */ story?: StoryAsk; /** A recommendation that names no option button (the card has no pick). */ recommendation?: string; /** docketship#3656: the thread's own options and default, read from a parked bullet that lists `(a)`, `(b)`. */ parked?: { questions: NonNullable<Decision['questions']>; recommendation: string | null } }
+interface Frame { question: string; /** The unaccepted `owner:` items an epic card offers to accept, one option each. */ acceptItems?: readonly string[]; /** docketship#4067: set when `question` is the thread's own words, so the hub can ask TypeSafe for a plainer one. */ threadAsk?: string; /** docketship#3838: the unanswered owner inputs an approve card lists. */ inputs?: Array<{ text: string; command?: string }>; /** docketship#3792: a budget park, whose Answer button grants a new budget window. */ budget?: true; why: string; pick?: ActionOp; fallback?: ActionOp; /** The reason after the pick's label in the card's recommendation. */ reason?: string; /** What the story does and its Done-when lines, for an Approve card. */ story?: StoryAsk; /** A recommendation that names no option button (the card has no pick). */ recommendation?: string; /** docketship#3656: the thread's own options and default, read from a parked bullet that lists `(a)`, `(b)`. */ parked?: { questions: NonNullable<Decision['questions']>; recommendation: string | null } }
 
 /** Plain words for each owner-only class (`OWNER_ONLY_DEFAULT`, src/core/answer-pass.ts), so a bare tag reads as a decision. */
 export const CLASS_WORDS: Readonly<Record<string, string>> = {
@@ -253,7 +254,17 @@ function markerReason(facts: RowState['facts']): string | null {
   return `${facts.why.text.trim().replace(/[.\s]+$/, '')}. The thread stopped until ${ownerName()} does this step.`
 }
 
-function framing(state: RowState, p: Presentation, fixNote: string | null | undefined, nudgeCapSpent?: number, title?: string, pr?: PrDecisionInput, doneClaim?: DoneClaimInput): Frame {
+/** The card of an epic whose verify thread passed while `owner:` Done-when items wait: the owner accepts each one, and docketship closes the epic on its next pass. */
+function acceptItemsFrame(items: readonly string[]): Frame {
+  // ownerDoneWhenItems can leave the next bullet's `-` on an item's text; the card shows the item without it, and the option still sends the raw text its marker keys.
+  const shown = items.map((item) => item.replace(/\s*\n-\s*$/, '').replace(/\s+/g, ' ').trim())
+  const question = shown.length === 1
+    ? `Accept this item so docketship can close the epic? "${shown[0]}"`
+    : `Accept these ${shown.length} items so docketship can close the epic? ${shown.map((item, i) => `${i + 1}. "${item}"`).join(' ')}`
+  return { question, why: 'The verify thread checked every Done-when item against develop and posted its evidence on the epic. Each item here is one only you can confirm, so the epic stays open until you accept it.', acceptItems: items }
+}
+
+function framing(state: RowState, p: Presentation, fixNote: string | null | undefined, nudgeCapSpent?: number, title?: string, pr?: PrDecisionInput, doneClaim?: DoneClaimInput, ownerItems?: readonly string[]): Frame {
   if (state.kind === 'busy') {
     const work = state.work
     if (work.kind === 'failed') return { question: `The start failed (${failureOf(p)}). Try again?`, why: 'Automation could not launch the thread, so the story sits still until someone retries or clears it.', pick: 'retry', reason: 'Automation could not launch the thread, so the story has not started; Try again repeats the launch.' }
@@ -276,7 +287,9 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
           if (state.facts.kind === 'red' && nudgeCapSpent !== undefined && state.facts.why.includes('conflict')) return { question: `The PR still conflicts with its base after the thread used its ${nudgeCapSpent} nudges. Send it back to rebase?`, why: `It ended with: ${clean(ending.text ?? p.label)}. The hub sends no more rebase replies after ${nudgeCapSpent} nudges, so the step is yours.`, pick: 'reply', reason: `The PR conflicts with its base and the hub spent its ${nudgeCapSpent} rebase nudges.` }
           if (state.facts.kind === 'red') return { question: `The thread asks you to merge, but the PR ${redWords(state.facts.why)}. Send the thread back to unblock the merge?`, why: `It ended with: ${clean(ending.text ?? p.label)}. The PR ${redWords(state.facts.why)}, so a merge cannot happen and the step is not yours yet.`, pick: 'reply', reason: `The PR ${redWords(state.facts.why, state.facts.failing)}, so a merge cannot happen yet.` }
           // acme/widgets#1577: a held PR waits on the owner's review, which only Mark reviewed records. The card offers it without a pick: whether to mark it is the owner's call.
-          return { question: clean(p.label), threadAsk: clean(p.label), why: state.facts.kind === 'needs-review' ? `A merge hold on ${heldList(pathHolds(state.facts.holds))} makes this step ${ownerName()}'s, and the thread stopped until it is done.` : markerReason(state.facts) ?? `The thread's last run ended waiting on ${ownerName()} for the step its message names.` }
+          // An epic whose verify thread passed and that still has an unaccepted `owner:` item: the owner accepts each item from the card, and docketship closes the epic.
+          if (reportsPassedVerification(ending.text ?? '') && ownerItems !== undefined && ownerItems.length > 0) return acceptItemsFrame(ownerItems)
+          return { question: clean(p.label), threadAsk: clean(p.label), why: state.facts.kind === 'needs-review' ? `A merge hold on ${heldList(pathHolds(state.facts.holds))} makes this step yours, and the thread stopped until it is done.` : markerReason(state.facts) ?? "The thread's last run ended waiting on you for the step its message names." }
         case 'silent':
         case 'missing': return { question: 'The thread stopped without saying why. Pick it up again?', why: 'It ended with no result and no question, so nothing moves until it is resumed or restarted.', pick: 'resume', reason: 'The thread ended with no result and no question; Resume picks it up where it stopped.' }
         case 'worktree-missing': return { question: 'The thread’s checkout is gone. Rebuild it or start over?', why: 'The thread cannot carry on without its worktree.', pick: 'restore', reason: 'The thread\u2019s checkout is gone; Restore rebuilds it.' }
@@ -458,6 +471,8 @@ export interface DecisionContext {
   parkedAnswered?: boolean
   /** docketship#4616: set on a story row that reads `done-claimed`. */
   doneClaim?: DoneClaimInput
+  /** The texts of the issue's unaccepted `owner:` Done-when items; an epic whose verify thread passed offers to accept each. */
+  ownerItems?: readonly string[]
   /** docketship#26: the story's Done-when progress and linked PR state; set on a story row that has either. */
   progress?: StoryProgress
   /** docketship#55 / #182: what the model read takes in when the thread and its brief wrote no recommendation: the story, its epic and the PR. */
@@ -717,10 +732,15 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const red = state.facts.kind === 'red' && state.kind !== 'busy'
   const frame = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
     ? heldRelaunchFrame(failureOf(p), context.heldRelaunch, context.fixNote)
-    : framing(state, p, context.fixNote, context.nudgeCapSpent, context.title, context.pr, context.doneClaim)
+    : framing(state, p, context.fixNote, context.nudgeCapSpent, context.title, context.pr, context.doneClaim, context.ownerItems)
   const pr = context.pr
   const mergeHold = state.facts.kind === 'needs-review' && p.actions.some((a) => a.op === 'merge')
   const options: Decision['options'] = red && state.facts.kind === 'red' ? redDecision(p, context.fixNote, state.facts.failing).options : mergeHold ? mergeHoldOptions(pr) : state.facts.kind === 'env-red' ? envRedOptions(p) : p.actions.flatMap((a) => { const o = OUTCOME[a.op]; return o === undefined || a.disabled !== undefined ? [] : [{ op: a.op, ...o }] })
+  // An epic card that asks to accept its owner items puts one Accept per item before the other options, when the row offers accept-item.
+  if (frame.acceptItems !== undefined && p.actions.some((a) => a.op === 'accept-item' && a.disabled === undefined)) {
+    const items = frame.acceptItems
+    options.unshift(...items.map((text, i) => ({ op: 'accept-item' as const, label: items.length === 1 ? 'Accept' : `Accept item ${i + 1}`, outcome: 'post your acceptance on the epic; docketship closes it on its next pass', text })))
+  }
   // A merge ask's Settle ends the thread only; say so, so the owner does not read it as accepting or merging the PR.
   if (pr !== undefined) for (const o of options) if (o.op === 'settle') o.outcome = 'mark the thread settled; the PR stays open and is not merged'
   if (frame.budget === true) for (const o of options) if (o.op === 'answer') { o.label = 'Grant a new budget and start a thread'; o.outcome = 'the story gets a new budget window and a thread starts on it' }
