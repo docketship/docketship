@@ -24,11 +24,24 @@ describe('an owner-step card offers Done before Settle (docketship#186)', () => 
     expect(d.options[0]).toMatchObject({ op: 'reply', text: `Done: ${d.task!.step}` })
   })
 
-  it('a card whose question asks for a secret or key lists Done first though no task is set', () => {
+  it('a task card with no secret in its step offers no Send option', () => {
+    expect(labels(decide('run `blacksmith auth login` on this Mac and finish the browser OAuth'))).not.toContain('Send it through T3')
+  })
+
+  it('a card whose step names a secret lists "Send it through T3" first, then Done, with Settle last', () => {
     const d = decide('Issue the dev probe invite and send its token')
     expect(d.task).toBeUndefined()
-    expectDoneBeforeSettle(d)
-    expect(d.options[0]!.text).toContain('Issue the dev probe invite and send its token')
+    expect(labels(d)).toEqual(['Send it through T3', 'Done, continue the thread', 'Reply', 'Settle thread'])
+    expect(d.options[1]!.text).toContain('Issue the dev probe invite and send its token')
+  })
+
+  it('the Send option replies with the value name and a request_secret instruction, and holds no value', () => {
+    const d = decide('Issue the dev probe invite and send its token')
+    const send = d.options[0]!
+    expect(send.op).toBe('reply')
+    expect(send.text).toContain('Issue the dev probe invite and send its token')
+    expect(send.text).toContain('request_secret')
+    expect(send.text).not.toMatch(/[A-Za-z0-9_-]{32,}/)
   })
 
   it('a design question that mentions a key keeps its options', () => {
