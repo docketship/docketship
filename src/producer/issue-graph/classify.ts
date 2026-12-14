@@ -16,6 +16,7 @@ import { closedMarkerBlockers } from './marker-refs.js';
 import { INVARIANT_OF, type Classified, type ClassifyOptions, type Graph, type GraphIssue, type Kind, type Lane, type Overlay, type Policy, type Reason, type ReasonCode } from './schema.js';
 import { ownerName } from '../../core/owner.js'
 import { TOP_BULLET, parkedBullets } from '../../core/parked-bullets.js'
+import { parseParkedQuestion } from '../../core/parked-options.js'
 
 // PICKER-35: the last markdown image URL in a merged PR's body, for the review row's screenshot.
 const MARKDOWN_IMAGE_RE = /!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/g;
@@ -73,7 +74,8 @@ export function parkedQuestions(issue: Pick<GraphIssue, 'body' | 'comments'>): s
   let parked = false;
   const section = parkedBullets(issue.body);
   if (section !== null) {
-    questions.push(...section.filter((b) => !b.answered).map((b) => b.text));
+    // docketship#211: a bullet whose lines list `(a)`/`(b)` options keeps them (`detail`), so the card draws the choices; a plain bullet keeps its question line.
+    questions.push(...section.filter((b) => !b.answered).map((b) => (b.detail !== undefined && parseParkedQuestion(b.detail) !== null ? b.detail : b.text)));
     // docketship#258: a `## Parked` section with no bullets (`None.`), only answered ones, or only `- None` bullets (#834), is not parked.
     parked = questions.length > 0;
   }

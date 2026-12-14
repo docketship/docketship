@@ -8,7 +8,7 @@ export const TOP_BULLET = /^[-*]\s+/
 export const NONE_BULLET = /^none\s*(?:[.;:]|$)/i
 const ANSWER_CHILD = /^\s+[-*]\s+(\*\*)?answer\b/i
 // docketship#3575: a bullet opening `<Owner>-only: <class>` (the owner's name in the brief) tags the question below it; the question is its first nested line.
-const CLASS_TAG = /^[A-Za-z]+-only:\s*\S/
+const BARE_CLASS_TAG = /^[A-Za-z]+-only:\s*[\w-]{1,30}(?:\s+[\w-]{1,30})?\.?\s*$/
 const NESTED_BULLET = /^\s+[-*]\s+/
 // A line that is only an HTML comment (`<!-- docketship:park id -->`) is a hidden marker, not part of the question.
 const HIDDEN_MARKER = /^<!--.*-->$/
@@ -34,7 +34,8 @@ export function parkedBullets(body: string): ParkedBullet[] | null {
     // A tagged bullet's own line is a class tag, not a question: its question is the first line under it, and the tag line stays as the text when nothing is under it.
     const lead = tagged && more.length > 0 ? more : [first, ...more]
     last.text = lead[0]!
-    if (lead.length > 1) last.detail = lead.join(' ')
+    const hasFence = lead.some((l) => /^(?:`{3,}|~{3,})/.test(l))
+    if (lead.length > 1) last.detail = lead.join(hasFence ? '\n' : ' ')
   }
   for (const line of lines.slice(start + 1)) {
     if (/^##\s+/.test(line.trim())) break
@@ -43,7 +44,7 @@ export function parkedBullets(body: string): ParkedBullet[] | null {
       first = line.replace(TOP_BULLET, '').trim()
       more = []
       bullets.push({ text: first, answered: false })
-      tagged = CLASS_TAG.test(first)
+      tagged = BARE_CLASS_TAG.test(first)
     } else if (ANSWER_CHILD.test(line) && bullets.length > 0) bullets[bullets.length - 1]!.answered = true
     else if (bullets.length > 0 && /^\s+\S/.test(line) && !HIDDEN_MARKER.test(line.trim())) more.push(line.replace(NESTED_BULLET, '').trim())
   }

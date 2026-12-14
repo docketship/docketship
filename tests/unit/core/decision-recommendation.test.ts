@@ -44,7 +44,7 @@ describe('a needs-you question keeps its words and carries a recommendation', ()
   it('docketship#2345 keeps a recommendation the thread wrote into its question', () => {
     const ask = 'Does the owner rotate the npm token before the next publish? Claude recommends rotating it now, because the old one printed in a CI log.'
     const d = decisionFor(needsOwner('answer', ask), pres(ask, ['answer', 'close']), { title: 'Publish 0.9 to npm' })
-    expect(d.question).toBe(ask)
+    expect(d.question).toBe('Do you rotate the npm token before the next publish? Claude recommends rotating it now, because the old one printed in a CI log.')
     expect(recOf(d)).toBe('Claude recommends rotating it now, because the old one printed in a CI log.')
   })
 
@@ -52,7 +52,7 @@ describe('a needs-you question keeps its words and carries a recommendation', ()
   it('prediction#323 with no recommendation in its text: the card carries no recommendation and no pick', () => {
     const ask = 'Will the owner click the AWS confirmation email so SES can send from the domain?'
     const d = decisionFor(needsOwner('answer', ask), pres(ask, ['answer', 'close']), { title: 'Send forecast emails through SES' })
-    expect(d.question).toBe(ask)
+    expect(d.question).toBe('Will you click the AWS confirmation email so SES can send from the domain?')
     expect(recOf(d)).toBe('')
     expect(d.pick).toBeUndefined()
   })

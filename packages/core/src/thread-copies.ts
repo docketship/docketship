@@ -203,8 +203,8 @@ export function lastParagraph(text: string): string {
 export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 
 // docketship#55, #210: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
-const REC_LINE = /^\s*(?:[-*]\s+)?\**Recommendation:\**\s*(.+?)\s*$/im
-const REC_SENTENCE = /[^.?!\n]*\bClaude recommends\b[^.?!\n]*[.?!]?/i
+const REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
+const REC_SENTENCE = /(?:https?:\/\/\S+|[^.?!\n])*\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/i
 const CLAUDE_REC_LINE = /^[ \t]*Claude recommends:[ \t]*(.*?)[ \t]*$/m
 const REC_SECTION_LABEL = /^(?:#+\s|[^\n]*:$)/
 const WRITE_FAILURE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
@@ -281,7 +281,7 @@ export function parseWait(text: string, thread: ThreadFacts, input: { repo?: str
 // --- src/core/message-steps.ts (docketship#24) ---
 
 const STEP_FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
-const STEP_SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal'])
+const STEP_SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal', 'sql', 'psql'])
 const STEP_LINK = /https?:\/\/[^\s`<>()[\]]*[^\s`<>()[\].,;:!?]/g
 // A path starts at a `/` that follows no word character, colon, dot or slash, so `and/or` and the path of a URL never match.
 const STEP_PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g

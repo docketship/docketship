@@ -30,7 +30,7 @@ export const createCardCheck = (log?: (line: string) => void) => {
         const decision = row.presentation.section === 'needs-you' ? row.presentation.decision : undefined
         if (decision === undefined) continue
         checked += 1
-        const problems = [...cardContractProblems(decision, row.presentation.actions), ...cardLintProblems(decision, { hasThread: row.threadUrl != null || row.state.kind === 'busy' })]
+        const problems = [...cardContractProblems(decision, row.presentation.actions), ...cardLintProblems(decision, { hasThread: row.threadUrl != null || row.state.kind === 'busy' || row.presentation.need === 'answer' })]
         if (problems.length === 0) continue
         failing.push({ key: row.key, problems })
         const id = `${row.key}\u0000${createHash('sha256').update(JSON.stringify(decision)).digest('hex')}`

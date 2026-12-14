@@ -73,7 +73,7 @@ describe('a closed story parked by an escalated post-merge run', () => {
     const row = rowOf(all, 7)
     expect(row.presentation.section).toBe('needs-you')
     expect(row.presentation.decision?.question).toContain(`post-merge check of ${REPO}#50`)
-    expect(row.presentation.decision?.why).toContain(SHA)
+    expect(row.presentation.decision?.why).toContain(SHA.slice(0, 7))
     expect(row.presentation.decision?.questions?.[0]?.options.map((o) => o.label)).toEqual(['Find the cause and fix it in a new PR (Recommended)', 'Accept the merged change as it is'])
   })
 

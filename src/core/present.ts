@@ -625,7 +625,9 @@ export function present(
   if (subject.attemptGroup !== undefined) {
     const { attemptGroup, ...single } = subject
     const grouped = groupPresentation(attemptGroup, present(state, annotations, policy, single))
-    return grouped.replyTo === undefined ? grouped : groupAskCard(state, grouped, attemptGroup, subject.decision)
+    if (grouped.replyTo !== undefined) return groupAskCard(state, grouped, attemptGroup, subject.decision)
+    // docketship#211: a comparing row is needs-you too, so it gets Discuss and a card like every other needs-you row.
+    return grouped.section === 'needs-you' && grouped.decision === undefined ? moveToNeedsYou(state, grouped, grouped.need ?? 'review', subject.decision ?? {}) : grouped
   }
   // docketship#4089: a failed verify gate leaves the thread ended and open; the row asks the owner instead of reading the thread's done claim.
   const verifyFailed = state.kind === 'busy' && state.facts.kind === 'needs-owner' && state.facts.need === 'verify-failed'
@@ -764,7 +766,7 @@ export function present(
 
 /**
  * docketship#4666: a running group row that asks the owner gets what every other needs-you row gets: Discuss, and a card. The card is the asking attempt's own (its Work frames the question),
- * and its question names the attempt. The `comparing` row is left as `groupPresentation` gives it.
+ * and its question names the attempt. The `comparing` row gets its card in `present`.
  */
 function groupAskCard(state: RowState, p: Presentation, input: AttemptGroupInput, context: DecisionContext | undefined): Presentation {
   const asked = groupAsking(input)

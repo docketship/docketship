@@ -90,7 +90,7 @@ const Cap = ({ children }: { children: ReactNode }): JSX.Element => <div classNa
  * (`closes`, else "refs #N"), and a story or PR card reads its epic row for the goal. The reads sit in this child so their answers re-render this line, not the page; a failed read leaves its sentence out.
  * docketship#183: the crumb is one line of links joined by " · "; `children` (the card's question) sit between it and the sentences, in the mockup's order.
  */
-function CardWhere({ row, num, loadRow, children }: { row: AttentionRow; num: string | null; loadRow: NonNullable<NeedsV2Props['loadRow']>; children?: ReactNode }): JSX.Element {
+function CardWhere({ row, num, loadRow, changes, children }: { row: AttentionRow; num: string | null; loadRow: NonNullable<NeedsV2Props['loadRow']>; changes?: string | undefined; children?: ReactNode }): JSX.Element {
   const [read, setRead] = useState<{ key: string; story: ContextRead | null; epic: ContextRead | null } | null>(null)
   const rowKey = row.key ?? ''
   useEffect(() => {
@@ -119,10 +119,10 @@ function CardWhere({ row, num, loadRow, children }: { row: AttentionRow; num: st
         {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep${i}`} aria-hidden="true">{' · '}</span>, part]))}
       </div>
       {children}
-      {epicGoal === '' && cx.reason === '' ? null : (
+      {epicGoal === '' && (cx.reason === '' || (changes !== undefined && sameSentence(cx.reason, changes))) ? null : (
         <div data-ctx-sentences style={st('display: flex; flex-direction: column; gap: 4px; font-size: 13px')}>
           {epicGoal === '' ? null : <div data-epic-goal><span className="v2-cap">EPIC GOAL</span>{` ${epicGoal}`}</div>}
-          {cx.reason === '' ? null : <div data-story-reason><span className="v2-cap">STORY REASON</span>{` ${cx.reason}`}</div>}
+          {cx.reason === '' || (changes !== undefined && sameSentence(cx.reason, changes)) ? null : <div data-story-reason><span className="v2-cap">STORY REASON</span>{` ${cx.reason}`}</div>}
         </div>
       )}
     </>
@@ -745,7 +745,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     // docketship#5555: a pick under TypeSafe's thresholds leaves the thread's words as the question, so the card neither credits TypeSafe nor prints those words twice.
     // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.
     const rewritten = d?.askRewrite !== undefined && !sameSentence(d.threadAsk ?? d.askRewrite.threadWords, d.question)
-    const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : rest.find((o) => o.op === d.pick)?.op ?? null
+    const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : (rest.find((o) => o.op === d.pick) ?? rest.find((o) => isPick(o.label, rec.lead)))?.op ?? null
     // docketship#183: the box prints on a card that asks a question; an approve or lesson card keeps its own recommendation region.
     const recShown = d !== null && d.task === undefined && approved === undefined && lesson === undefined && rec !== null
     const recNamed = choicesPicked(questions, rec) || pickOp !== null || runIsPick
@@ -772,7 +772,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   <span className="v2-cap" style={st('letter-spacing: 0.04em')}>{headCap.filter(Boolean).join(' · ').toUpperCase()}</span>
                   <span>{bubble}</span>
                 </div>
-                <CardWhere row={row} num={num} loadRow={loadRow}><div className="v2-nd-headline">{headline}</div></CardWhere>
+                <CardWhere row={row} num={num} loadRow={loadRow} changes={d?.changes}><div className="v2-nd-headline">{headline}</div></CardWhere>
                 {linkedIndexes(queue, at).length === 0 ? null : (
                   <div data-linked-card className="v2-muted">
                     {'Linked card: '}

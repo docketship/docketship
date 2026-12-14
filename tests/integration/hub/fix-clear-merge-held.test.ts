@@ -197,7 +197,7 @@ describe('an escalated Fix relaunch a merge hold stops', () => {
 
   it('keeps the failed-start card, which picks Retry, once the hold lifts', async () => {
     const row = await prRow(await hub(world(LIFTED)))
-    expect(row.presentation.decision?.question).toBe('The start failed (not-listed). Try again?')
+    expect(row.presentation.decision?.question).toBe('The start failed (T3 did not list the new thread in time). Try again?')
     expect(row.presentation.decision?.pick).toBe('retry')
     expect(row.presentation.decision?.recommendation).toMatch(/^Retry\./)
   })
