@@ -11,7 +11,7 @@ import { healBlocked, healRecord, type HealInput } from '../../../src/core/heal.
 import { restoreFailedValue, stuckOf, stuckThreadId } from '../../../src/core/retry.ts'
 import { pickWakeRepeats } from '../../../src/core/wake-gate.ts'
 import { postMergeFixText, postMergeQuestion, wakeRepeatQuestion, type ParkQuestion } from '../../../src/core/park-question.ts'
-import { looksDoneBackfillKey, looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents } from '../../../src/core/looks-done.ts'
+import { looksDoneBackfillKey, looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, pickLooksDoneRetractions, looksDoneAsks } from '../../../src/core/looks-done.ts'
 import { pickPostMergeFixes, postMergeFixStarted, postMergeSubjectOf } from '../../../src/core/post-merge-fix.ts'
 import { pickBriefRewrites, rewriteInstruction, type BriefRewritePick } from '../../../src/core/brief-rewrite.ts'
 import { PARKED_ANSWER_TEXT, pickParkedAnswers, type ParkedAnswerPick } from '../../../src/core/parked-answer.ts'
@@ -1420,6 +1420,43 @@ export function createLaunchRules(core: LaunchRuleCore) {
     }
   }
 
+  /** docketship#183: commit times the hub has read, by `<repo>@<sha>` lower-cased. A commit's time never changes, so each sha is read from GitHub once per hub run. */
+  const commitTimes = new Map<string, string>()
+
+  /** docketship#183: the commit time of a head, or null when the port is absent or the read fails (the backfill then waits, since it cannot tell a story from evidence that predates it). */
+  async function commitTimeOf(repo: string, sha: string): Promise<string | null> {
+    const key = `${repo}@${sha}`.toLowerCase()
+    const known = commitTimes.get(key)
+    if (known !== undefined) return known
+    const read = options.postMergeGh?.commitTime?.bind(options.postMergeGh)
+    if (read === undefined) return null
+    try {
+      const time = await read(repo, sha)
+      commitTimes.set(key, time)
+      return time
+    } catch (error) {
+      warn(`hub launch: commit time of ${repo}@${sha.slice(0, 7)} not read: ${message(error)}`)
+      return null
+    }
+  }
+
+  /** docketship#183: a looks-done question parked on a story filed after the commit its dry run ran at is answered "leave it open", so the next pass clears the card a dry run on evidence that predates the story left. */
+  async function retractLooksDones(): Promise<void> {
+    if (options.retractLooksDone === undefined) return
+    const d = await core.fresh()
+    if (d === null) return
+    if (options.postMergeGh?.commitTime === undefined) return
+    for (const { repo, sha } of looksDoneAsks(d.github.issues)) await commitTimeOf(repo, sha)
+    for (const story of pickLooksDoneRetractions(d.github.issues, commitTimes)) {
+      if (!(await holds())) return
+      try {
+        await options.retractLooksDone(story)
+      } catch (error) {
+        warn(`hub launch: looks-done question on ${story} not retracted: ${message(error)}`)
+      }
+    }
+  }
+
   /**
    * One story's dry run on the agent that holds the checkout, then its record: `card` (and the park) when every run item passed, else `none`. The check writes the story's `null` start record and, when the agent does not reply,
    * `failed`, so a story is not dry-run twice for one key. A failed run warns and moves on to the next story. `pr` is the merge's PR, or the story's own number for a backfill (the agent reads the story, not the PR).
@@ -1450,7 +1487,9 @@ export function createLaunchRules(core: LaunchRuleCore) {
     if (d === null) return
     for (const env of d.github.envs) {
       if (env.branch !== WATCHED_BRANCH || backoff.waiting(`looks-done-backfill|${env.repo.toLowerCase()}`)) continue
-      const picks = pickLooksDoneBackfill({ repo: env.repo, issues: d.github.issues, automation: d.ledger.automation })
+      const headTime = await commitTimeOf(env.repo, env.sha)
+      if (headTime === null) continue
+      const picks = pickLooksDoneBackfill({ repo: env.repo, headTime, issues: d.github.issues, automation: d.ledger.automation })
       const machineId = checks.machineOf(env.repo)
       if (picks.length === 0 || machineId === undefined || !(await holds())) continue
       looksDoneBackfilling = true
@@ -1672,6 +1711,7 @@ export function createLaunchRules(core: LaunchRuleCore) {
       await postMerges()
       await looksDones()
       await looksDoneBackfills()
+      await retractLooksDones()
       await escalatePostMerges()
     },
   }

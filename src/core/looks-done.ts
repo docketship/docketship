@@ -21,6 +21,13 @@ const ITEM_TAG_RE = new RegExp(`^\\s*[-*]\\s*(?:\\[[ xX]\\]\\s*)?(?:\`(${DONE_WH
 /** A repo path: two or more segments, no URL, placeholder, variable or glob, written plain or with a `:line` suffix. */
 const PATH_RE = /^(?:\.\/)?[A-Za-z0-9_@.][A-Za-z0-9_@.-]*(?:\/[A-Za-z0-9_@.[\]-]+)+\/?$/
 const TEST_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
+const EVIDENCE_RE = /\bEvidence\b\s*:/i
+
+/** True when `issue` was filed after `commitTime`: evidence at that commit predates the story and cannot show its work was done. */
+const filedAfter = (issue: IssueFacts, commitTime: string): boolean => Date.parse(issue.createdAt) > Date.parse(commitTime)
+
+/** True when an `Evidence:` line of the body names the test file; a bare test path in the item text is the claim, not the evidence. */
+const evidenceNames = (body: string, testPath: string): boolean => body.split('\n').some((line) => EVIDENCE_RE.test(line) && line.includes(testPath))
 
 /** The repo path a token names, without quotes, trailing punctuation or a `:line` suffix; null when the token is no path. */
 function pathOf(token: string): string | null {
@@ -97,21 +104,21 @@ export function pickLooksDone(input: {
 
 /**
  * docketship#175: the open stories one hub pass dry-runs at the head of a repo's default branch, because a merge met them before the merge pass (#167) shipped and no later merge touches them. A story that
- * has any `looks-done` record (a merge's run or an earlier backfill run) is left out, so each story runs once. A closed story, a story with an open PR (its row already reads in review), a story with no
+ * has any `looks-done` record (a merge's run or an earlier backfill run) is left out, so each story runs once. A story filed after the head commit (docketship#183: its evidence predates it), a closed story, a story with an open PR (its row already reads in review), a story with no
  * Done-when, an epic and a story of another repo are left out. At most `limit` (5) come back, in the order the issues are given.
  */
-export function pickLooksDoneBackfill(input: { repo: string; issues: readonly IssueFacts[]; automation: readonly AutomationRecord[]; limit?: number }): Array<{ story: SubjectKey; number: number }> {
+export function pickLooksDoneBackfill(input: { repo: string; /** The ISO commit time of the head the backfill dry-runs. */ headTime: string; issues: readonly IssueFacts[]; automation: readonly AutomationRecord[]; limit?: number }): Array<{ story: SubjectKey; number: number }> {
   const ran = new Set(input.automation.filter((r) => r.rule === 'looks-done').map((r) => r.threadId))
   const picks: Array<{ story: SubjectKey; number: number }> = []
   for (const issue of input.issues) {
     if (issue.repo.toLowerCase() !== input.repo.toLowerCase() || issue.kind !== 'story' || issue.state !== 'open' || !issue.hasDoneWhen) continue
-    if (issue.closingPrs.length > 0 || ran.has(issue.key)) continue
+    if (issue.closingPrs.length > 0 || ran.has(issue.key) || filedAfter(issue, input.headTime)) continue
     picks.push({ story: issue.key, number: issue.number })
   }
   return picks.slice(0, input.limit ?? LOOKS_DONE_LIMIT)
 }
 
-/** One Done-when item the dry run runs: a `cmd:` item as written, or a `test:` item that names a test file. */
+/** One Done-when item the dry run runs: a `cmd:` item as written, or a `test:` item that names a test file and has an `Evidence:` line naming that file (docketship#183: an existing test file alone does not show the behavior it describes exists). */
 interface LooksDoneRunItem {
   tag: 'cmd' | 'test'
   /** `<tag>: <rest>`, as `parseDoneCheckItems` writes an item's text. */
@@ -122,7 +129,7 @@ interface LooksDoneRunItem {
 
 interface LooksDoneNotRun {
   text: string
-  reason: 'post-deploy' | 'journey' | 'names no test file' | 'names no command'
+  reason: 'post-deploy' | 'journey' | 'names no test file' | 'names no command' | 'no Evidence line names the test file'
 }
 
 /** What the dry run runs and what it leaves unrun, from a story body. `owner:` items are neither: the run reads whether the owner accepted each. */
@@ -137,6 +144,7 @@ export function looksDonePlan(body: string): { run: LooksDoneRunItem[]; notRun: 
     if (item.tag === 'test') {
       const testPath = [...item.rest.matchAll(BACKTICK_SPAN_RE)].flatMap((m) => (m[1] ?? '').split(/\s+/)).map(pathOf).find((p): p is string => p !== null && TEST_FILE_RE.test(p))
       if (testPath === undefined) notRun.push({ text, reason: 'names no test file' })
+      else if (!evidenceNames(body, testPath)) notRun.push({ text, reason: 'no Evidence line names the test file' })
       else run.push({ tag: 'test', text, testPath })
       continue
     }
@@ -200,5 +208,28 @@ export function pickLooksDoneIntents(input: { automation: readonly AutomationRec
       return []
     }
     return typeof value.repo === 'string' && typeof value.pr === 'number' ? [{ subject: record.threadId, repo: value.repo, pr: value.pr, mergeSha: record.key }] : []
+  })
+}
+
+/** The bullet of a looks-done park question, as `looksDoneQuestion` writes it. */
+export const LOOKS_DONE_BULLET_RE = /^Story #\d+ looks done (?:after PR #\d+|at the head of the default branch): close it\?/
+const ASKED_SHA_RE = /commit `([0-9a-f]{7,40})`/
+
+/** docketship#183: each open story's unanswered looks-done question with the commit its dry run ran at. */
+export function looksDoneAsks(issues: readonly IssueFacts[]): Array<{ story: SubjectKey; repo: string; sha: string }> {
+  return issues.flatMap((issue) => {
+    if (issue.kind !== 'story' || issue.state !== 'open') return []
+    const sha = issue.parked.filter((bullet) => LOOKS_DONE_BULLET_RE.test(bullet)).flatMap((bullet) => ASKED_SHA_RE.exec(bullet)?.[1] ?? [])[0]
+    return sha === undefined ? [] : [{ story: issue.key, repo: issue.repo, sha }]
+  })
+}
+
+/** docketship#183: the stories whose unanswered looks-done question ran at a commit older than the story. `commitTimes` maps `<repo>@<sha>` (lower case) to the commit's ISO time; a commit with no time keeps its question. */
+export function pickLooksDoneRetractions(issues: readonly IssueFacts[], commitTimes: ReadonlyMap<string, string>): SubjectKey[] {
+  const byKey = new Map(issues.map((issue) => [issue.key, issue]))
+  return looksDoneAsks(issues).flatMap(({ story, repo, sha }) => {
+    const time = commitTimes.get(`${repo}@${sha}`.toLowerCase())
+    const issue = byKey.get(story)
+    return time !== undefined && issue !== undefined && filedAfter(issue, time) ? [story] : []
   })
 }

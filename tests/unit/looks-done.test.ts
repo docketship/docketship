@@ -1,11 +1,12 @@
 // docketship#167: after a merge, an open story whose Done-when cites a changed path, or that shares the merged PR's epic, is dry-run once and may get a "looks done" card.
 import { describe, expect, it } from 'vitest'
-import { doneWhenPaths, looksDonePlan, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, looksDoneBackfillKey, looksDoneKey } from '../../src/core/looks-done.js'
+import { doneWhenPaths, looksDonePlan, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, pickLooksDoneRetractions, looksDoneBackfillKey, looksDoneKey } from '../../src/core/looks-done.js'
 import type { AutomationRecord } from '../../src/core/model.js'
 import { issueFacts } from '../helpers/core-row-source.js'
 
 const REPO = 'acme/widgets'
 const SHA = 'a'.repeat(40)
+const HEAD_TIME = '2026-12-01T00:00:00Z'
 
 const body = (items: string[]): string => `Intro.\n\n## Done when\n\n${items.join('\n')}\n\n## Won't\n\n- Nothing.\n`
 
@@ -66,19 +67,49 @@ describe('pickLooksDone (docketship#167)', () => {
   })
 })
 
+describe('evidence that predates a story (docketship#183)', () => {
+  const story = (number: number, over: Parameters<typeof issueFacts>[2] = {}) => issueFacts(REPO, number, { kind: 'story', hasDoneWhen: true, doneWhenPaths: ['src/core/a.ts'], epic: null, createdAt: '2026-11-20T00:00:00Z', ...over })
+  const filedLate = { createdAt: '2026-12-02T00:00:00Z' }
+
+  it('is not backfilled for a story filed after the head commit, and is for one filed before it', () => {
+    expect(pickLooksDoneBackfill({ repo: REPO, headTime: HEAD_TIME, issues: [story(7, filedLate), story(8)], automation: [] }).map((p) => p.number)).toEqual([8])
+  })
+
+  it('is still picked by the merge pass with no PR of its own, since the merge came after the story', () => {
+    const issues = [story(7), story(8, { createdAt: '2026-12-02T00:00:00Z' })]
+    expect(pickLooksDone({ repo: REPO, pr: 40, mergeSha: SHA, changedPaths: ['src/core/a.ts'], closing: [], epicsOfPr: [], issues, automation: [] }).map((p) => p.number)).toEqual([7, 8])
+  })
+
+  it('leaves a test: item unrun unless an Evidence line names its test file', () => {
+    const items = ['- `test:` `tests/unit/a.test.ts` asserts the card']
+    expect(looksDonePlan(body(items)).run).toEqual([])
+    expect(looksDonePlan(body(items)).notRun.map((n) => n.reason)).toEqual(['no Evidence line names the test file'])
+    expect(looksDonePlan(`${body(items)}\nEvidence: \`tests/unit/a.test.ts\` passes\n`).run).toHaveLength(1)
+  })
+
+  it('retracts an open looks-done question only when the story was filed after the commit the dry run read', () => {
+    const asked = (n: number) => [`Story #${n} looks done at the head of the default branch: close it? A dry run of its Done-when at commit \`${SHA}\` passed this item: x.`]
+    const issues = [story(7, { parked: asked(7), ...filedLate }), story(8, { parked: asked(8) }), story(9, { parked: ['Another question'], ...filedLate }), story(10, { parked: asked(10), state: 'closed', ...filedLate })]
+    const times = new Map([[`${REPO}@${SHA}`, HEAD_TIME]])
+    expect(pickLooksDoneRetractions(issues, times)).toEqual([`story:${REPO}#7`])
+    expect(pickLooksDoneRetractions(issues, new Map())).toEqual([])
+  })
+})
+
 describe('looksDonePlan (docketship#167)', () => {
   it('runs cmd: items and test: items that cite a test file, and leaves journey:, post-deploy and path-less test: items unrun', () => {
     const plan = looksDonePlan(body([
       '- `cmd:` `node dist/cli.js health` exits 0',
       '- `test:` `tests/unit/a.test.ts` asserts the card',
+      '- `test:` `tests/unit/b.test.ts` asserts the other card',
       '- `test:` a story with no test file named',
       '- `cmd:` post-deploy `curl -sf https://example.com/health`',
       '- `journey:` picker/needs-card',
       '- `owner:` open the card',
-    ]))
+    ]).replace('## Won', '## Handoff\n\n- Evidence: `tests/unit/a.test.ts` passes at head.\n\n## Won'))
     expect(plan.run.map((i) => i.tag)).toEqual(['cmd', 'test'])
     expect(plan.run[1]).toMatchObject({ tag: 'test', testPath: 'tests/unit/a.test.ts' })
-    expect(plan.notRun.map((n) => n.reason)).toEqual(['names no test file', 'post-deploy', 'journey'])
+    expect(plan.notRun.map((n) => n.reason)).toEqual(['no Evidence line names the test file', 'names no test file', 'post-deploy', 'journey'])
   })
 })
 
@@ -132,7 +163,7 @@ describe('pickLooksDoneIntents (docketship#167)', () => {
 describe('pickLooksDoneBackfill (docketship#175)', () => {
   const story = (number: number, over: Parameters<typeof issueFacts>[2] = {}) => issueFacts(REPO, number, { kind: 'story', hasDoneWhen: true, doneWhenPaths: [], epic: null, ...over })
   const record = (n: number, key: string): AutomationRecord => ({ threadId: `story:${REPO}#${n}`, rule: 'looks-done', key, value: null, at: '2026-12-13T12:00:00Z', messageId: null, status: 'sent' })
-  const pick = (issues: ReturnType<typeof story>[], over: Partial<Parameters<typeof pickLooksDoneBackfill>[0]> = {}) => pickLooksDoneBackfill({ repo: REPO, issues, automation: [], ...over })
+  const pick = (issues: ReturnType<typeof story>[], over: Partial<Parameters<typeof pickLooksDoneBackfill>[0]> = {}) => pickLooksDoneBackfill({ repo: REPO, headTime: HEAD_TIME, issues, automation: [], ...over })
 
   it('picks each open story of the repo that has a Done-when, in issue order, at most 5', () => {
     const issues = [1, 2, 3, 4, 5, 6, 7].map((n) => story(n))

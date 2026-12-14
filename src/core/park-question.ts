@@ -1,5 +1,6 @@
 // docketship#4318: every park writes its question under the story's `## Parked`, so a `needs-decision` card shows what it asks. Pure.
 // A bullet is one line, in the shape `parseParkedQuestion` reads; the line under it is a hidden marker, so one park writes one bullet.
+import { LOOKS_DONE_BULLET_RE } from './looks-done.js'
 import { ownerName } from './owner.js'
 
 /** `id` names the one park the bullet records; `text` is the bullet without its `- `. */
@@ -130,3 +131,6 @@ export const answerBudgetQuestions = (body: string, answer: string): string | nu
 /** docketship#4678: the body with an `Answer:` child under each open post-merge question for `sha`, or null when none is open. */
 export const answerPostMergeQuestions = (body: string, answer: string, sha: string): string | null =>
   answerOpenQuestions(body, answer, (bullet) => postMergeAsked(bullet)?.sha === sha)
+
+/** docketship#183: the body with an `Answer:` child under each open looks-done question, or null when none is open. */
+export const answerLooksDoneQuestions = (body: string, answer: string): string | null => answerOpenQuestions(body, answer, (bullet) => LOOKS_DONE_BULLET_RE.test(bullet))
