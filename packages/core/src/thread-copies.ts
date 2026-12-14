@@ -263,6 +263,16 @@ const STEP_PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
 
 const uniqueSteps = (items: readonly string[]): string[] => [...new Set(items)]
 
+const STEP_LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/
+const STEP_MD_LINK = /!?\[[^\]]*\]\([^)]*\)/g
+const STEP_CODE_SPAN = /`[^`]*`/g
+
+/** docketship#186: a line that holds only a path, link or code span names no step, so it adds none. */
+function isBareStepReference(line: string): boolean {
+  const rest = line.replace(STEP_LIST_MARK, '').replace(STEP_MD_LINK, ' ').replace(STEP_CODE_SPAN, ' ').replace(STEP_LINK, ' ').replace(STEP_PATH, ' ')
+  return line.trim() !== '' && !/\w/.test(rest)
+}
+
 /** src/core/message-steps.ts messageSteps: the steps of a message, or null when it holds no fenced shell block, absolute path or link. */
 export function messageSteps(body: string): MessageSteps | null {
   const commands: string[] = []
@@ -281,7 +291,7 @@ export function messageSteps(body: string): MessageSteps | null {
     if (open !== null) { fence = { close: open[1]!, take: STEP_SHELL_LANGS.has((open[2] ?? '').toLowerCase()), lines: [] }; continue }
     prose.push(line)
   }
-  const text = prose.join('\n')
+  const text = prose.filter((line) => !isBareStepReference(line)).join('\n')
   const links = uniqueSteps(text.match(STEP_LINK) ?? [])
   const withoutLinks = text.replace(STEP_LINK, ' ')
   const paths = uniqueSteps([...withoutLinks.matchAll(STEP_PATH)].map((m) => m[1]!.replace(/\.+$/, '')).filter((p) => p.split('/').length > 2 || /\.\w+$/.test(p)))

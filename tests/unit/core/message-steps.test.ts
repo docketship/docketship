@@ -32,3 +32,18 @@ describe('messageSteps (docketship#24)', () => {
     expect(messageSteps('Please merge the PR when you are ready.')).toBeNull()
   })
 })
+
+describe('messageSteps drops a line that is only a path, link or code span (docketship#186)', () => {
+  it('drops a bullet that holds nothing but a path', () => {
+    expect(messageSteps('From the thread:\n- /api/admin/invites\n- `/api/admin/invites`\nRun `pnpm build` in /srv/app/web.')?.paths).toEqual(['/srv/app/web'])
+  })
+
+  it('drops a line that is only a link, and keeps a link inside a sentence', () => {
+    const body = 'https://example.com/only\n- [https://example.com/listed](https://example.com/listed)\nOpen https://example.com/keep to mint the key.'
+    expect(messageSteps(body)?.links).toEqual(['https://example.com/keep'])
+  })
+
+  it('returns null when every path and link sits on a line of its own', () => {
+    expect(messageSteps('/api/admin/invites\nhttps://example.com/a')).toBeNull()
+  })
+})
