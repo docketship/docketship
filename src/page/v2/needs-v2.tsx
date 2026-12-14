@@ -8,6 +8,7 @@ import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
 import { bindOption, verbNote, type OfferedVerb, type OptionBinding } from '../../core/option-binding.js'
 import { lessonExplainText } from '../../core/lesson-explain.js'
+import { DONE_LABEL } from '../../core/decision.js'
 import { isSecretOwnerInput, ownerInputName } from '../../core/owner-inputs.js'
 import { runOutputText } from '../../core/run-step.js'
 import type { ActionOp, Decision } from '../../core/model.js'
@@ -718,7 +719,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const offered = d === null ? [] : offeredVerbs(rowOps, d.options)
     const choose: Choose | undefined = textOp === null ? undefined : (text) => send(textOp, { text })
     const pressVerb: PressVerb = (bound) => send(bound.op)
-    const { hasChoices, rest } = d === null || d.task !== undefined ? { hasChoices: false, rest: [] } : rowButtons(d, questions, textOp)
+    const { hasChoices, rest } = d === null ? { hasChoices: false, rest: [] } : d.task !== undefined ? { hasChoices: false, rest: d.options.filter((o) => o.label !== DONE_LABEL && o.op !== 'reply') } : rowButtons(d, questions, textOp)
     const rawHeadline = d === null ? cleanAsk(row) : d.task !== undefined ? `Do: ${headlineOf(d.task.step)}` : approved !== undefined || lesson !== undefined ? d.question : headlineOf(d.question, d.brief?.what)
     const headline = withSubject(rawHeadline, row)
     const brief = d?.brief
@@ -767,7 +768,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
-                {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “I did this” after you have done this step yourself. The thread is told it is done and carries on.</div>}
+                {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “Done, continue the thread” after you have done this step yourself. The thread is told it is done and carries on.</div>}
                 {facts?.summary === undefined ? null : <div data-pr-summary>{facts.summary}</div>}
                 {facts === undefined ? null : (
                   <div data-facts style={st('display: flex; gap: 6px; flex-wrap: wrap')}>
@@ -949,8 +950,8 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
             <div className="v2-nd-act">
               {hasActButtons ? <span className="v2-cap v2-nd-act-label" style={st('letter-spacing: 0.05em')}>OR ACT NOW</span> : null}
               <div className="v2-nd-act-buttons">
-                {d?.task === undefined ? null : (() => { const step = d.task.step; return <Press kind="pill" data-task-done="" disabled={textOp === null} title={textOp === null ? 'This row takes no text, so “I did this” cannot report back' : 'Tell the thread you did this step'} onPress={() => (textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: `Done: ${step}` }))}>I did this</Press> })()}
-                {hasChoices ? rest.map((o) => (UNDO_OPS.has(o.op)
+                {d?.task === undefined ? null : (() => { const step = d.task.step; return <Press kind="pill" data-task-done="" disabled={textOp === null} title={textOp === null ? 'This row takes no text, so “I did this” cannot report back' : 'Tell the thread you did this step'} onPress={() => (textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: `Done: ${step}` }))}>{d.options.find((o) => o.label === DONE_LABEL)?.label ?? 'I did this'}</Press> })()}
+                {hasChoices || d?.task !== undefined ? rest.map((o) => (UNDO_OPS.has(o.op)
                   ? <button key={o.op} type="button" className="v2-ghost" disabled={lock.locked || o.disabled !== undefined} title={o.disabled ?? o.outcome} onClick={() => hold(o.op)}>{o.label}</button>
                   : <Press key={o.op} kind="ghost" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{o.label}</Press>)) : null}
                 {d === null ? rowOps.filter((op) => OP_LABEL[op] !== undefined).map((op) => (UNDO_OPS.has(op)

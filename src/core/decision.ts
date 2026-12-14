@@ -660,6 +660,23 @@ export function finishDecision(d: Decision, need: string): Decision {
   return { ...d, question, ...(context === '' ? {} : { why: `${context} ${d.why}`.trim() }), ...(tag === undefined ? {} : { tag }), ...(task ? { task: { step: capital(question) } } : {}) }
 }
 
+/** docketship#186: a step that mints, issues or sends a secret or key (`Issue the dev probe invite and send its token`). A question that mentions a key without asking for one does not match. */
+const SECRET_STEP = /\b(?:mint|issue|send|paste|generate|create|rotate|provide|supply)\b[^.?]*\b(?:secrets?|tokens?|keys?|credentials?|passwords?)\b/i
+
+/**
+ * docketship#186: a card that asks the owner for a step outside docketship (a `task`, or a step that names a secret or key) offers "Done, continue the thread" before Settle.
+ * Settle closes the ask without the step. Done sends the thread a reply that names the step and carries no value. A row that takes no reply text gets no Done option.
+ */
+function withDoneOption(d: Decision, p: Presentation): Decision {
+  const open = p.need === 'answer' && d.run === undefined && d.ownerRun === undefined && (d.questions?.length ?? 0) === 0
+  const secretStep = open && !d.question.includes('?') && (SECRET_STEP.test(d.question) || SECRET_STEP.test(d.why))
+  if (d.task === undefined && !secretStep) return d
+  const op = (['reply', 'answer-with-text'] as const).find((o) => p.actions.some((a) => a.op === o && a.disabled === undefined))
+  if (op === undefined || d.options.some((o) => o.label === DONE_LABEL)) return d
+  return { ...d, options: [{ op, label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: `Done: ${d.task?.step ?? capital(d.question)}` }, ...d.options] }
+}
+export const DONE_LABEL = 'Done, continue the thread'
+
 /** docketship#5555: what the row asks the owner now, without its owner-only tag: the ended thread's question or wait, else an idle story's parked question. Null when it asks nothing in words. */
 function askOf(state: RowState): string | null {
   const ending = state.kind === 'busy' && state.work.kind === 'ended' ? state.work.ending : null
@@ -796,5 +813,5 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
     ...(drafted !== null || frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
   }, p.need ?? '')
-  return drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }
+  return withDoneOption(drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
 }

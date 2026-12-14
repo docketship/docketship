@@ -18,6 +18,16 @@ const PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
 
 const unique = (items: readonly string[]): string[] => [...new Set(items)]
 
+const LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/
+const MD_LINK = /!?\[[^\]]*\]\([^)]*\)/g
+const CODE_SPAN = /`[^`]*`/g
+
+/** docketship#186: a line that holds only a path, link or code span (a bare bullet such as `- /api/admin/invites`) names no step, so it adds none. */
+function isBareReference(line: string): boolean {
+  const rest = line.replace(LIST_MARK, '').replace(MD_LINK, ' ').replace(CODE_SPAN, ' ').replace(LINK, ' ').replace(PATH, ' ')
+  return line.trim() !== '' && !/\w/.test(rest)
+}
+
 /** The steps of a message, or null when it holds no fenced shell block, absolute path or link. */
 export function messageSteps(body: string): MessageSteps | null {
   const commands: string[] = []
@@ -36,7 +46,7 @@ export function messageSteps(body: string): MessageSteps | null {
     if (open !== null) { fence = { close: open[1]!, take: SHELL_LANGS.has((open[2] ?? '').toLowerCase()), lines: [] }; continue }
     prose.push(line)
   }
-  const text = prose.join('\n')
+  const text = prose.filter((line) => !isBareReference(line)).join('\n')
   const links = unique(text.match(LINK) ?? [])
   const withoutLinks = text.replace(LINK, ' ')
   const paths = unique([...withoutLinks.matchAll(PATH)].map((m) => m[1]!.replace(/\.+$/, '')).filter((p) => p.split('/').length > 2 || /\.\w+$/.test(p)))
