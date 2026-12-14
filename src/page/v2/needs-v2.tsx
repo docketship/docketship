@@ -777,6 +777,13 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     {facts.closes.length === 0 ? null : <span style={st(CHIP)}><span className="v2-cap">CLOSES</span>{facts.closes.map((ref) => <span key={ref} style={st(mono12)}>{shortRef(ref)}</span>)}</span>}
                   </div>
                 )}
+                {d === null || (d.changes === undefined && d.risk === undefined && d.after === undefined) ? null : (
+                  <div data-insights style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 10px')}>
+                    {d.changes === undefined ? null : <div data-insight="changes"><Cap>What it changes</Cap><div><Rich text={d.changes} /></div></div>}
+                    {d.risk === undefined ? null : <div data-insight="risk"><Cap>Risk</Cap><div><strong>{`${d.risk.level} · ${d.risk.reversible ? 'reversible' : 'not reversible'}`}</strong>{' '}<Rich text={d.risk.reason} /></div></div>}
+                    {d.after === undefined ? null : <div data-insight="after"><Cap>After this</Cap><div><Rich text={d.after} /></div></div>}
+                  </div>
+                )}
                 {askShown && d !== null ? <div data-thread-question style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>THE THREAD’S QUESTION</Cap><div><Rich text={stripLinks(d.question)} /></div></div> : null}
                 {d?.askRewrite === undefined || (!rewritten && d.askRewrite.escalation === undefined && d.askRewrite.pending) ? null : (
                   <div data-thread-words style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px')}>

@@ -20,9 +20,11 @@ describe('a drafted card carries what the pick reads', () => {
     expect(d.recommendationRead?.thread).toContain('from 4 mm to 6 mm')
     expect(d.recommendationRead?.prBody).toContain('Widens the L2L channels')
   })
-  it('carries nothing on a card whose thread wrote a recommendation', () => {
+  // docketship#184: the read still carries the card's insight (changes, risk, after), so it exists; it lists no option to pick.
+  it('lists no option to pick on a card whose thread wrote a recommendation', () => {
     const d = decisionFor(waitingOwner({ recommendation: 'Wait for the review, because the channels are cut on Friday.' }), pres(ASK, ['reply', 'settle']), { title: 'L2L channels', draft })
-    expect(d.recommendationRead).toBeUndefined()
+    expect(d.recommendationRead?.options).toEqual([])
+    expect(d.recommendation).toBe('Wait for the review, because the channels are cut on Friday.')
   })
 })
 
@@ -32,8 +34,8 @@ describe('pickRequest', () => {
     const req = pickRequest(read)
     expect(req.state).toContain('from 4 mm to 6 mm')
     expect(req.state).toContain('Widens the L2L channels')
-    expect(req.questions.option.type).toBe('choice')
-    expect(Object.keys(req.questions.option.criteria)).toEqual(read.options.map((o) => o.op))
+    expect(req.questions.option?.type).toBe('choice')
+    expect(Object.keys(req.questions.option?.criteria ?? {})).toEqual(read.options.map((o) => o.op))
   })
 })
 

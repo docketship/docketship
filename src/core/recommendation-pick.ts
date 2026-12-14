@@ -1,6 +1,7 @@
 // docketship#61: a drafted recommendation (docketship#55) names the option TypeSafe (https://docs.typesafe.ai/llms.txt) picked from the thread's last message and the PR body.
 // Code lists the card's options as the Choice's criteria; the Choice picks one. A pick below its thresholds, an answer outside the options or a failed call leaves #55's deterministic draft, which leads with the card's first option. The pick presses nothing. Pure.
 import { hashOf } from './hash.js'
+import { insightQuestions, insightState } from './card-insight.js'
 import type { Decision, RecommendationRead } from './model.js'
 
 export type { RecommendationRead } from './model.js'
@@ -24,7 +25,7 @@ export const pickKey = (read: RecommendationRead): string => hashOf(JSON.stringi
 export interface RecommendationPickRequest {
   model: string
   state: string
-  questions: { option: { type: 'choice'; instructions: string; criteria: Record<string, string> } }
+  questions: Record<string, { type: 'choice'; instructions: string; criteria: Record<string, string> }>
 }
 
 /** The body of the one TypeSafe call for a drafted card: the state is the thread's last message and the PR body; the Choice is over the card's options, keyed by op. */
@@ -32,16 +33,21 @@ export function pickRequest(read: RecommendationRead): RecommendationPickRequest
   const parts = [
     read.thread === undefined ? '' : `The thread's last message:\n${cut(read.thread)}`,
     read.prBody === undefined ? '' : `The pull request body:\n${cut(read.prBody)}`,
+    ...(read.insight === undefined ? [] : insightState(read.insight).map(cut)),
   ].filter((p) => p !== '')
   return {
     model: PICK_MODEL,
     state: parts.join('\n\n'),
-    questions: { option: { type: 'choice', instructions: PICK_INSTRUCTIONS, criteria: Object.fromEntries(read.options.map((o) => [o.op, `${o.label}: ${o.outcome}`])) } },
+    questions: {
+      ...(read.options.length === 0 ? {} : { option: { type: 'choice' as const, instructions: PICK_INSTRUCTIONS, criteria: Object.fromEntries(read.options.map((o) => [o.op, `${o.label}: ${o.outcome}`])) } }),
+      ...insightQuestions(read),
+    },
   }
 }
 
 /** Reads the response: the picked op, or null when the pick is below its thresholds. Throws on an answer outside the options (`TypeSafe answered choice "merge"`), so a bad answer is never taken for a pick. */
 export function readPick(json: unknown, read: RecommendationRead): string | null {
+  if (read.options.length === 0) return null
   const answer = (json as { answers?: { option?: { choice?: unknown; confidence?: unknown; probabilities?: Record<string, unknown> } } } | null)?.answers?.option
   if (answer === undefined) throw new Error('TypeSafe answered without the option answer')
   const picked = read.options.find((o) => o.op === answer.choice)

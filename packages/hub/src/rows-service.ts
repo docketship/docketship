@@ -542,7 +542,7 @@ export const createRowsService = (deps: RowsDeps) => {
       ...(staleChecker === undefined ? {} : { stale: staleChecker.stale() }),
       ...(deps.approvedCards === undefined ? {} : { approvedCards: deps.approvedCards() }),
       ...(askRewrite === undefined ? {} : { askRewriteOf: (ask: string) => askRewrite.get(ask) }),
-      ...(recommendationPick === undefined ? {} : { recommendationPickOf: (read) => recommendationPick.get(read) }),
+      ...(recommendationPick === undefined ? {} : { recommendationPickOf: (read) => recommendationPick.get(read), cardInsightOf: (read) => recommendationPick.insight(read) }),
       github,
       project: (repo) => projectOfRepo(projects, repo),
       threadUrlFor,

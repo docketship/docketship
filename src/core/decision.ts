@@ -2,6 +2,7 @@
 // Pure: the row's state and its presentation become a plain question, why it is the owner's, the options with what each does, and Claude's pick when the facts settle it.
 import { blockerOfHold, isUnlistedBlocker, UNLISTED_BLOCKER } from './blocker-hold.js'
 import { isBriefCurrent, isBriefSuperseded, type Brief } from './brief.js'
+import { diffStat, insightReadOf } from './card-insight.js'
 import { checkCounts, readyChecks } from './checks.js'
 import { matchesHoldGlob } from './facts.js'
 import { runCard, type RunRead } from './run-step.js'
@@ -696,6 +697,12 @@ function recommendationReadOf(options: Decision['options'], threadContext: strin
   return { options: options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome })), ...(thread === '' ? {} : { thread }), ...(prBody === '' ? {} : { prBody }) }
 }
 
+/** docketship#184: the diff size of a PR snapshot, or undefined when GitHub reported no per-file counts or listed only part of the files (a partial count would print a wrong size). */
+function diffOf(pr: PrDecisionInput): { files: number; added: number; removed: number } | undefined {
+  if (pr.fileStats === undefined || pr.fileStats.length === 0 || pr.filesTruncated) return undefined
+  return { files: (pr.files ?? []).length, added: pr.fileStats.reduce((n, s) => n + s.additions, 0), removed: pr.fileStats.reduce((n, s) => n + s.deletions, 0) }
+}
+
 export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
   const red = state.facts.kind === 'red' && state.kind !== 'busy'
   const frame = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
@@ -747,7 +754,20 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // docketship#55: no recommendation from the thread, its brief or a fact: the hub drafts one and labels it. It sets no pick, so it presses nothing.
   const written = noBriefPick || briefRec || fallbackRec !== null
   const draftedRec = written || context.draft === undefined ? null : draftRecommendation(options, endingWait?.context, context.draft)
-  const read = draftedRec === null ? null : recommendationReadOf(options, endingWait?.context, context.draft)
+  // docketship#184: a PR card's What it changes carries the diff stat of its snapshot with no model read; the same read as the recommendation's adds the model's sentence, Risk and After this.
+  const diff = pr === undefined ? undefined : diffOf(pr)
+  const insight = insightReadOf({
+    ...(endingWait?.context === undefined ? {} : { thread: endingWait.context }),
+    ...(context.draft?.prBody === undefined ? {} : { prBody: context.draft.prBody }),
+    ...(context.draft?.storyTitle === undefined ? {} : { storyTitle: context.draft.storyTitle }),
+    ...(context.draft?.storyOutcome === undefined ? {} : { storyOutcome: context.draft.storyOutcome }),
+    ...(context.draft?.epicTitle === undefined ? {} : { epicTitle: context.draft.epicTitle }),
+    ...(diff === undefined ? {} : { diff }),
+    options,
+    ...(pr === undefined ? {} : { closes: pr.closes ?? [], ci: pr.checks, heldFiles: (pr.files ?? []).filter((file) => (pr.holdPaths ?? []).some((glob) => matchesHoldGlob(file, glob))).length }),
+  })
+  const optionRead = draftedRec === null ? null : recommendationReadOf(options, endingWait?.context, context.draft)
+  const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
@@ -770,6 +790,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
     ...(draftedRec === null ? {} : { recommendation: draftedRec, recommendationDrafted: DRAFTED_LABEL }),
     ...(read === null ? {} : { recommendationRead: read }),
+    ...(diff === undefined ? {} : { changes: diffStat(diff) }),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
     ...(heldPr ? { facts: factsOf(pr, state.facts.kind === 'needs-review' ? state.facts.holds : []) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),

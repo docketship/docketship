@@ -700,6 +700,25 @@ export interface RecommendationRead {
   options: Array<{ op: ActionOp; label: string; outcome: string }>;
   thread?: string;
   prBody?: string;
+  /** docketship#184: what the same call reads for the card's What it changes, Risk and After this. */
+  insight?: InsightRead;
+}
+
+/** docketship#184: a card's Risk: the level and reversibility the model picked, with the reason the code built from the card's facts. */
+export interface CardRisk {
+  level: 'low' | 'some' | 'high';
+  reversible: boolean;
+  reason: string;
+}
+
+/** docketship#184: the input of the insight questions. TypeSafe answers choices, so `changes` and `after` are candidate sentences the code built and `reason` is the Risk's sentence. */
+export interface InsightRead {
+  story?: string;
+  epic?: string;
+  diff?: { files: number; added: number; removed: number };
+  changes: string[];
+  after: string[];
+  reason: string;
 }
 
 export interface Decision {
@@ -730,6 +749,10 @@ export interface Decision {
   recommendationDrafted?: string;
   /** docketship#61: what a model reads to pick the option a drafted recommendation names: the card's options, the thread's last message and the PR body. Set with `recommendationDrafted` when the card has two options and a text to read; the hub strips it after the read (`withRecommendationPick`). */
   recommendationRead?: RecommendationRead;
+  /** docketship#184: what the card changes (a PR card's diff stat, with the sentence the model picked before it), how risky it is, and what happens after. Each is absent when nothing backs it. */
+  changes?: string;
+  risk?: CardRisk;
+  after?: string;
   /** docketship#3189: what the hub holds about the PR, so the card never depends on the thread alone. */
   facts?: DecisionFacts;
   /** docketship#4067: the card's History section, newest first: a merge refusal whose cause cleared, a retry the hub made on its own. Absent when none happened. */

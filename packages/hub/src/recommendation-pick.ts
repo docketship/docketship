@@ -1,6 +1,7 @@
 // docketship#61: the hub's use of TypeSafe for a drafted recommendation. Each distinct read (the card's options, the thread's last message, the PR body) is sent once (two calls at a time);
 // the picked op is kept by the read and `buildPageRows` lays it over the card. A failed or timed-out call, an answer outside the options or a pick below its thresholds leaves #55's deterministic draft:
 // the failure is logged and counts as no pick; a failed read is tried again after ten minutes.
+import { readInsight, type CardInsight } from '../../../src/core/card-insight.ts'
 import { pickKey, pickRequest, readPick, type RecommendationPickRequest } from '../../../src/core/recommendation-pick.ts'
 import type { RecommendationRead, Row } from '../../../src/core/model.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
@@ -28,6 +29,8 @@ export interface RecommendationPickService {
   sync(cards: readonly Card[]): void
   /** The kept op for a read, or undefined (no call finished, it failed, or the pick was below its thresholds). */
   get(read: RecommendationRead): string | undefined
+  /** docketship#184: the card's changes, risk and after the same call answered, or undefined when no field was kept (no call finished, or it failed). */
+  insight(read: RecommendationRead): CardInsight | undefined
   settled(): Promise<void>
 }
 
@@ -45,6 +48,7 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 export function createRecommendationPick(options: RecommendationPickOptions): RecommendationPickService {
   /** A key present with `null` is a read TypeSafe answered below its thresholds: it is kept, not asked again. */
   const picks = new Map<string, string | null>()
+  const insights = new Map<string, CardInsight>()
   const failedAt = new Map<string, number>()
   const queued = new Set<string>()
   const queue: Array<{ key: string; read: RecommendationRead; card: string }> = []
@@ -58,9 +62,14 @@ export function createRecommendationPick(options: RecommendationPickOptions): Re
       active += 1
       withTimeout(options.call(pickRequest(job.read)), timeoutMs)
         .then((json) => {
-          const op = readPick(json, job.read)
+          // The insight reads first and never throws, so a response whose option answer is bad still keeps the insight fields it carries.
+          const insight = readInsight(json, job.read)
+          const kept = Object.keys(insight).length > 0
+          if (kept) insights.set(job.key, insight)
+          let op: string | null
+          try { op = readPick(json, job.read) } catch (error) { if (kept) options.onChange?.(); throw error }
           picks.set(job.key, op)
-          if (op !== null) options.onChange?.()
+          if (op !== null || kept) options.onChange?.()
         })
         .catch((error: unknown) => {
           failedAt.set(job.key, options.now())
@@ -94,6 +103,7 @@ export function createRecommendationPick(options: RecommendationPickOptions): Re
       pump()
     },
     get: (read) => picks.get(pickKey(read)) ?? undefined,
+    insight: (read) => insights.get(pickKey(read)),
     settled: () => (active === 0 && queue.length === 0 ? Promise.resolve() : new Promise<void>((resolve) => idle.push(resolve))),
   }
 }

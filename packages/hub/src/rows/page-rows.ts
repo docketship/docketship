@@ -12,6 +12,7 @@ import { withStaleChecker } from '../../../../src/core/decision.js'
 import { withApprovedCards, type ApprovedCard } from '../../../../src/core/approved-cards.js'
 import { withAskRewrite, type AskRewrite } from '../../../../src/core/ask-rewrite.js'
 import { withRecommendationPick } from '../../../../src/core/recommendation-pick.js'
+import { withInsight, type CardInsight } from '../../../../src/core/card-insight.js'
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
 import { fixWaitsOnStory, namingPersonStep, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStory } from '../../../../src/core/red-card.js'
 import { normalizeProject } from '../../../../src/config/project-path.js'
@@ -102,6 +103,8 @@ interface BuildPageRowsInput {
   askRewriteOf?: (ask: string) => AskRewrite | undefined
   /** docketship#61: TypeSafe's pick among a drafted card's options (`createRecommendationPick`). A card whose recommendation was drafted leads with the picked option. */
   recommendationPickOf?: (read: RecommendationRead) => string | undefined
+  /** docketship#184: the card's changes, risk and after the same TypeSafe call answered (`createRecommendationPick`). A field the read did not keep stays unset. */
+  cardInsightOf?: (read: RecommendationRead) => CardInsight | undefined
   /** docketship#4067: the cards the owner approved (`needs-approved.json` beside the prefs file). A row a card names shows the card's words. */
   approvedCards?: readonly ApprovedCard[]
   github: GithubSnapshot
@@ -398,7 +401,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   const reuse = input.only === undefined ? input.reuse : undefined
   // docketship#3795: a card needs its sibling rows (a PR it names reads Red, an issue it names is closed), so the served check runs after the rows are built; a held row object is never changed.
   const siblings = input.rows.filter((r) => !r.hidden)
-  if (reuse === undefined) return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf)
+  if (reuse === undefined) return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf)
   const viewerKey = JSON.stringify(input.viewer ?? null)
   const next = new Map<SubjectKey, HeldPageRow>()
   let built = 0
@@ -420,7 +423,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   })
   reuse.held = next
   reuse.built = built
-  return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf)
+  return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf)
 }
 
 /** docketship#4067: a row an approved card names shows the card's words; a row it folds or clears leaves needs-you. */
@@ -442,11 +445,13 @@ function withAsks(rows: PageRow[], answer: BuildPageRowsInput['askRewriteOf']): 
  * docketship#61: a drafted card's recommendation leads with the option TypeSafe picked from the thread's last message and the PR body. A card with no pick keeps #55's deterministic draft.
  * Every card drops `recommendationRead` here (the texts the pick read), so the served rows never carry them. A row with no read stays the object it was.
  */
-function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPickOf']): PageRow[] {
+function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPickOf'], insightOf: BuildPageRowsInput['cardInsightOf']): PageRow[] {
   return rows.map((row) => {
     const decision = row.presentation.decision
     if (decision?.recommendationRead === undefined) return row
-    return { ...row, presentation: { ...row.presentation, decision: withRecommendationPick(decision, pickOf?.(decision.recommendationRead)) } }
+    const read = decision.recommendationRead
+    // docketship#184: the insight the same call answered lays over the card; the diff stat a PR card already carries stays when the read kept no `changes`.
+    return { ...row, presentation: { ...row.presentation, decision: withInsight(withRecommendationPick(decision, pickOf?.(read)), insightOf?.(read)) } }
   })
 }
 
