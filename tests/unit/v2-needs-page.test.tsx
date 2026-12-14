@@ -945,7 +945,8 @@ describe('a Needs You card follows the approved mockup order (docketship#183)', 
     expect(box).not.toBeNull()
     expect(document.querySelectorAll('[data-rec-box]')).toHaveLength(1)
     expect(box.textContent).toMatch(/^Claude recommends/)
-    expect(box.querySelector('strong')?.textContent).toBe('Needs a fix')
+    // docketship#207: the lead ends with a period so the bold text and the rest read as two sentences.
+    expect(box.querySelector('strong')?.textContent).toBe('Needs a fix.')
     expect(box.textContent).toContain('Nothing else is open on the PR.')
     expect(before(document.querySelector('.v2-nd-headline')!, box)).toBe(true)
     expect(before(box, document.querySelector('[data-brief-options]')!)).toBe(true)
@@ -993,6 +994,86 @@ describe('a Needs You card follows the approved mockup order (docketship#183)', 
     show([asked('Show why a requirement set could not be sized')])
     await screen.findByText('THE THREAD’S QUESTION')
     expect(document.querySelector('[data-thread-question]')).not.toBeNull()
+  })
+
+  // docketship#207: card lint, second-person normalization and needs-v2 render hygiene.
+  describe('docketship#207 card render hygiene', () => {
+    const withDecision = (over: Record<string, unknown>, extra: Partial<AttentionRow> = {}): AttentionRow => {
+      const row = prRow(extra)
+      Object.assign(row.presentation.decision!, over)
+      return row
+    }
+
+    it('the recommendation box ends its lead with a period before the rest of the text', async () => {
+      show([prRow()])
+      await screen.findByText('DO THIS')
+      const box = document.querySelector('[data-rec-box]') as HTMLElement
+      expect(box.querySelector('strong')!.textContent).toBe('Needs a fix.')
+      expect(box.textContent).toContain('Needs a fix. The rail is the purpose.')
+    })
+
+    it('the recommendation box adds no second mark after a lead that ends in one, and none when there is no rest', async () => {
+      const brief = { ...prRow().presentation.decision!.brief!, recommendation: 'Needs a fix?' }
+      show([withDecision({ brief })])
+      await screen.findByText('DO THIS')
+      expect((document.querySelector('[data-rec-box] strong') as HTMLElement).textContent).toBe('Needs a fix?')
+      cleanup()
+      forgetReads()
+      const lone = { ...prRow().presentation.decision!.brief!, recommendation: 'Needs a fix.' }
+      show([withDecision({ brief: lone })])
+      await screen.findByText('DO THIS')
+      expect((document.querySelector('[data-rec-box] strong') as HTMLElement).textContent).toBe('Needs a fix')
+    })
+
+    it('a lowercase question whose headline has the same words is not printed again under THE THREAD’S QUESTION', async () => {
+      const row = withDecision({ question: 'is pr 2594 ready to merge?' })
+      delete row.presentation.decision!.brief
+      show([row])
+      await screen.findByText('DO THIS')
+      expect(document.querySelector('[data-thread-question]')).toBeNull()
+    })
+
+    it('a card whose row has no thread prints no THE THREAD’S QUESTION, and one with a threadAsk still does', async () => {
+      const LONG = ['PR 2594 conflicts with develop in one file.', 'Option "Release the hold": the Fix rebases onto develop.', 'Option "Keep holding": the PR stays conflicting.'].join('\n')
+      const idle = { kind: 'idle', facts: {}, t3: 'ok' } as unknown as RowState
+      const asked = (extra: Record<string, unknown> = {}): AttentionRow => {
+        const row = withDecision({ question: LONG, ...extra }, { state: idle })
+        delete row.presentation.decision!.brief
+        return row
+      }
+      show([asked()])
+      await screen.findByText('DO THIS')
+      expect(document.querySelector('[data-thread-question]')).toBeNull()
+      cleanup()
+      forgetReads()
+      show([asked({ threadAsk: LONG })])
+      await screen.findByText('THE THREAD’S QUESTION')
+    })
+
+    it('a drafted recommendation whose lead names an option marks that option as Claude’s pick and keeps the drafted label', async () => {
+      const brief = { ...prRow().presentation.decision!.brief!, recommendation: '' }
+      show([withDecision({ brief, recommendation: 'Needs a fix. The rail is out of date after a chat turn.', recommendationDrafted: 'drafted from the thread and PR' })])
+      await screen.findByText('DO THIS')
+      expect(screen.getAllByText("CLAUDE'S PICK")).toHaveLength(1)
+      const box = document.querySelector('[data-drafted-rec]') as HTMLElement
+      expect(box.textContent).toContain('drafted from the thread and PR')
+      expect(box.hasAttribute('data-no-pick')).toBe(false)
+      const marked = document.querySelector('[data-pick]')!.closest('[data-v2-choice]') as HTMLElement
+      expect(marked.textContent).toContain('Needs a fix')
+    })
+
+    it('a card names the reader as "you" in its why, recommendation and option labels', async () => {
+      const row = withDecision({
+        why: "It is the owner's call.",
+        brief: { ...prRow().presentation.decision!.brief!, what: 'The owner must pick a branch for PR 2594.', recommendation: 'Needs a fix. The owner asked for it.' },
+      })
+      show([row])
+      await screen.findByText('You must pick a branch for PR 2594.')
+      const text = (await screen.findByTestId('v2-needs-card')).textContent ?? ''
+      expect(text).toContain('It is your call.')
+      expect(text).toContain('You asked for it.')
+      expect(text).not.toMatch(/the owner/i)
+    })
   })
 
   it('Why it\'s yours renders above Do this', async () => {

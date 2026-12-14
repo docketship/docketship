@@ -2,6 +2,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, u
 import { browserNow } from '../../adapters/browser.js'
 import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../../core/attention.js'
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
+import { secondPersonDecision } from '../../core/card-lint.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
 import { needsCounts, needsSelect } from '../../core/needs-counts.js'
@@ -165,6 +166,9 @@ const sameSentence = (a: string, b: string): boolean => {
   return plain(a) === plain(b)
 }
 
+/** docketship#207: the decision with the owner written as "you"; null stays null. */
+const youDecision = (d: Decision | null): Decision | null => (d === null ? null : secondPersonDecision(d))
+
 /**
  * docketship#183: Claude's recommendation as the mockup's green box, directly under the question and above the options. It prints once per card, whether or not an option carries the pick.
  * docketship#25: a card with no recommendation prints nothing in its place. docketship#55: a recommendation the hub wrote says so, in the label.
@@ -173,7 +177,7 @@ const sameSentence = (a: string, b: string): boolean => {
 function RecBox({ rec, named, choices }: { rec: Rec; named: boolean; choices: boolean }): JSX.Element | null {
   if (rec === null) return null
   const label = rec.drafted !== undefined ? `Claude recommends (${rec.drafted}): ` : choices && !named ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '
-  return <p data-rec-box {...(named ? {} : { 'data-no-pick': '' })} {...(rec.drafted === undefined ? {} : { 'data-drafted-rec': '' })} className="v2-nd-rec" style={st('margin: 0; font-size: 13px')}>{label}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
+  return <p data-rec-box {...(named ? {} : { 'data-no-pick': '' })} {...(rec.drafted === undefined ? {} : { 'data-drafted-rec': '' })} className="v2-nd-rec" style={st('margin: 0; font-size: 13px')}>{label}<strong><Rich text={rec.lead} />{rec.rest !== '' && !/[.?!:]$/.test(rec.lead) ? '.' : ''}</strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
 }
 
 /** The options with the one Claude picked first, the others in their own order. */
@@ -182,7 +186,7 @@ const pickFirst = <T,>(items: readonly T[], isPicked: (item: T) => boolean): T[]
 /** One question's options; a Send on each one sends it (or presses the verb it names). */
 function ChoiceList({ question, rec, choose, offered = [], press, afterRun = false }: ChoiceProps & { question: BriefQuestion; rec: Rec }): JSX.Element {
   const marked = question.choices.some((c) => c.recommended === true)
-  const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && rec.drafted === undefined && isPick(o.label, rec.lead))
+  const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && isPick(o.label, rec.lead))
   return (
     <div data-brief-options style={st('display: flex; flex-direction: column; gap: 10px')}>
       {pickFirst(question.choices, isCardPick).map((o, i) => {
@@ -704,7 +708,8 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
   const bucketName = item === undefined ? '' : BUCKETS.find((b) => b.bucket === item.bucket)?.name ?? ''
   const rowOps = (item?.row.presentation.actions ?? []).flatMap((a) => { const op = actionOpOf(a.op); return op === null ? [] : [op] })
   const textOp = textOpOf(rowOps)
-  const d = item === undefined ? null : decisionOf(item.row)
+  // docketship#207: the card's own text is written to its reader, so the owner reads as "you".
+  const d = item === undefined ? null : youDecision(decisionOf(item.row))
   const checked = item === undefined ? null : checkedAgo(item.row.checkedAt, now)
 
   const renderCard = (it: QueueItem): JSX.Element => {
@@ -734,7 +739,9 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const hasActButtons = d?.task !== undefined || (hasChoices && rest.length > 0) || (d === null && rowOps.some((op) => OP_LABEL[op] !== undefined)) || rowOps.includes('discuss') || Boolean(row.url)
     const facts = d?.facts
     // docketship#183: a question that repeats the card's title word for word is not printed again under it.
-    const askShown = d !== null && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : stripLinks(d.question).trim() !== headlineOf(d.question)) && !(row.title !== undefined && sameSentence(d.question, row.title))
+    // docketship#207: a lowercase question whose headline has the same words is the same sentence, and a row with no thread (idle, no thread link, no thread ask) has no thread's question to print.
+    const noThread = row.threadUrl == null && row.state?.kind === 'idle' && d?.threadAsk === undefined
+    const askShown = d !== null && !noThread && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : !sameSentence(stripLinks(d.question), headlineOf(d.question))) && !(row.title !== undefined && sameSentence(d.question, row.title))
     // docketship#5555: a pick under TypeSafe's thresholds leaves the thread's words as the question, so the card neither credits TypeSafe nor prints those words twice.
     // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.
     const rewritten = d?.askRewrite !== undefined && !sameSentence(d.threadAsk ?? d.askRewrite.threadWords, d.question)
@@ -985,7 +992,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
 
   const nextRow = (i: number): JSX.Element => {
     const q = queue[i]!
-    const dec = decisionOf(q.row)
+    const dec = youDecision(decisionOf(q.row))
     const text = withSubject(dec === null ? cleanAsk(q.row) : dec.task !== undefined ? `Do: ${headlineOf(dec.task.step)}` : headlineOf(dec.question, dec.brief?.what), q.row)
     const word = q.row.kind === 'pr' ? `PR${dec?.facts === undefined ? '' : ` · ${(CI_WORDS[dec.facts.ci.state] ?? dec.facts.ci.state).toUpperCase()}`}` : 'DECISION'
     return (

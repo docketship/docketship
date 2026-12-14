@@ -1,7 +1,9 @@
 // reqts/card-contract.md: the hub checks every needs-you card it serves against the card contract (`cardContractProblems`) and reports a failing card once.
+// docketship#207: the same pass runs the card lint (`cardLintProblems`): jargon, the owner in the third person, a repeated thread ask and raw machine text.
 // Reporting is a log line and a count in system health; it files nothing and changes no row.
 import { createHash } from 'node:crypto'
 import { cardContractProblems } from '../../../src/core/card-contract.ts'
+import { cardLintProblems } from '../../../src/core/card-lint.ts'
 import type { PageRow } from '../../../src/core/page-rows-types.ts'
 
 export interface CardHealth {
@@ -28,7 +30,7 @@ export const createCardCheck = (log?: (line: string) => void) => {
         const decision = row.presentation.section === 'needs-you' ? row.presentation.decision : undefined
         if (decision === undefined) continue
         checked += 1
-        const problems = cardContractProblems(decision, row.presentation.actions)
+        const problems = [...cardContractProblems(decision, row.presentation.actions), ...cardLintProblems(decision, { hasThread: row.threadUrl != null || row.state.kind === 'busy' })]
         if (problems.length === 0) continue
         failing.push({ key: row.key, problems })
         const id = `${row.key}\u0000${createHash('sha256').update(JSON.stringify(decision)).digest('hex')}`

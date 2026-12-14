@@ -1,0 +1,164 @@
+// docketship#207: card lint. `secondPersonText` and `secondPersonDecision` write the reader as "you"; `cardLintProblems` finds the jargon, third person, repeats and raw artifacts that reach a needs-you card.
+import { describe, expect, it } from 'vitest'
+import { cardLintProblems, secondPersonDecision, secondPersonText } from '../../../src/core/card-lint.js'
+import type { Decision } from '../../../src/core/model.js'
+
+const NAMES = ['Alex Rivera']
+const base: Decision = {
+  question: 'Merge the PR now?',
+  why: 'The PR touches a held path.',
+  options: [{ op: 'merge', label: 'Merge', outcome: 'the PR merges' }],
+}
+const with_ = (over: Partial<Decision>): Decision => ({ ...base, ...over })
+
+describe('secondPersonText', () => {
+  it.each([
+    ["Waiting on the owner's answer.", 'Waiting on your answer.'],
+    ['The owner already approved the merge.', 'You already approved the merge.'],
+    ['The owner has to run the script.', 'You have to run the script.'],
+    ['Ask the owner before merging.', 'Ask you before merging.'],
+    ['Pick a branch for the owner.', 'Pick a branch for you.'],
+  ])('writes the generic owner as you: %s', (input, expected) => {
+    expect(secondPersonText(input, [])).toBe(expected)
+  })
+
+  it.each([
+    ["Alex Rivera's call", 'Your call'],
+    ['Waiting on Alex Rivera to answer.', 'Waiting on you to answer.'],
+    ['This is for Alex.', 'This is for you.'],
+    ["Alex's call", 'Your call'],
+    ['Alex runs the script.', 'You run the script.'],
+    ['Alex opens the PR.', 'You open the PR.'],
+    ['Alex posts the comment.', 'You post the comment.'],
+    ['Alex confirms the check.', 'You confirm the check.'],
+    ['Alex approves the spec.', 'You approve the spec.'],
+    ['Alex compares the two builds.', 'You compare the two builds.'],
+    ['Alex creates the branch.', 'You create the branch.'],
+    ['Alex copies the file.', 'You copy the file.'],
+    ['Alex pastes the output.', 'You paste the output.'],
+    ['Can Alex run it?', 'Can you run it?'],
+    ['Does Alex want it?', 'Do you want it?'],
+    ['Is Alex done?', 'Are you done?'],
+    ['Will Alex Rivera merge it?', 'Will you merge it?'],
+  ])('writes a named owner as you: %s', (input, expected) => {
+    expect(secondPersonText(input, NAMES)).toBe(expected)
+  })
+
+  it('matches the first word of a name only when it has three characters', () => {
+    expect(secondPersonText('Al runs the script.', ['Al Smith'])).toBe('Al runs the script.')
+    expect(secondPersonText('Al Smith runs the script.', ['Al Smith'])).toBe('You run the script.')
+  })
+
+  it('reads the installed owner when no names are passed, and leaves the default owner name alone of a bare word', () => {
+    // The default owner is "the owner", so the generic rule runs and nothing else changes.
+    expect(secondPersonText('The owner decides. Alex stays.')).toBe('You decide. Alex stays.')
+  })
+
+  it('leaves text with no owner in it as it was', () => {
+    expect(secondPersonText('CI is green at the head.', NAMES)).toBe('CI is green at the head.')
+  })
+})
+
+describe('secondPersonDecision', () => {
+  const full = with_({
+    question: 'Can the owner merge the PR?',
+    why: "It is the owner's call.",
+    recommendation: 'Merge. The owner approved it.',
+    threadAsk: 'Should the owner merge?',
+    after: 'The owner sees the merge.',
+    changes: "The owner's two files change.",
+    options: [{ op: 'merge', label: 'Merge for the owner', outcome: "the owner's PR merges", text: 'Tell the owner it merged' }],
+    questions: [{ question: 'Does the owner want it?', header: 'Q', multiSelect: false, options: [{ label: 'Yes, for the owner', description: "the owner's pick" }] }],
+    brief: { what: 'The owner decides.', why: "The owner's hold.", evidence: 'The owner saw the evidence.', recommendation: 'Merge. The owner agreed.', options: '- Merge: the owner merges.' },
+  })
+  const out = secondPersonDecision(full, [])
+
+  it('writes every reader-facing text field as you', () => {
+    expect(out.question).toBe('Can you merge the PR?')
+    expect(out.why).toBe('It is your call.')
+    expect(out.recommendation).toBe('Merge. You approved it.')
+    expect(out.threadAsk).toBe('Should you merge?')
+    expect(out.after).toBe('You see the merge.')
+    expect(out.changes).toBe('Your two files change.')
+    expect(out.options[0]!.label).toBe('Merge for you')
+    expect(out.options[0]!.outcome).toBe('your PR merges')
+    expect(out.questions![0]!.question).toBe('Do you want it?')
+    expect(out.questions![0]!.options[0]).toEqual({ label: 'Yes, for you', description: 'your pick' })
+    expect(out.brief).toEqual({ what: 'You decide.', why: 'Your hold.', evidence: 'You saw the evidence.', recommendation: 'Merge. You agreed.', options: '- Merge: you merge.' })
+  })
+
+  it('keeps the text an option sends, because it keys a marker or is a thread instruction', () => {
+    expect(out.options[0]!.text).toBe('Tell the owner it merged')
+  })
+
+  it('does not mutate the decision it was given', () => {
+    expect(full.question).toBe('Can the owner merge the PR?')
+    expect(full.options[0]!.label).toBe('Merge for the owner')
+  })
+
+  it('returns the same decision when nothing names the owner', () => {
+    expect(secondPersonDecision(base, NAMES)).toEqual(base)
+  })
+})
+
+describe('cardLintProblems', () => {
+  it('passes a clean card', () => expect(cardLintProblems(base)).toEqual([]))
+
+  it.each([
+    'owner: confirm the walkthrough',
+    'The story needs-decision label is set.',
+    'See ## Parked in the issue.',
+    "See ## Won't in the issue.",
+    'See ## For the owner in the issue.',
+    'The merge_hold filter flags it.',
+    'It is [!t] marked.',
+    'The row is not-listed.',
+    'Sorry, the bridge hit a bug.',
+    'No rule routes that pair to a thread.',
+  ])('flags the jargon in %s (R3)', (why) => {
+    expect(cardLintProblems(with_({ why })).join()).toMatch(/jargon/)
+  })
+
+  it('looks for jargon in the recommendation, changes, after and option text too (R3)', () => {
+    expect(cardLintProblems(with_({ recommendation: 'Merge. The merge_hold clears.' })).join()).toMatch(/jargon/)
+    expect(cardLintProblems(with_({ changes: 'Two ## Parked lines.' })).join()).toMatch(/jargon/)
+    expect(cardLintProblems(with_({ after: 'needs-decision clears.' })).join()).toMatch(/jargon/)
+    expect(cardLintProblems(with_({ options: [{ op: 'merge', label: 'Merge [!t]', outcome: 'x' }] })).join()).toMatch(/jargon/)
+    expect(cardLintProblems(with_({ options: [{ op: 'merge', label: 'Merge', outcome: 'merge_hold' }] })).join()).toMatch(/jargon/)
+  })
+
+  it('flags "the owner" and "owner\'s" in any case (R6)', () => {
+    expect(cardLintProblems(with_({ question: 'Can the owner merge?' })).join()).toMatch(/third person/)
+    expect(cardLintProblems(with_({ why: "It is The Owner's call." })).join()).toMatch(/third person/)
+    expect(cardLintProblems(with_({ after: "Owner's repo changes." })).join()).toMatch(/third person/)
+  })
+
+  it('flags a supplied owner name, full or first word (R6)', () => {
+    expect(cardLintProblems(with_({ question: 'Can Alex Rivera merge?' }), { ownerNames: NAMES }).join()).toMatch(/third person/)
+    expect(cardLintProblems(with_({ why: 'Waiting on Alex.' }), { ownerNames: NAMES }).join()).toMatch(/third person/)
+    expect(cardLintProblems(with_({ why: 'Waiting on Alex.' }))).toEqual([])
+  })
+
+  it('flags a threadAsk that repeats the question in another case, while allowing the exact-match docketship#25 sentinel (R7)', () => {
+    expect(cardLintProblems(with_({ question: 'Merge the PR now?', threadAsk: 'merge the pr now?' })).join()).toMatch(/repeats/)
+    expect(cardLintProblems(with_({ question: 'Merge the PR now?', threadAsk: 'Merge the PR now?' }))).toEqual([])
+    expect(cardLintProblems(with_({ question: 'Merge the PR now?', why: 'merge the pr now?' })).join()).toMatch(/why repeats/)
+    expect(cardLintProblems(with_({ question: 'Merge the PR now?', recommendation: 'Merge the PR now?' })).join()).toMatch(/recommendation repeats/)
+    expect(cardLintProblems(with_({ threadAsk: 'Is the PR ready?' }))).toEqual([])
+  })
+
+  it('flags a threadAsk on a card whose row has no thread (R7)', () => {
+    expect(cardLintProblems(with_({ threadAsk: 'Is the PR ready?' }), { hasThread: false }).join()).toMatch(/no thread/)
+    expect(cardLintProblems(with_({ threadAsk: 'Is the PR ready?' }), { hasThread: true })).toEqual([])
+    expect(cardLintProblems(base, { hasThread: false })).toEqual([])
+  })
+
+  it('flags a raw machine artifact (R10)', () => {
+    expect(cardLintProblems(with_({ why: '🤖 docketship opened this.' })).join()).toMatch(/machine artifact/)
+    expect(cardLintProblems(with_({ why: '---\nid: x\n---\nBody' })).join()).toMatch(/machine artifact/)
+    expect(cardLintProblems(with_({ why: 'yaml id: abc' })).join()).toMatch(/machine artifact/)
+    expect(cardLintProblems(with_({ why: `Head ${'a'.repeat(40)} is green.` })).join()).toMatch(/machine artifact/)
+    expect(cardLintProblems(with_({ why: 'Its need is "approve" and its facts read "ci green".' })).join()).toMatch(/machine artifact/)
+    expect(cardLintProblems(with_({ why: 'Head aaaaaaa is green.' }))).toEqual([])
+  })
+})

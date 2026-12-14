@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardContractProblems } from '../../../src/core/card-contract.js'
+import { cardContractProblems, choicesPicked } from '../../../src/core/card-contract.js'
 import type { Decision } from '../../../src/core/model.js'
 
 const base: Decision = {
@@ -52,4 +52,12 @@ describe('cardContractProblems', () => {
     expect(cardContractProblems(d, [{ op: 'fix' }]).join()).toMatch(/merge.*not offered/)
     expect(cardContractProblems(d, [{ op: 'merge' }])).toEqual([])
   })
+})
+
+// docketship#207: a model-drafted recommendation whose lead names the one question's option marks that option as Claude's pick.
+describe('choicesPicked', () => {
+  const one = [{ header: null, choices: [{ label: 'Merge', outcome: 'the PR merges' }, { label: 'Hold', outcome: 'wait' }] }]
+  it('marks the option a drafted recommendation names', () => expect(choicesPicked(one, { lead: 'Merge', rest: 'CI is green.', drafted: 'drafted from the thread and PR' })).toBe(true))
+  it('marks the option the thread\'s own recommendation names', () => expect(choicesPicked(one, { lead: 'Merge', rest: 'CI is green.' })).toBe(true))
+  it('marks nothing when the lead names no option', () => expect(choicesPicked(one, { lead: 'Wait a day', rest: '', drafted: 'drafted from the thread and PR' })).toBe(false))
 })
