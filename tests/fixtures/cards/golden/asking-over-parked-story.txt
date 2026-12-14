@@ -1,0 +1,15 @@
+STORY #102 · acme/widgets
+
+Should Claude save the draft to a local file?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  The thread asked this and waits until you answer it.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

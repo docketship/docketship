@@ -1,4 +1,5 @@
 import type { AttentionRow } from '../../core/attention.js'
+import { keyNumber, withSubject } from '../../core/card-headline.js'
 import { ACTION_OPS, type ActionOp, type Decision } from '../../core/model.js'
 import type { NeedsBucket } from '../../core/needs-matrix.js'
 import { needsMatrixOf } from '../../core/needs-board.js'
@@ -6,6 +7,8 @@ import { needsCounts } from '../../core/needs-counts.js'
 import { linkedRows } from '../../core/needs-links.js'
 
 // docketship#5082 (reqts/v2-subpages.md, Needs): the numbers the /v2 Needs page draws from the review queue. Pure; no React.
+
+export { keyNumber, withSubject }
 
 export interface QueueItem { row: AttentionRow; bucket: NeedsBucket; held: number; bucketReason: string }
 
@@ -60,9 +63,6 @@ export function nextInBucket(queue: readonly QueueItem[], at: number, limit: num
 /** The part of a row key a note names: `#2594` from `pr:acme/app#2594`; the whole key when it has no `#`. */
 export const keyTail = (key: string): string => { const i = key.lastIndexOf('#'); return i < 0 ? key : key.slice(i) }
 
-/** The number in a key such as `pr:acme/app#2594`; null when the key has none. */
-export const keyNumber = (key: string | undefined): string | null => (key === undefined ? null : /#(\d+)$/.exec(key)?.[1] ?? null)
-
 /** The issue a Flag press filed, from the hub's answer (the issue sits in `result.flaggedIssue`, or at the top of a bare answer); null when the answer names none. */
 export function flaggedIssueOf(answer: unknown): { number: number; url: string } | null {
   if (typeof answer !== 'object' || answer === null) return null
@@ -114,14 +114,6 @@ export function landOn(queue: readonly QueueItem[], filter: NeedsUrlFilter): { q
   }
   const byBucket = filter.bucket === undefined ? -1 : queue.findIndex((q) => q.bucket === filter.bucket)
   return { queue: [...queue], index: Math.max(0, byBucket) }
-}
-
-/** A headline that is only a short question (`Start one?`) names no subject; it leads with the row's title, else its ref. Any other headline is returned as it is. */
-export function withSubject(headline: string, row: Pick<AttentionRow, 'title' | 'key'>): string {
-  const bare = headline.trim().endsWith('?') && headline.trim().split(/\s+/).length <= 3
-  if (!bare) return headline
-  const subject = (row.title ?? '').trim() !== '' ? row.title!.trim() : keyNumber(row.key) === null ? '' : `#${keyNumber(row.key)}`
-  return subject === '' || headline.toLowerCase().includes(subject.toLowerCase()) ? headline : `${subject}: ${headline}`
 }
 
 /** docketship#56: the queue indexes of the cards linked to the card at `at`: a PR card's story card, or a story card's PR cards. */

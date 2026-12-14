@@ -1,0 +1,17 @@
+STORY #136 · acme/widgets
+
+Post a failing test for this defect?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  A defect starts only once a failing test shows the bug.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

@@ -1,0 +1,23 @@
+EPIC #137 · acme/widgets
+
+Retry failed webhooks with backoff: Close this epic?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Verify. Every story of the epic is closed; Verify checks
+that the epic delivered its outcome.
+
+WHY IT’S YOURS
+  Closed: #88, #89, #90. You own epic closure; Verify starts a thread that
+  checks the epic delivered its outcome before closing it.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Verify ] CLAUDE'S PICK
+    a thread checks the epic delivered its outcome, then reports
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

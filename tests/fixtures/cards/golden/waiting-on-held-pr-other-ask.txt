@@ -1,0 +1,32 @@
+PR #114 · acme/widgets
+
+Is the retry interval of 30 seconds safe for the provider?
+
+TITLE
+  Retry failed webhooks with backoff
+
+CI GREEN 1a2b3c4 · 2 files +52 -12 · CHECKS 6 pass · CLOSES #88
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+WHY IT’S YOURS
+  A merge hold on infra/** makes this step yours, and the thread stopped
+  until it is done.
+  No brief for 1a2b3c4: Start review writes one
+  - touches infra/**: The repo policy lists infra/** under
+    merge_hold.hold_paths, and this PR changes a file that matches it.
+
+▸ HELD PATHS · 1 FILE
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Mark reviewed ]
+    record your review so the PR can merge
+  [ Close PR ]
+    the PR closes unmerged, and its change does not land
+  [ Settle thread ]
+    mark the thread settled; the PR stays open and is not merged
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

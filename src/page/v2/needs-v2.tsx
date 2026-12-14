@@ -4,6 +4,7 @@ import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
 import { secondPersonDecision } from '../../core/card-lint.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
+import { sameSentence } from '../../core/card-headline.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
 import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
@@ -158,12 +159,6 @@ function OptionCard({ label, pick, outcome, send, extra }: { label: ReactNode; p
       </span>
     </div>
   )
-}
-
-/** The sentence with links, backticks, case, spacing and an ending mark taken out, so two spellings of one sentence compare equal. */
-const sameSentence = (a: string, b: string): boolean => {
-  const plain = (t: string): string => stripLinks(t).replace(/`/g, '').replace(/\s+/g, ' ').trim().replace(/[.?!:]+$/, '').toLowerCase()
-  return plain(a) === plain(b)
 }
 
 /** docketship#207: the decision with the owner written as "you"; null stays null. */

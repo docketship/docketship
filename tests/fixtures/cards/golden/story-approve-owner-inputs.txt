@@ -1,0 +1,25 @@
+STORY #126 · acme/widgets
+
+"Retry failed webhooks with backoff" needs 2 inputs only you can supply.
+
+WHY IT’S YOURS
+  The story starts only after each owner input has an answer, so the build
+  never stops to ask for one.
+
+INPUTS WAITING ON YOU
+  - STAGING_TOKEN: the token the sender uses against the staging provider
+    This one is a secret. Supply it through the secret card; it never goes
+    in an answer box.
+  - Retry limit: how many retries the customer accepts
+    curl -s https://staging.example-host/limits | jq .retries
+    [ Send the output ]
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Approve ]
+    mark it approved so automation can build it
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

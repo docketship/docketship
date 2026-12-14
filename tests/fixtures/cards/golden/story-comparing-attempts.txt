@@ -1,0 +1,13 @@
+STORY #149 · acme/widgets
+
+Compare the 3 finished attempts and pick which one to keep?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  The parallel attempts finished; open the story to compare their diffs and
+  keep the winner.
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

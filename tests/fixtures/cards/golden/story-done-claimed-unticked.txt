@@ -1,0 +1,21 @@
+STORY #138 · acme/widgets
+
+Close the story with 2 of its 2 Done-when lines still unticked?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  Its last build thread ended as finished, and that ending ticks no
+  Done-when line. The lines still unticked are listed under Done when. The
+  hub did not close the story itself: the story has an owner Done-when line.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+▸ DONE WHEN · 2 ITEMS
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

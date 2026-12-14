@@ -1,0 +1,25 @@
+STORY #118 · acme/widgets
+
+Rebuild it or start over?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Restore. The thread’s checkout is gone; Restore rebuilds
+it.
+
+THE THREAD’S QUESTION
+  The thread’s checkout is gone. Rebuild it or start over?
+
+WHY IT’S YOURS
+  The thread cannot carry on without its worktree.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Restore ] CLAUDE'S PICK
+    rebuild the worktree from its branch
+  [ Retire thread ]
+    drop the lost thread record so a fresh run can start
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

@@ -1,0 +1,34 @@
+MERGE HOLD · PR #412 · acme/widgets
+
+Does the deploy workflow change in PR #412 look right to you?
+
+TITLE
+  Retry failed webhooks with backoff
+
+CI GREEN 1a2b3c4 · 2 files +52 -12 · CHECKS 6 pass · CLOSES #88
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+WHY IT’S YOURS
+  PR #412 edits infra/deploy.yml, which is on the merge-hold list.
+  infra/deploy.yml · CI green
+  1. Open the diff of infra/deploy.yml.
+  2. Check the new retry interval is 30 seconds.
+  CLAUDE RECOMMENDS: Merge it. The workflow change is limited to the retry
+  interval.
+  No brief for 1a2b3c4: Start review writes one
+  - touches infra/**: The repo policy lists infra/** under
+    merge_hold.hold_paths, and this PR changes a file that matches it.
+
+▸ HELD PATHS · 1 FILE
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Merge ] CLAUDE'S PICK
+    merge the PR now
+  [ Close PR ]
+    the PR closes unmerged, and its change does not land
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

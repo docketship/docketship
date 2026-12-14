@@ -1,0 +1,29 @@
+RETRY-BACKOFF · acme/widgets
+
+Promote the lesson “retry-backoff” to a rule?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  Eleven threads carried it, ten finished the story it fits, and none ran
+  worse for it.
+
+repo acme/widgets · paths src/webhooks/** · first seen 2026-11-02 from
+thread dk.abc.4
+10 HELPED · 0 HARMED · 11 STORIES
+The rule: Retry a failed webhook with exponential backoff and stop after
+five attempts.
+retry-backoff is a lesson earlier threads wrote down; its rule PR #431 in
+acme/widgets is still open. Promote keeps that PR open for 14 more days.
+Retire closes it and stops any brief carrying retry-backoff.
+Rule PR #431 has been open for 14 days. Promote keeps it for 14 more; Retire
+closes it.
+
+DO THIS · THIS CARD TAKES NO TEXT
+  [ Promote ]
+  [ Retire ]
+  [ Open lesson ]
+
+OR ACT NOW
+  [ Open issue ]

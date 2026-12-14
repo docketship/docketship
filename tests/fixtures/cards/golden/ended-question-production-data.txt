@@ -1,0 +1,26 @@
+STORY #106 · acme/widgets
+
+Run this (or a fuller count) after the merge, or drop your item now?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Run this (or a fuller count) after the merge. You run it
+after the PR merges, because the fix tolerates the value on read.
+
+WHY IT’S YOURS
+  The second Done-when item needs a read-only query on the production
+  database. The story's scope rules reserve production queries for you.
+
+FROM THE THREAD’S LAST MESSAGE
+    SELECT count(*) AS orphaned FROM webhooks WHERE account_id IS NULL;
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Run this (or a fuller count) after the merge ] CLAUDE'S PICK
+  [ Drop your item now ]
+  [ Reply box ] Reply to the thread
+
+▸ LINKED PRS · 1
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

@@ -1,0 +1,31 @@
+STORY #156 · acme/widgets
+
+Run the staging backfill and tell the thread what it printed.
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Run it now. It is read-only.
+
+WHY IT’S YOURS
+  The thread stopped to ask you this and waits until you reply.
+  - Only you can reach the staging network.
+
+▸ EVIDENCE · 1 POINT
+
+RUN THIS  CLAUDE'S PICK
+  When: now
+  Where: example-host, in acme/widgets
+    pnpm backfill --env staging --dry-run
+  Changes: read-only
+  Paste back: the printed row count
+  [ Send output ]
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  OR, INSTEAD
+  [ Skip the backfill ]
+    The thread carries on without the row count.
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

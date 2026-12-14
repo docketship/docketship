@@ -1,0 +1,19 @@
+EPIC #127 · acme/widgets
+
+Activate this proposed epic?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  A thread proposed it; its stories wait until you make it live.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Activate ]
+    the epic goes live and its stories can start
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]
