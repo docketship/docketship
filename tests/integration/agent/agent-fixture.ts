@@ -10,7 +10,8 @@ const NOW = new Date('2026-10-09T12:00:00.000Z')
 export const T1 = '2026-10-09T11:00:00.000Z'
 export const T2 = '2026-10-09T11:30:00.000Z'
 
-export function createFixture() {
+/** `threadCreatedAt` is the `created_at` of every thread; a test whose issues are newer than `T1` passes a later one, since a thread older than its issue is not read for its row. */
+export function createFixture(threadCreatedAt: string = T1) {
   const dir = tmpDir('agent-')
   const dbPath = join(dir, 'statev2.sqlite')
   const db = new DatabaseSync(dbPath)
@@ -27,7 +28,7 @@ export function createFixture() {
     dbPath,
     thread(id: string, updatedAt: string, opts: { deletedAt?: string; archivedAt?: string; payload?: Record<string, unknown> } = {}): void {
       db.prepare('INSERT OR REPLACE INTO orchestration_v2_projection_threads (thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-        id, 'proj-1', `title ${id}`, T1, updatedAt, opts.archivedAt ?? null, opts.deletedAt ?? null, JSON.stringify({ title: `title ${id}`, worktreePath: null, ...opts.payload }),
+        id, 'proj-1', `title ${id}`, threadCreatedAt, updatedAt, opts.archivedAt ?? null, opts.deletedAt ?? null, JSON.stringify({ title: `title ${id}`, worktreePath: null, ...opts.payload }),
       )
     },
     message(threadId: string, role: string, createdAt: string, text: string): void {
