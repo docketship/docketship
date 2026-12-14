@@ -1,0 +1,22 @@
+STORY #139 · acme/widgets
+
+Retry failed webhooks with backoff: Start one?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Start. The story is marked active and no thread is
+working on it; Start begins one.
+
+WHY IT’S YOURS
+  Nothing moves on it until a thread runs.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Start ] CLAUDE'S PICK
+    start a new agent run on this story
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

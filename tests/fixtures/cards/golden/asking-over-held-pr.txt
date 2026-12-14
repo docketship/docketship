@@ -1,0 +1,26 @@
+PR #101 · acme/widgets
+
+Merge the PR now, or wait for the docs PR?
+
+TITLE
+  Retry failed webhooks with backoff
+
+CI GREEN 1a2b3c4 · 2 files +52 -12 · CHECKS 6 pass · CLOSES #88
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+WHY IT’S YOURS
+  A merge hold on infra/** stops it from merging itself, so it waits for
+  your look.
+  No brief for 1a2b3c4: Start review writes one
+  - touches infra/**: The repo policy lists infra/** under
+    merge_hold.hold_paths, and this PR changes a file that matches it.
+
+▸ HELD PATHS · 1 FILE
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

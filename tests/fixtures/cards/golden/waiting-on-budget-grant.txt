@@ -1,0 +1,27 @@
+STORY #111 · acme/widgets
+
+Do: Grant this story a new budget window.
+
+Press “Done, continue the thread” after you have done this step yourself.
+The thread is told it is done and carries on.
+
+TITLE
+  Retry failed webhooks with backoff
+
+THE THREAD’S QUESTION
+  Grant this story a new budget window. Its hour budget ran out (165.7 of 72
+  hours).
+
+WHY IT’S YOURS
+  The thread's last run ended waiting on you for the step its message names.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Done, continue the thread ]
+  [ Grant a new budget and start a thread ]
+    the story gets a new budget window and a thread starts on it
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Or tell the thread what happened
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

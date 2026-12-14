@@ -1,0 +1,24 @@
+PR #147 · acme/widgets
+
+Merge PR #412 before its post-release verification has run?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+Claude recommends: Merge. Checks passed at the PR head; Merge lands it once
+you are ready to run verification.
+
+WHY IT’S YOURS
+  Checks passed, and a hold keeps this PR from auto-merging because an
+  earlier post-release verification has not run yet.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Merge ] CLAUDE'S PICK
+    merge the PR now
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

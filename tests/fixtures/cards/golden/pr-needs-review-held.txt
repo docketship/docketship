@@ -1,0 +1,35 @@
+PR #144 · acme/widgets
+
+Retry failed webhooks with backoff: Merge #412?
+
+TITLE
+  Retry failed webhooks with backoff
+
+CI GREEN 1a2b3c4 · 2 files +52 -12 · CHECKS 6 pass · CLOSES #88
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+Claude recommends: Merge. 6 of 6 checks pass at 1a2b3c4 and the merge hold
+on infra/* (except t*) is the only thing holding it.
+
+WHY IT’S YOURS
+  A merge hold on infra/* (except t*) stops it from merging itself, so it
+  waits for your look.
+  No brief for 1a2b3c4: Start review writes one
+  - touches infra/[!t]*: The repo policy lists infra/[!t]* under
+    merge_hold.hold_paths, and this PR changes a file that matches it.
+
+▸ HELD PATHS · 1 FILE
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Merge ] CLAUDE'S PICK
+    merge the PR now
+  [ Start review ]
+    a thread reviews the PR and reports back
+  [ Close PR ]
+    the PR closes unmerged, and its change does not land
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

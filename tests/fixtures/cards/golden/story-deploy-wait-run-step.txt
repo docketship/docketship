@@ -1,0 +1,38 @@
+STORY #150 · acme/widgets
+
+Run the deploy step after the merge.
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  The thread's last run ended waiting on you for the step its message names.
+
+RUN THIS
+  Runs now, at 1a2b3c4
+  Run on example-host, in acme/widgets at 1a2b3c4
+    (
+      set -uo pipefail
+      base="$(mktemp -d)"; out="$base/output.log"
+      git clone --quiet --no-checkout 'https://github.com/acme/widgets.git'
+        "$base/repo" || exit 1
+      git -C "$base/repo" fetch --quiet origin '1a2b3c4' || exit 1
+      git -C "$base/repo" worktree add --quiet --detach "$base/wt"
+        FETCH_HEAD || exit 1
+      cd "$base/wt"/'.' || exit 1
+      status=0; { pnpm deploy --env staging; } 2>&1 | tee "$out" ||
+        status=$?
+      echo "Output saved to: $out"
+      cd "$base" && git -C "$base/repo" worktree remove --force "$base/wt"
+      exit $status
+    )
+  Changes: the staging webhook sender
+  [ Send output ]
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

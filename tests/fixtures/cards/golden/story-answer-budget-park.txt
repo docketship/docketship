@@ -1,0 +1,18 @@
+STORY #130 · acme/widgets
+
+Grant "Retry failed webhooks with backoff" a new budget window?
+
+WHY IT’S YOURS
+  "Retry failed webhooks with backoff" stopped because its hour budget ran
+  out (165.7 of 72 hours). Granting a new window lets a thread carry on; it
+  spends again until the next limit.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Grant a new budget and start a thread ]
+    the story gets a new budget window and a thread starts on it
+  [ Close ]
+    close the issue
+  [ Reply box ] Or answer in your own words
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

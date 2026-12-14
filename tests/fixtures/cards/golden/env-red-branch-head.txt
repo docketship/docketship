@@ -1,0 +1,19 @@
+ENV · acme/widgets
+
+Start a Fix thread?
+
+Claude recommends: Fix. develop fails its checks at 1a2b3c4; a Fix thread
+reads the failing checks and the last five merged PRs.
+
+WHY IT’S YOURS
+  The newest commit on develop fails its checks. A Fix thread reads the
+  failing checks and works on a fix branch from that commit.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Fix ] CLAUDE'S PICK
+    a thread reads the failing checks and fixes them on a branch from that
+    commit
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ]

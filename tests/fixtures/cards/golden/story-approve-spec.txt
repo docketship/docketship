@@ -1,0 +1,26 @@
+STORY #125 · acme/widgets
+
+Approve "Retry failed webhooks with backoff" so automation can build it?
+
+Claude recommends: Approve. Its Done-when has 2 checks automation can run
+(test, cmd); the other 1 line stays yours.
+
+WHY IT’S YOURS
+  Approving starts it: automation builds it, because its repo starts only
+  approved stories. Nothing runs until you approve. 1 Done-when line (owner)
+  stays yours to record on the issue; automation builds the rest.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Approve ] CLAUDE'S PICK
+    mark it approved so automation can build it
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+WHAT IT DOES
+  A failed webhook is retried with backoff.
+
+▸ DONE WHEN · 3 ITEMS
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

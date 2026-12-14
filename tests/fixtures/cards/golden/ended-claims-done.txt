@@ -1,0 +1,21 @@
+STORY #103 · acme/widgets
+
+Retry failed webhooks with backoff: Accept it?
+
+TITLE
+  Retry failed webhooks with backoff
+
+THE THREAD’S QUESTION
+  The thread says the work is done. Accept it?
+
+WHY IT’S YOURS
+  It ended saying its Done-when holds. Check what it did, then settle it, or
+  reply with what is still missing.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

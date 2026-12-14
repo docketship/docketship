@@ -1,0 +1,31 @@
+RETRY-BACKOFF · acme/widgets
+
+Promote the lesson “retry-backoff” to a rule?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  Eleven threads carried it, ten finished the story it fits, and none ran
+  worse for it.
+
+repo acme/widgets · paths src/webhooks/** · first seen 2026-11-02 from
+thread dk.abc.4
+10 HELPED · 0 HARMED · 11 STORIES
+The rule: Retry a failed webhook with exponential backoff and stop after
+five attempts.
+retry-backoff is a lesson earlier threads wrote down; today each new brief
+in acme/widgets carries it. Promote opens a PR that adds the rule file named
+below, so Claude reads the rule in every thread in acme/widgets and no brief
+needs to carry retry-backoff. Retire stops any brief carrying retry-backoff
+and writes no rule file.
+The rule PR adds .docketship/rules/retry-backoff.md. Briefs stop carrying
+retry-backoff once it merges.
+
+DO THIS · THIS CARD TAKES NO TEXT
+  [ Promote ]
+  [ Retire ]
+  [ Open lesson ]
+
+OR ACT NOW
+  [ Open issue ]

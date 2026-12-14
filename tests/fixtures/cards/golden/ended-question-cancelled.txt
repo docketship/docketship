@@ -1,0 +1,26 @@
+STORY #107 · acme/widgets
+
+Let it carry on?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Resume. The thread asked a question and it was cancelled
+with no answer; Resume lets it carry on.
+
+THE THREAD’S QUESTION
+  The thread asked you something and the question was cancelled. Let it
+  carry on?
+
+WHY IT’S YOURS
+  It is paused on a question nobody answered.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Resume ] CLAUDE'S PICK
+    the thread picks up where it stopped
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

@@ -1,0 +1,22 @@
+STORY #109 · acme/widgets
+
+Do: Run doctor on the hub machine and one other
+
+Press “Done, continue the thread” after you have done this step yourself.
+The thread is told it is done and carries on.
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  Claude can reach only the local host. The thread paused until you complete
+  this step.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Done, continue the thread ]
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Or tell the thread what happened
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

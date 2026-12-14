@@ -1,0 +1,20 @@
+STORY #105 · acme/widgets
+
+Which retry limit should the webhook sender use?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Raise the limit to five with backoff. Outages last up to
+ten minutes.
+
+WHY IT’S YOURS
+  Three retries drop events during the ten-minute provider outages.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ raise the limit to five with backoff ] CLAUDE'S PICK
+  [ keep three retries ]
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

@@ -1,0 +1,25 @@
+EPIC #112 · acme/widgets
+
+Accept this item so docketship can close the epic?
+
+TITLE
+  Retry failed webhooks with backoff
+
+THE THREAD’S QUESTION
+  Accept this item so docketship can close the epic? "you confirm the retry
+  limit with the customer"
+
+WHY IT’S YOURS
+  The verify thread checked every Done-when item against develop and posted
+  its evidence on the epic. Each item here is one only you can confirm, so
+  the epic stays open until you accept it.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Accept ]
+    post your acceptance on the epic; docketship closes it on its next pass
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

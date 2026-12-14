@@ -1,0 +1,22 @@
+STORY #133 · acme/widgets
+
+Should the retry limit be configurable per account?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  "Retry failed webhooks with backoff" carries the decision-needed flag and
+  its question falls under no owner-only class. The thread parked this
+  question twice: the hub sent it back once, and it came back.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Answer in T3 ]
+    opens a thread in T3 that asks you each open question, one at a time;
+    you answer there
+  [ Close ]
+    close the issue
+  [ Reply box ] Or answer in your own words
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

@@ -1,0 +1,20 @@
+PR #146 · acme/widgets
+
+Inspect the failure or close the PR?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+WHY IT’S YOURS
+  Verification failed before merge: the verify command `pnpm test` failed.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Close PR ]
+    the PR closes unmerged, and its change does not land
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

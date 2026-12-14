@@ -1,0 +1,28 @@
+STORY #155 · acme/widgets
+
+Choose how the retry limit is set.
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHAT IT CHANGES
+  A per-account value needs a settings column.
+
+Claude recommends: One value for every account. It needs no schema change
+and covers both customers.
+
+WHY IT’S YOURS
+  The thread stopped to ask you this and waits until you reply.
+  - The choice changes the schema, which only you approve.
+
+▸ EVIDENCE · 1 POINT
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ One value for every account ] CLAUDE'S PICK
+    No schema change; both customers are covered.
+  [ A value per account ]
+    Adds a settings column and a migration.
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

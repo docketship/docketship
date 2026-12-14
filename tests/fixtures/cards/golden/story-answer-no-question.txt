@@ -1,0 +1,22 @@
+STORY #128 · acme/widgets
+
+Let Claude decide and carry on?
+
+Claude recommends: Answer in T3. No question was written, so nothing here
+needs you; answer "Decide it yourself, log the choice, and carry on."
+
+WHY IT’S YOURS
+  The flag holds the story until someone answers. Only a product call, a
+  major architecture or engineering change, or a step only you can take
+  needs you.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Answer in T3 ] CLAUDE'S PICK
+    opens a thread in T3 that asks you each open question, one at a time;
+    you answer there
+  [ Close ]
+    close the issue
+  [ Reply box ] Or answer in your own words
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

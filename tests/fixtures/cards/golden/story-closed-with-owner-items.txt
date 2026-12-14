@@ -1,0 +1,20 @@
+STORY #141 · acme/widgets
+
+Accept this remaining owner check on the closed story?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  The story closed while owner sign-off items were still open. Accept each
+  item you have verified, or reopen the story.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Accept ]
+    record your sign-off on the issue so it can close
+  [ Reopen ]
+    reopen the issue on GitHub
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

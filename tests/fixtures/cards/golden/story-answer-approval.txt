@@ -1,0 +1,22 @@
+STORY #129 · acme/widgets
+
+Approve the spec for "Retry failed webhooks with backoff" so automation can
+build it?
+
+Claude recommends: Answer in T3. The thread asked only for spec approval and
+named no objection to the spec.
+
+WHY IT’S YOURS
+  Approving marks "Retry failed webhooks with backoff" approved; automation
+  then builds it. Nothing runs until you approve.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Answer in T3 ] CLAUDE'S PICK
+    opens a thread in T3 that asks you each open question, one at a time;
+    you answer there
+  [ Close ]
+    close the issue
+  [ Reply box ] Or answer in your own words
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

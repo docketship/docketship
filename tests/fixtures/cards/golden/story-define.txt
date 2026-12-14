@@ -1,0 +1,17 @@
+STORY #135 · acme/widgets
+
+Write this story’s Done-when?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHY IT’S YOURS
+  It cannot start without one (no Done-when).
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Close ]
+    close the issue
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

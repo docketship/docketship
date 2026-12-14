@@ -1,0 +1,26 @@
+STORY #117 · acme/widgets
+
+Retry failed webhooks with backoff: Start it again?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Start new. The thread ended with no result and no
+question; Start new begins a fresh run on the story.
+
+THE THREAD’S QUESTION
+  The thread stopped without saying why. Start it again?
+
+WHY IT’S YOURS
+  It ended with no result and no question, so nothing moves until a new run
+  starts.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Start new ] CLAUDE'S PICK
+    a fresh thread takes the story from the top
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]

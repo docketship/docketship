@@ -1,0 +1,27 @@
+PR #122 · acme/widgets
+
+Retry it by hand, or dismiss the failure?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHAT IT CHANGES
+  2 files, +52 −12
+
+THE THREAD’S QUESTION
+  A merge hold stops the relaunch of the escalated Fix, whose start failed
+  (t3-rejected). Retry it by hand, or dismiss the failure?
+
+WHY IT’S YOURS
+  The merge hold (touches infra/**) keeps this PR for you. The Fix note also
+  reads "merge hold touches infra/**", so lifting the hold alone does not
+  start the relaunch.
+
+DO THIS · THIS CARD TAKES NO TEXT
+  [ Retry ]
+    try the start again
+  [ Dismiss ]
+    clear the failure without starting anything
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

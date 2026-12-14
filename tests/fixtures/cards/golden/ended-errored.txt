@@ -1,0 +1,25 @@
+STORY #119 · acme/widgets
+
+Retry failed webhooks with backoff: Try again?
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Start new. The run ended on an error before it finished;
+Start new runs the story again.
+
+THE THREAD’S QUESTION
+  Run failed: the provider returned 500 twice. Try again?
+
+WHY IT’S YOURS
+  The run ended on an error before it finished.
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  [ Start new ] CLAUDE'S PICK
+    a fresh thread takes the story from the top
+  [ Settle thread ]
+    mark the thread settled; the story and any PR stay as they are
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open issue ]
