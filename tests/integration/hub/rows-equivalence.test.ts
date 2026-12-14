@@ -356,6 +356,16 @@ const ALLOWANCES: Array<{ name: string; reason: string; strip(row: Row): Row }> 
     reason: 'STL-2: Row.decided (the state name and deciding table row) is for the row log; the hub row schema (RowSchema in packages/hub/src/schemas.ts) does not declare it, so GET /api/rows leaves it out.',
     strip: ({ decided: _decided, ...row }) => row,
   },
+  {
+    name: 'recommendationRead',
+    reason: 'docketship#61 / #182: deriveRows leaves the text a card\'s model read takes in on Decision.recommendationRead; the hub\'s buildPageRows lays the pick over the card and drops it (`withPicks`), so the served rows never carry it.',
+    strip: (row) => {
+      const decision = row.presentation.decision
+      if (decision?.recommendationRead === undefined) return row
+      const { recommendationRead: _read, ...rest } = decision
+      return { ...row, presentation: { ...row.presentation, decision: rest } }
+    },
+  },
 ]
 
 const allowed = (rows: Row[]): Row[] => rows.map((row) => ALLOWANCES.reduce((current, allowance) => allowance.strip(current), row))

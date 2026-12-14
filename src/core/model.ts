@@ -695,11 +695,15 @@ export interface Presentation {
   staleFault?: { id: string; fixedAt: string };
 }
 
-/** docketship#61: the input of the model read behind a drafted recommendation. `thread` and `prBody` are absent when the card has no such text. */
+/** docketship#61 / #182: the input of the model read behind a drafted recommendation: the card's question, its why, its options and the text the card holds. `thread` and `prBody` are absent when the card has no such text. */
 export interface RecommendationRead {
+  question: string;
+  why: string;
   options: Array<{ op: ActionOp; label: string; outcome: string }>;
   thread?: string;
   prBody?: string;
+  /** The story's title, its epic's title and its Done-when outcome, one per line; absent when the card has none. */
+  story?: string;
   /** docketship#184: what the same call reads for the card's What it changes, Risk and After this. */
   insight?: InsightRead;
 }
@@ -745,9 +749,9 @@ export interface Decision {
   noBrief?: string;
   /** docketship#3574: Claude's recommendation on a held PR with no current brief, in the brief Recommendation's shape (the option's label first, then the reason). */
   recommendation?: string;
-  /** docketship#55: set (to the label "drafted from the thread and PR") when the hub wrote `recommendation` because the thread and its brief wrote none. Absent when the thread's own text stands. */
+  /** docketship#55: set (to the label "drafted from the thread and PR") when `recommendation` comes from the hub's model read because the thread and its brief wrote none. Absent when the thread's own text stands. */
   recommendationDrafted?: string;
-  /** docketship#61: what a model reads to pick the option a drafted recommendation names: the card's options, the thread's last message and the PR body. Set with `recommendationDrafted` when the card has two options and a text to read; the hub strips it after the read (`withRecommendationPick`). */
+  /** docketship#61 / #182: what a model reads to pick the option the recommendation names: the card's question, why, options, the thread's last message and the PR body. Set on a card whose thread and brief wrote no recommendation and that has an option and a question; the hub strips it after the read (`withRecommendationPick`). */
   recommendationRead?: RecommendationRead;
   /** docketship#184: what the card changes (a PR card's diff stat, with the sentence the model picked before it), how risky it is, and what happens after. Each is absent when nothing backs it. */
   changes?: string;

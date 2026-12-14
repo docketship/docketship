@@ -12,7 +12,6 @@ import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
-import { firstSentence } from './question-limits.js'
 import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
 import { draftQuestion, questionProblems } from './question-lint.js'
 
@@ -458,11 +457,11 @@ export interface DecisionContext {
   doneClaim?: DoneClaimInput
   /** docketship#26: the story's Done-when progress and linked PR state; set on a story row that has either. */
   progress?: StoryProgress
-  /** docketship#55: what the hub drafts a recommendation from when the thread and its brief wrote none: the story, its epic and the PR. */
+  /** docketship#55 / #182: what the model read takes in when the thread and its brief wrote no recommendation: the story, its epic and the PR. */
   draft?: DraftSources
 }
 
-/** docketship#55: the facts a drafted recommendation names. Every field is optional; a card with none of them gets no draft. */
+/** docketship#55 / #182: the facts the model read takes in beside the thread's last message. Every field is optional. */
 interface DraftSources {
   storyTitle?: string
   storyOutcome?: string
@@ -684,34 +683,17 @@ function askOf(state: RowState): string | null {
   return text === null || text === undefined ? null : splitTag(clean(text)).question
 }
 
-/** docketship#55: the label a card prints beside a recommendation the hub wrote. */
-const DRAFTED_LABEL = 'drafted from the thread and PR'
-
-const trimTo = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
-const firstLine = (text: string): string => trimTo(firstSentence(text.replace(/^#+\s.*$/gm, '').trim()), 200).replace(/[.?!]+$/, '')
-
 /**
- * docketship#55 (the owner, 2026-12-13, replacing the 2026-11-18 "the hub never invents a pick" rule): when the thread and its brief wrote no recommendation, the hub writes one
- * from the thread's last message, the PR body, the story and the epic. It names the card's first option as the lead and gives the facts it read as the reason; the card labels it as a draft.
- * Null when the card has no option to name or no fact to give.
+ * docketship#55 (the owner, 2026-12-13, replacing the 2026-11-18 "the hub never invents a pick" rule), then docketship#182: when the thread and its brief wrote no recommendation, the hub writes no text of its own.
+ * The card carries what a model reads (its question, why, options, the thread's last message and the PR body) and the hub lays the model's pick over it (`withRecommendationPick`); with no pick the card shows no recommendation line.
+ * Null when the card has no option to name or no question to read.
  */
-function draftRecommendation(options: Decision['options'], threadContext: string | undefined, sources: DraftSources | undefined): string | null {
-  const lead = options[0]?.label
-  const facts = [
-    threadContext === undefined || threadContext.trim() === '' ? '' : `The thread's last message says: ${firstLine(threadContext)}.`,
-    sources?.prBody === undefined || sources.prBody.trim() === '' ? '' : `The PR says: ${firstLine(sources.prBody)}.`,
-    sources?.storyTitle === undefined || sources.storyTitle === '' ? '' : `The story is "${sources.storyTitle}"${sources.epicTitle === undefined || sources.epicTitle === '' ? '' : `, under the epic "${sources.epicTitle}"`}${sources.storyOutcome === undefined || sources.storyOutcome === '' ? '' : `, and it should leave this true: ${firstLine(sources.storyOutcome)}`}.`,
-  ].filter((f) => f !== '')
-  if (lead === undefined || lead === '' || facts.length === 0) return null
-  return `${lead}. ${facts.join(' ')}`
-}
-
-/** docketship#61: what the model read behind a drafted recommendation takes in: the card's options, the thread's last message and the PR body. Null with fewer than two options or no text to read. */
-function recommendationReadOf(options: Decision['options'], threadContext: string | undefined, sources: DraftSources | undefined): RecommendationRead | null {
+function recommendationReadOf(options: Decision['options'], question: string, why: string, threadContext: string | undefined, sources: DraftSources | undefined): RecommendationRead | null {
   const thread = threadContext?.trim() ?? ''
   const prBody = sources?.prBody?.trim() ?? ''
-  if (options.length < 2 || (thread === '' && prBody === '')) return null
-  return { options: options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome })), ...(thread === '' ? {} : { thread }), ...(prBody === '' ? {} : { prBody }) }
+  if (options.length === 0 || question.trim() === '') return null
+  const story = [sources?.storyTitle === undefined || sources.storyTitle === '' ? '' : `Story: ${sources.storyTitle}`, sources?.epicTitle === undefined || sources.epicTitle === '' ? '' : `Epic: ${sources.epicTitle}`, sources?.storyOutcome === undefined || sources.storyOutcome === '' ? '' : `Done when: ${sources.storyOutcome}`].filter((l) => l !== '').join('\n')
+  return { question, why, options: options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome })), ...(thread === '' ? {} : { thread }), ...(prBody === '' ? {} : { prBody }), ...(story === '' ? {} : { story }) }
 }
 
 /** docketship#184: the diff size of a PR snapshot, or undefined when GitHub reported no per-file counts or listed only part of the files (a partial count would print a wrong size). */
@@ -768,9 +750,8 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const heldRec = counted?.pick === 'merge' && !options.some((o) => o.op === 'merge' && o.disabled === undefined) ? null : counted
   const pick = framePick ?? (noBriefPick ? (heldRec === null ? 'review' : heldRec.pick) : undefined)
   const fallbackRec = noBriefPick || briefRec ? null : threadRec !== '' ? threadRec : cardRecommendation(frame, options, pick)
-  // docketship#55: no recommendation from the thread, its brief or a fact: the hub drafts one and labels it. It sets no pick, so it presses nothing.
+  // docketship#55 / #182: no recommendation from the thread, its brief or a fact: the card carries a model read and shows a recommendation only if the model picks one. It sets no pick, so it presses nothing.
   const written = noBriefPick || briefRec || fallbackRec !== null
-  const draftedRec = written || context.draft === undefined ? null : draftRecommendation(options, endingWait?.context, context.draft)
   // docketship#184: a PR card's What it changes carries the diff stat of its snapshot with no model read; the same read as the recommendation's adds the model's sentence, Risk and After this.
   const diff = pr === undefined ? undefined : diffOf(pr)
   const insight = insightReadOf({
@@ -783,8 +764,6 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     options,
     ...(pr === undefined ? {} : { closes: pr.closes ?? [], ci: pr.checks, heldFiles: (pr.files ?? []).filter((file) => (pr.holdPaths ?? []).some((glob) => matchesHoldGlob(file, glob))).length }),
   })
-  const optionRead = draftedRec === null ? null : recommendationReadOf(options, endingWait?.context, context.draft)
-  const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON line names.
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : undefined
@@ -805,13 +784,15 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(context.progress === undefined ? {} : { progress: context.progress }),
     ...(noBriefPick && pr !== undefined ? { recommendation: heldRec === null ? noBriefRecommendation(pr) : heldRec.text } : {}),
     ...(current === null && fallbackRec !== null ? { recommendation: fallbackRec } : {}),
-    ...(draftedRec === null ? {} : { recommendation: draftedRec, recommendationDrafted: DRAFTED_LABEL }),
-    ...(read === null ? {} : { recommendationRead: read }),
     ...(diff === undefined ? {} : { changes: diffStat(diff) }),
     ...(current === null && heldPr ? { noBrief: `No brief for ${short(pr.headSha)}: Start review writes one` } : {}),
     ...(heldPr ? { facts: factsOf(pr, state.facts.kind === 'needs-review' ? state.facts.holds : []) } : {}),
     ...(context.history === undefined || context.history.length === 0 ? {} : { history: [...context.history] }),
     ...(drafted !== null || frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: capital(splitTag(breaksOf(frame.threadAsk)).question.trim()) }),
   }, p.need ?? '')
-  return withDoneOption(drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
+  // The read carries the question and why the card shows, so it is built from the finished decision. With no option to name, the insight questions still ride on a read with no options.
+  const optionRead = written ? null : recommendationReadOf(options, decision.question, decision.why, endingWait?.context, context.draft)
+  const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { question: decision.question, why: decision.why, options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
+  const withRead = read === null ? decision : { ...decision, recommendationRead: read }
+  return withDoneOption(drafted === null ? withRead : { ...withRead, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
 }
