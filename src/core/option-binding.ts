@@ -43,9 +43,16 @@ const OWNER_STEP_PHRASES: Readonly<Record<string, BindableVerb>> = {
   activate: 'activate', 'activate it': 'activate',
   resume: 'resume',
   merge: 'merge', 'merge it': 'merge',
+  'close pr': 'close-pr', 'close the pr': 'close-pr', 'close it': 'close',
 }
+/** docketship#208: "Close the story as done by the merged PR" and its shorter forms name the issue; the closing clause is `as done`/`as completed`, optionally `by the merged PR`. Anything longer ("Close after fixing...") stays text. */
+const CLOSE_STORY = /^close (?:the )?(?:story|issue)(?: \d+)?(?: as (?:done|completed)(?: by (?:the )?merged pr(?: \d+)?)?)?$/
+const APPROVE_STORY = /^approve (?:the )?(?:story|issue)(?: \d+)?$/
 /** The verb an owner-step phrase names (docketship: 114 of 122 options sent such a phrase to a thread that cannot press it), or null for any other text. */
-export const ownerStepVerb = (text: string): BindableVerb | null => OWNER_STEP_PHRASES[norm(text)] ?? null
+export const ownerStepVerb = (text: string): BindableVerb | null => {
+  const phrase = norm(text)
+  return OWNER_STEP_PHRASES[phrase] ?? (CLOSE_STORY.test(phrase) ? 'close' : APPROVE_STORY.test(phrase) ? 'approve' : null)
+}
 
 /**
  * acme/widgets#1186: a PR row offers Merge and no Mark reviewed once the review is recorded at its head (or no hold needs one). A mark-reviewed option there is

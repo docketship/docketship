@@ -62,7 +62,7 @@ describe('a needs-you question keeps its words and carries a recommendation', ()
 describe('a needs-you card carries a recommendation only when a fact backs it', () => {
   const closingClosed = { kind: 'idle', facts: { kind: 'closing-closed', closed: [{ ref: 'o/r#847', reason: 'COMPLETED', at: '2026-10-21T18:27:49Z' }] } } as unknown as RowState
   const backed: Array<[string, RowState, Presentation]> = [
-    ['stopped', needsOwner('stopped', 'marked active, no live thread'), pres('Stopped', ['start-new'])],
+    ['stopped', needsOwner('stopped', 'marked active, no live thread'), pres('Stopped', ['start'])],
     ['closing-closed', closingClosed, pres('closing stories closed', ['close-pr', 'open-pr', 'thread-on-this'])],
   ]
   it.each(backed)('%s states its fact', (_name, state, p) => {

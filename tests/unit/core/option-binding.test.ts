@@ -67,3 +67,34 @@ describe('owner-step labels bind to the row verb (a thread cannot press them)', 
     expect(ownerStepVerb('Ready, but fix the typo first')).toBeNull()
   })
 })
+
+// docketship#208: eleven live looks-done cards offered "Close the story as done by the merged PR", which bound to no verb, so each press started a thread that removed a label and left the issue open.
+describe('story Close and Approve phrases bind to the row verb', () => {
+  const close = ['Close story', 'Close the story', 'Close story #5', 'Close the story #12', 'Close the story as done', 'Close the story as done by the merged PR', 'Close story as completed', 'Close issue', 'Close the issue', 'Close the issue #9', 'Close it', 'Close the story as done by the merged PR (Recommended)']
+  it.each(close)('"%s" is close', (label) => {
+    expect(ownerStepVerb(label)).toBe('close')
+    expect(bindOption({ label }, offers('close', 'discuss'))).toMatchObject({ kind: 'verb', op: 'close' })
+  })
+  it.each(close)('"%s" is text on a row with no Close', (label) => {
+    expect(bindOption({ label }, offers('discuss', 'reply'))).toEqual({ kind: 'text' })
+  })
+  it.each(['Close PR', 'Close the PR', 'close pr'])('"%s" is close-pr, never close', (label) => {
+    expect(ownerStepVerb(label)).toBe('close-pr')
+    expect(bindOption({ label }, offers('close', 'close-pr'))).toMatchObject({ kind: 'verb', op: 'close-pr' })
+  })
+  it.each(['Approve story #5', 'Approve the story', 'Approve story', 'Approve the issue #7', 'Approve issue'])('"%s" is approve', (label) => {
+    expect(ownerStepVerb(label)).toBe('approve')
+    expect(bindOption({ label }, offers('approve'))).toMatchObject({ kind: 'verb', op: 'approve' })
+  })
+  it.each([
+    'Close after fixing the typo', 'Close the story once the PR merges', 'Close the story and file a follow-up', 'Close the story as done, but reopen #4',
+    'Close the PR and the story', 'Approve story #5 after the spec changes', 'Approve the story if CI passes', 'Do not close the story', 'Close',
+  ])('"%s" stays free text unless it is the bare verb label', (label) => {
+    if (label === 'Close') {
+      expect(bindOption({ label }, offers('close'))).toMatchObject({ kind: 'verb', op: 'close' })
+      return
+    }
+    expect(ownerStepVerb(label)).toBeNull()
+    expect(bindOption({ label }, offers('close', 'approve', 'close-pr'))).toEqual({ kind: 'text' })
+  })
+})
