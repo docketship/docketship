@@ -702,6 +702,8 @@ export interface RecommendationRead {
   options: Array<{ op: ActionOp; label: string; outcome: string }>;
   thread?: string;
   prBody?: string;
+  /** The branch the card's PR merges into, so Haiku's After this names it; absent on a card with no PR. */
+  base?: string;
   /** The story's title, its epic's title and its Done-when outcome, one per line; absent when the card has none. */
   story?: string;
   /** docketship#184: what the same call reads for the card's What it changes, Risk and After this. */
