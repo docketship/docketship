@@ -71,4 +71,19 @@ describe('a Needs You card names where it belongs (docketship#53)', () => {
     expect(el.querySelector('a[data-crumb="epic"]')).toBeNull()
     expect(document.querySelector('[data-epic-goal]')).toBeNull()
   })
+  // docketship#183: the mockup's crumb is one line of links joined by " · "; no arrow glyphs, no line per level.
+  it('a PR card’s breadcrumb reads repo · epic · story · PR on one line', async () => {
+    show(card({ key: 'pr:acme/app#31', kind: 'pr', repo: 'acme/app', title: 'fix: send the invite', url: 'https://github.com/acme/app/pull/31', about: null, epic: null, closes: ['acme/app#25'] }))
+    const el = await crumb()
+    await waitFor(() => expect(el.querySelector('a[data-crumb="epic"]')?.textContent).toBe('Owner inbox'))
+    expect(el.textContent).toBe('acme/app · Owner inbox · #25 · #31')
+    expect(el.textContent).not.toContain('›')
+    expect(el.querySelectorAll('a')).toHaveLength(3)
+  })
+
+  it('a card with no epic reads repo · No epic linked · story', async () => {
+    show(card({ ...storyBase, epic: null }))
+    const el = await crumb()
+    expect(el.textContent).toBe('acme/app · No epic linked · #25')
+  })
 })

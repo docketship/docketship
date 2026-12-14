@@ -10,7 +10,7 @@
 .v2-root .v2-nd-tab:disabled { opacity: 0.5; cursor: default; }
 
 .v2-root .v2-nd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 520px; grid-template-rows: auto auto 1fr; grid-template-areas: "ask do" "why do" "story do"; }
-/* docketship#25: the card reads Ask, Do this, Why it's yours, Story. The DOM holds that order; at desktop width Do this sits in the right column beside the other three. */
+/* docketship#183: the card reads Ask (the question and Claude's recommendation), Why it's yours, Do this, Story, the approved mockup's order. The DOM holds that order; at desktop width Do this sits in the right column beside the other three. */
 .v2-root .v2-nd-ask { grid-area: ask; }
 .v2-root .v2-nd-do { grid-area: do; }
 .v2-root .v2-nd-why { grid-area: why; border-top: 1px solid var(--v2-hairline); }
@@ -19,6 +19,8 @@
 .v2-root .v2-nd-right { border-left: 1px solid var(--v2-hairline); padding: 24px 30px 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .v2-root .v2-nd-ask { padding-bottom: 16px; }
 .v2-root .v2-nd-why, .v2-root .v2-nd-story { padding-top: 16px; padding-bottom: 16px; }
+.v2-root .v2-nd-crumb { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-root .v2-nd-rec { border: 0; border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--v2-green-text) 22%, transparent); }
 .v2-root .v2-nd-headline { font-size: 21px; line-height: 27px; font-weight: 600; letter-spacing: -0.005em; overflow-wrap: anywhere; }
 
 .v2-root .v2-nd-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label send" "body body"; align-items: center; column-gap: 8px; row-gap: 5px; }
@@ -56,7 +58,7 @@
   .v2-root .v2-nd-tabs { flex: 1 1 100%; gap: 6px; }
   .v2-root .v2-nd-spacer { display: none; }
   .v2-root .v2-nd-pager { margin-left: auto; }
-  .v2-root .v2-nd-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "ask" "do" "why" "story"; }
+  .v2-root .v2-nd-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "ask" "why" "do" "story"; }
   .v2-root .v2-nd-left { padding: 18px 20px; }
   .v2-root .v2-nd-right { border-left: 0; border-top: 1px solid var(--v2-hairline); padding: 18px 20px; }
   .v2-root .v2-nd-act { padding: 14px 20px; }
@@ -65,6 +67,7 @@
   .v2-root .v2-nd-next { grid-template-columns: 56px minmax(0, 1fr) 80px; column-gap: 10px; }
 }
 @media (max-width: 719px) {
+  .v2-root .v2-nd-crumb { white-space: normal; overflow: visible; }
   .v2-root .v2-nd-tab { font-size: 11px !important; padding: 6px 11px !important; }
   .v2-root .v2-nd-headline { font-size: 18px; line-height: 24px; }
   .v2-root .v2-nd-left { padding: 16px; }
