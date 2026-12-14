@@ -2,9 +2,11 @@
 // TypeSafe answers choices, not prose, so each field is a candidate sentence the code built and the Choice picked. A field whose answer is missing, outside the candidates or below the thresholds stays unset.
 import { describe, expect, it } from 'vitest'
 import { diffStat, insightReadOf, readInsight, withInsight } from '../../../src/core/card-insight.js'
-import { pickRequest, type RecommendationRead } from '../../../src/core/recommendation-pick.js'
+import { pickRequest, readPick, type RecommendationRead } from '../../../src/core/recommendation-pick.js'
 
 const read: RecommendationRead = {
+  question: 'Merge the release PR?',
+  why: 'The PR is green and waits on the owner.',
   options: [
     { op: 'merge', label: 'Merge', outcome: 'merge the PR' },
     { op: 'close-pr', label: 'Close PR', outcome: 'close the pull request' },
@@ -41,7 +43,7 @@ describe('diffStat', () => {
 describe('pickRequest with an insight', () => {
   it('asks the option, risk, reversible, changes and after questions in one request, with the story and epic in the state', () => {
     const body = pickRequest(read)
-    expect(Object.keys(body.questions)).toEqual(['option', 'risk', 'reversible', 'changes', 'after'])
+    expect(Object.keys(body.questions)).toEqual(['option', 'fits', 'risk', 'reversible', 'changes', 'after'])
     expect(Object.keys(body.questions.risk?.criteria ?? {})).toEqual(['low', 'some', 'high'])
     expect(Object.keys(body.questions.reversible?.criteria ?? {})).toEqual(['reversible', 'not-reversible'])
     expect(Object.keys(body.questions.changes?.criteria ?? {})).toEqual(['c0', 'c1'])
@@ -51,7 +53,12 @@ describe('pickRequest with an insight', () => {
   })
   it('asks only the option question when the read carries no insight', () => {
     const { insight: _, ...plain } = read
-    expect(Object.keys(pickRequest(plain).questions)).toEqual(['option'])
+    expect(Object.keys(pickRequest(plain).questions)).toEqual(['option', 'fits'])
+  })
+  it('asks only the insight questions, and reads no pick, when the card has no option to name', () => {
+    const noOptions: RecommendationRead = { ...read, options: [] }
+    expect(Object.keys(pickRequest(noOptions).questions)).toEqual(['risk', 'reversible', 'changes', 'after'])
+    expect(readPick({ answers: {} }, noOptions)).toBeNull()
   })
 })
 
