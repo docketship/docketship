@@ -55,7 +55,7 @@ describe('the needs card has one decision panel (docketship#3694)', () => {
   it('the one control is the option, and it still presses mark-reviewed', async () => {
     const { act } = show(card(structured, ''))
     await cardShown()
-    const option = screen.getByText('Ready').closest('[data-v2-choice]') as HTMLElement
+    const option = within(document.querySelector('[data-brief-options]') as HTMLElement).getByText('Ready').closest('[data-v2-choice]') as HTMLElement
     fireEvent.click(within(option).getByRole('button', { name: /Send/ }))
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'mark-reviewed', undefined), { timeout: 10_000 })
   })
@@ -106,7 +106,7 @@ describe('a held PR card shows what the PR does (docketship#54)', () => {
     expect(document.querySelector('[data-check-counts]')?.textContent).toBe('CHECKS20 pass')
     expect(document.querySelector('[data-facts]')?.textContent).toContain('3 files+80−2')
     expect(document.querySelector('[data-hold-rules]')?.textContent).toBe('needs-review label: The PR carries the needs-review label, which asks for a human look before it merges.')
-    expect(document.querySelector('[data-region="do"]')?.textContent).toContain('20 of 20 checks pass at bce6faa and the merge hold on needs-review label is the only thing holding it')
+    expect(document.querySelector('[data-rec-box]')?.textContent).toContain('20 of 20 checks pass at bce6faa and the merge hold on needs-review label is the only thing holding it')
   })
 
   it('prints the failing count beside the passing count', async () => {
