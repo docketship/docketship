@@ -39,3 +39,46 @@ describe('a Needs You card with no written recommendation gets TypeSafe pick (do
     expect(d?.recommendation).toMatch(new RegExp(`^${d!.options.find((o) => o.op === pickOp)!.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. `))
   })
 })
+
+// docketship#200: once TypeSafe kept a pick, Claude Haiku writes the card's reason and After this sentence. The Haiku call is injected.
+describe('a card with a TypeSafe pick gets its reason from Claude Haiku (docketship#200)', () => {
+  const pickAnswer = async (body: RecommendationPickRequest): Promise<unknown> => {
+    const op = Object.keys((body.questions.option as { criteria: Record<string, string> }).criteria)[0]!
+    return { answers: { option: { choice: op, confidence: 0.9, probabilities: { [op]: 0.9 } }, fits: { noul: 0.9 } } }
+  }
+  const haikuReply = { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"reason":"The reply names PR #40 and the thread asked for it.","after":"The reply posts on PR #40."}' }] }
+  interface Shown extends Decision { after?: string }
+
+  it('shows the picked option, Haiku reason and Haiku After this sentence, and calls Haiku once', async () => {
+    const haiku: Array<{ model: string; text: string }> = []
+    const cardReason = async (body: { model: string; messages: Array<{ content: string }> }): Promise<unknown> => { haiku.push({ model: body.model, text: body.messages[0]!.content }); return haikuReply }
+    const r = await rig({ prs: [redPr], betaThreads: [asking], policy: { [REPO]: HIGH }, rows: { recommendationPick: pickAnswer, cardReason } })
+    await until(async () => ((await decision(r.hub.url)) as Shown | undefined)?.after === 'The reply posts on PR #40.')
+    const d = (await decision(r.hub.url)) as Shown
+    expect(d.recommendation).toMatch(/\. The reply names PR #40 and the thread asked for it\.$/)
+    expect(d.recommendationDrafted).toBeDefined()
+    expect(d.after).toBe('The reply posts on PR #40.')
+    expect(haiku.length).toBe(1)
+    expect(haiku[0]!.model).toBe('claude-haiku-5-5')
+    await sleep(150)
+    expect(haiku.length).toBe(1)
+  })
+
+  it('keeps no recommendation and sends no Haiku call when TypeSafe kept no pick', async () => {
+    const haiku: unknown[] = []
+    const noPick = async (): Promise<unknown> => { throw new Error('TypeSafe answered 500') }
+    const r = await rig({ prs: [redPr], betaThreads: [asking], policy: { [REPO]: HIGH }, rows: { recommendationPick: noPick, cardReason: async (b: unknown) => { haiku.push(b); return haikuReply } } })
+    await sleep(300)
+    const d = await decision(r.hub.url)
+    expect(d?.recommendation).toBeUndefined()
+    expect(haiku).toEqual([])
+  })
+
+  it('keeps TypeSafe wording when the Haiku call fails', async () => {
+    const r = await rig({ prs: [redPr], betaThreads: [asking], policy: { [REPO]: HIGH }, rows: { recommendationPick: pickAnswer, cardReason: async () => { throw new Error('ANTHROPIC_API_KEY is unset') } } })
+    await until(async () => (await decision(r.hub.url))?.recommendation !== undefined)
+    await sleep(200)
+    const d = await decision(r.hub.url)
+    expect(d?.recommendation).toMatch(/TypeSafe picked this from/)
+  })
+})

@@ -54,6 +54,8 @@ import { createCardRefresh } from './card-refresh.ts'
 import { createStaleChecker, staleCandidates } from './stale-checker.ts'
 import { createAskRewrite } from './ask-rewrite.ts'
 import { createRecommendationPick } from './recommendation-pick.ts'
+import { createCardReason } from './card-reason.ts'
+import type { CardReasonRequest } from '../../../src/core/card-reason.ts'
 import type { RecommendationPickRequest } from '../../../src/core/recommendation-pick.ts'
 import type { AskRewriteRequest } from '../../../src/core/ask-rewrite.ts'
 import type { ApprovedCard } from '../../../src/core/approved-cards.ts'
@@ -96,6 +98,8 @@ export interface RowsOptions {
   askRewrite?: (body: AskRewriteRequest) => Promise<unknown>
   /** docketship#61: one POST of a request body to TypeSafe's System One API, for the option a drafted recommendation names; it throws when the call fails. Absent: a drafted recommendation leads with the card's first option. */
   recommendationPick?: (body: RecommendationPickRequest) => Promise<unknown>
+  /** docketship#200: one Messages API call to Claude Haiku, for the reason and After this sentence of a card TypeSafe picked an option for; it throws when the call fails. Absent: the card keeps TypeSafe's wording. */
+  cardReason?: (body: CardReasonRequest) => Promise<unknown>
   /** docketship#4067: the cards the owner approved, read on every compute; absent: none. */
   approvedCards?: () => readonly ApprovedCard[]
   cardState?: (repo: string, kind: 'story' | 'epic' | 'pr', number: number) => Promise<'open' | 'closed' | 'merged'>
@@ -372,6 +376,7 @@ export const createRowsService = (deps: RowsDeps) => {
   const staleChecker = deps.workflowChange === undefined ? undefined : createStaleChecker({ readChange: deps.workflowChange, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
   const askRewrite = deps.askRewrite === undefined ? undefined : createAskRewrite({ call: deps.askRewrite, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
   const recommendationPick = deps.recommendationPick === undefined ? undefined : createRecommendationPick({ call: deps.recommendationPick, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
+  const cardReason = deps.cardReason === undefined || recommendationPick === undefined ? undefined : createCardReason({ call: deps.cardReason, pickOf: (read) => recommendationPick.get(read), now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
   let held: { stamp: string; validUntil: number; rows: PageRow[]; core: ReadonlyMap<string, Row>; byKey: ReadonlyMap<string, PageRow>; running: number } | undefined
   /** How many times the mirror's change log has shown a new entry: a write by another reader of the same state store (the bridge's picker source) moves it. */
   let logSeen = 0
@@ -557,6 +562,7 @@ export const createRowsService = (deps: RowsDeps) => {
       ...(deps.approvedCards === undefined ? {} : { approvedCards: deps.approvedCards() }),
       ...(askRewrite === undefined ? {} : { askRewriteOf: (ask: string) => askRewrite.get(ask) }),
       ...(recommendationPick === undefined ? {} : { recommendationPickOf: (read) => recommendationPick.get(read), cardInsightOf: (read) => recommendationPick.insight(read), onRecommendationReads: (cards) => { pickCards = cards } }),
+      ...(cardReason === undefined ? {} : { cardReasonOf: (read) => cardReason.get(read) }),
       github,
       project: (repo) => projectOfRepo(projects, repo),
       threadUrlFor,
@@ -588,6 +594,7 @@ export const createRowsService = (deps: RowsDeps) => {
     staleChecker?.sync(staleCandidates(rows, github.prs))
     askRewrite?.sync(rows)
     recommendationPick?.sync(pickCards)
+    cardReason?.sync(pickCards)
     await yieldToLoop()
     // Held frozen, so a request hands the rows out without a copy: each row is cloned and frozen once, when a compute builds it (`pageReuse`), and a row whose inputs held is the same frozen object.
     // docketship#4304: a repo on the autostart list that is switched off gets a card of its own. The card is no issue, so it joins after the GitHub checks above. docketship#4075: a lesson's row joins there too.
