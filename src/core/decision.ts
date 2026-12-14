@@ -36,7 +36,19 @@ const OUTCOME: Partial<Record<ActionOp, { label: string; outcome: string }>> = {
   merge: { label: 'Merge', outcome: 'merge the PR now' },
   activate: { label: 'Activate', outcome: 'the epic goes live and its stories can start' },
   answer: { label: 'Answer in T3', outcome: 'opens a thread in T3 that asks you each open question, one at a time; you answer there' },
+  // docketship#208: every op a needs-you row lists has a label and a world-level outcome, so no card shows Close as its only button.
+  start: { label: 'Start', outcome: 'start a new agent run on this story' },
+  bind: { label: 'Reconnect thread', outcome: 're-attach the disconnected agent thread so work continues' },
+  retire: { label: 'Retire thread', outcome: 'drop the lost thread record so a fresh run can start' },
+  'accept-item': { label: 'Accept', outcome: 'record your sign-off on the issue so it can close' },
+  'file-follow-up': { label: 'File follow-up story', outcome: 'open a new GitHub story for the remaining items' },
+  reopen: { label: 'Reopen', outcome: 'reopen the issue on GitHub' },
+  'resolve-conflict': { label: 'Resolve conflict', outcome: 'start an agent run to rebase the branch and resolve merge conflicts' },
+  'thread-on-this': { label: 'Open thread', outcome: 'open a T3 thread on this item' },
 }
+
+/** docketship#208: a thread that ended `WAITING ON OWNER: grant docketship#96 a new launch budget (Claude cannot grant spend)`. Only the owner grants spend, and the story's Answer press grants the window. */
+export const asksBudgetGrant = (text: string): boolean => /\bgrant\b[^.?]*\bbudget\b/i.test(text) && !/\b(?:do not|don't|never|cannot|can't)\s+grant\b[^.?]*\bbudget\b/i.test(text)
 
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -289,11 +301,11 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
           // acme/widgets#1577: a held PR waits on the owner's review, which only Mark reviewed records. The card offers it without a pick: whether to mark it is the owner's call.
           // An epic whose verify thread passed and that still has an unaccepted `owner:` item: the owner accepts each item from the card, and docketship closes the epic.
           if (reportsPassedVerification(ending.text ?? '') && ownerItems !== undefined && ownerItems.length > 0) return acceptItemsFrame(ownerItems)
-          return { question: clean(p.label), threadAsk: clean(p.label), why: state.facts.kind === 'needs-review' ? `A merge hold on ${heldList(pathHolds(state.facts.holds))} makes this step yours, and the thread stopped until it is done.` : markerReason(state.facts) ?? "The thread's last run ended waiting on you for the step its message names." }
+          return { question: clean(p.label), threadAsk: clean(p.label), ...(asksBudgetGrant(ending.text ?? '') ? { budget: true as const } : {}), why: state.facts.kind === 'needs-review' ? `A merge hold on ${heldList(pathHolds(state.facts.holds))} makes this step yours, and the thread stopped until it is done.` : markerReason(state.facts) ?? "The thread's last run ended waiting on you for the step its message names." }
         case 'silent':
-        case 'missing': return { question: 'The thread stopped without saying why. Pick it up again?', why: 'It ended with no result and no question, so nothing moves until it is resumed or restarted.', pick: 'resume', reason: 'The thread ended with no result and no question; Resume picks it up where it stopped.' }
+        case 'missing': return { question: 'The thread stopped without saying why. Start it again?', why: 'It ended with no result and no question, so nothing moves until a new run starts.', pick: 'start-new', reason: 'The thread ended with no result and no question; Start new begins a fresh run on the story.' }
         case 'worktree-missing': return { question: 'The thread’s checkout is gone. Rebuild it or start over?', why: 'The thread cannot carry on without its worktree.', pick: 'restore', reason: 'The thread\u2019s checkout is gone; Restore rebuilds it.' }
-        case 'errored': return { question: `${oneSentence(p.label)}. Try again?`, why: 'The run ended on an error before it finished.', pick: 'resume', reason: 'The run ended on an error before it finished; Resume runs it again.' }
+        case 'errored': return { question: `${oneSentence(p.label)}. Try again?`, why: 'The run ended on an error before it finished.', pick: 'start-new', reason: 'The run ended on an error before it finished; Start new runs the story again.' }
         default: break
       }
     }
@@ -333,7 +345,7 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
         case 'repro': return { question: 'Post a failing test for this defect?', why: 'A defect starts only once a failing test shows the bug.' }
         case 'verify': return verifyDecision(facts.detail)
         case 'done-claimed': return doneClaimedFrame(doneClaim)
-        case 'stopped': return { question: 'This story is marked active, but no thread is working on it. Start one?', why: 'Nothing moves on it until a thread runs.', pick: 'start-new', reason: 'The story is marked active and no thread is working on it; Start new begins one.' }
+        case 'stopped': return { question: 'This story is marked active, but no thread is working on it. Start one?', why: 'Nothing moves on it until a thread runs.', pick: 'start', reason: 'The story is marked active and no thread is working on it; Start begins one.' }
         default: break
       }
       break
@@ -681,13 +693,17 @@ export function finishDecision(d: Decision, need: string): Decision {
 /** docketship#186: a step that mints, issues or sends a secret or key (`Issue the dev probe invite and send its token`). A question that mentions a key without asking for one does not match. */
 const SECRET_STEP = /\b(?:mint|issue|send|paste|generate|create|rotate|provide|supply)\b[^.?]*\b(?:secrets?|tokens?|keys?|credentials?|passwords?)\b/i
 
+/** docketship#208: a question that asks the owner to supply the secret itself (`Can you paste a Fly access token into this thread?`). A design question that only names a key (`Should we rotate the API key or leave it?`) does not match. */
+const ASKS_OWNER_FOR_SECRET = /^(?:can|could|would|will) you\b[^.?]*\b(?:paste|send|provide|supply|share|give|mint|issue|generate|create|rotate)\b[^.?]*\b(?:secrets?|tokens?|keys?|credentials?|passwords?)\b/i
+
 /**
  * docketship#186: a card that asks the owner for a step outside docketship (a `task`, or a step that names a secret or key) offers "Done, continue the thread" before Settle.
  * Settle closes the ask without the step. Done sends the thread a reply that names the step and carries no value. A row that takes no reply text gets no Done option.
  */
 function withDoneOption(d: Decision, p: Presentation): Decision {
   const open = p.need === 'answer' && d.run === undefined && d.ownerRun === undefined && (d.questions?.length ?? 0) === 0
-  const secretStep = open && !d.question.includes('?') && (SECRET_STEP.test(d.question) || SECRET_STEP.test(d.why))
+  // docketship#208: a question mark alone does not rule a card out ("Can you paste a Fly access token into this thread?" asks the owner for a secret); a question that asks the owner to do the step does not either.
+  const secretStep = open && (d.question.includes('?') ? ASKS_OWNER_FOR_SECRET.test(d.question) : SECRET_STEP.test(d.question) || SECRET_STEP.test(d.why))
   if (d.task === undefined && !secretStep) return d
   const op = (['reply', 'answer-with-text'] as const).find((o) => p.actions.some((a) => a.op === o && a.disabled === undefined))
   if (op === undefined || d.options.some((o) => o.label === DONE_LABEL)) return d
@@ -728,6 +744,9 @@ function diffOf(pr: PrDecisionInput): { files: number; added: number; removed: n
   return { files: (pr.files ?? []).length, added: pr.fileStats.reduce((n, s) => n + s.additions, 0), removed: pr.fileStats.reduce((n, s) => n + s.deletions, 0) }
 }
 
+/** docketship#208: ops that require typed parameters (`bind`: threadId; `file-follow-up`: itemText + text; `accept-item`: expanded per item below) or drive the card's free-text box (`thread-on-this`, except where a card adds a prompted option such as `rebaseOption`). */
+const PARAMETERIZED_OPTIONS: ReadonlySet<ActionOp> = new Set<ActionOp>(['bind', 'accept-item', 'file-follow-up', 'thread-on-this'])
+
 export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
   const red = state.facts.kind === 'red' && state.kind !== 'busy'
   const frame = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
@@ -735,16 +754,26 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     : framing(state, p, context.fixNote, context.nudgeCapSpent, context.title, context.pr, context.doneClaim, context.ownerItems)
   const pr = context.pr
   const mergeHold = state.facts.kind === 'needs-review' && p.actions.some((a) => a.op === 'merge')
-  const options: Decision['options'] = red && state.facts.kind === 'red' ? redDecision(p, context.fixNote, state.facts.failing).options : mergeHold ? mergeHoldOptions(pr) : state.facts.kind === 'env-red' ? envRedOptions(p) : p.actions.flatMap((a) => { const o = OUTCOME[a.op]; return o === undefined || a.disabled !== undefined ? [] : [{ op: a.op, ...o }] })
+  const options: Decision['options'] = red && state.facts.kind === 'red' ? redDecision(p, context.fixNote, state.facts.failing).options : mergeHold ? mergeHoldOptions(pr) : state.facts.kind === 'env-red' ? envRedOptions(p) : p.actions.flatMap((a) => { const o = OUTCOME[a.op]; return o === undefined || a.disabled !== undefined || PARAMETERIZED_OPTIONS.has(a.op) ? [] : [{ op: a.op, ...o }] })
   // An epic card that asks to accept its owner items puts one Accept per item before the other options, when the row offers accept-item.
   if (frame.acceptItems !== undefined && p.actions.some((a) => a.op === 'accept-item' && a.disabled === undefined)) {
     const items = frame.acceptItems
     options.unshift(...items.map((text, i) => ({ op: 'accept-item' as const, label: items.length === 1 ? 'Accept' : `Accept item ${i + 1}`, outcome: 'post your acceptance on the epic; docketship closes it on its next pass', text })))
   }
+  // A closed story with items still to accept: one Accept per item, each sending that item's text.
+  if (state.facts.kind === 'closed' && 'reviewItems' in state.facts && p.actions.some((a) => a.op === 'accept-item' && a.disabled === undefined)) {
+    const items = state.facts.reviewItems
+    options.unshift(...items.map((item, i) => ({ op: 'accept-item' as const, ...OUTCOME['accept-item']!, label: items.length === 1 ? 'Accept' : `Accept item ${i + 1}`, text: item.text })))
+  }
   // A merge ask's Settle ends the thread only; say so, so the owner does not read it as accepting or merging the PR.
   if (pr !== undefined) for (const o of options) if (o.op === 'settle') o.outcome = 'mark the thread settled; the PR stays open and is not merged'
   if (frame.budget === true) for (const o of options) if (o.op === 'answer') { o.label = 'Grant a new budget and start a thread'; o.outcome = 'the story gets a new budget window and a thread starts on it' }
-  if (state.facts.kind === 'closing-closed' && p.actions.some((a) => a.op === 'thread-on-this' && a.disabled === undefined)) options.push(rebaseOption(state.facts.closed ?? []))
+  if (state.facts.kind === 'closing-closed' && p.actions.some((a) => a.op === 'thread-on-this' && a.disabled === undefined)) {
+    // The rebase option is this card's Open thread: it carries its own label and text, so the generic one goes.
+    const generic = options.findIndex((o) => o.op === 'thread-on-this')
+    if (generic >= 0) options.splice(generic, 1)
+    options.push(rebaseOption(state.facts.closed ?? []))
+  }
   if (state.facts.kind === 'red' && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && p.actions.some((a) => a.op === 'reply')) {
     // docketship#3456: a conflicting PR whose thread asked the owner is sent back to rebase by the hub (`rebaseText`), so no card and no `Rebase and rerun CI` option reaches the owner.
     if (context.nudgeCapSpent !== undefined && state.facts.why.includes('conflict')) options.unshift({ op: 'reply', label: 'Rebase, then ask again', outcome: 'the thread rebases the PR on its base, resolves the conflicts, pushes and asks for the merge again', text: 'The PR conflicts with its base. Rebase it on the base branch, resolve the conflicts so both sides keep their behavior, push with --force-with-lease, then ask ' + ownerName() + ' to merge again.' })
