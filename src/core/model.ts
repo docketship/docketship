@@ -106,7 +106,9 @@ export interface IssueFacts {
   /** Unaccepted `owner:` Done-when items; set only once a PR has merged and the issue stayed open. */
   reviewItems: ReviewItem[];
   /** docketship#1873: unaccepted `owner:` Done-when items on an open issue, merged PR or not. Absent: not read. */
-  openOwnerItems?: number; /** docketship#3838: the items of the body's `## Owner inputs` section, each marked answered or not. Absent: not read, or the body has no such section. */ ownerInputs?: OwnerInput[]; /** The story's outcome sentence and Done-when lines, read from its body; absent on an epic, a closed issue, or a body with neither. */ askFacts?: StoryAsk;
+  openOwnerItems?: number;
+  /** The texts of those unaccepted `owner:` items, as `accept-item` expects them. Absent: not read, or none are open. */
+  openOwnerItemTexts?: string[]; /** docketship#3838: the items of the body's `## Owner inputs` section, each marked answered or not. Absent: not read, or the body has no such section. */ ownerInputs?: OwnerInput[]; /** The story's outcome sentence and Done-when lines, read from its body; absent on an epic, a closed issue, or a body with neither. */ askFacts?: StoryAsk;
   /** docketship#4768: the newest edit of the issue body (GitHub's `lastEditedAt` and `editor`), shaped as `PrSnapshot.bodyEdit`; absent when the body was never edited or the read carried none. */
   bodyEdit?: PrSnapshot['bodyEdit'];
   /** docketship#4768: `doneCheckDigest` of an open issue's body. Absent: the issue is closed, or the source computed none. */

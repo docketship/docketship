@@ -1,6 +1,7 @@
 // Row lifecycle (reqts/row-lifecycle.md §3.3, §4): a RowState becomes a section, a label and an action list.
 // Pure: the tables below are data; labels that carry a value are built by `workLabel` and `factsLabel`.
 import { decisionFor, type DecisionContext } from './decision.js'
+import { reportsPassedVerification } from './epic-verified.js'
 import { configBlockedReason } from './config-block.js'
 import { onlyBlockers } from './blocker-hold.js'
 import { ACTION_SPEC, isLaunchOp } from './action-spec.js'
@@ -735,6 +736,9 @@ export function present(
     const { need: _need, ...rest } = p
     p = { ...rest, section: 'snoozed', actions: withSnooze(p.actions) }
   }
+
+  // An epic whose verify thread passed closes only after each unaccepted `owner:` item is accepted, so its card offers accept-item.
+  if (p.section === 'needs-you' && (subject.decision?.ownerItems?.length ?? 0) > 0 && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && reportsPassedVerification(state.work.ending.text) && !p.actions.some((a) => a.op === 'accept-item')) p = { ...p, actions: [...p.actions, act('accept-item')] }
 
   // docketship#3266: every needs-you row can open a discussion with its card's context: its own thread when it has one, else a new discussion thread.
   if (p.section === 'needs-you') p = { ...p, actions: withDiscuss(p.actions) }

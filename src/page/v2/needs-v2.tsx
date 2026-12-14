@@ -545,7 +545,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     setDone((d) => { const next = new Map(d); for (const k of keys) next.set(k, stamp(k)); return next })
   }
   /** Posts one op for the card; a row the hub no longer lists leaves the queue, and a success hides the card and says what it did. */
-  const runOp = async (key: string, op: ActionOp, args?: { text?: string; input?: string }): Promise<unknown> => {
+  const runOp = async (key: string, op: ActionOp, args?: { text?: string; input?: string; itemText?: string }): Promise<unknown> => {
     const result = await act(key, op, args)
     if (rowGone(result)) {
       markDone(key)
@@ -560,7 +560,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     }
     return result
   }
-  const send = (op: ActionOp, args?: { text?: string }): Promise<unknown> => {
+  const send = (op: ActionOp, args?: { text?: string; itemText?: string }): Promise<unknown> => {
     const key = item?.row.key
     if (key === undefined) return Promise.resolve({ ok: true })
     setNote(null)
@@ -901,8 +901,8 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                       {pickFirst(rest, (o) => pickOp === o.op).map((o) => {
                         const isPickOp = pickOp === o.op
                         const held = UNDO_OPS.has(o.op)
-                        return <OptionCard key={o.op} label={o.label} pick={isPickOp} outcome={o.outcome}
-                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} aria-label={o.label} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{isPickOp ? 'Send →' : 'Send'}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} aria-label={o.label} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{isPickOp ? 'Send →' : 'Send'}</Press>} />
+                        return <OptionCard key={`${o.op}:${o.label}`} label={o.label} pick={isPickOp} outcome={o.outcome}
+                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} aria-label={o.label} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{isPickOp ? 'Send →' : 'Send'}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} aria-label={o.label} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{isPickOp ? 'Send →' : 'Send'}</Press>} />
                       })}
                     </div>
                   )
@@ -958,7 +958,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 {d?.task === undefined ? null : (() => { const step = d.task.step; return <Press kind="pill" data-task-done="" disabled={textOp === null} title={textOp === null ? 'This row takes no text, so “I did this” cannot report back' : 'Tell the thread you did this step'} onPress={() => (textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: `Done: ${step}` }))}>{d.options.find((o) => o.label === DONE_LABEL)?.label ?? 'I did this'}</Press> })()}
                 {hasChoices || d?.task !== undefined ? rest.map((o) => (UNDO_OPS.has(o.op)
                   ? <button key={o.label} type="button" className="v2-ghost" disabled={lock.locked || o.disabled !== undefined} title={o.disabled ?? o.outcome} onClick={() => hold(o.op)}>{o.label}</button>
-                  : <Press key={o.label} kind="ghost" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{o.label}</Press>)) : null}
+                  : <Press key={o.label} kind="ghost" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{o.label}</Press>)) : null}
                 {d === null ? rowOps.filter((op) => OP_LABEL[op] !== undefined).map((op) => (UNDO_OPS.has(op)
                   ? <button key={op} type="button" className="v2-ghost" disabled={lock.locked} onClick={() => hold(op)}>{OP_LABEL[op]}</button>
                   : <Press key={op} kind="ghost" onPress={() => send(op)}>{OP_LABEL[op] ?? op}</Press>)) : null}

@@ -132,6 +132,7 @@ function factsOf(issue: z.infer<typeof Issue>, mapping: Mapping): IssueFacts {
   // Linear sends comments in no order the reader may rely on; every reader below takes the newest, so sort oldest first as GitHub's comment list is.
   const comments = [...issue.comments.nodes].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0))
   const texts = comments.map((comment) => comment.body)
+  const openOwner = closed ? [] : unacceptedReviewItems({ body, comments: texts })
   const marker = markerOf(body, texts)
   // A status write edits its comment in place, so the last edit stands for the write; Linear names no editor, so the comment's writer stands for it.
   const statusComment = comments.filter((comment) => parseStatusComment(comment.body) !== null).at(-1)
@@ -175,7 +176,8 @@ function factsOf(issue: z.infer<typeof Issue>, mapping: Mapping): IssueFacts {
     ...briefOf(texts, briefComment === undefined ? undefined : (briefComment.editedAt ?? briefComment.createdAt)),
     // No PR is read, so a step that waits on a merge has no PR state and its gate stays closed.
     ...runOf(texts, [], tracked, undefined),
-    openOwnerItems: closed ? 0 : unacceptedReviewItems({ body, comments: texts }).length,
+    openOwnerItems: openOwner.length,
+    ...(openOwner.length === 0 ? {} : { openOwnerItemTexts: openOwner.map((item) => item.text) }),
     recentComments: comments.slice(-3).map((comment) => ({ login: loginOf(comment.user, mapping), createdAt: comment.createdAt, isBot: isBotComment(comment) })),
     ...(outsideText.length === 0 ? {} : { outsideText }),
     children: issue.children.nodes.map(refOf),

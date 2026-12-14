@@ -185,6 +185,7 @@ export function issueFactsFromGraph(graph: Graph, ctx: IssueFactsContext, only?:
     const epic = isEpic(issue)
     const epicChildren = epic ? epicChildrenOf(issue, graph) : null
     const closed = issue.state === 'CLOSED'
+    const openOwner = closed ? [] : unacceptedReviewItems(issue)
     const c = classified.get(issue.number)
     const marker = markerOf(issue.body, issue.comments)
     const blockedBy = issue.blockedBy.nodes.map((b): IssueRef => ({ ref: refKey(b.repository?.nameWithOwner ?? repo, b.number), state: stateOf(b.state) }))
@@ -237,7 +238,8 @@ export function issueFactsFromGraph(graph: Graph, ctx: IssueFactsContext, only?:
       ...briefOf(issue.comments, issue.briefAt),
       ...runOf(issue.comments, issue.prs, repo, graph.runPrs),
       reviewItems: reviewItemsOf(issue, graph),
-      openOwnerItems: issue.state === 'OPEN' ? unacceptedReviewItems(issue).length : 0,
+      openOwnerItems: openOwner.length,
+      ...(openOwner.length === 0 ? {} : { openOwnerItemTexts: openOwner.map((item) => item.text) }),
       children: epicChildren?.children ?? childrenOf.get(issue.number) ?? [],
       ...(epicChildren === null ? {} : { epicChildren: { problems: epicChildren.problems } }),
       epic: epicNumber === null ? null : epicKeyOf(repo, epicNumber),

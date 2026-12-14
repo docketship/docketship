@@ -100,6 +100,30 @@ describe('NeedsV2 (docketship#5082)', () => {
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: 'Needs a fix' }))
   })
 
+  // An epic whose verify thread passed lists one Accept option per unaccepted owner: item; each press posts that item's text as `itemText`.
+  it('an Accept option of an epic card sends its item text as itemText', async () => {
+    const EPIC = 'epic:acme/app#165'
+    const first = 'the supplier downloads the large object'
+    const second = 'the last two releases are uploaded'
+    const row = {
+      key: EPIC, kind: 'epic', repo: 'acme/app', title: 'Supplier transfer', url: 'https://github.com/acme/app/issues/165', updatedAt: '2026-12-13T08:00:00Z', checkedAt: '2026-12-14T11:59:00Z', threadUrl: null,
+      presentation: {
+        need: 'answer', label: 'epic verification passed', primary: 'reply', actions: [{ op: 'accept-item' }, { op: 'reply' }, { op: 'settle' }],
+        decision: {
+          question: `Accept these 2 items so docketship can close the epic? 1. "${first}" 2. "${second}"`, why: 'Only you can confirm these items.',
+          options: [
+            { op: 'accept-item', label: 'Accept item 1', outcome: 'post your acceptance on the epic', text: first },
+            { op: 'accept-item', label: 'Accept item 2', outcome: 'post your acceptance on the epic', text: second },
+            { op: 'reply', label: 'Reply', outcome: 'send the thread your answer' },
+          ],
+        },
+      },
+    } as unknown as AttentionRow
+    const { act } = show([row])
+    fireEvent.click(await screen.findByRole('button', { name: 'Accept item 2' }))
+    await waitFor(() => expect(act).toHaveBeenCalledWith(EPIC, 'accept-item', { itemText: second }))
+  })
+
   it('the reply box sends its text', async () => {
     const { act } = show([prRow()])
     const box = await screen.findByPlaceholderText('Reply to the thread')
