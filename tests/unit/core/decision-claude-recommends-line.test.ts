@@ -23,7 +23,12 @@ describe('claudeRecommendsLine', () => {
     expect(claudeRecommendsLine('claude recommends: Do it. Because.')).toBeNull()
   })
   it('ignores an empty line', () => {
-    expect(claudeRecommendsLine('Claude recommends:   \nmore')).toBeNull()
+    expect(claudeRecommendsLine('Claude recommends:   ')).toBeNull()
+    expect(claudeRecommendsLine('Claude recommends:   \n\n')).toBeNull()
+  })
+  // docketship#210: `approve-issue.md` writes the heading alone, with the recommendation as the paragraph under it.
+  it('reads the paragraph under a heading with nothing after the colon', () => {
+    expect(claudeRecommendsLine('Claude recommends:   \nmore')).toBe('more')
   })
   it('returns null when the text has no such line', () => {
     expect(claudeRecommendsLine('Claude recommends doing it. Reason.')).toBeNull()

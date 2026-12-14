@@ -108,6 +108,10 @@ export interface InsightInputs {
   /** The head's CI state and how many of its files sit on a hold path; both absent on a card with no PR. */
   ci?: string
   heldFiles?: number
+  /** docketship#210: the card is an epic's, which never has a pull request of its own. */
+  epic?: boolean
+  /** docketship#210: the card's story already has a pull request, whose CI and diff this read did not get. */
+  hasPr?: boolean
 }
 
 const SENTENCE_MAX = 240
@@ -120,19 +124,33 @@ function sentencesOf(text: string | undefined): string[] {
   return paragraph.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((t) => t.trim()).filter((t) => t.length >= 12).slice(0, PER_SOURCE).map((t) => (t.length > SENTENCE_MAX ? `${t.slice(0, SENTENCE_MAX - 1).trimEnd()}…` : t))
 }
 
+// docketship#210: text a bot wrote about itself is not what a change does. A leading attribution line (`🤖 docketship · Sonnet 5.5`) and a leading YAML block (`---` fences, or a one-line `yaml id: "x"`) drop off before any sentence is read.
+const BOT_HEADER = /^🤖\s*docketship[^\n]*(?:\n+|$)/
+const FRONTMATTER = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n+|$)/
+const YAML_ONE_LINE = /^yaml\s+id:\s*['"][^'"]+['"][^\n]*(?:\n+|$)/
+
+/** The text without its leading bot attribution lines and YAML blocks; empty when nothing else is left. */
+function proseOf(text: string | undefined): string {
+  const strip = (t: string): string => t.replace(BOT_HEADER, '').replace(FRONTMATTER, '').replace(YAML_ONE_LINE, '').trim()
+  let rest = text?.trim() ?? ''
+  for (let next = strip(rest); next !== rest; next = strip(rest)) rest = next
+  return rest
+}
+
 const issueNumber = (ref: string): string => ref.slice(ref.lastIndexOf('#'))
 
 function riskReason(i: InsightInputs): string {
-  if (i.ci === undefined) return 'No PR yet: the thread’s last message and the story are all there is to read.'
+  // docketship#210: an epic has no PR to wait for, and a story with a linked PR has one; neither reads "No PR yet".
+  if (i.ci === undefined) return i.epic === true || i.hasPr === true || (i.closes ?? []).length > 0 ? '' : 'No PR yet: the thread’s last message and the story are all there is to read.'
   const held = i.heldFiles ?? 0
   return [i.diff === undefined ? '' : diffStat(i.diff), held > 0 ? `${held} file${held === 1 ? '' : 's'} on a hold path` : 'no file on a hold path', `CI ${i.ci}`].filter((p) => p !== '').join('; ') + '.'
 }
 
 /** The insight read for a card: the sentences its changes can be, what comes after, and the Risk's reason. Null when the card has no text, story or diff to read. */
 export function insightReadOf(i: InsightInputs): InsightRead | null {
-  const story = i.storyOutcome?.trim() ?? ''
-  const thread = i.thread?.trim() ?? ''
-  const prBody = i.prBody?.trim() ?? ''
+  const story = proseOf(i.storyOutcome)
+  const thread = proseOf(i.thread)
+  const prBody = proseOf(i.prBody)
   if (story === '' && thread === '' && prBody === '' && i.diff === undefined) return null
   const changes = [...new Set([...sentencesOf(prBody), ...sentencesOf(thread), ...sentencesOf(story)])].slice(0, PER_SOURCE * 2)
   const closed = (i.closes ?? []).map(issueNumber)

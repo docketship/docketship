@@ -1,7 +1,7 @@
 // docketship#4067: the owner-approved text of a needs-you card. On 2026-11-24 the owner approved a rewrite of every card (`tests/fixtures/needs-sheet-2026-11-24.json`): its head, question, why, chips, steps,
 // recommendation and options. Where a card of that sheet names a row (`refs`), the sheet's words are the card's words, and the rules of `decision.ts` and the TypeSafe rewrite do not apply. A card names
 // one or more rows: the first row it matches carries the card, and every other row it matches leaves needs-you with a pointer to it. A `gone` card names rows whose cause cleared: they leave. Pure.
-import type { Decision, Presentation, Row } from './model.js'
+import type { Decision, Presentation, Row, RowState } from './model.js'
 import { refOf } from './needs-served.js'
 
 export interface ApprovedCard {
@@ -23,7 +23,8 @@ export interface ApprovedCard {
   refs: Array<{ repo: string; number: number; pr: boolean }>
 }
 
-type CardRow = Pick<Row, 'key' | 'repo' | 'presentation'>
+/** `state` is optional: a row served without it is never read as stale. */
+type CardRow = Pick<Row, 'key' | 'repo' | 'presentation'> & { state?: RowState }
 
 const KEY = /^(story|epic|pr):.+#(\d+)$/
 const repoName = (repo: string): string => repo.slice(repo.lastIndexOf('/') + 1).toLowerCase()
@@ -90,6 +91,16 @@ function clearedOf(card: ApprovedCard, key: string): NonNullable<Presentation['c
   return { kind: 'other', ref: refOf(key), text: card.question }
 }
 
+/**
+ * docketship#210: whether the row the card was written for has moved past it. A "Do: <step>" card is a live thread's task, so an idle row (no thread waits on the step) no longer carries it; a card that claims
+ * a merge conflict no longer fits a red row whose reasons name no conflict. A row with no state is never stale.
+ */
+function outlived(card: ApprovedCard, state: RowState | undefined): boolean {
+  if (state === undefined || card.group === 'gone') return false
+  if (card.question.startsWith('Do: ') && state.kind === 'idle') return true
+  return /\bmerge conflict\b/i.test(card.question) && state.facts.kind === 'red' && !state.facts.why.includes('conflict')
+}
+
 /** The rows with the approved cards laid over them. A row no card names is returned as it was. */
 export function withApprovedCards<T extends CardRow>(rows: readonly T[], cards: readonly ApprovedCard[]): T[] {
   if (cards.length === 0) return [...rows]
@@ -118,6 +129,8 @@ export function withApprovedCards<T extends CardRow>(rows: readonly T[], cards: 
     if (row.presentation.section !== 'needs-you') return row
     const card = cardOf.get(i)
     if (card === undefined) return row
+    // The carrier's state decides for the whole card: a stale card folds no row and clears none, so every row it names keeps its live card.
+    if (outlived(card, rows[carrier.get(card)!]?.state)) return row
     if (card.group === 'gone') return { ...row, presentation: leave(row.presentation, card.question, 'done', clearedOf(card, row.key)) }
     if (carrier.get(card) !== i) return { ...row, presentation: leave(row.presentation, `On the card for ${card.head.split(' · ')[1] ?? card.head}`, 'waiting') }
     const d = row.presentation.decision

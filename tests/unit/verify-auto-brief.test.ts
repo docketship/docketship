@@ -9,7 +9,7 @@ import { message, run, thread } from '../helpers/runtime-fixtures.js'
 
 const epic = { ...issueOption, rung: 'epic', status: 'verify' } as const
 const text = verifyMessage(epic, [], [], { autostart: true })
-const PASSED_LINE = 'WAITING ON OWNER: epic verification passed (docketship closes the epic unless a hold keeps it for James)'
+const PASSED_LINE = 'WAITING ON OWNER: epic verification passed (accept each remaining owner check to close the epic)'
 
 describe('autostart verify brief (docketship#2854)', () => {
   it('tells the thread to file one story under the epic for each Done-when item with a gap', () => {
