@@ -355,11 +355,23 @@ export const createRowsService = (deps: RowsDeps) => {
     return out
   }
   const answerWaitMs = deps.answerWaitMs ?? 750
+  /**
+   * docketship#182: an answer from a background read (a closed subject, a stale check, an ask rewrite, a recommendation pick) forces a compute that reads it. An answer that lands while a compute runs
+   * waits that compute out first: `current(true)` alone hands back the running compute, which read the store before the answer, so the card would wait for an unrelated change.
+   */
+  const recomputeForAnswer = (): void => {
+    const recompute = (): Promise<PageRow[]> => {
+      if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY
+      return current(true)
+    }
+    const running = computing?.run
+    void (running === undefined ? recompute() : running.then(() => undefined, () => undefined).then(recompute)).then(() => undefined, () => undefined)
+  }
   // docketship#4067: a card whose issue or PR GitHub reports closed leaves needs-you at the next compute, so a change forces one.
-  const cardRefresh = deps.cardState === undefined ? undefined : createCardRefresh({ readState: deps.cardState, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
-  const staleChecker = deps.workflowChange === undefined ? undefined : createStaleChecker({ readChange: deps.workflowChange, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
-  const askRewrite = deps.askRewrite === undefined ? undefined : createAskRewrite({ call: deps.askRewrite, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
-  const recommendationPick = deps.recommendationPick === undefined ? undefined : createRecommendationPick({ call: deps.recommendationPick, now: () => now().getTime(), onChange: () => { if (held !== undefined) held.validUntil = Number.NEGATIVE_INFINITY; void current(true).then(() => undefined, () => undefined) }, warn: (message) => deps.log?.(message) })
+  const cardRefresh = deps.cardState === undefined ? undefined : createCardRefresh({ readState: deps.cardState, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
+  const staleChecker = deps.workflowChange === undefined ? undefined : createStaleChecker({ readChange: deps.workflowChange, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
+  const askRewrite = deps.askRewrite === undefined ? undefined : createAskRewrite({ call: deps.askRewrite, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
+  const recommendationPick = deps.recommendationPick === undefined ? undefined : createRecommendationPick({ call: deps.recommendationPick, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
   let held: { stamp: string; validUntil: number; rows: PageRow[]; core: ReadonlyMap<string, Row>; byKey: ReadonlyMap<string, PageRow>; running: number } | undefined
   /** How many times the mirror's change log has shown a new entry: a write by another reader of the same state store (the bridge's picker source) moves it. */
   let logSeen = 0
@@ -535,6 +547,8 @@ export const createRowsService = (deps: RowsDeps) => {
       const environmentId = machineId === undefined ? undefined : t3EnvironmentsNow[machineId]
       return environmentId === undefined ? null : threadUrl(environmentId, threadId)
     })
+    // docketship#182: the cards that carry a recommendation read, taken before `buildPageRows` drops the reads from the served rows.
+    let pickCards: PageRow[] = []
     const rows = buildPageRows({
       rows: gated,
       ...(deployWaits.size === 0 ? {} : { deployWaits }),
@@ -542,7 +556,7 @@ export const createRowsService = (deps: RowsDeps) => {
       ...(staleChecker === undefined ? {} : { stale: staleChecker.stale() }),
       ...(deps.approvedCards === undefined ? {} : { approvedCards: deps.approvedCards() }),
       ...(askRewrite === undefined ? {} : { askRewriteOf: (ask: string) => askRewrite.get(ask) }),
-      ...(recommendationPick === undefined ? {} : { recommendationPickOf: (read) => recommendationPick.get(read), cardInsightOf: (read) => recommendationPick.insight(read) }),
+      ...(recommendationPick === undefined ? {} : { recommendationPickOf: (read) => recommendationPick.get(read), cardInsightOf: (read) => recommendationPick.insight(read), onRecommendationReads: (cards) => { pickCards = cards } }),
       github,
       project: (repo) => projectOfRepo(projects, repo),
       threadUrlFor,
@@ -573,7 +587,7 @@ export const createRowsService = (deps: RowsDeps) => {
     cardRefresh?.sync(rows)
     staleChecker?.sync(staleCandidates(rows, github.prs))
     askRewrite?.sync(rows)
-    recommendationPick?.sync(rows)
+    recommendationPick?.sync(pickCards)
     await yieldToLoop()
     // Held frozen, so a request hands the rows out without a copy: each row is cloned and frozen once, when a compute builds it (`pageReuse`), and a row whose inputs held is the same frozen object.
     // docketship#4304: a repo on the autostart list that is switched off gets a card of its own. The card is no issue, so it joins after the GitHub checks above. docketship#4075: a lesson's row joins there too.

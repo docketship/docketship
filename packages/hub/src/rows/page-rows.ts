@@ -105,6 +105,8 @@ interface BuildPageRowsInput {
   recommendationPickOf?: (read: RecommendationRead) => string | undefined
   /** docketship#184: the card's changes, risk and after the same TypeSafe call answered (`createRecommendationPick`). A field the read did not keep stays unset. */
   cardInsightOf?: (read: RecommendationRead) => CardInsight | undefined
+  /** docketship#182: called once per build with every card that carries a `recommendationRead`, before `withPicks` drops the read, so the pick service sees the cards to send. */
+  onRecommendationReads?: (cards: PageRow[]) => void
   /** docketship#4067: the cards the owner approved (`needs-approved.json` beside the prefs file). A row a card names shows the card's words. */
   approvedCards?: readonly ApprovedCard[]
   github: GithubSnapshot
@@ -401,7 +403,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   const reuse = input.only === undefined ? input.reuse : undefined
   // docketship#3795: a card needs its sibling rows (a PR it names reads Red, an issue it names is closed), so the served check runs after the rows are built; a held row object is never changed.
   const siblings = input.rows.filter((r) => !r.hidden)
-  if (reuse === undefined) return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf)
+  if (reuse === undefined) return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads)
   const viewerKey = JSON.stringify(input.viewer ?? null)
   const next = new Map<SubjectKey, HeldPageRow>()
   let built = 0
@@ -423,7 +425,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   })
   reuse.held = next
   reuse.built = built
-  return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf)
+  return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads)
 }
 
 /** docketship#4067: a row an approved card names shows the card's words; a row it folds or clears leaves needs-you. */
@@ -445,7 +447,8 @@ function withAsks(rows: PageRow[], answer: BuildPageRowsInput['askRewriteOf']): 
  * docketship#61 / #182: a card whose thread and brief wrote no recommendation shows the option TypeSafe picked from the card's question, the thread's last message and the PR body, with the option's outcome as its reason. A card with no pick shows no recommendation.
  * Every card drops `recommendationRead` here (the texts the pick read), so the served rows never carry them. A row with no read stays the object it was.
  */
-function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPickOf'], insightOf: BuildPageRowsInput['cardInsightOf']): PageRow[] {
+function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPickOf'], insightOf: BuildPageRowsInput['cardInsightOf'], onReads?: BuildPageRowsInput['onRecommendationReads']): PageRow[] {
+  onReads?.(rows.filter((row) => row.presentation.decision?.recommendationRead !== undefined))
   return rows.map((row) => {
     const decision = row.presentation.decision
     if (decision?.recommendationRead === undefined) return row
