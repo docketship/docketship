@@ -442,7 +442,7 @@ function withAsks(rows: PageRow[], answer: BuildPageRowsInput['askRewriteOf']): 
 }
 
 /**
- * docketship#61: a drafted card's recommendation leads with the option TypeSafe picked from the thread's last message and the PR body. A card with no pick keeps #55's deterministic draft.
+ * docketship#61 / #182: a card whose thread and brief wrote no recommendation shows the option TypeSafe picked from the card's question, the thread's last message and the PR body, with the option's outcome as its reason. A card with no pick shows no recommendation.
  * Every card drops `recommendationRead` here (the texts the pick read), so the served rows never carry them. A row with no read stays the object it was.
  */
 function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPickOf'], insightOf: BuildPageRowsInput['cardInsightOf']): PageRow[] {

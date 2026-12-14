@@ -1,5 +1,5 @@
-// docketship#61: the hub's use of TypeSafe for a drafted recommendation. Each distinct read (the card's options, the thread's last message, the PR body) is sent once (two calls at a time);
-// the picked op is kept by the read and `buildPageRows` lays it over the card. A failed or timed-out call, an answer outside the options or a pick below its thresholds leaves #55's deterministic draft:
+// docketship#61 / #182: the hub's use of TypeSafe for a card with no written recommendation. Each distinct read (the card's question, why and options, the thread's last message, the PR body) is sent once (two calls at a time);
+// the picked op is kept by the read and `buildPageRows` lays it over the card. A failed or timed-out call, an answer outside the options or a pick below its thresholds leaves the card with no recommendation:
 // the failure is logged and counts as no pick; a failed read is tried again after ten minutes.
 import { readInsight, type CardInsight } from '../../../src/core/card-insight.ts'
 import { pickKey, pickRequest, readPick, type RecommendationPickRequest } from '../../../src/core/recommendation-pick.ts'
@@ -9,7 +9,7 @@ import { errorMessage } from '../../../src/util/errors.ts'
 const CONCURRENCY = 2
 /** How long a failed read waits before the next try. */
 const RETRY_MS = 10 * 60_000
-/** How long one call may run before the card keeps the deterministic draft. */
+/** How long one call may run before the card keeps no recommendation. */
 const TIMEOUT_MS = 20_000
 
 type Card = Pick<Row, 'key' | 'presentation'>
@@ -73,7 +73,7 @@ export function createRecommendationPick(options: RecommendationPickOptions): Re
         })
         .catch((error: unknown) => {
           failedAt.set(job.key, options.now())
-          options.warn(`recommendation-pick: TypeSafe failed for ${job.card}, the deterministic draft stays: ${errorMessage(error)}`)
+          options.warn(`recommendation-pick: TypeSafe failed for ${job.card}, the card shows no recommendation: ${errorMessage(error)}`)
         })
         .then(() => {
           queued.delete(job.key)

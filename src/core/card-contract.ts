@@ -38,7 +38,7 @@ export function cardQuestions(d: Decision): BriefQuestion[] {
 /** Whether any option of the card's questions carries Claude's pick: a `(Recommended)` mark, or, for one question, the recommendation's lead naming it. */
 export function choicesPicked(questions: BriefQuestion[], rec: CardRec | null): boolean {
   if (questions.some((q) => q.choices.some((c) => c.recommended === true))) return true
-  // docketship#55: a drafted recommendation marks no option; it names the card's first one only as its lead.
+  // docketship#55 / #182: a drafted recommendation marks no option; it names the option the model read picked only as its lead.
   return questions.length === 1 && rec !== null && rec.drafted === undefined && questions[0]!.choices.some((c) => isPick(c.label, rec.lead))
 }
 

@@ -4,6 +4,8 @@ import { createRecommendationPick } from '../../../packages/hub/src/recommendati
 import type { RecommendationRead } from '../../../src/core/recommendation-pick.ts'
 
 const read: RecommendationRead = {
+  question: 'q',
+  why: 'w',
   options: [
     { op: 'merge', label: 'Merge', outcome: 'merge the PR' },
     { op: 'close-pr', label: 'Close PR', outcome: 'close the pull request' },
@@ -12,7 +14,7 @@ const read: RecommendationRead = {
   insight: { changes: ['Opens the release PR with a token.'], after: ['The PR merges.'], reason: '3 files; CI is green.', diff: { files: 3, added: 80, removed: 2 } },
 }
 const answer = (choice: string) => ({ type: 'choice', choice, confidence: 0.9, probabilities: { [choice]: 0.9 } })
-const good = { answers: { option: answer('merge'), risk: answer('some'), reversible: answer('not-reversible'), changes: answer('c0'), after: answer('a0') } }
+const good = { answers: { option: answer('merge'), fits: { type: 'noul', noul: 0.9, confidence: 0.9 }, risk: answer('some'), reversible: answer('not-reversible'), changes: answer('c0'), after: answer('a0') } }
 const card = { key: 'pr:o/r#1', presentation: { section: 'needs-you', decision: { question: 'q', why: 'w', options: [], recommendationRead: read } } }
 
 function harness(response: unknown | Error) {
@@ -32,7 +34,7 @@ describe('the recommendation read keeps the insight', () => {
     h.picks.sync([card] as never)
     await h.picks.settled()
     expect(h.bodies).toHaveLength(1)
-    expect(Object.keys(h.bodies[0]!.questions)).toEqual(['option', 'risk', 'reversible', 'changes', 'after'])
+    expect(Object.keys(h.bodies[0]!.questions)).toEqual(['option', 'fits', 'risk', 'reversible', 'changes', 'after'])
     expect(h.picks.get(read)).toBe('merge')
     expect(h.picks.insight(read)).toEqual({
       changes: 'Opens the release PR with a token. 3 files, +80 −2.',
