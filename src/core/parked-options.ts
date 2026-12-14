@@ -15,6 +15,8 @@ const DEFAULT_AT = /\bClaude(?:'|’)s (?:default|recommendation|pick):\s*\(?([a
 const FALLBACK_AT = /\bDefault Claude takes if (?:nobody|no one) answers:\s*/i
 const OPTION_SPLIT = /;\s*(?=\([b-z]\)\s)/
 const PLAIN_SPLIT = /;\s*(?:or\s+)?/
+// docketship#210: a line after the options that states the thread's own pick (`Claude recommends (b): ...`, `Claude's recommendation: ...`, `Recommendation: ...`, `Default: ...`) is not part of the last option.
+const TRAILING_PICK = /\s*\b(?:Claude(?:'|’)s recommendation|Claude recommends|Recommendation|Recommended|Default)\b(?:\s*\(([a-z])\))?\s*:\s*(?:\(([a-z])\)\s*[,:.]?\s*)?(?:because\s+)?/i
 const STATED = /\bClaude recommends\b[\s\S]*?[.?!](?=\s|$)/i
 
 const trimEnd = (text: string): string => text.trim().replace(/[.;\s]+$/, '')
@@ -43,7 +45,8 @@ export function parseParkedQuestion(text: string): ParkedQuestion | null {
   const fallback = fallbackAt === null ? '' : trimEnd(rest.slice(fallbackAt.index + fallbackAt[0].length))
   const lettered = LETTERED.test(rest)
   const def = lettered ? DEFAULT_AT.exec(body) : null
-  const listed = def === null ? body : body.slice(0, def.index)
+  const pick = def === null ? TRAILING_PICK.exec(body) : null
+  const listed = def !== null ? body.slice(0, def.index) : pick !== null ? body.slice(0, pick.index) : body
   const options = lettered ? listed.split(OPTION_SPLIT).map(optionOf).filter((o): o is ParkedOption => o !== null) : plainOptions(listed)
   if (options.length < 2) return null
   const end = lead.search(/\?(?:\s|$)/)
@@ -52,7 +55,10 @@ export function parseParkedQuestion(text: string): ParkedQuestion | null {
   const after = lead.slice(question.length).trim()
   const said = STATED.exec(after)
   const context = said === null ? after : `${after.slice(0, said.index)} ${after.slice(said.index + said[0].length)}`.trim().replace(/\s+/g, ' ')
-  const reason = def === null ? '' : trimEnd(body.slice(def.index + def[0].length))
-  const recommended = def !== null && options.some((o) => o.letter === def[1]) ? def[1]! : null
-  return { question, context, options, recommended, reason: reason === '' || recommended === null ? null : reason, stated: said === null ? null : said[0].trim(), fallback: fallback === '' ? null : fallback }
+  const named = def !== null ? def[1]! : pick === null ? undefined : (pick[1] ?? pick[2])
+  const reason = def !== null ? trimEnd(body.slice(def.index + def[0].length)) : pick === null ? '' : trimEnd(body.slice(pick.index + pick[0].length))
+  const recommended = named !== undefined && options.some((o) => o.letter === named.toLowerCase()) ? named.toLowerCase() : null
+  // A trailing pick that names no option letter is a statement of the thread's pick, when the context holds none.
+  const stated = said !== null ? said[0].trim() : pick !== null && recommended === null && reason !== '' ? trimEnd(body.slice(pick.index).trim()) : null
+  return { question, context, options, recommended, reason: reason === '' || recommended === null ? null : reason, stated, fallback: fallback === '' ? null : fallback }
 }

@@ -202,13 +202,38 @@ export function lastParagraph(text: string): string {
 
 export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 
-// docketship#55: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
+// docketship#55, #210: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
 const REC_LINE = /^\s*(?:[-*]\s+)?\**Recommendation:\**\s*(.+?)\s*$/im
 const REC_SENTENCE = /[^.?!\n]*\bClaude recommends\b[^.?!\n]*[.?!]?/i
+const CLAUDE_REC_LINE = /^[ \t]*Claude recommends:[ \t]*(.*?)[ \t]*$/m
+const REC_SECTION_LABEL = /^(?:#+\s|[^\n]*:$)/
 const WRITE_FAILURE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
 const reportsWriteFailure = (body: string): boolean => WRITE_FAILURE.test(body)
 
+function claudeRecommendsLine(text: string): string | null {
+  const m = CLAUDE_REC_LINE.exec(text)
+  if (m === null) return null
+  if (m[1] !== '') return m[1]!
+  const under = text.slice(m.index + m[0].length).replace(/^\s*\n/, '').split('\n')
+  const paragraph: string[] = []
+  for (const line of under) {
+    const t = line.trim()
+    if (t === '') {
+      if (paragraph.length > 0) break
+      continue
+    }
+    if (REC_SECTION_LABEL.test(t)) {
+      if (paragraph.length === 0) return null
+      break
+    }
+    paragraph.push(t)
+  }
+  return paragraph.length === 0 ? null : paragraph.join(' ')
+}
+
 function writtenRecommendation(body: string): string | null {
+  const claude = claudeRecommendsLine(body)
+  if (claude !== null) return claude
   const line = REC_LINE.exec(body)?.[1]?.trim()
   if (line !== undefined && line !== '') return line
   const sentence = REC_SENTENCE.exec(body)?.[0]?.trim()
@@ -244,7 +269,7 @@ export function parseWait(text: string, thread: ThreadFacts, input: { repo?: str
     const body = text.replace(line, '')
     const written = writtenRecommendation(body) ?? writtenRecommendation(question)
     const context = firstParagraph(body)
-    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: 'james' }, ...(written === null ? (reportsWriteFailure(body) ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(context === '' ? {} : { context }) }
+    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: 'james' }, ...(written === null ? (reportsWriteFailure(body) ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(claudeRecommendsLine(body) !== null || claudeRecommendsLine(question) !== null ? { claudeLine: true as const } : {}), ...(context === '' ? {} : { context }) }
   }
   const person = WAIT_PERSON.exec(line)
   if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }

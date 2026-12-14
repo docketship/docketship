@@ -110,6 +110,7 @@ describe('private copies in packages/core match src/core', () => {
     '  WAITING ON JAMES: indented', 'WAITING ON JAMES: x   ', 'earlier\nWAITING ON JAMES: x\nlater', 'WAITING ON JAMES: first\nWAITING ON PERSON @a: second', 'WAITING ON JAMES: first\nWAITING ON SOMETHING', 'not WAITING ON JAMES: x',
     'YOU CAN SETTLE THIS ISSUE NOW', 'text\n  you can settle this issue now', 'EXIT: done', 'EXIT:done', 'exit: DONE', 'EXIT: done-ish', 'EXIT: donefoo', 'x EXIT: done',
     'Shall it go on?', 'first paragraph\n\nsecond paragraph?', 'one\n\n\n  \n\ntwo ?\n', 'ok', '',
+    'Claude recommends:\nApprove the spec. It passes checks.\n\nWAITING ON JAMES: approve',
   ]
   const checkRepoVariants: Array<[string, Partial<ReturnType<typeof facts>>, Partial<Parameters<typeof thread>[0]>]> = [
     ['no snapshots', {}, {}],

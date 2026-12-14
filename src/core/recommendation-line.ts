@@ -5,11 +5,29 @@ const LINE = /^\s*(?:[-*]\s+)?\**Recommendation:\**\s*(.+?)\s*$/im
 const SENTENCE = /[^.?!\n]*\bClaude recommends\b[^.?!\n]*[.?!]?/i
 
 const CLAUDE_LINE = /^[ \t]*Claude recommends:[ \t]*(.*?)[ \t]*$/m
+// docketship#210: the line under a bare `Claude recommends:` heading is a section label (`Done when:`, `## Risk`) when it ends in a colon or opens with `#`.
+const SECTION_LABEL = /^(?:#+\s|[^\n]*:$)/
 
-/** docketship#199: the rest of the first `Claude recommends: <action>. <reason>` line, case-sensitive and on any line of the text; null when no such line exists or it is empty. */
+/** docketship#199, #210: the first `Claude recommends: <action>. <reason>` line, case-sensitive and on any line of the text. A bare `Claude recommends:` heading (the form `approve-issue.md` writes) takes the paragraph under it, up to the next blank line. Null when no such line exists or it is empty. */
 export function claudeRecommendsLine(text: string): string | null {
-  const rest = CLAUDE_LINE.exec(text)?.[1]
-  return rest === undefined || rest === '' ? null : rest
+  const m = CLAUDE_LINE.exec(text)
+  if (m === null) return null
+  if (m[1] !== '') return m[1]!
+  const under = text.slice(m.index + m[0].length).replace(/^\s*\n/, '').split('\n')
+  const paragraph: string[] = []
+  for (const line of under) {
+    const t = line.trim()
+    if (t === '') {
+      if (paragraph.length > 0) break
+      continue
+    }
+    if (SECTION_LABEL.test(t)) {
+      if (paragraph.length === 0) return null
+      break
+    }
+    paragraph.push(t)
+  }
+  return paragraph.length === 0 ? null : paragraph.join(' ')
 }
 
 /** The text of the message's `Claude recommends:` line, else its `Recommendation:` line, else the first "Claude recommends ..." sentence; null when the message holds neither. */
