@@ -21,6 +21,8 @@ export function createPostMergeGh(gh: Pick<GitHubPort, 'run'>): NonNullable<Laun
     closingStories: async (repo, pr) => sameRepoNumbers(ViewSchema.parse(JSON.parse((await gh.run(['pr', 'view', String(pr), '--repo', repo, '--json', 'closingIssuesReferences'])).stdout)).closingIssuesReferences, repo),
     // docketship#167: the paths a merged PR changed, one per line (the files route lists up to 3000; a longer PR reads as its first 3000).
     changedPaths: async (repo, pr) => (await gh.run(['api', `repos/${repo}/pulls/${pr}/files`, '--paginate', '--jq', '.[].filename'])).stdout.split('\n').map((line) => line.trim()).filter((line) => line !== ''),
+    // docketship#183: the commit's own time, so a story filed after a head commit is not dry-run at it.
+    commitTime: async (repo, sha) => (await gh.run(['api', `repos/${repo}/commits/${sha}`, '--jq', '.commit.committer.date'])).stdout.trim(),
     // docketship#4778: the issues route answers for a PR's number too.
     body: async (repo, number) => BodySchema.parse(JSON.parse((await gh.run(['api', `repos/${repo}/issues/${number}`])).stdout)).body ?? '',
     // docketship#5182: the `moscow-review` status of a review thread the hub started.

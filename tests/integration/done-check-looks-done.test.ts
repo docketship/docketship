@@ -51,7 +51,7 @@ const writes = (calls: string[][]): string[][] =>
 
 describe('runLooksDone (docketship#167)', () => {
   it('reports each passing cmd: and test: item and writes nothing to GitHub', async () => {
-    const { io, calls, commands } = setup({ body: bodyOf(['- `cmd:` `./check.sh` exits 0', '- `test:` `tests/unit/a.test.ts` asserts the card', '- `owner:` look at the card']) }, { comments: 'accepted: nothing here' })
+    const { io, calls, commands } = setup({ body: bodyOf(['- `cmd:` `./check.sh` exits 0', '- `test:` `tests/unit/a.test.ts` asserts the card', '- `owner:` look at the card', '', '- Evidence: `tests/unit/a.test.ts` passes at head']) }, { comments: 'accepted: nothing here' })
     const run = await runLooksDone(io, { repo: 'o/r', story: 7, pr: 9, sha: MERGE })
     expect(run.kind).toBe('ran')
     if (run.kind !== 'ran') return
@@ -61,6 +61,15 @@ describe('runLooksDone (docketship#167)', () => {
     expect(commands.some((c) => c.includes('./check.sh'))).toBe(true)
     expect(commands.some((c) => c.includes('vitest run') && c.includes('tests/unit/a.test.ts'))).toBe(true)
     expect(writes(calls)).toEqual([])
+  })
+
+  it('leaves a test: item unrun when no Evidence line names its test file, so an existing file alone proves nothing (docketship#183)', async () => {
+    const { io, commands } = setup({ body: bodyOf(['- `test:` `tests/unit/a.test.ts` asserts the card']) })
+    const run = await runLooksDone(io, { repo: 'o/r', story: 7, pr: 9, sha: MERGE })
+    if (run.kind !== 'ran') throw new Error('expected a run')
+    expect(run.report.passing).toEqual([])
+    expect(run.report.notRun).toEqual(['test: `tests/unit/a.test.ts` asserts the card (no Evidence line names the test file)'])
+    expect(commands.some((c) => c.includes('vitest'))).toBe(false)
   })
 
   it('reports a failing item as failing, so the hub shows no card', async () => {

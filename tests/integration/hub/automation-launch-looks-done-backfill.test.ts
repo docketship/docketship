@@ -13,9 +13,11 @@ import { envSnapshot, issueFacts } from '../../helpers/row-feed.js'
 const NOW = new Date('2026-12-13T12:00:00.000Z')
 const REPO = 'acme/widgets'
 const HEAD = 'd'.repeat(40)
+const HEAD_TIME = '2026-12-13T11:00:00Z'
 const MOVED = 'e'.repeat(40)
 const storyKey = (n: number): string => `story:${REPO}#${n}`
 const PASSING = { passing: ['cmd: `./check.sh` exits 0'], failing: [], notRun: [], ownerOpen: [] }
+const NEW_STORY_BODY = '## Done when\n\n- `test:` (`tests/unit/v2-needs-page.test.tsx`) a card with a recommendation renders it in a `data-rec-box` element\n'
 const FAILING = { passing: [], failing: ['cmd: `./check.sh` exits 0'], notRun: [], ownerOpen: [] }
 
 interface RigInput {
@@ -33,6 +35,7 @@ function rig(input: RigInput) {
   const automation: AutomationRecord[] = [...(input.automation ?? [])]
   const runs: Array<{ story: number; sha: string; backfill: boolean | undefined }> = []
   const parked: Array<{ story: string; question: ParkQuestion }> = []
+  const retracted: string[] = []
   let head = input.head === undefined ? HEAD : input.head
   let ids = 0
   const effects = createEffectClaims({ store: createMemoryStateStore(), holder: 'hub', warn: () => undefined, now: () => NOW })
@@ -60,6 +63,8 @@ function rig(input: RigInput) {
     automation: { record: async (_id, record) => void automation.push(record), mark: async () => undefined },
     newId: () => `id-${(ids += 1)}`,
     parkStory: async (story, question) => void parked.push({ story, question }),
+    retractLooksDone: async (story) => void retracted.push(story),
+    postMergeGh: { noteOnce: async () => undefined, comment: async () => undefined, closingStories: async () => [], body: async () => '', commitTime: async () => HEAD_TIME },
     checks: {
       machineOf: () => (input.machine === null ? undefined : 'beta'),
       statuses: async () => [],
@@ -78,10 +83,10 @@ function rig(input: RigInput) {
     await runner.pass()
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
-  return { pass, runs, parked, automation, moveHead: (sha: string) => void (head = sha) }
+  return { pass, runs, parked, retracted, automation, moveHead: (sha: string) => void (head = sha) }
 }
 
-const open = (n: number, over: Partial<IssueFacts> = {}): IssueFacts => issueFacts(REPO, n, { hasDoneWhen: true, ...over })
+const open = (n: number, over: Partial<IssueFacts> = {}): IssueFacts => issueFacts(REPO, n, { hasDoneWhen: true, createdAt: '2026-12-01T00:00:00Z', ...over })
 
 describe('looks-done backfill: the hub dry-runs the open stories a merge met before #167 (docketship#175)', () => {
   it('dry-runs each open story with a Done-when and no looks-done record at the head of develop, and parks the question on the ones whose run items pass', async () => {
@@ -146,5 +151,19 @@ describe('looks-done backfill: the hub dry-runs the open stories a merge met bef
     const noMachine = rig({ issues: [open(11)], machine: null })
     await noMachine.pass()
     expect(noMachine.runs).toEqual([])
+  })
+
+  it('sends no dry run and parks no question for a story filed after the head commit, though its test: item names an existing test file; a story filed before it still gets its question (docketship#183)', async () => {
+    const r = rig({ issues: [open(183, { createdAt: '2026-12-13T11:30:00Z', body: NEW_STORY_BODY } as Partial<IssueFacts>), open(11)] })
+    await r.pass()
+    expect(r.runs.map((run) => run.story)).toEqual([11])
+    expect(r.parked.map((p) => p.story)).toEqual([storyKey(11)])
+  })
+
+  it('answers a parked looks-done question on a story filed after the commit its dry run read, and leaves the others (docketship#183)', async () => {
+    const asked = (n: number) => `Story #${n} looks done at the head of the default branch: close it? A dry run of its Done-when at commit \`${HEAD}\` passed this item: test: x.`
+    const r = rig({ issues: [open(183, { createdAt: '2026-12-13T11:30:00Z', parked: [asked(183)] }), open(11, { parked: [asked(11)] }), open(12, { createdAt: '2026-12-13T11:30:00Z', parked: ['Should a thread fix it? Options: (a) yes'] })], head: null })
+    await r.pass()
+    expect(r.retracted).toEqual([storyKey(183)])
   })
 })

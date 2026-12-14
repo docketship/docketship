@@ -120,7 +120,7 @@ import { createBudgetRunner } from './automation-budget.ts'
 import { createEffectClaims, type ClaimInspection } from '../../../src/state/effect-claims.ts'
 import { createStoryBudget, issueParker, storyBudgetFromPrefs, type StoryBudget } from '../../../src/budget/story-budget.ts'
 import { parkIssue, rewriteIssueBody } from '../../../src/github-writes/park-issue.ts'
-import { answerPostMergeQuestions, postMergeFixAnswer, type ParkQuestion } from '../../../src/core/park-question.ts'
+import { answerLooksDoneQuestions, answerPostMergeQuestions, postMergeFixAnswer, type ParkQuestion } from '../../../src/core/park-question.ts'
 import { createGithubRunner, missingGithubInputs, type GithubInputs } from './automation-github.ts'
 import { createPostMergeTrigger, type HubGithubInputs } from './github-inputs-live.ts'
 import { createStaleChecksRecovery } from './stale-checks-recovery.ts'
@@ -1716,6 +1716,14 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
         const ref = /^story:(.+)#(\d+)$/.exec(story)
         if (ref?.[1] === undefined || ref[2] === undefined) throw new Error(`${story} is not a story key`)
         await parkIssue(options.gh!, ref[1], Number(ref[2]), question)
+      },
+    }),
+    // docketship#183: a looks-done question on a story filed after the commit its dry run ran at gets the answer that leaves the story open.
+    ...(options.gh === undefined ? {} : {
+      retractLooksDone: async (story: string) => {
+        const ref = /^story:(.+)#(\d+)$/.exec(story)
+        if (ref?.[1] === undefined || ref[2] === undefined) throw new Error(`${story} is not a story key`)
+        await rewriteIssueBody(options.gh!, ref[1], Number(ref[2]), (body) => answerLooksDoneQuestions(body, '(b) Leave the story open: the story was filed after the commit the dry run read, so that evidence predates it.'))
       },
     }),
     // docketship#4678: a story parked with the post-merge question gets the first option as its answer once its fix thread has started.
