@@ -110,7 +110,7 @@ const T = (hhmm: string): string => `2026-11-05T${hhmm}:00.000Z`
 const GONE = '/nonexistent/wt-1'
 
 const buildSqlite = () => {
-  const fx = createFixture()
+  const fx = createFixture('2026-11-05T00:00:00.000Z')
   const db = new DatabaseSync(fx.dbPath)
   let n = 0
   const id = (): string => `x-${++n}`

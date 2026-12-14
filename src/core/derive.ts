@@ -257,7 +257,17 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
   const unreachableEnvironments = new Map((t3.environments ?? []).map((e) => [e.id, e.problem] as const));
   // #1311: the runtime's `foreignThread` test (a remote environment's thread with no launch record here), so a silent ending there reads as missing.
   const foreignThreads: Pick<ReadonlySet<string>, 'has'> = { has: (id) => lookup.thread(id)?.environmentId !== undefined && !lookup.launchedHere(id) };
-  const bound: Pick<ReadonlyMap<SubjectKey, readonly ThreadFacts[]>, 'get'> = boundOf === undefined ? bind(t3.threads, ledger) : { get: boundOf };
+  const boundAll: Pick<ReadonlyMap<SubjectKey, readonly ThreadFacts[]>, 'get'> = boundOf === undefined ? bind(t3.threads, ledger) : { get: boundOf };
+  // A thing cannot be about an issue or PR that did not exist yet. A hub store that holds a retired tracker's threads, launches and records under `repo#N` keeps them from a new issue that reuses the number: anything stamped before the issue's or PR's `createdAt` is not read for its row. A thread the owner bound to the subject by hand (`ledger.adopted`) is the owner's own word, so it stays.
+  // A PR row is left out: the mirror stores no PR creation time and fills `createdAt` from `updatedAt` (`adapters/picker.ts`), so the instant cannot bound its threads.
+  const bornAtOf = (subject: SubjectKey): number => Date.parse(subject.startsWith('pr:') ? '' : (lookup.issue(subject)?.createdAt ?? ''));
+  const notBefore = <T>(subject: SubjectKey, list: readonly T[], at: (item: T) => string): T[] => {
+    const born = bornAtOf(subject);
+    return Number.isNaN(born) ? [...list] : list.filter((item) => !(Date.parse(at(item)) < born));
+  };
+  const bound: Pick<ReadonlyMap<SubjectKey, readonly ThreadFacts[]>, 'get'> = { get: (subject) => { const all = boundAll.get(subject); return all === undefined ? undefined : notBefore(subject, all, (t) => (ledger.adopted[t.threadId] === subject ? '' : t.createdAt)); } };
+  const launchRecordsOf = (subject: SubjectKey): LaunchRecord[] => notBefore(subject, lookup.launchesOf(subject), (l) => l.createdAt);
+  const recordsOfSubject = (subject: SubjectKey): AutomationRecord[] => notBefore(subject, lookup.automationOfThreads([subject]), (r) => r.at);
   // #838: a cleanup launch also counts for every story it covers, so each one reads starting until T3 lists the thread. A launch that failed
   // stays with its own subject only, where Retry and Dismiss act on it (`SourceLookup.launchesOf`).
   // docketship#1694, #2744: a cleanup launch that failed (T3 refused it, or any other error code) ran no work. Its pause over, the row it ran on returns to its record problem, and the next cleanup covers it (the launch no longer counts as the row's work).
@@ -269,7 +279,7 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     if (resumeAt !== null && nowMs < resumeAt) cleanupResumes.push(resumeAt);
   }
   const launchesOf = (subject: SubjectKey): LaunchRecord[] =>
-    lookup.launchesOf(subject).filter((record) => {
+    launchRecordsOf(subject).filter((record) => {
       const resumeAt = pausedCleanup(record);
       if (resumeAt === null) return true;
       if (nowMs >= resumeAt) return false;
@@ -468,7 +478,7 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     // docketship#4512: a closed story's parked post-merge question, when its merge sha has an `escalated` record; computed outside the memo so the record is one of its inputs.
     const postMergeAsk = closedPostMergeAsk(issue, (subject) => lookup.automationOfThreads([subject]));
     const retryRecords = lookup.retriesOf(issue.key);
-    const ownRecords = lookup.automationOfThreads([issue.key]);
+    const ownRecords = recordsOfSubject(issue.key);
     // docketship#4861: an open PR that names the story (its closing list, or its `story/` head branch) keeps a settled done claim in review even when the story's own closing list lacks it.
     const namingPrs = issue.kind === 'story' && issue.state === 'open' ? openPrsNamingStory(issue, lookup) : [];
     // docketship#4824: when the repo gained or dropped `verify`, which decides whether a settled claim with no gate record is held.
@@ -583,8 +593,8 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     const story = lookup.issue(key);
     if (story === undefined || policyOf(story.repo).verify === undefined) return null;
     const storyThreads = bound.get(key) ?? [];
-    const storyLaunches = lookup.launchesOf(key);
-    const prLaunches = lookup.launchesOf(pr.key);
+    const storyLaunches = launchRecordsOf(key);
+    const prLaunches = launchRecordsOf(pr.key);
     const ids = [...new Set([...storyThreads, ...(bound.get(pr.key) ?? []), ...storyLaunches, ...prLaunches].map((t) => t.threadId))];
     return { story, pr, storyThreads, storyLaunches, prLaunches, threadOf: (id: string) => allThreads.get(id), records: lookup.automationOfThreads(ids) };
   };
@@ -614,7 +624,7 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     const launches = [...launchesOf(pr.key), ...taken.flatMap((t) => t.launches)];
     // docketship#1146: the reason a terminal merge refusal recorded against this head sha.
     // docketship#4067: a `heal:merge-cause-cleared` record at this head sha ends the refusals recorded before it; the newest one becomes a line of the card's History.
-    const cleared = pr.headSha === null ? [] : lookup.automationOfThreads([pr.key]).filter((r) => r.rule === MERGE_CLEARED_RULE && r.key === pr.headSha);
+    const cleared = pr.headSha === null ? [] : recordsOfSubject(pr.key).filter((r) => r.rule === MERGE_CLEARED_RULE && r.key === pr.headSha);
     const clearedAt = cleared.reduce<string | null>((newest, r) => (newest === null || r.at > newest ? r.at : newest), null);
     const refusal = pr.headSha === null ? null : spentMergeRecord(lookup.mergesAt(pr.headSha), pr.headSha, pr.checksAt, clearedAt)?.value ?? null;
     // docketship#3490: the sha and the attempts the hub spent on it, which the needs-review facts carry beside that reason.
@@ -622,12 +632,12 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     // docketship#1605: a PR whose base is another open PR's head branch reads the base PR's number, so its Fix waits for that PR to merge.
     const stackedOn = lookup.openBaseOf(pr)?.number ?? null;
     // docketship#3983: the hub's `heal:queue-ejected` record keyed at this head sha; its thread id is the PR row.
-    const queueEjected = pr.headSha !== null && lookup.automationOfThreads([pr.key]).some((r) => r.rule === 'heal:queue-ejected' && r.threadId === pr.key && r.key === pr.headSha);
+    const queueEjected = pr.headSha !== null && recordsOfSubject(pr.key).some((r) => r.rule === 'heal:queue-ejected' && r.threadId === pr.key && r.key === pr.headSha);
     // docketship#4085: the hub's `heal:batch-failed` record keyed at this head sha, written when a bisect blamed the PR; its thread id is the PR row.
-    const batchFailed = pr.headSha !== null && lookup.automationOfThreads([pr.key]).some((r) => r.rule === 'heal:batch-failed' && r.threadId === pr.key && r.key === pr.headSha);
+    const batchFailed = pr.headSha !== null && recordsOfSubject(pr.key).some((r) => r.rule === 'heal:batch-failed' && r.threadId === pr.key && r.key === pr.headSha);
     // docketship#4101: a PR on an attempt branch is held. Its story's launch records hold the branch.
     const storyNumber = storyNumberOfBranch(pr.headRef);
-    const attemptHold = storyNumber === null ? null : attemptHoldOf(pr, lookup.launchesOf(storyKeyOf(pr.repo, storyNumber)));
+    const attemptHold = storyNumber === null ? null : attemptHoldOf(pr, launchRecordsOf(storyKeyOf(pr.repo, storyNumber)));
     // docketship#4082: the lane's pause records (`lane:<repo>`, `lane:*`) and the repo's freeze windows decide whether an auto row reads held.
     const laneHold = laneHoldOf(pr.repo, lookup.automationOfThreads([laneSubject(pr.repo), WORKSPACE_LANE]), repoPolicy.mergeFreeze ?? [], now);
     // docketship#4823: a closing story's newest verify gate, over its own threads and this row's. The launch records name a thread T3 no longer lists. Read outside the memo, so a new gate record changes the inputs whether or not the story is busy.
@@ -636,13 +646,13 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     const buildWorks = pr.closes.some((key) => workingBuildOf(pr, key));
     const verifyHold = pr.closes.reduce<string | null>((held, story) => {
       if (held !== null) return held;
-      const ids = [story, pr.key].flatMap((subject) => [...(bound.get(subject) ?? []), ...lookup.launchesOf(subject)].map((t) => t.threadId));
+      const ids = [story, pr.key].flatMap((subject) => [...(bound.get(subject) ?? []), ...launchRecordsOf(subject)].map((t) => t.threadId));
       return verifyMergeHold(ids, lookup.automationOfThreads(ids));
     }, null) ?? (unchecked.length > 0 || buildWorks ? VERIFY_NOT_RUN_HOLD : null);
     // docketship#4863: every thread with an unchecked claim is settled, archived or deleted, so `due()` plans no run and nothing releases the hold: the row asks the owner.
     const verifyUnreleased = verifyHold === VERIFY_NOT_RUN_HOLD && !buildWorks && noRunComesFor(unchecked);
     // docketship#4856: the PR row's own records, the base head and each closing story's threads decide whether a stuck red card waits on the hub.
-    const ownPrRecords = lookup.automationOfThreads([pr.key]);
+    const ownPrRecords = recordsOfSubject(pr.key);
     const baseTip = baseShaOf(pr, github.envs);
     const storyThreads = pr.closes.map((k) => bound.get(k) ?? []);
     const entry = memo(pr.key, [pr, verifyHold, verifyUnreleased, attemptHold, closedIssues, repoPolicy, threadsRead(threads), launches, automationOf(threads), lookup.snoozeOf(pr.key), checksRead(threads), refusal, tries, stackedOn, queueEjected, batchFailed, clearedAt, laneHold, ownPrRecords, baseTip, threadsRead(storyThreads.flat()), taken.map((t) => t.relaunch ?? null)], () => {
