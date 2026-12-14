@@ -458,10 +458,10 @@ describe('docketship#691: briefs name the repeat-fix traps from the PR history',
   }
 
   // docketship#55: a thread that waits on the owner writes its own recommendation in the message body, so the card shows the thread's pick instead of a hub draft.
-  it('the shared contract requires a Recommendation line above a WAITING ON OWNER line', () => {
+  it('the shared contract requires one Claude recommends line above a WAITING ON OWNER line (docketship#199)', () => {
     const contract = withRules(ruleVars().contract)
-    expect(contract).toContain('`Recommendation: <option>, because <one fact>.`')
-    expect(contract).toMatch(/WAITING ON OWNER[^\n]*Recommendation:/)
+    expect(contract).toContain('exactly one body line `Claude recommends: <action>. <reason>.`')
+    expect(contract).toMatch(/WAITING ON OWNER[^\n]*Claude recommends:/)
   })
 
   it('the shared contract names Claude and James in AskUserQuestion text, never I or you', () => {

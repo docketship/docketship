@@ -27,7 +27,7 @@ import { internalStepOf } from './internal-failure.js'
 import { messageSteps, type MessageSteps } from './message-steps.js'
 import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, OWNER_WAIT_LINE } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
-import { writtenRecommendation } from './recommendation-line.js'
+import { claudeRecommendsLine, writtenRecommendation } from './recommendation-line.js'
 import { quotaOf } from './quota-error.js'
 import { isOutageError } from './outage-retry.js'
 import { aliasSubject } from './repo-alias.js'
@@ -342,7 +342,7 @@ function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?:
     // docketship#55: the thread's own recommendation (a `Recommendation:` line, or a "Claude recommends" sentence in the body or the question). A message that reports a failed docketship write gets no nudge for it, as for the limit.
     const written = writtenRecommendation(body) ?? writtenRecommendation(question)
     const context = firstParagraph(body)
-    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }), ...(written === null ? (failed ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(context === '' ? {} : { context }) }
+    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }), ...(written === null ? (failed ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(claudeRecommendsLine(body) !== null || claudeRecommendsLine(question) !== null ? { claudeLine: true as const } : {}), ...(context === '' ? {} : { context }) }
   }
   const person = WAIT_PERSON.exec(line)
   if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }

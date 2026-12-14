@@ -498,6 +498,14 @@ describe('classifyEnding', () => {
     expect(classify(say('Parked it.\nWAITING ON PERSON @kiya-rah: reply'))).not.toHaveProperty('unrecommended')
   })
 
+  // docketship#199: a `Claude recommends:` line in the body of an owner wait is the recommendation, marked so the hub makes no model read.
+  it('reads the Claude recommends line of an owner wait and marks it', () => {
+    const wrote = classify(say('Parked it.\nClaude recommends: Move it. The shared client owns backoff.\nWAITING ON OWNER: pick the home of the retry loop'))
+    expect(wrote).toMatchObject({ recommendation: 'Move it. The shared client owns backoff.', claudeLine: true })
+    expect(wrote).not.toHaveProperty('unrecommended')
+    expect(classify(say('Parked it.\nRecommendation: Move it, because x.\nWAITING ON OWNER: pick it'))).not.toHaveProperty('claudeLine')
+  })
+
   it('recognizes a bot login as a PERSON wait without guessing a missing login', () => {
     expect(classify(say('WAITING ON PERSON @docketship[bot]: reply'))).toMatchObject({ wait: { kind: 'person', login: 'docketship[bot]' } })
     expect(classify(say('WAITING ON PERSON: reply'))).toEqual({ kind: 'silent' })

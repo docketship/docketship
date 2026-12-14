@@ -285,7 +285,7 @@ describe('hub message class (docketship#2256)', () => {
       await r.runner.pass()
       expect(r.inbox).toHaveLength(1)
       expect(r.inbox[0]).toMatchObject({ kind: 'message', threadId: THREAD })
-      expect(r.inbox[0]?.text).toContain('Recommendation: <option>, because <one fact>.')
+      expect(r.inbox[0]?.text).toContain('Claude recommends: <action>. <one fact>.')
       expect(r.inbox[0]?.text).not.toBe(ENDING_NUDGE)
       expect([...r.records.values()]).toMatchObject([{ rule: 'nudge', key: 'n1', status: 'sent' }])
       await r.runner.pass()
