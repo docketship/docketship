@@ -86,8 +86,9 @@ const Cap = ({ children }: { children: ReactNode }): JSX.Element => <div classNa
 /**
  * docketship#53: where the card belongs (repo, epic, story, PR) and the epic's goal and the story's reason, one sentence each. A story card reads both from its own row. A PR card reads the story row it names
  * (`closes`, else "refs #N"), and a story or PR card reads its epic row for the goal. The reads sit in this child so their answers re-render this line, not the page; a failed read leaves its sentence out.
+ * docketship#183: the crumb is one line of links joined by " · "; `children` (the card's question) sit between it and the sentences, in the mockup's order.
  */
-function CardWhere({ row, num, loadRow }: { row: AttentionRow; num: string | null; loadRow: NonNullable<NeedsV2Props['loadRow']> }): JSX.Element {
+function CardWhere({ row, num, loadRow, children }: { row: AttentionRow; num: string | null; loadRow: NonNullable<NeedsV2Props['loadRow']>; children?: ReactNode }): JSX.Element {
   const [read, setRead] = useState<{ key: string; story: ContextRead | null; epic: ContextRead | null } | null>(null)
   const rowKey = row.key ?? ''
   useEffect(() => {
@@ -105,14 +106,17 @@ function CardWhere({ row, num, loadRow }: { row: AttentionRow; num: string | nul
   const loaded = read !== null && read.key === rowKey ? read : null
   const cx = contextOf(row, row.kind === 'pr' ? (loaded === null ? undefined : loaded.story) : null)
   const epicGoal = goalOf(row.kind === 'epic' ? row : loaded?.epic)
+  const parts: JSX.Element[] = [<span key="repo">{row.repo}</span>]
+  if (cx.epic === null) parts.push(<span key="epic">No epic linked</span>)
+  else if (cx.epic !== undefined) parts.push(<a key="epic" data-crumb="epic" href={cx.epic.url} target="_blank" rel="noreferrer">{cx.epic.title}</a>)
+  if (cx.storyRef !== null && cx.storyUrl !== null) parts.push(<a key="story" data-crumb="story" href={cx.storyUrl} target="_blank" rel="noreferrer">{cx.storyRef.startsWith(`${row.repo}#`) ? cx.storyRef.slice(row.repo.length) : cx.storyRef}</a>)
+  if (row.kind === 'pr' && num !== null && row.url) parts.push(<a key="pr" data-crumb="pr" href={row.url} target="_blank" rel="noreferrer">{`#${num}`}</a>)
   return (
     <>
-      <div data-testid="v2-needs-crumb" className="v2-muted" style={st('display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; font-size: 12px')}>
-        <span>{row.repo}</span>
-        {cx.epic === undefined ? null : cx.epic === null ? <><span aria-hidden="true">›</span><span>No epic linked</span></> : <><span aria-hidden="true">›</span><a data-crumb="epic" href={cx.epic.url} target="_blank" rel="noreferrer">{cx.epic.title}</a></>}
-        {cx.storyRef === null || cx.storyUrl === null ? null : <><span aria-hidden="true">›</span><a data-crumb="story" href={cx.storyUrl} target="_blank" rel="noreferrer">{cx.storyRef.startsWith(`${row.repo}#`) ? cx.storyRef.slice(row.repo.length) : cx.storyRef}</a></>}
-        {row.kind !== 'pr' || num === null || !row.url ? null : <><span aria-hidden="true">›</span><a data-crumb="pr" href={row.url} target="_blank" rel="noreferrer">{`#${num}`}</a></>}
+      <div data-testid="v2-needs-crumb" className="v2-muted v2-nd-crumb">
+        {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep${i}`} aria-hidden="true">{' · '}</span>, part]))}
       </div>
+      {children}
       {epicGoal === '' && cx.reason === '' ? null : (
         <div data-ctx-sentences style={st('display: flex; flex-direction: column; gap: 4px; font-size: 13px')}>
           {epicGoal === '' ? null : <div data-epic-goal><span className="v2-cap">EPIC GOAL</span>{` ${epicGoal}`}</div>}
@@ -140,15 +144,14 @@ type Choose = (text: string) => Promise<unknown>
 type PressVerb = (op: OptionBinding & { kind: 'verb' }) => Promise<unknown>
 interface ChoiceProps { afterRun?: boolean; choose?: Choose; offered?: readonly OfferedVerb[]; press?: PressVerb }
 
-/** One option as the mockup draws it: the pick has a 1.5px ink border and a CLAUDE'S PICK tag; its Send sits top right (under the text on a phone). */
-function OptionCard({ label, pick, outcome, why, send, extra }: { label: ReactNode; pick: boolean; outcome?: string; why?: string; send: ReactNode; extra?: ReactNode }): JSX.Element {
+/** One option as the mockup draws it: the pick has a 1.5px ink border and a CLAUDE'S PICK tag; its Send sits top right (under the text on a phone). docketship#183: Claude's reason prints once, in the recommendation box, not again under the pick. */
+function OptionCard({ label, pick, outcome, send, extra }: { label: ReactNode; pick: boolean; outcome?: string; send: ReactNode; extra?: ReactNode }): JSX.Element {
   return (
     <div data-v2-choice className="v2-nd-opt" style={st(`border: ${pick ? '1.5px solid var(--v2-text)' : '1px solid var(--v2-hairline)'}; border-radius: 12px; padding: ${pick ? '12px 14px' : '10px 14px'}`)}>
       <span className="v2-nd-opt-label"><span style={st('font-weight: 600; font-size: 14px')}>{label}</span>{pick ? <span className="v2-tag" data-pick style={st(PICK_TAG)}>CLAUDE'S PICK</span> : null}</span>
       <span className="v2-nd-opt-send">{send}</span>
       <span className="v2-nd-opt-body">
         {outcome === undefined || outcome === '' ? null : <span className="v2-muted" style={st('font-size: 12px')}>{<Rich text={outcome} />}</span>}
-        {why === undefined || why === '' ? null : <span data-pick-reason style={st('font-size: 12px')}><Rich text={why} /></span>}
         {extra}
       </span>
     </div>
@@ -161,33 +164,36 @@ const sameSentence = (a: string, b: string): boolean => {
   return plain(a) === plain(b)
 }
 
-function Unpicked({ rec, choices }: { rec: Rec; choices: boolean }): JSX.Element | null {
-  // docketship#25: a card with no recommendation prints nothing in its place.
+/**
+ * docketship#183: Claude's recommendation as the mockup's green box, directly under the question and above the options. It prints once per card, whether or not an option carries the pick.
+ * docketship#25: a card with no recommendation prints nothing in its place. docketship#55: a recommendation the hub wrote says so, in the label.
+ * `named` is false when the recommendation matches no option; the box then says so (and carries `data-no-pick`).
+ */
+function RecBox({ rec, named, choices }: { rec: Rec; named: boolean; choices: boolean }): JSX.Element | null {
   if (rec === null) return null
-  // docketship#55: a recommendation the hub wrote says so, in the label.
-  const label = rec.drafted !== undefined ? `Claude recommends (${rec.drafted}): ` : choices ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '
-  return <p data-no-pick {...(rec.drafted === undefined ? {} : { 'data-drafted-rec': '' })} className="v2-muted" style={st('margin: 0; font-size: 12px')}>{label}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
+  const label = rec.drafted !== undefined ? `Claude recommends (${rec.drafted}): ` : choices && !named ? 'Claude’s recommendation names no option: ' : 'Claude recommends: '
+  return <p data-rec-box {...(named ? {} : { 'data-no-pick': '' })} {...(rec.drafted === undefined ? {} : { 'data-drafted-rec': '' })} className="v2-nd-rec" style={st('margin: 0; font-size: 13px')}>{label}<strong><Rich text={rec.lead} /></strong>{rec.rest === '' ? null : <> <Rich text={rec.rest} /></>}</p>
 }
+
+/** The options with the one Claude picked first, the others in their own order. */
+const pickFirst = <T,>(items: readonly T[], isPicked: (item: T) => boolean): T[] => [...items.filter(isPicked), ...items.filter((item) => !isPicked(item))]
 
 /** One question's options; a Send on each one sends it (or presses the verb it names). */
 function ChoiceList({ question, rec, choose, offered = [], press, afterRun = false }: ChoiceProps & { question: BriefQuestion; rec: Rec }): JSX.Element {
   const marked = question.choices.some((c) => c.recommended === true)
   const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && rec.drafted === undefined && isPick(o.label, rec.lead))
-  const picked = question.choices.some(isCardPick)
   return (
     <div data-brief-options style={st('display: flex; flex-direction: column; gap: 10px')}>
-      {question.choices.map((o, i) => {
+      {pickFirst(question.choices, isCardPick).map((o, i) => {
         const pick = isCardPick(o)
-        const why = pick && rec !== null ? rec.rest : undefined
         const label = <Rich text={o.label} />
-        if (choose === undefined) return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} {...(why === undefined ? {} : { why })} send={null} />
+        if (choose === undefined) return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} send={null} />
         const bound = bindOption(o, offered)
         if (bound.kind === 'verb') {
-          return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} {...(why === undefined ? {} : { why })} send={<Press kind={pick ? 'pill' : 'ghost'} data-binds={bound.op} disabled={bound.disabled !== undefined} title={bound.disabled ?? `Presses ${bound.op}`} onPress={() => (press === undefined ? Promise.resolve({ ok: true }) : press(bound))}>{pick ? 'Send →' : 'Send'}</Press>} extra={bound.disabled === undefined ? null : <span data-held className="v2-muted" style={st('font-size: 12px')}>{bound.disabled}</span>} />
+          return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} send={<Press kind={pick ? 'pill' : 'ghost'} data-binds={bound.op} disabled={bound.disabled !== undefined} title={bound.disabled ?? `Presses ${bound.op}`} onPress={() => (press === undefined ? Promise.resolve({ ok: true }) : press(bound))}>{pick ? 'Send →' : 'Send'}</Press>} extra={bound.disabled === undefined ? null : <span data-held className="v2-muted" style={st('font-size: 12px')}>{bound.disabled}</span>} />
         }
-        return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} {...(why === undefined ? {} : { why })} send={<Press kind={pick ? 'pill' : 'ghost'} title="Sends this choice to the thread as a reply" onPress={() => choose(o.label)}>{pick ? 'Send →' : 'Send'}</Press>} />
+        return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} send={<Press kind={pick ? 'pill' : 'ghost'} title="Sends this choice to the thread as a reply" onPress={() => choose(o.label)}>{pick ? 'Send →' : 'Send'}</Press>} />
       })}
-      {picked || afterRun || choose === undefined ? null : <Unpicked rec={rec} choices />}
     </div>
   )
 }
@@ -203,7 +209,6 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
     const now = p[qi] ?? []
     return { ...p, [qi]: multi ? (now.includes(label) ? now.filter((l) => l !== label) : [...now, label]) : [label] }
   })
-  const anyPick = questions.some((q) => q.choices.some((c) => c.recommended === true))
   return (
     <div data-brief-options style={st('display: flex; flex-direction: column; gap: 14px')}>
       {questions.map((q, qi) => (
@@ -221,7 +226,6 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
           })}
         </div>
       ))}
-      {anyPick || afterRun || choose === undefined ? null : <Unpicked rec={rec} choices />}
       {choose === undefined || !pickable.some(Boolean) ? null : (
         <div style={st('display: flex; align-items: center; gap: 10px; flex-wrap: wrap')}>
           <Press kind="pill" disabled={left > 0} title={left > 0 ? 'Pick one choice in each question' : answer} onPress={() => choose(answer)}>Send answers</Press>
@@ -264,7 +268,6 @@ function RunBlock({ heading, pick, gate, where, text, changes, placeholder, outp
   return (
     <section data-run style={st('display: flex; flex-direction: column; gap: 8px')}>
       {heading === null ? null : <div style={st('font-weight: 600; font-size: 14px')}>{heading}{pick === undefined || pick === null ? null : <span className="v2-tag" data-run-pick style={st(`${PICK_TAG}; margin-left: 8px`)}>CLAUDE'S PICK</span>}</div>}
-      {pick === undefined || pick === null || pick === '' ? null : <span data-pick-reason style={st('font-size: 12px')}><Rich text={pick} /></span>}
       {gate === null ? null : <p data-run-gate data-open={String(gate.open)} className="v2-muted" style={st(`margin: 0; font-size: 12px${gate.open ? '' : '; color: var(--v2-amber-text)'}`)}>{gate.text}</p>}
       {where === null ? null : <p data-run-where className="v2-muted" style={st('margin: 0; font-size: 12px')}>{where}</p>}
       <pre ref={block} tabIndex={0} data-run-block style={st(`${mono12}; margin: 0; padding: 10px 12px; border: 1px solid var(--v2-hairline); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere`)}>{text}</pre>
@@ -307,7 +310,6 @@ function StepsBlock({ run, steps, pick, send }: { run: NonNullable<Decision['own
   return (
     <section data-run style={st('display: flex; flex-direction: column; gap: 8px')}>
       <div style={st('font-weight: 600; font-size: 14px')}>Do this{pick === null ? null : <span className="v2-tag" data-run-pick style={st(`${PICK_TAG}; margin-left: 8px`)}>CLAUDE'S PICK</span>}</div>
-      {pick === null || pick === '' ? null : <span data-pick-reason style={st('font-size: 12px')}><Rich text={pick} /></span>}
       {run.when === null ? null : <p data-run-gate data-open="true" className="v2-muted" style={small}>{`When: ${run.when}`}</p>}
       {run.where === null ? null : <p data-run-where className="v2-muted" style={small}><LinkedText text={`Where: ${run.where}`} /></p>}
       <ol data-run-steps style={st('margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; overflow-wrap: anywhere')}>{steps.map((step, i) => <li key={i}><LinkedText text={step} /></li>)}</ol>
@@ -714,7 +716,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const hasRun = d?.run !== undefined || d?.ownerRun !== undefined
     const instead = hasRun ? (questions.length === 1 ? withoutRunOption(questions) : questions) : []
     const runIsPick = hasRun && instead !== questions
-    const runPick = runIsPick ? (rec?.rest ?? '') : null
+    const runPick = runIsPick ? '' : null
     const offered = d === null ? [] : offeredVerbs(rowOps, d.options)
     const choose: Choose | undefined = textOp === null ? undefined : (text) => send(textOp, { text })
     const pressVerb: PressVerb = (bound) => send(bound.op)
@@ -730,11 +732,15 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     // docketship#5473: the label names the buttons under it, so a card with none prints no label.
     const hasActButtons = d?.task !== undefined || (hasChoices && rest.length > 0) || (d === null && rowOps.some((op) => OP_LABEL[op] !== undefined)) || rowOps.includes('discuss') || Boolean(row.url)
     const facts = d?.facts
-    const askShown = d !== null && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : stripLinks(d.question).trim() !== headlineOf(d.question))
+    // docketship#183: a question that repeats the card's title word for word is not printed again under it.
+    const askShown = d !== null && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : stripLinks(d.question).trim() !== headlineOf(d.question)) && !(row.title !== undefined && sameSentence(d.question, row.title))
     // docketship#5555: a pick under TypeSafe's thresholds leaves the thread's words as the question, so the card neither credits TypeSafe nor prints those words twice.
     // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.
     const rewritten = d?.askRewrite !== undefined && !sameSentence(d.threadAsk ?? d.askRewrite.threadWords, d.question)
     const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : rest.find((o) => o.op === d.pick)?.op ?? null
+    // docketship#183: the box prints on a card that asks a question; an approve or lesson card keeps its own recommendation region.
+    const recShown = d !== null && d.task === undefined && approved === undefined && lesson === undefined && rec !== null
+    const recNamed = choicesPicked(questions, rec) || pickOp !== null || runIsPick
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
     // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
     const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && (facts.heldFiles.length > 0 || (facts.holds?.length ?? 0) > 0 || (facts.releases?.length ?? 0) > 0))
@@ -758,8 +764,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   <span className="v2-cap" style={st('letter-spacing: 0.04em')}>{headCap.filter(Boolean).join(' · ').toUpperCase()}</span>
                   <span>{bubble}</span>
                 </div>
-                <div className="v2-nd-headline">{headline}</div>
-                <CardWhere row={row} num={num} loadRow={loadRow} />
+                <CardWhere row={row} num={num} loadRow={loadRow}><div className="v2-nd-headline">{headline}</div></CardWhere>
                 {linkedIndexes(queue, at).length === 0 ? null : (
                   <div data-linked-card className="v2-muted">
                     {'Linked card: '}
@@ -778,6 +783,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
                 {askShown && d !== null ? <div data-thread-question style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>THE THREAD’S QUESTION</Cap><div><Rich text={stripLinks(d.question)} /></div></div> : null}
+                {recShown ? <RecBox rec={rec} named={recNamed} choices={questions.length > 0} /> : null}
                 {d?.askRewrite === undefined || (!rewritten && d.askRewrite.escalation === undefined && d.askRewrite.pending) ? null : (
                   <div data-thread-words style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px')}>
                     <Cap>{rewritten ? 'THREAD’S OWN WORDS' : 'ABOUT THIS ASK'}</Cap>
@@ -790,6 +796,45 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
               </section>
+              {hasWhy ? (
+                <section data-region="why" className="v2-nd-left v2-nd-why">
+                <Cap>WHY IT’S YOURS</Cap>
+                {d === null || d.why === '' ? null : <div className="v2-muted">{d.why}</div>}
+                {why.length === 0 ? null : <div data-part="why"><ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{why.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul></div>}
+                {approved === undefined ? null : (
+                  <>
+                    {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
+                    {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
+                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
+                  </>
+                )}
+                {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
+                {evidence.length === 0 ? null : (
+                  <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
+                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
+                  </Fold>
+                )}
+                {facts?.holds === undefined ? null : (
+                  <ul data-hold-rules style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>
+                    {facts.holds.map((h) => <li key={h.rule}><span style={st(mono12)}>{h.rule}</span>{`: ${h.reason}`}</li>)}
+                  </ul>
+                )}
+                {facts?.releases === undefined || facts.releases.length === 0 ? null : (
+                  <div data-releases style={st('border-top: 1px solid var(--v2-hairline); padding-top: 10px')}>
+                    <Cap>{`PUBLISHES ${facts.releases.length} CHANGE${facts.releases.length === 1 ? '' : 'S'}`}</Cap>
+                    <ul data-release-prs style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{facts.releases.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                  </div>
+                )}
+                {facts === undefined || facts.heldFiles.length === 0 ? null : (
+                  <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>
+                    {facts.heldFiles.map((f) => {
+                      const { dir, name } = fileParts(f.path)
+                      return <div key={f.path} style={st(`${mono12}; overflow-wrap: anywhere`)}><span className="v2-muted"><span>{dir}</span></span>{name}{f.added === null || f.removed === null ? null : <> <span style={st('color: var(--v2-green-text)')}>{`+${f.added}`}</span> <span style={st('color: var(--v2-red-text)')}>{`−${f.removed}`}</span></>}</div>
+                    })}
+                  </Fold>
+                )}
+                </section>
+              ) : null}
               <section data-region="do" className="v2-nd-right v2-nd-do">
                 <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span className="v2-cap" style={st('font-weight: 600; letter-spacing: 0.05em; flex-grow: 1')}>DO THIS</span><span className="v2-cap">{choose === undefined ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}</span></div>
                 {d?.inputs === undefined || d.inputs.length === 0 ? null : (
@@ -843,15 +888,14 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasChoices ? null : (
-                  rest.length === 0 ? (choicesPicked(questions, rec) ? null : <Unpicked rec={rec} choices={questions.length > 0} />) : (
+                  rest.length === 0 ? null : (
                     <div data-options style={st('display: flex; flex-direction: column; gap: 10px')}>
-                      {rest.map((o) => {
+                      {pickFirst(rest, (o) => pickOp === o.op).map((o) => {
                         const isPickOp = pickOp === o.op
                         const held = UNDO_OPS.has(o.op)
-                        return <OptionCard key={o.op} label={o.label} pick={isPickOp} outcome={o.outcome} {...(isPickOp && rec !== null ? { why: rec.rest } : {})}
+                        return <OptionCard key={o.op} label={o.label} pick={isPickOp} outcome={o.outcome}
                           send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} aria-label={o.label} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{isPickOp ? 'Send →' : 'Send'}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} aria-label={o.label} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, { text: o.text }))}>{isPickOp ? 'Send →' : 'Send'}</Press>} />
                       })}
-                      {pickOp === null && !choicesPicked(questions, rec) ? <Unpicked rec={rec} choices={questions.length > 0} /> : null}
                     </div>
                   )
                 )}
@@ -862,45 +906,6 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
               </section>
-              {hasWhy ? (
-                <section data-region="why" className="v2-nd-left v2-nd-why">
-                <Cap>WHY IT’S YOURS</Cap>
-                {d === null || d.why === '' ? null : <div className="v2-muted">{d.why}</div>}
-                {why.length === 0 ? null : <div data-part="why"><ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{why.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul></div>}
-                {approved === undefined ? null : (
-                  <>
-                    {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
-                    {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
-                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
-                  </>
-                )}
-                {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
-                {evidence.length === 0 ? null : (
-                  <Fold id="evidence" label={`EVIDENCE · ${evidence.length} POINT${evidence.length === 1 ? '' : 'S'}`} {...(evidenceTags.length === 0 ? {} : { side: evidenceTags.join(' · ') })}>
-                    <ul style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{evidence.map((t, i) => <li key={i} {...(/^Not verified/i.test(t) ? { 'data-unverified': '' } : {})} style={st(/^Not verified/i.test(t) ? 'color: var(--v2-amber-text)' : '')}><Rich text={t} /></li>)}</ul>
-                  </Fold>
-                )}
-                {facts?.holds === undefined ? null : (
-                  <ul data-hold-rules style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>
-                    {facts.holds.map((h) => <li key={h.rule}><span style={st(mono12)}>{h.rule}</span>{`: ${h.reason}`}</li>)}
-                  </ul>
-                )}
-                {facts?.releases === undefined || facts.releases.length === 0 ? null : (
-                  <div data-releases style={st('border-top: 1px solid var(--v2-hairline); padding-top: 10px')}>
-                    <Cap>{`PUBLISHES ${facts.releases.length} CHANGE${facts.releases.length === 1 ? '' : 'S'}`}</Cap>
-                    <ul data-release-prs style={st('margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px')}>{facts.releases.map((t, i) => <li key={i}>{t}</li>)}</ul>
-                  </div>
-                )}
-                {facts === undefined || facts.heldFiles.length === 0 ? null : (
-                  <Fold id="held-paths" label={`HELD PATHS · ${facts.heldFiles.length} FILE${facts.heldFiles.length === 1 ? '' : 'S'}`}>
-                    {facts.heldFiles.map((f) => {
-                      const { dir, name } = fileParts(f.path)
-                      return <div key={f.path} style={st(`${mono12}; overflow-wrap: anywhere`)}><span className="v2-muted"><span>{dir}</span></span>{name}{f.added === null || f.removed === null ? null : <> <span style={st('color: var(--v2-green-text)')}>{`+${f.added}`}</span> <span style={st('color: var(--v2-red-text)')}>{`−${f.removed}`}</span></>}</div>
-                    })}
-                  </Fold>
-                )}
-                </section>
-              ) : null}
               {hasStory ? (
                 <section data-region="story" className="v2-nd-left v2-nd-story">
                 <Cap>STORY</Cap>

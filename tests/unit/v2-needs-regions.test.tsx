@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// docketship#25: a Needs You card drops every region that carries no fact, prints one sentence once, and reads in four blocks: Ask, Do this, Why it's yours, Story.
+// docketship#25: a Needs You card drops every region that carries no fact, prints one sentence once, and reads in four blocks: Ask, Why it's yours, Do this, Story (docketship#183 moved Why it's yours above Do this).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttentionRow } from '../../src/core/attention.js'
@@ -69,15 +69,15 @@ describe('a Needs You card drops regions with no fact (docketship#25)', () => {
     expect(count(text, 'Settle thread')).toBe(1)
   })
 
-  it('a card reads its regions in the order Ask, Do this, Why it’s yours, Story', async () => {
+  it('a card reads its regions in the order Ask, Why it’s yours, Do this, Story', async () => {
     show(storyRow({
       brief: { what: 'Story 25 sends the invite.', why: 'Only the owner knows which repo is meant.', evidence: 'The thread named two repos.', recommendation: '', options: '' },
       story: { outcome: 'The invite reaches the right repo.', doneWhen: [{ tag: 'test:', text: 'the invite is sent', kind: 'build' }] },
     }))
     const text = await cardText()
     const regions = [...document.querySelectorAll<HTMLElement>('[data-region]')]
-    expect(regions.map((r) => r.getAttribute('data-region'))).toEqual(['ask', 'do', 'why', 'story'])
-    expect(regions.map((r) => r.querySelector('.v2-cap')?.textContent)).toEqual(['ASK', 'DO THIS', 'WHY IT’S YOURS', 'STORY'])
+    expect(regions.map((r) => r.getAttribute('data-region'))).toEqual(['ask', 'why', 'do', 'story'])
+    expect(regions.map((r) => r.querySelector('.v2-cap')?.textContent)).toEqual(['ASK', 'WHY IT’S YOURS', 'DO THIS', 'STORY'])
     expect(text).toContain('The invite reaches the right repo.')
   })
 

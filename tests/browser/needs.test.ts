@@ -163,15 +163,48 @@ describe.skipIf(!runnable)('the v2 needs card in Chromium (#3189)', () => {
     await close()
   }, 60_000)
 
-  // The owner, 2026-11-18: one recommendation per card, so the reason sits under the pick in place of a "Claude recommends" block.
+  // The owner, 2026-11-18: one recommendation per card. docketship#183 (2026-12-13): it sits in the green box under the question, in the approved mockup's order.
   it('(#3574) marks Start review as the one pick, with Claude\'s reason under it, when the card has no brief', async () => {
     const { brief: _brief, ...rest } = decision()
     const { page, close } = await openNeeds(390, { ...rest, noBrief: 'No brief for 6bb6a3f: Start review writes one', pick: 'review', recommendation: 'Start review. CI is green at 6bb6a3f and the diff is 2 files +16 \u22123; a thread reads the held files and writes the brief.' })
     expect(await page.locator('[data-no-pick]').count()).toBe(0)
     expect(await page.locator('[data-v2-choice]:has([data-pick])').count()).toBe(1)
     expect(await page.locator('[data-v2-choice]:has([data-pick])').textContent()).toContain('Start review')
-    expect(await page.locator('[data-v2-choice] [data-pick-reason]').textContent()).toContain('CI is green at 6bb6a3f')
+    // docketship#183: the reason sits once, in the green box under the question, and no longer under the pick.
+    expect(await page.locator('[data-rec-box]').textContent()).toContain('CI is green at 6bb6a3f')
+    expect(await page.locator('[data-v2-choice] [data-pick-reason]').count()).toBe(0)
     await close()
+  }, 60_000)
+
+  // docketship#183: the approved mockup's order at desktop and phone width: crumb, question, green box, Why it's yours, then the options with the pick first.
+  it('(#183) orders crumb, question, recommendation box, Why it\u2019s yours and options top to bottom at 1280px and 390px', async () => {
+    for (const width of [1280, 390]) {
+      const { page, close } = await openNeeds(width, decision())
+      const top = async (selector: string): Promise<number> => (await page.locator(selector).first().boundingBox())!.y
+      const crumb = await top('[data-testid="v2-needs-crumb"]')
+      const headline = await top('.v2-nd-headline')
+      const rec = await top('[data-rec-box]')
+      const why = await top('[data-region="why"]')
+      const options = await top('[data-brief-options], [data-options]')
+      expect([crumb < headline, headline < rec, rec < why].every(Boolean)).toBe(true)
+      // On a phone the cards stack, so Why it's yours sits above the options; at desktop the options sit in the right column beside the left stack.
+      if (width === 390) expect(why).toBeLessThan(options)
+      else expect((await page.locator('[data-brief-options], [data-options]').first().boundingBox())!.x).toBeGreaterThan((await page.locator('[data-rec-box]').boundingBox())!.x)
+      expect(await page.locator('[data-brief-options] [data-v2-choice], [data-options] [data-v2-choice]').first().locator('[data-pick]').count()).toBe(1)
+      await close()
+    }
+  }, 60_000)
+
+  it('(#183) the breadcrumb stays on one line at desktop width and wraps only at phone width', async () => {
+    const white = async (width: number): Promise<{ space: string; lines: number }> => {
+      const { page, close } = await openNeeds(width, decision())
+      const out = await page.locator('[data-testid="v2-needs-crumb"]').evaluate((el) => ({ space: getComputedStyle(el).whiteSpace, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || '16')) }))
+      await close()
+      return out
+    }
+    expect((await white(1280)).space).toBe('nowrap')
+    expect((await white(1280)).lines).toBeLessThanOrEqual(1)
+    expect((await white(390)).space).toBe('normal')
   }, 60_000)
 
   // docketship#3257: a thread that asks James to run something shows a Run step: the gate, one paste-ready block, what it changes, and an output box that sends the output back.

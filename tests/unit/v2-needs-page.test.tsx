@@ -95,7 +95,7 @@ describe('NeedsV2 (docketship#5082)', () => {
     row.presentation.decision!.questions = [{ question: 'What now?', header: 'Next', multiSelect: false, options: [{ label: 'Needs a fix (Recommended)', description: 'fix M1' }, { label: 'Mark reviewed', description: 'merge as is' }] }]
     const { act } = show([row])
     await screen.findByText('DO THIS')
-    const card = screen.getByText('Needs a fix').closest('[data-v2-choice]') as HTMLElement
+    const card = within(document.querySelector('[data-brief-options]') as HTMLElement).getByText('Needs a fix').closest('[data-v2-choice]') as HTMLElement
     fireEvent.click(within(card).getByRole('button', { name: /Send/ }))
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: 'Needs a fix' }))
   })
@@ -902,5 +902,81 @@ describe('NeedsV2 last-message steps (docketship#24)', () => {
     expect(document.querySelector('[data-last-message]')).toBeNull()
     expect(screen.queryByText('/srv/app/docs/notes.md')).toBeNull()
     expect(screen.queryByText('gh label create needs-decision --repo acme/app')).toBeNull()
+  })
+})
+
+// docketship#183: the card lays out in the order of the approved mockup (2026-12-13, needs-you-review.html): the question, a green "Claude recommends" box, Why it's yours, then the buttons with the recommended action first.
+describe('a Needs You card follows the approved mockup order (docketship#183)', () => {
+  const before = (a: Element, b: Element): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  const picking = (lead: string): AttentionRow => {
+    const row = prRow()
+    row.presentation.decision!.brief!.recommendation = `${lead}. Nothing else is open on the PR.`
+    return row
+  }
+
+  it('the recommendation sits in a data-rec-box after the question and before the options, with the lead in bold', async () => {
+    show([picking('Needs a fix')])
+    await screen.findByText('DO THIS')
+    const box = document.querySelector('[data-rec-box]') as HTMLElement
+    expect(box).not.toBeNull()
+    expect(document.querySelectorAll('[data-rec-box]')).toHaveLength(1)
+    expect(box.textContent).toMatch(/^Claude recommends/)
+    expect(box.querySelector('strong')?.textContent).toBe('Needs a fix')
+    expect(box.textContent).toContain('Nothing else is open on the PR.')
+    expect(before(document.querySelector('.v2-nd-headline')!, box)).toBe(true)
+    expect(before(box, document.querySelector('[data-brief-options]')!)).toBe(true)
+    expect(box.closest('[data-region="ask"]')).not.toBeNull()
+  })
+
+  it('the recommendation text appears once: the picked option repeats no reason under it', async () => {
+    show([picking('Needs a fix')])
+    await screen.findByText('DO THIS')
+    expect(document.querySelector('[data-pick-reason]')).toBeNull()
+    expect((document.body.textContent ?? '').split('Nothing else is open on the PR.')).toHaveLength(2)
+  })
+
+  it('a card with no recommendation draws no box', async () => {
+    const row = prRow()
+    row.presentation.decision!.brief!.recommendation = ''
+    show([row])
+    await screen.findByText('DO THIS')
+    expect(document.querySelector('[data-rec-box]')).toBeNull()
+  })
+
+  it('the option the recommendation names is the primary button and comes first in the list', async () => {
+    show([picking('Mark reviewed')])
+    await screen.findByText('DO THIS')
+    const choices = [...document.querySelectorAll('[data-brief-options] [data-v2-choice]')]
+    expect(choices.map((c) => c.querySelector('[data-pick]') !== null)).toEqual([true, false, false])
+    expect(choices[0]!.textContent).toContain('Mark reviewed')
+    const primary = within(choices[0] as HTMLElement).getByRole('button', { name: /Send/ })
+    expect(primary.className).toContain('v2-pill')
+    expect(within(choices[1] as HTMLElement).getByRole('button', { name: /Send/ }).className).toContain('v2-ghost')
+  })
+
+  it('"The thread\'s question" is absent when its text equals the card title after sameSentence normalization', async () => {
+    const LONG = 'Should PR 2594 merge now, or should the hold stay until the review of head 62914d7 finishes and the rail is checked after a chat turn in the shared workspace? '
+    const asked = (title: string): AttentionRow => {
+      const row = prRow({ title })
+      row.presentation.decision!.question = LONG
+      return row
+    }
+    show([asked('should `PR 2594` merge now, or should the hold stay until the review of head 62914d7 finishes and the rail is checked after a chat turn in the shared workspace')])
+    await screen.findByText('DO THIS')
+    expect(document.querySelector('[data-thread-question]')).toBeNull()
+    cleanup()
+    forgetReads()
+    show([asked('Show why a requirement set could not be sized')])
+    await screen.findByText('THE THREAD’S QUESTION')
+    expect(document.querySelector('[data-thread-question]')).not.toBeNull()
+  })
+
+  it('Why it\'s yours renders above Do this', async () => {
+    show([prRow()])
+    await screen.findByText('DO THIS')
+    const why = document.querySelector('[data-region="why"]')!
+    const doThis = document.querySelector('[data-region="do"]')!
+    expect(why).not.toBeNull()
+    expect(before(why, doThis)).toBe(true)
   })
 })
