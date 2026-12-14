@@ -1,7 +1,13 @@
 // docketship#2610 phase H3 (reqts/self-healing.md, `hub-resource`): the hub samples its own process every 30 s with jitter. CPU above 50% over 5 minutes, or heap above 85% of the cap, writes one CPU profile or
 // heap snapshot through the heal runner (once per 24 h) and names the hottest functions in the heal record. Heap above 95% asks for an exit after the pass, so launchd restarts the hub.
 // The probe is a fake that returns the samples the test feeds it; nothing here reads the real process.
-import { describe, expect, it } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { readFirstRef } from '../../../src/producer/picker/git-refs.ts'
+import { mergeHoldListHolds } from '../../../src/core/facts.ts'
+import { createRecommendationPick } from '../../../packages/hub/src/recommendation-pick.ts'
 import { openHubStore } from '../../../src/adapters/hub-store.ts'
 import type { HubStore } from '../../../src/ports/hub-store.ts'
 import { ledgerItem } from '../../../packages/hub/src/hub-records.ts'
@@ -1233,5 +1239,111 @@ describe('hub-resource: a ledger refresh reads only the ledger rows that moved (
     } finally {
       hubStore.close()
     }
+  })
+})
+
+// docketship#197: the 2026-12-14 record (126% CPU over 5 minutes on a hub holding 24,383 threads) spent 3,444 ms of its 15 s profile in garbage collection and four paths each compute repeated:
+// `stampOf > readDevelopEpicPrefixes > findGitDir` (586 ms) walked from spend-master's missing clone dir to `/`, building an ENOENT error at each level; `scanFixes > mergeHoldListHolds > fnmatchRegex`
+// (678 ms) compiled each hold glob once per changed file; `indexFor > threadsBySubjectOf` (1,089 ms) parsed every thread's id and `createdAt` again for each new thread array; and `pickKey` (812 ms)
+// serialized and hashed each card's recommendation read, thread message and PR body included, three times per compute. Each is now built once per input.
+describe('hub-resource: the rows compute reads each git dir, glob, thread and card read once (#197)', () => {
+  it('reads a missing checkout and a repo with no packed-refs with no ENOENT error built', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'heal-197-'))
+    try {
+      const repo = path.join(root, 'repo')
+      const sha = 'a'.repeat(40)
+      fs.mkdirSync(path.join(repo, '.git', 'refs', 'heads'), { recursive: true })
+      fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'ref: refs/heads/develop\n')
+      fs.writeFileSync(path.join(repo, '.git', 'refs', 'heads', 'develop'), `${sha}\n`)
+      const missing = path.join(root, 'clones', 'spend-master')
+      const real = fs.statSync.bind(fs)
+      let thrown = 0
+      const spy = vi.spyOn(fs, 'statSync').mockImplementation(((file: fs.PathLike, options?: fs.StatSyncOptions) => {
+        try {
+          return real(file, options)
+        } catch (error) {
+          thrown += 1
+          throw error
+        }
+      }) as typeof fs.statSync)
+      try {
+        for (let i = 0; i < 50; i++) {
+          expect(readFirstRef(missing, ['refs/remotes/origin/develop', 'refs/heads/develop'])).toBeNull()
+          expect(readFirstRef(repo, ['refs/remotes/origin/develop', 'refs/heads/develop'])).toBe(sha)
+        }
+      } finally {
+        spy.mockRestore()
+      }
+      expect(thrown).toBe(0)
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('compiles each merge-hold glob and pattern once over 300 PRs of 40 files each', () => {
+    const Real = globalThis.RegExp
+    let built = 0
+    globalThis.RegExp = new Proxy(Real, { construct(target, args: [string | RegExp, string?]) { built += 1; return Reflect.construct(target, args) as object } })
+    const mergeHold = { hold: ['migration', 'auth/'], holdPaths: ['db/**/*.sql', 'infra/*', 'src/auth/**'], labels: [] }
+    let held = 0
+    try {
+      for (let n = 1; n <= 300; n++) {
+        const files = Array.from({ length: 40 }, (_, i) => (n === 7 && i === 39 ? 'db/migrations/0001.sql' : `src/feature-${n}/file-${i}.ts`))
+        held += mergeHoldListHolds(prSnapshot('acme/app', n, { files }), mergeHold, []).length
+      }
+    } finally {
+      globalThis.RegExp = Real
+    }
+    expect(held).toBe(1)
+    expect(built).toBeLessThanOrEqual(mergeHold.hold.length + mergeHold.holdPaths.length)
+  })
+
+  it('reads each thread id and createdAt once across snapshot arrays that hold the same thread facts', () => {
+    const SUBJECTS = 200
+    const PER = 10
+    const reads = { threadId: 0, createdAt: 0 }
+    const built: ThreadFacts[] = []
+    for (let n = 1; n <= SUBJECTS; n++) {
+      for (let j = 0; j < PER; j++) {
+        const at = new Date(Date.parse('2026-12-13T00:00:00.000Z') + j * 60_000).toISOString()
+        const thread = threadFacts(threadIdFor(`pr:acme/app#${n}`, `uuid-${n}-${j}`), { createdAt: at, runs: [{ status: 'completed', ordinal: 1, requestedAt: at, runId: `run-${n}-${j}` }], messages: [] })
+        built.push(new Proxy(thread, { get(target, prop, receiver) { if (prop === 'threadId' || prop === 'createdAt') reads[prop] += 1; return Reflect.get(target, prop, receiver) as unknown } }))
+      }
+    }
+    const recordsOf: FixRecordsOf = (key) => [{ threadId: key, rule: 'fix', key: 'sha1', value: null, at: '2026-12-13T00:05:00.000Z', status: 'sent' } as AutomationRecord]
+    const notesOf = (threads: readonly ThreadFacts[]): string[] => {
+      const endings = fixEndings(threads, recordsOf)
+      return Array.from({ length: SUBJECTS }, (_, i) => endings.note(`pr:acme/app#${i + 1}`, 'sha1'))
+    }
+
+    const first = notesOf([...built].reverse())
+    const afterFirst = { ...reads }
+    // Each compute maps the held threads to a new array; the thread facts of an unchanged thread are the same objects.
+    const second = notesOf([...built].reverse())
+
+    expect(second).toEqual(first)
+    expect(first[0]).not.toBe('Fix thread is not listed in T3')
+    expect(reads.threadId - afterFirst.threadId).toBeLessThanOrEqual(SUBJECTS)
+    expect(reads.createdAt - afterFirst.createdAt).toBe(0)
+  })
+
+  it('serializes each card read once across sync, pick and insight lookups', async () => {
+    const CARDS = 300
+    let serialized = 0
+    const reads = Array.from({ length: CARDS }, (_, i) => {
+      const read = { question: `Merge PR #${i}?`, why: 'checks are green', options: [{ op: 'merge', label: 'Merge', outcome: 'merges' }], thread: 'x'.repeat(4000), prBody: 'y'.repeat(4000) }
+      return new Proxy(read, { get(target, prop, receiver) { if (prop === 'toJSON') serialized += 1; return Reflect.get(target, prop, receiver) as unknown } })
+    })
+    const cards = reads.map((read, i) => ({ key: `pr:acme/app#${i}`, presentation: { section: 'needs-you', decision: { recommendationRead: read } } }) as unknown as Pick<Row, 'key' | 'presentation'>)
+    const pick = createRecommendationPick({ call: () => new Promise(() => undefined), now: () => 0, warn: () => undefined })
+
+    pick.sync(cards)
+    for (const read of reads) {
+      expect(pick.get(read as never)).toBeUndefined()
+      expect(pick.insight(read as never)).toBeUndefined()
+    }
+    pick.sync(cards)
+
+    expect(serialized).toBeLessThanOrEqual(CARDS)
   })
 })

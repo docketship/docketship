@@ -162,12 +162,27 @@ function fnmatchRegex(pattern: string): RegExp {
   return new RegExp(`^${out}$`)
 }
 
-export function matchesHoldGlob(path: string, pattern: string): boolean {
-  try {
-    return fnmatchRegex(pattern).test(path)
-  } catch {
-    return false
+/**
+ * docketship#197: each merge-hold glob and `hold` pattern, compiled once. The rows compute matches every glob against every changed file of every PR it scans; compiling one per file spent
+ * 678 ms of a 15 s `hub-resource` profile. A pattern that does not compile holds null.
+ */
+const compiled = new Map<string, RegExp | null>()
+function compiledOnce(key: string, build: () => RegExp): RegExp | null {
+  let re = compiled.get(key)
+  if (re === undefined) {
+    try {
+      re = build()
+    } catch {
+      re = null
+    }
+    compiled.set(key, re)
   }
+  return re
+}
+const holdRegex = (pattern: string): RegExp | null => compiledOnce(`hold\0${pattern}`, () => new RegExp(pattern, 'i'))
+
+export function matchesHoldGlob(path: string, pattern: string): boolean {
+  return compiledOnce(`glob\0${pattern}`, () => fnmatchRegex(pattern))?.test(path) === true
 }
 
 /** docketship#2349: the hold an `ai-review` repo puts on a PR until its review thread's findings block clears the repo's standard at the PR's head sha. Null for any other `afterPr`. */
@@ -194,12 +209,10 @@ export function mergeHoldListHolds(pr: PrSnapshot, mergeHold: RepoPolicy['mergeH
   // docketship#1685: the body's hygiene summary and URLs are not the author's words; title and head ref match as written.
   const text = [pr.title, holdMatchText(pr.body), pr.headRef].join('\n')
   for (const pattern of hold) {
-    try {
-      if (new RegExp(pattern, 'i').test(text)) holds.push(`hold: ${pattern}`)
-    } catch {
-      // A malformed pattern fails closed; the registry owner fixes the pattern.
-      holds.push(`invalid hold pattern: ${pattern}`)
-    }
+    const re = holdRegex(pattern)
+    // A malformed pattern fails closed; the registry owner fixes the pattern.
+    if (re === null) holds.push(`invalid hold pattern: ${pattern}`)
+    else if (re.test(text)) holds.push(`hold: ${pattern}`)
   }
   for (const label of mergeHold.labels) {
     if (closedIssues.some((issue) => issue.labels.includes(label))) holds.push(`story label ${label}`)
@@ -395,11 +408,9 @@ export function closeHold(issue: IssueFacts, policy: RepoPolicy): string | null 
   const label = policy.mergeHold.labels.find((l) => issue.labels.includes(l));
   if (label !== undefined) return `the ${noun} carries the merge_hold label ${label}`;
   for (const pattern of policy.mergeHold.hold) {
-    try {
-      if (new RegExp(pattern, 'i').test(issue.title)) return `the ${noun} title matches the merge_hold pattern ${pattern}`;
-    } catch {
-      return `invalid merge_hold pattern ${pattern}`;
-    }
+    const re = holdRegex(pattern);
+    if (re === null) return `invalid merge_hold pattern ${pattern}`;
+    if (re.test(issue.title)) return `the ${noun} title matches the merge_hold pattern ${pattern}`;
   }
   return null;
 }

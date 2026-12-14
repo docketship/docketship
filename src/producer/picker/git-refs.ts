@@ -24,7 +24,8 @@ function findGitDir(start: string): string | null {
     const dotGit = path.join(dir, '.git');
     let stat: fs.Stats | undefined;
     try {
-      stat = fs.statSync(dotGit);
+      // docketship#197: a level with no `.git` answers undefined, with no ENOENT error built; a checkout that does not exist walks every level to `/` on each read.
+      stat = fs.statSync(dotGit, { throwIfNoEntry: false });
     } catch {
       // not here; try the parent
     }
@@ -106,10 +107,14 @@ const packedFiles = new Map<string, FileVersion & { found: Map<string, string | 
  */
 function packedRef(commonDir: string, ref: string, wanted: readonly string[], read: RefFileReader): string | null {
   const file = path.join(commonDir, 'packed-refs');
-  let stat: fs.Stats;
+  let stat: fs.Stats | undefined;
   try {
-    stat = fs.statSync(file);
+    // docketship#197: a repo with no `packed-refs` answers undefined, with no ENOENT error built.
+    stat = fs.statSync(file, { throwIfNoEntry: false });
   } catch {
+    stat = undefined;
+  }
+  if (stat === undefined) {
     packedFiles.delete(commonDir);
     return null;
   }

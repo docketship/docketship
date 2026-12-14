@@ -117,13 +117,26 @@ function recordsIndexOf(automation: readonly AutomationRecord[]): FixRecordsOf {
   return (key) => byRow.get(key) ?? []
 }
 
+/**
+ * docketship#197: per thread facts object, its subject and its dated entry. The hub maps its held threads to a new array on each rows compute, so the index below is built again each time;
+ * an unchanged thread keeps its facts object (`threadFactsOf`), so its id and `createdAt` are parsed once, not once per compute (1,089 ms of a 15 s `hub-resource` profile over 24,383 threads).
+ */
+const datedThreads = new WeakMap<ThreadFacts, { subject: SubjectKey | null; dated: DatedThread }>()
+function datedOf(thread: ThreadFacts): { subject: SubjectKey | null; dated: DatedThread } {
+  let held = datedThreads.get(thread)
+  if (held === undefined) {
+    held = { subject: subjectOf(thread.threadId), dated: { thread, at: Date.parse(thread.createdAt) } }
+    datedThreads.set(thread, held)
+  }
+  return held
+}
+
 /** docketship#1988: groups the threads by subject, oldest first, once per snapshot. docketship#4721: each `createdAt` is parsed once, not in the sort's comparator. */
 function threadsBySubjectOf(threads: readonly ThreadFacts[]): Map<SubjectKey, DatedThread[]> {
   const bySubject = new Map<SubjectKey, DatedThread[]>()
   for (const thread of threads) {
-    const subject = subjectOf(thread.threadId)
+    const { subject, dated } = datedOf(thread)
     if (subject === null) continue
-    const dated = { thread, at: Date.parse(thread.createdAt) }
     const list = bySubject.get(subject)
     if (list === undefined) bySubject.set(subject, [dated])
     else list.push(dated)
