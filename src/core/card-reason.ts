@@ -54,6 +54,30 @@ function agree(word: string): string {
   return word.slice(0, -1)
 }
 
+/** The word after a sentence-opening "you" that a question flips: "Does you" becomes "Do you". */
+const QUESTION_VERB: Record<string, string> = { Does: 'Do', Is: 'Are', Has: 'Have', Was: 'Were' }
+
+/**
+ * The text with each of `names` (and the GitHub `login`, when given) written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
+ * and a sentence-opening "You" capitalized. "the owner" matches in any case; every other name matches as written.
+ */
+function youFor(text: string, names: readonly string[], login: string | undefined): string {
+  const sorted = [...names].sort((a, b) => b.length - a.length)
+  if (sorted.length === 0 && login === undefined) return text
+  let out = text
+  if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
+  for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w)`, name.toLowerCase() === 'the owner' ? 'gi' : 'g'), `${MARK}you${MARK}`)
+  if (!out.includes(MARK)) return text
+  out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
+  out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
+    OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK}${space}${agree(word)}`)
+  out = out.replace(new RegExp(`(^|[.!?]\\s+)(Does|Is|Has|Was)(\\s+${MARK}you${MARK})`, 'g'), (_w, lead: string, verb: string, rest: string) => `${lead}${QUESTION_VERB[verb]!}${rest}`)
+  // A text that opens in lowercase ("the owner's PR merges", an option's outcome) stays lowercase at its start; after a full stop the word always opens a sentence.
+  const opensUpper = /^\s*\p{Lu}/u.test(text)
+  out = out.replace(new RegExp(`(^|[.!?]\\s+)${MARK}(you|your)${MARK}`, 'g'), (_w, lead: string, word: string) => (lead === '' && !opensUpper ? word : `${lead}${word[0]!.toUpperCase()}${word.slice(1)}`))
+  return out.replaceAll(MARK, '')
+}
+
 /**
  * The text with the owner's full name, first name and GitHub login written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
  * and a sentence-opening "You" capitalized. The default owner ("the owner") names no one and leaves the text as it was. Haiku copies names from thread text, so the
@@ -61,21 +85,13 @@ function agree(word: string): string {
  */
 export function secondPerson(text: string, owner: Owner | undefined): string {
   if (owner === undefined) return text
-  const names = [owner.name, owner.name.split(/\s+/)[0] ?? '']
-    .filter((n) => n.length >= 2 && n.toLowerCase() !== 'the owner' && n.toLowerCase() !== 'the')
-    .sort((a, b) => b.length - a.length)
+  const names = [owner.name, owner.name.split(/\s+/)[0] ?? ''].filter((n) => n.length >= 2 && n.toLowerCase() !== 'the owner' && n.toLowerCase() !== 'the')
   const login = owner.login.length >= 2 && owner.login !== 'owner' ? owner.login : undefined
-  if (names.length === 0 && login === undefined) return text
-  let out = text
-  if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
-  for (const name of names) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w)`, 'g'), `${MARK}you${MARK}`)
-  if (!out.includes(MARK)) return text
-  out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
-  out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
-    OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK}${space}${agree(word)}`)
-  out = out.replace(new RegExp(`(^|[.!?]\\s+)${MARK}(you|your)${MARK}`, 'g'), (_w, lead: string, word: string) => `${lead}${word[0]!.toUpperCase()}${word.slice(1)}`)
-  return out.replaceAll(MARK, '')
+  return youFor(text, names, login)
 }
+
+/** docketship#207: the text with each of `names` written as "you" (the same rewrite as `secondPerson`, for names the caller already holds). "the owner" is among them when the caller adds it. */
+export const secondPersonNames = (text: string, names: readonly string[]): string => youFor(text, names, undefined)
 
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
 

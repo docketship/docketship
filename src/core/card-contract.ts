@@ -38,8 +38,8 @@ export function cardQuestions(d: Decision): BriefQuestion[] {
 /** Whether any option of the card's questions carries Claude's pick: a `(Recommended)` mark, or, for one question, the recommendation's lead naming it. */
 export function choicesPicked(questions: BriefQuestion[], rec: CardRec | null): boolean {
   if (questions.some((q) => q.choices.some((c) => c.recommended === true))) return true
-  // docketship#55 / #182: a drafted recommendation marks no option; it names the option the model read picked only as its lead.
-  return questions.length === 1 && rec !== null && rec.drafted === undefined && questions[0]!.choices.some((c) => isPick(c.label, rec.lead))
+  // docketship#55 / #182 / #207: a recommendation marks no option; it names the option only as its lead. That holds for a model-drafted one too, whose lead is the label of the option the model picked.
+  return questions.length === 1 && rec !== null && questions[0]!.choices.some((c) => isPick(c.label, rec.lead))
 }
 
 const TAG = new RegExp(`^(?:HIGH:|(?:${Object.keys(CLASS_WORDS).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}|physics|spec-approval)\\.\\s)`, 'i')

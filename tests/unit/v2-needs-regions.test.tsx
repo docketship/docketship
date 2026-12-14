@@ -56,9 +56,9 @@ describe('a Needs You card drops regions with no fact (docketship#25)', () => {
   })
 
   it('a card whose thread wrote the recommendation prints its text and no drafted label', async () => {
-    show(storyRow({ recommendation: 'Settle thread. The owner already approved the merge.' }))
+    show(storyRow({ recommendation: 'Settle thread. The merge was already approved.' }))
     const text = await cardText()
-    expect(text).toContain('The owner already approved the merge.')
+    expect(text).toContain('The merge was already approved.')
     expect(text.toLowerCase()).not.toContain('drafted from')
     expect(document.querySelector('[data-drafted-rec]')).toBeNull()
   })
