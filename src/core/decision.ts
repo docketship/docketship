@@ -10,6 +10,7 @@ import { classifyFixNote, redDecision } from './red-card.js'
 import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RecommendationRead, RowState, StoryAsk, StoryProgress } from './model.js'
 import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
+import { claudeRecommendsLine } from './recommendation-line.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
 import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
@@ -743,7 +744,11 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const briefRec = current !== null && current.parts.recommendation.trim() !== ''
   // docketship#55: the recommendation the thread wrote into its waiting message (`Recommendation:` line) backs the card like a stated one, and shows its own text with no drafted label.
   const endingWait = state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' ? state.work.ending : undefined
-  const threadRec = endingWait?.recommendation?.trim() ?? ''
+  // docketship#199: a `Claude recommends:` line in the thread's ending text (a wait, a question, a parked bullet or an open ask) is its written recommendation, read by no model.
+  const ending = state.kind === 'busy' && state.work.kind === 'ended' ? state.work.ending : undefined
+  const lineSources = [endingWait?.text, endingWait?.context, ending?.kind === 'question' ? ending.text : undefined, state.kind === 'busy' && state.work.kind === 'asking' ? state.work.question : undefined, state.kind === 'idle' && state.facts.kind === 'needs-owner' ? state.facts.detail : undefined, frame.threadAsk]
+  const lineRec = (endingWait?.claudeLine === true ? endingWait.recommendation?.trim() || null : null) ?? lineSources.reduce<string | null>((found, text) => found ?? (text === undefined ? null : claudeRecommendsLine(text)), null)
+  const threadRec = lineRec ?? endingWait?.recommendation?.trim() ?? ''
   const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
   const framePick = backed ? [frame.pick, frame.fallback].find((op) => op !== undefined && options.some((o) => o.op === op)) : undefined
   // docketship#3625: with no brief questions, the options of the thread's own open AskUserQuestion are the card's buttons.
@@ -761,6 +766,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const written = noBriefPick || briefRec || fallbackRec !== null
   // docketship#184: a PR card's What it changes carries the diff stat of its snapshot with no model read; the same read as the recommendation's adds the model's sentence, Risk and After this.
   const diff = pr === undefined ? undefined : diffOf(pr)
+  // docketship#199: a card whose thread wrote the `Claude recommends:` line is `written`, so its read carries no options: TypeSafe picks nothing and Haiku writes nothing. The insight read (What it changes, Risk, After this) still runs.
   const insight = insightReadOf({
     ...(endingWait?.context === undefined ? {} : { thread: endingWait.context }),
     ...(context.draft?.prBody === undefined ? {} : { prBody: context.draft.prBody }),
