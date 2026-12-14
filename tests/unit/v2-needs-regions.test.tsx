@@ -115,6 +115,7 @@ describe('an owner-step card offers Done before Settle (docketship#186)', () => 
     const row = storyRow({
       question: 'Issue the dev probe invite and send its token',
       options: [
+        { op: 'reply', label: 'Send it through T3', outcome: 'tell the thread which value you will send; it asks for it in T3\'s private card', text: 'Send it through T3: ask me for Issue the dev probe invite and send its token with request_secret' },
         { op: 'reply', label: 'Done, continue the thread', outcome: 'tell the thread you did the step; it carries on', text: 'Done: Issue the dev probe invite and send its token' },
         { op: 'settle', label: 'Settle thread', outcome: 'mark the thread settled; the story and any PR stay as they are' },
       ],
@@ -132,6 +133,17 @@ describe('an owner-step card offers Done before Settle (docketship#186)', () => 
     expect(text.indexOf('Done, continue the thread')).toBeLessThan(text.indexOf('Settle thread'))
     fireEvent.click(screen.getByRole('button', { name: 'Done, continue the thread' }))
     await vi.waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: 'Done: Issue the dev probe invite and send its token' }))
+  })
+
+  it('a card with a secret step lists "Send it through T3" first, replies with the request_secret text, and has no value field', async () => {
+    const act = vi.fn(async () => ({ ok: true, status: 200, result: {} }))
+    render(<NeedsV2 loadAttention={async () => [stepCard()]} loadCleared={async () => []} priority={priority} act={act} askWhy={vi.fn(async () => ({ threadId: 't' }))} open={vi.fn()} pollMs={5} timeoutMs={40} undoMs={30} storage={memoryStorage()} />)
+    const text = await cardText()
+    expect(text.indexOf('Send it through T3')).toBeGreaterThan(-1)
+    expect(text.indexOf('Send it through T3')).toBeLessThan(text.indexOf('Done, continue the thread'))
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Send it through T3' }))
+    await vi.waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: expect.stringContaining('request_secret') }))
   })
 
   it('a task card names its first button Done and keeps Settle after it', async () => {

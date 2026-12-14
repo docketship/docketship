@@ -672,9 +672,16 @@ function withDoneOption(d: Decision, p: Presentation): Decision {
   if (d.task === undefined && !secretStep) return d
   const op = (['reply', 'answer-with-text'] as const).find((o) => p.actions.some((a) => a.op === o && a.disabled === undefined))
   if (op === undefined || d.options.some((o) => o.label === DONE_LABEL)) return d
-  return { ...d, options: [{ op, label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: `Done: ${d.task?.step ?? capital(d.question)}` }, ...d.options] }
+  const step = d.task?.step ?? capital(d.question)
+  const done = { op, label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: `Done: ${step}` }
+  // docketship#186: the owner sends a secret from T3's private card, never through the thread transcript or the hub. The reply names the value and carries none.
+  const send = secretStep || (d.task !== undefined && SECRET_STEP.test(d.task.step))
+    ? [{ op, label: SEND_VIA_T3_LABEL, outcome: 'tell the thread which value you will send; it asks for it in T3\'s private card', text: `I will send this value through T3. Value: ${step}. Ask me for it with request_secret (delivery: "file" when a command reads it); do not wait for it in this thread.` }]
+    : []
+  return { ...d, options: [...send, done, ...d.options] }
 }
 export const DONE_LABEL = 'Done, continue the thread'
+export const SEND_VIA_T3_LABEL = 'Send it through T3'
 
 /** docketship#5555: what the row asks the owner now, without its owner-only tag: the ended thread's question or wait, else an idle story's parked question. Null when it asks nothing in words. */
 function askOf(state: RowState): string | null {
