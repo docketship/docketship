@@ -77,3 +77,9 @@ describe('a develop -> main PR card (docketship#54)', () => {
     expect(card(['needs-review label']).facts).not.toHaveProperty('releases')
   })
 })
+
+describe('a held PR card read names its base branch (Haiku wording fix)', () => {
+  it('carries the PR base branch on the recommendation read', () => {
+    expect(card(['needs-review label']).recommendationRead?.base).toBe('develop')
+  })
+})

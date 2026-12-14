@@ -39,6 +39,16 @@ describe('reasonRequest', () => {
     expect(req.system).toMatch(/em-dash/i)
   })
 
+  it('names the branch the PR merges into, so After this names the right branch', () => {
+    const req = reasonRequest({ ...read(), base: 'develop' }, read().options[0]!)
+    expect(req.messages[0]!.content).toContain('The pull request merges into the develop branch.')
+    expect(reasonRequest(read(), read().options[0]!).messages[0]!.content).not.toMatch(/merges into/)
+  })
+
+  it('tells Haiku to address the owner as you and never by name', () => {
+    expect(reasonRequest(read(), read().options[0]!).system).toMatch(/Address the owner as "you"/)
+  })
+
   it('cuts a long thread message and PR body', () => {
     const long = { ...read(), thread: 'x'.repeat(9000), prBody: 'y'.repeat(9000) }
     expect(reasonRequest(long, long.options[0]!).messages[0]!.content.length).toBeLessThan(9000)
@@ -60,6 +70,13 @@ describe('readReason', () => {
 })
 
 describe('withCardReason', () => {
+  it('keeps at most two sentences of the reason and one of after', () => {
+    const r = read()
+    const d = withCardReason({ question: 'q', why: 'w', options: [], recommendationDrafted: true } as unknown as Decision, r, 'merge', { reason: 'PR #3357 passes checks. No hold blocks it. A third sentence runs on.', after: 'The PR lands on develop. Then more.' })
+    expect(d.recommendation).toBe('Merge. PR #3357 passes checks. No hold blocks it.')
+    expect(d.after).toBe('The PR lands on develop.')
+  })
+
   const d = (): Decision => ({ question: 'q', why: 'w', options: read().options, recommendation: 'Merge. TypeSafe picked this.', recommendationDrafted: 'drafted from the thread and PR', after: 'TypeSafe sentence.' }) as Decision
   it('sets recommendation to the picked label and Haiku reason, and after to Haiku sentence, keeping the drafted label', () => {
     const out = withCardReason(d(), read(), 'merge', { reason: 'All 20 checks pass.', after: 'The PR merges.' })

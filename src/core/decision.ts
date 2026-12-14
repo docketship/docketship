@@ -409,6 +409,8 @@ function verifyDecision(detail: string): { question: string; why: string; pick: 
 export interface PrDecisionInput {
   /** The PR's number, so a held-PR card asks `Merge #N?`; absent on an input built without a snapshot. */
   number?: number
+  /** The branch the PR merges into. */
+  base?: string
   headSha: string | null
   checks: Checks
   files: string[]
@@ -472,12 +474,13 @@ interface DraftSources {
 }
 
 /** The `PrDecisionInput` of a PR snapshot under a repo's hold paths. */
-export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'> & Partial<Pick<PrSnapshot, 'body' | 'releasePrs'>>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
+export function prDecisionInput(pr: Pick<PrSnapshot, 'number' | 'headSha' | 'checks' | 'checkContexts' | 'files' | 'filesTruncated' | 'createdAt' | 'closes' | 'fileStats'> & Partial<Pick<PrSnapshot, 'baseRef' | 'body' | 'releasePrs'>>, holdPaths: readonly string[], tiers?: CheckTiers): PrDecisionInput {
   const counts = checkCounts(pr, tiers)
   const summary = summaryOf(pr.body)
   return {
     number: pr.number, headSha: pr.headSha, checks: readyChecks(pr, tiers), files: pr.files, filesTruncated: pr.filesTruncated, holdPaths: [...holdPaths], createdAt: pr.createdAt, closes: pr.closes,
     ...(pr.fileStats === undefined ? {} : { fileStats: pr.fileStats }),
+    ...(pr.baseRef === undefined || pr.baseRef === '' ? {} : { base: pr.baseRef }),
     ...(summary === null ? {} : { summary }),
     ...(counts === null ? {} : { checkCounts: counts }),
     ...(pr.releasePrs === undefined || pr.releasePrs.length === 0 ? {} : { releasePrs: pr.releasePrs }),
@@ -806,6 +809,6 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // The read carries the question and why the card shows, so it is built from the finished decision. With no option to name, the insight questions still ride on a read with no options.
   const optionRead = written ? null : recommendationReadOf(options, decision.question, decision.why, endingWait?.context, context.draft)
   const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { question: decision.question, why: decision.why, options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
-  const withRead = read === null ? decision : { ...decision, recommendationRead: read }
+  const withRead = read === null ? decision : { ...decision, recommendationRead: pr?.base === undefined ? read : { ...read, base: pr.base } }
   return withDoneOption(drafted === null ? withRead : { ...withRead, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
 }

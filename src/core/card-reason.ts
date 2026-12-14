@@ -11,7 +11,8 @@ const TEXT_MAX = 4000
 const SYSTEM_PROMPT = [
   "You write the reason line for an owner's decision card.",
   'Write plain English. Put a concrete subject first and give one fact per sentence. Use no em-dashes. Do not quote the thread or the pull request.',
-  'Name facts from the inputs: the checks, the diff size, what the change does and what blocks it.',
+  'Name facts from the inputs: the checks, the diff size, what the change does and what blocks it. Name a branch only when the inputs name it.',
+  'Address the owner as "you". Never write the owner\'s name or "the owner".',
   'The reason is at most two sentences and says why the picked option is the step to take. The after field is one sentence and says what happens once the owner presses that option.',
   'Reply as JSON with the fields reason and after.',
 ].join('\n')
@@ -32,6 +33,9 @@ export interface CardReason {
   after: string
 }
 
+/** The first `n` sentences of a model's text; the prompt asks for the limit and this holds it. */
+const firstSentences = (text: string, n: number): string => text.split(/(?<=[.!?])\s+(?=[A-Z"(])/).slice(0, n).join(' ').trim()
+
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
 
 /** The Messages API request for one read: the card's question and why, the picked option, the thread's last message, the PR body and the diff stat. */
@@ -43,6 +47,7 @@ export function reasonRequest(read: RecommendationRead, picked: RecommendationRe
     read.thread === undefined ? '' : `The thread's last message:\n${cut(read.thread)}`,
     read.prBody === undefined ? '' : `The pull request body:\n${cut(read.prBody)}`,
     read.insight?.diff === undefined ? '' : `The diff: ${diffStat(read.insight.diff)}`,
+    read.base === undefined ? '' : `The pull request merges into the ${read.base} branch.`,
   ].filter((p) => p !== '')
   return {
     model: REASON_MODEL,
@@ -82,5 +87,5 @@ export function withCardReason<T extends Decision>(d: T, read: RecommendationRea
   if (reason === undefined || op === undefined) return d
   const picked = read.options.find((o) => o.op === op)
   if (picked === undefined) return d
-  return { ...d, recommendation: `${picked.label}. ${reason.reason}`, after: reason.after }
+  return { ...d, recommendation: `${picked.label}. ${firstSentences(reason.reason, 2)}`, after: firstSentences(reason.after, 1) }
 }
