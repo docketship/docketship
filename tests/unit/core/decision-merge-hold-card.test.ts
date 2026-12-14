@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest'
 import { decisionFor, prDecisionInput } from '../../../src/core/decision.js'
 import type { Presentation, PrSnapshot, RowState } from '../../../src/core/model.js'
-import { ownerName } from '../../../src/core/owner.js'
 
 const SHA = 'bce6faa01dea383c55747557e4953d2451446814'
 const snap = { number: 1882, headSha: SHA, checks: 'success', files: ['.github/workflows/pipeline.yml', 'src/a.ts'], filesTruncated: false, createdAt: '2026-11-06T10:00:00Z', closes: ['issue:o/r#1863'], fileStats: [{ path: '.github/workflows/pipeline.yml', additions: 3, deletions: 1 }, { path: 'src/a.ts', additions: 20, deletions: 19 }] } as unknown as PrSnapshot
@@ -15,7 +14,7 @@ describe('a held PR card', () => {
   it('asks to merge by number and says the held workflow file in plain words', () => {
     const d = decisionFor(state(['touches .github/workflows/**']), pres, { pr })
     expect(d.question).toBe('Merge #1882? It edits a merge-hold workflow file.')
-    expect(d.why).toBe(`\`.github/workflows/pipeline.yml\` is on the merge-hold list, so this PR waits for ${ownerName()}.`)
+    expect(d.why).toBe(`\`.github/workflows/pipeline.yml\` is on the merge-hold list, so this PR waits for you.`)
   })
   it('keeps the held path words for a hold that is not a workflow file', () => {
     expect(decisionFor(state(['touches infra/**']), pres, { pr: { ...pr, files: ['infra/a.tf'] } }).question).toBe('Merge #1882? It touches infra/**.')

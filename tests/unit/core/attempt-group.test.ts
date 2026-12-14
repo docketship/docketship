@@ -198,10 +198,11 @@ describe('present() for an attempt group', () => {
     expect(p).not.toHaveProperty('decision')
   })
 
-  it('a comparing group still presents no discuss action and no card (#4666 Won\'t)', () => {
+  // docketship#211 replaces the #4666 Won't: a comparing row is a needs-you row, so it gets Discuss and a card like every other one.
+  it('a comparing group presents a discuss action and a card', () => {
     const p = run(idle, of('comparing'))
-    expect(p.actions.map((a) => a.op)).not.toContain('discuss')
-    expect(p).not.toHaveProperty('decision')
+    expect(p.actions.map((a) => a.op)).toContain('discuss')
+    expect(p.decision?.question).toBe('Compare the 3 finished attempts and pick which one to keep?')
   })
 
   it('a comparing group keeps its presentation and carries no reply target (#4217 Won\'t)', () => {

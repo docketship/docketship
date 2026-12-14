@@ -1,8 +1,8 @@
 // docketship#55: the recommendation a thread wrote into its own message. A `Claude recommends: <action>. <one fact>.` line is the contract's form (#199); the older `Recommendation:` line still reads; a sentence
 // that says "Claude recommends ..." counts as well, since threads wrote that form before the contract named a line. Pure.
 
-const LINE = /^\s*(?:[-*]\s+)?\**Recommendation:\**\s*(.+?)\s*$/im
-const SENTENCE = /[^.?!\n]*\bClaude recommends\b[^.?!\n]*[.?!]?/i
+const LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
+const SENTENCE = /(?:https?:\/\/\S+|[^.?!\n])*\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/i
 
 const CLAUDE_LINE = /^[ \t]*Claude recommends:[ \t]*(.*?)[ \t]*$/m
 // docketship#210: the line under a bare `Claude recommends:` heading is a section label (`Done when:`, `## Risk`) when it ends in a colon or opens with `#`.

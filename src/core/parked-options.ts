@@ -11,33 +11,66 @@ export interface ParkedQuestion { question: string; context: string; options: Pa
 
 const OPTIONS_AT = /\bOptions?:\s*/i
 const LETTERED = /^\(a\)\s/i
-const DEFAULT_AT = /\bClaude(?:'|’)s (?:default|recommendation|pick):\s*\(?([a-z])\)?\s*[,:.]?\s*(?:because\s+)?/i
-const FALLBACK_AT = /\bDefault Claude takes if (?:nobody|no one) answers:\s*/i
+const DEFAULT_AT = /\bClaude(?:'|’)s (?:default|recommendation|pick):\s*(?:\(([a-z])\)|([a-z])(?=\s*[,:.]|\s+because\b|\s*$))\s*[,:.]?\s*(?:because\s+)?/i
+const FALLBACK_AT = /\bDefault(?:\s+Claude\s+takes)?\s+if\s+(?:nobody|no one|unanswered)(?:\s+answers)?\s*:\s*/i
 const OPTION_SPLIT = /;\s*(?=\([b-z]\)\s)/
 const PLAIN_SPLIT = /;\s*(?:or\s+)?/
 // docketship#210: a line after the options that states the thread's own pick (`Claude recommends (b): ...`, `Claude's recommendation: ...`, `Recommendation: ...`, `Default: ...`) is not part of the last option.
-const TRAILING_PICK = /\s*\b(?:Claude(?:'|’)s recommendation|Claude recommends|Recommendation|Recommended|Default)\b(?:\s*\(([a-z])\))?\s*:\s*(?:\(([a-z])\)\s*[,:.]?\s*)?(?:because\s+)?/i
+const TRAILING_PICK = /(?:[.;\n]\s*)(?:Claude(?:'|’)s recommendation|Claude recommends|Recommendation|Recommended|Default)\b(?:\s*\(([a-z])\))?\s*:\s*(?:\(([a-z])\)\s*[,:.]?\s*)?(?:because\s+)?/i
 const STATED = /\bClaude recommends\b[\s\S]*?[.?!](?=\s|$)/i
 
 const trimEnd = (text: string): string => text.trim().replace(/[.;\s]+$/, '')
 
-/** The text of one option without its `(a) ` prefix, and the short label a button can carry. */
-function optionOf(raw: string): ParkedOption | null {
+const INLINE_REC = /^(?:Claude(?:'|’)s (?:recommendation|default|pick)|Claude recommends)\s*:\s*/i
+const QUESTION_FOR = /\bQuestion(?:\s+for\s+[^:.\n]+)?:\s*([^?\n]+\?)/i
+const DEFAULT_SENTENCE = /\bClaude(?:'|’)s (?:default|recommendation|pick):\s*([^\n]+?[.?!])(?=\s|$)/i
+const CODE_FENCE = /```[\s\S]*?```/g
+const capFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** The text of one option without its `(a) ` prefix (or inline `Claude's recommendation:` tag), and the short label a button can carry. */
+function optionOf(raw: string): (ParkedOption & { inlinePick?: boolean }) | null {
   const m = /^\(([a-z])\)\s+([\s\S]+)$/.exec(raw.trim())
   if (m === null) return null
-  const text = trimEnd(m[2]!)
-  const label = trimEnd(text.split(/\s*[(,]/)[0] ?? text)
-  return label === '' ? null : { letter: m[1]!, label, text }
+  const inlinePick = INLINE_REC.test(m[2]!.trim())
+  const text = trimEnd(m[2]!.trim().replace(INLINE_REC, ''))
+  const label = trimEnd(text.split(/\s*\(|,\s+/)[0] ?? text)
+  return label === '' ? null : { letter: m[1]!, label, text, ...(inlinePick ? { inlinePick: true } : {}) }
+}
+
+/** docketship#211 (#3384): a multi-line parked bullet ending with `Question (for <owner>): <A>, or <B>?` and an optional `Claude's default: ...` sentence. */
+function parseQuestionFor(text: string): ParkedQuestion | null {
+  const qAt = QUESTION_FOR.exec(text)
+  if (qAt === null || qAt[1] === undefined) return null
+  const question = capFirst(qAt[1].trim())
+  const withoutFence = `${text.slice(0, qAt.index)} ${text.slice(qAt.index + qAt[0].length)}`.replace(CODE_FENCE, ' ').replace(/\s+/g, ' ').trim()
+  const def = DEFAULT_SENTENCE.exec(withoutFence)
+  const stated = def?.[1]?.trim() ?? STATED.exec(withoutFence)?.[0]?.trim() ?? null
+  const context = (def === null ? withoutFence : `${withoutFence.slice(0, def.index)} ${withoutFence.slice(def.index + def[0].length)}`).replace(/^[a-z]+(?:[- ][a-z]+)?\.\s+/i, '').replace(/\s*Starting query[^.]*:\s*$/i, '').replace(/\s+/g, ' ').trim()
+  const fork = /^([^?,]{4,120}?),\s+or\s+([^?]{4,120})\?$/.exec(question)
+  if (fork === null) return null
+  const branches = [trimEnd(capFirst(fork[1]!.trim())), trimEnd(capFirst(fork[2]!.trim()))]
+  const options: ParkedOption[] = branches.map((b, i) => ({ letter: String.fromCharCode(97 + i), label: b.length <= 72 ? b : (trimEnd(b.split(/\s*\(/)[0] ?? b) || b), text: b }))
+  let recommended: string | null = null
+  if (stated !== null) {
+    const lowerStated = stated.toLowerCase()
+    const hit = options.find((o) => {
+      const verb = o.label.split(/\s+/)[0]?.toLowerCase() ?? ''
+      return verb.length >= 3 && new RegExp(`\\b${verb}s?\\b`).test(lowerStated)
+    })
+    if (hit !== undefined) recommended = hit.letter
+  }
+  const reason = recommended !== null && stated !== null ? trimEnd(stated) : null
+  return { question, context, options, recommended, reason, stated: recommended === null ? stated : null, fallback: null }
 }
 
 /** An unlettered option is its own label: a clause such as `set up key pair, security group, ...` has no shorter name to cut it to. */
 const plainOptions = (listed: string): ParkedOption[] =>
   listed.split(PLAIN_SPLIT).map(trimEnd).filter((text) => text !== '').map((text, i) => ({ letter: String.fromCharCode(97 + i), label: text, text }))
 
-/** The parts of a parked bullet that lists at least two options after a question sentence (lettered `(a)`, or separated by semicolons); null for any other text. */
+/** The parts of a parked bullet that lists at least two options after a question sentence (lettered `(a)`, separated by semicolons, or a `Question for ...: <A>, or <B>?` fork); null for any other text. */
 export function parseParkedQuestion(text: string): ParkedQuestion | null {
   const open = OPTIONS_AT.exec(text)
-  if (open === null || open.index <= 0) return null
+  if (open === null || open.index <= 0) return parseQuestionFor(text)
   const lead = text.slice(0, open.index).trim()
   const rest = text.slice(open.index + open[0].length)
   const fallbackAt = FALLBACK_AT.exec(rest)
@@ -47,7 +80,9 @@ export function parseParkedQuestion(text: string): ParkedQuestion | null {
   const def = lettered ? DEFAULT_AT.exec(body) : null
   const pick = def === null ? TRAILING_PICK.exec(body) : null
   const listed = def !== null ? body.slice(0, def.index) : pick !== null ? body.slice(0, pick.index) : body
-  const options = lettered ? listed.split(OPTION_SPLIT).map(optionOf).filter((o): o is ParkedOption => o !== null) : plainOptions(listed)
+  const parsed = lettered ? listed.split(OPTION_SPLIT).map(optionOf).filter((o): o is ParkedOption & { inlinePick?: boolean } => o !== null) : plainOptions(listed).map((o) => ({ ...o, inlinePick: false }))
+  const inlineLetter = parsed.find((o) => o.inlinePick === true)?.letter
+  const options: ParkedOption[] = parsed.map(({ letter, label, text: t }) => ({ letter, label, text: t }))
   if (options.length < 2) return null
   const end = lead.search(/\?(?:\s|$)/)
   const question = end < 0 ? lead : lead.slice(0, end + 1)
@@ -55,8 +90,9 @@ export function parseParkedQuestion(text: string): ParkedQuestion | null {
   const after = lead.slice(question.length).trim()
   const said = STATED.exec(after)
   const context = said === null ? after : `${after.slice(0, said.index)} ${after.slice(said.index + said[0].length)}`.trim().replace(/\s+/g, ' ')
-  const named = def !== null ? def[1]! : pick === null ? undefined : (pick[1] ?? pick[2])
-  const reason = def !== null ? trimEnd(body.slice(def.index + def[0].length)) : pick === null ? '' : trimEnd(body.slice(pick.index + pick[0].length))
+  const named = def !== null ? (def[1] ?? def[2]) : pick !== null ? (pick[1] ?? pick[2]) : inlineLetter
+  const inlineText = inlineLetter === undefined ? '' : (options.find((o) => o.letter === inlineLetter)?.text ?? '')
+  const reason = def !== null ? trimEnd(body.slice(def.index + def[0].length)) : pick !== null ? trimEnd(body.slice(pick.index + pick[0].length)) : inlineText
   const recommended = named !== undefined && options.some((o) => o.letter === named.toLowerCase()) ? named.toLowerCase() : null
   // A trailing pick that names no option letter is a statement of the thread's pick, when the context holds none.
   const stated = said !== null ? said[0].trim() : pick !== null && recommended === null && reason !== '' ? trimEnd(body.slice(pick.index).trim()) : null

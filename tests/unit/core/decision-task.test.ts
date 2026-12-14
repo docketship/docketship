@@ -14,7 +14,7 @@ describe('a leading class tag on the question', () => {
     ['mech-eng. Has a mechanical engineer reviewed the new L2L channel diameters?', 'mech-eng', 'Has a mechanical engineer reviewed the new L2L channel diameters?'],
     ['spend. Should the case 2 cyclic solves run on AWS?', 'spend', 'Should the case 2 cyclic solves run on AWS?'],
     ['HIGH: physics. Which plate count should the engine return?', 'physics', 'Which plate count should the engine return?'],
-    ['production-merge. Does the owner promote a new digest to prod?', 'production-merge', 'Does the owner promote a new digest to prod?'],
+    ['production-merge. Does the owner promote a new digest to prod?', 'production-merge', 'Do you promote a new digest to prod?'],
     ["spec-approval. Should #594's Won't line allow one write?", 'spec-approval', "Should #594's Won't line allow one write?"],
   ])('%s becomes a tag chip and a clean headline', (raw, tag, question) => {
     const d = decide(raw)
@@ -37,12 +37,12 @@ describe('a leading class tag on the question', () => {
 
 describe('an owner step is a task', () => {
   it.each([
-    ['run `blacksmith auth login` on this Mac and finish the browser OAuth (the Blacksmith login is a credential only the owner holds)'],
-    ["press the budget-grant button on this story's row in the picker (only the owner can grant a new budget)"],
-    ['Will the owner click the AWS confirmation email for the dev alerts topic by 2026-11-17?'],
-    ['create the invite in the dev web app (steps above) and hand over the invite link.'],
-  ])('%s', (raw) => {
-    expect(decide(raw).task).toEqual({ step: raw.charAt(0).toUpperCase() + raw.slice(1) })
+    ['run `blacksmith auth login` on this Mac and finish the browser OAuth (the Blacksmith login is a credential only the owner holds)', 'Run `blacksmith auth login` on this Mac and finish the browser OAuth (the Blacksmith login is a credential only you hold)'],
+    ["press the budget-grant button on this story's row in the picker (only the owner can grant a new budget)", "Press the budget-grant button on this story's row in the picker (only you can grant a new budget)"],
+    ['Will the owner click the AWS confirmation email for the dev alerts topic by 2026-11-17?', 'Will you click the AWS confirmation email for the dev alerts topic by 2026-11-17?'],
+    ['create the invite in the dev web app (steps above) and hand over the invite link.', 'Create the invite in the dev web app (steps above) and hand over the invite link.'],
+  ])('%s', (raw, step) => {
+    expect(decide(raw).task).toEqual({ step })
   })
 
   // reqts/answer-pass-reads-tag.md: `finishDecision` strips the class tag before it asks whether the step is the owner's, so a tagged question read as untagged.

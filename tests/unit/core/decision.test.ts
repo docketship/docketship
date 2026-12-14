@@ -335,7 +335,8 @@ describe('decisionFor on a brief only the hub ran past', () => {
 
   it('shows the reason of the blocked marker as the why when the card has no brief', () => {
     const d = decisionFor(ending(ASK), card(ASK), {})
-    expect(d.why).toBe(`Ada has not issued the dev probe invite. The thread stopped until ${ownerName()} does this step.`)
+    // docketship#211: the ask's trailing parenthetical is the reason Claude cannot run the step, so it leads the why and the marker reason follows.
+    expect(d.why).toBe(`Claude has no dev admin session. Ada has not issued the dev probe invite. The thread stopped until you do this step.`)
   })
 })
 
@@ -482,7 +483,7 @@ describe('decisionFor names the what on thin cards', () => {
     it('picks Approve on a mixed story and says which lines stay the owner’s', () => {
       const d = decisionFor(approve([build('test'), owner('James')]), pres('Approve?', ['approve', 'open-issue']), { title: 'Cache the picker feed' })
       expect(d.pick).toBe('approve')
-      expect(d.why).toContain('1 Done-when line (James)')
+      expect(d.why).toContain('1 Done-when line (you)')
       expect(d.why).toContain('stays yours')
     })
 
@@ -494,7 +495,7 @@ describe('decisionFor names the what on thin cards', () => {
       expect(d.why).toBe('Every Done-when line is one only you can close, so approving starts a thread with nothing to build.')
       expect(d.pick).toBeUndefined()
       const rec = cardRecommendation(d)
-      expect(rec?.lead).toBe('Open issue and record the 2 Done-when lines (James) there, because approving would start a thread with nothing to build')
+      expect(rec?.lead).toBe('Open issue and record the 2 Done-when lines (you) there, because approving would start a thread with nothing to build')
       expect(rec?.rest).toBe('')
       expect(d.recommendation).not.toContain('. ')
     })

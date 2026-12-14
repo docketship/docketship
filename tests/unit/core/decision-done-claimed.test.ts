@@ -24,7 +24,7 @@ describe('the card of a story whose last build thread ended as finished', () => 
     ])
     expect(card.story?.outcome).toBe('')
     expect(card.why).toContain('The lines still unticked are listed under Done when.')
-    expect(card.why).toContain('The hub did not close the story itself: the story has an unaccepted owner: Done-when item.')
+    expect(card.why).toContain('The hub did not close the story itself: the story has an unaccepted owner sign-off Done-when item.')
     expect(JSON.stringify(card)).not.toMatch(/Done-when holds|claimed the work is complete/)
     expect(card.options.map((o) => o.op)).toEqual(['close'])
     expect(card.pick).toBeUndefined()

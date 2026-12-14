@@ -64,9 +64,9 @@ const QUESTION_VERB: Record<string, string> = { Does: 'Do', Is: 'Are', Has: 'Hav
 function youFor(text: string, names: readonly string[], login: string | undefined): string {
   const sorted = [...names].sort((a, b) => b.length - a.length)
   if (sorted.length === 0 && login === undefined) return text
-  let out = text
+  let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?)\b)/gi, `${MARK}your${MARK}`)
   if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
-  for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w)`, name.toLowerCase() === 'the owner' ? 'gi' : 'g'), `${MARK}you${MARK}`)
+  for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, name.toLowerCase() === 'the owner' ? 'gi' : 'g'), `${MARK}you${MARK}`)
   if (!out.includes(MARK)) return text
   out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
   out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>

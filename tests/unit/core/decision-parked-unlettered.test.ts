@@ -33,7 +33,7 @@ describe.each([['a thread that ended on its question', endedCard], ['a story mar
 
   it('keeps the thread\'s own recommendation sentence as the recommendation, and leaves it out of the why line', () => {
     const d = card(ENDING)
-    expect(d.recommendation).toBe("Claude recommends a new setup in the dev account (111111111111), because the owner's 2026-08-26 rule makes the old account (222222222222) read-only and the dev profile works today.")
+    expect(d.recommendation).toBe('Claude recommends a new setup in the dev account (111111111111), because your 2026-08-26 rule makes the old account (222222222222) read-only and the dev profile works today.')
     expect(d.why).not.toContain('Claude recommends')
   })
 

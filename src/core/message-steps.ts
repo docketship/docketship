@@ -11,7 +11,7 @@ export interface MessageSteps {
 }
 
 const FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
-const SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal'])
+const SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal', 'sql', 'psql'])
 const LINK = /https?:\/\/[^\s`<>()[\]]*[^\s`<>()[\].,;:!?]/g
 // A path starts at a `/` that follows no word character, colon, dot or slash, so `and/or` and the path of a URL never match.
 const PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
