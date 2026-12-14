@@ -1,7 +1,7 @@
 // docketship#61 / #182: a card whose thread and brief wrote no recommendation shows the option TypeSafe picked and a reason built from that option's outcome. A read that fails, a pick below its thresholds or an answer outside the options leaves the card with no recommendation.
 import { describe, expect, it } from 'vitest'
 import { decisionFor } from '../../../src/core/decision.js'
-import { DRAFTED_LABEL, pickRequest, readPick, withRecommendationPick } from '../../../src/core/recommendation-pick.js'
+import { pickRequest, readPick, withRecommendationPick } from '../../../src/core/recommendation-pick.js'
 import { OWNER_WAIT, type Presentation, type RowState } from '../../../src/core/model.js'
 
 const ASK = 'Has a mechanical engineer reviewed the new L2L channel diameters?'
@@ -93,7 +93,6 @@ describe('withRecommendationPick', () => {
     expect(sentences(picked.recommendation!.slice(second.label.length + 2)).length).toBeLessThanOrEqual(2)
     expect(picked.recommendation).not.toMatch(TEMPLATE)
     expect(picked.recommendationDrafted).toBe(DRAFTED)
-    expect(DRAFTED_LABEL).toBe(DRAFTED)
     expect(picked.pick).toBeUndefined()
     expect(picked.recommendationRead).toBeUndefined()
   })

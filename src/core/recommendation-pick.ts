@@ -9,7 +9,7 @@ import { firstSentence } from './question-limits.js'
 export type { RecommendationRead } from './model.js'
 
 /** docketship#55: the label a card prints beside a recommendation the hub's model read wrote. */
-export const DRAFTED_LABEL = 'drafted from the thread and PR'
+const DRAFTED_LABEL = 'drafted from the thread and PR'
 
 /** The System One model the question goes to. */
 const PICK_MODEL = 'jev-latest'
