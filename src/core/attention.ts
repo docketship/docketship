@@ -21,6 +21,8 @@ export interface AttentionRow {
   closes?: Array<string | { ref: string }>
   /** docketship#53: the opening paragraph of a story's or epic's issue body; the card prints its first sentence as the story's reason or the epic's goal. */
   about?: string | null
+  /** docketship#185: the outcome an epic's issue body states (an `Outcome:` line or a `## Goal` section); null when it states none. The card's EPIC GOAL line reads it. */
+  goal?: string | null
   /** docketship#53: the epic a story belongs to; null: the story has none. */
   epic?: { key: string; title: string; url: string } | null
   /** docketship#53: `owner/repo#N` of each issue a PR body names with "refs #N", on a PR row whose `closes` is empty. */

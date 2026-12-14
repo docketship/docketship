@@ -12,7 +12,8 @@ beforeEach(() => { forgetReads(); history.replaceState(null, '', '/needs') })
 
 const priority = { repos: async () => [], load: async () => { throw new Error('none') }, save: async () => { throw new Error('none') } }
 const EPIC = { key: 'epic:acme/app#20', title: 'Owner inbox', url: 'https://github.com/acme/app/issues/20' }
-const epicRow = { key: EPIC.key, kind: 'epic', repo: 'acme/app', title: EPIC.title, url: EPIC.url, about: 'Every decision an owner makes reaches them in one inbox. The inbox replaces three email digests.', epic: null }
+const GOAL = 'Every decision an owner makes reaches them in one inbox, with the step to take named on the card.'
+const epicRow = { key: EPIC.key, kind: 'epic', repo: 'acme/app', title: EPIC.title, url: EPIC.url, about: 'The inbox replaces three email digests. Owners read it each morning.', goal: GOAL, epic: null }
 const storyBase = { key: 'story:acme/app#25', kind: 'story', repo: 'acme/app', title: 'Send the invite', url: 'https://github.com/acme/app/issues/25', about: 'The invite never reaches the second repo. Owners miss the first week of work.', epic: EPIC }
 const decision = { question: 'Which repo should the invite go to?', why: 'The thread asked.', options: [{ op: 'settle', label: 'Settle thread', outcome: 'mark settled' }] }
 const card = (over: Record<string, unknown>): AttentionRow => ({
@@ -20,7 +21,8 @@ const card = (over: Record<string, unknown>): AttentionRow => ({
   presentation: { need: 'answer', label: 'Waiting on owner', primary: 'settle', actions: [{ op: 'settle' }, { op: 'discuss' }], decision },
   ...over,
 } as unknown as AttentionRow)
-const rowsByKey: Record<string, unknown> = { [EPIC.key]: epicRow, 'story:acme/app#25': storyBase }
+const rowsByKey: Record<string, unknown> = {}
+beforeEach(() => { rowsByKey[EPIC.key] = epicRow; rowsByKey['story:acme/app#25'] = storyBase })
 const show = (row: AttentionRow) => render(<NeedsV2 loadAttention={async () => [row]} loadCleared={async () => []} loadRow={vi.fn(async (key: string) => (rowsByKey[key] ?? null) as never)} priority={priority} act={vi.fn(async () => ({ ok: true, status: 200, result: {} }))} askWhy={vi.fn(async () => ({ threadId: 't' }))} open={vi.fn()} pollMs={5} timeoutMs={40} undoMs={30} storage={memoryStorage()} />)
 const crumb = async (): Promise<HTMLElement> => { const el = await screen.findByTestId('v2-needs-crumb'); return el }
 
@@ -37,13 +39,27 @@ describe('a Needs You card names where it belongs (docketship#53)', () => {
     expect(storyLink?.getAttribute('href')).toBe('https://github.com/acme/app/issues/25')
   })
 
-  it('a story card renders the first sentence of its epic row’s about and the first sentence of its own about', async () => {
+  it('a story card renders its epic row’s goal and the first sentence of its own about', async () => {
     show(card(storyBase))
     await crumb()
-    await waitFor(() => expect(document.querySelector('[data-epic-goal]')?.textContent).toContain('Every decision an owner makes reaches them in one inbox.'))
+    await waitFor(() => expect(document.querySelector('[data-epic-goal]')?.textContent).toContain(GOAL))
     expect(document.querySelector('[data-epic-goal]')?.textContent).not.toContain('replaces three email digests')
     expect(document.querySelector('[data-story-reason]')?.textContent).toContain('The invite never reaches the second repo.')
     expect(document.querySelector('[data-story-reason]')?.textContent).not.toContain('Owners miss the first week')
+  })
+
+  it('a story card whose epic row has no goal renders the epic title without its EPIC: prefix, never the epic’s about', async () => {
+    rowsByKey[EPIC.key] = { ...epicRow, title: 'EPIC: production observability — know whether the running system works', goal: null }
+    show(card(storyBase))
+    await crumb()
+    await waitFor(() => expect(document.querySelector('[data-epic-goal]')?.textContent).toContain('production observability — know whether the running system works'))
+    expect(document.querySelector('[data-epic-goal]')?.textContent).not.toContain('EPIC:')
+    expect(document.querySelector('[data-epic-goal]')?.textContent).not.toContain('replaces three email digests')
+  })
+
+  it('an epic card renders its own goal', async () => {
+    show(card(epicRow))
+    await waitFor(() => expect(document.querySelector('[data-epic-goal]')?.textContent).toContain(GOAL))
   })
 
   it('a PR card whose closes is empty and whose body says "refs #N" renders story N’s breadcrumb, epic goal and reason', async () => {
@@ -53,7 +69,7 @@ describe('a Needs You card names where it belongs (docketship#53)', () => {
     expect(el.querySelector('a[data-crumb="story"]')?.textContent).toBe('#25')
     expect(el.querySelector('a[data-crumb="pr"]')?.textContent).toBe('#31')
     expect(el.querySelector('a[data-crumb="pr"]')?.getAttribute('href')).toBe('https://github.com/acme/app/pull/31')
-    await waitFor(() => expect(document.querySelector('[data-epic-goal]')?.textContent).toContain('Every decision an owner makes reaches them in one inbox.'))
+    await waitFor(() => expect(document.querySelector('[data-epic-goal]')?.textContent).toContain(GOAL))
     expect(document.querySelector('[data-story-reason]')?.textContent).toContain('The invite never reaches the second repo.')
   })
 

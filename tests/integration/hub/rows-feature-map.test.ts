@@ -90,7 +90,7 @@ const issue = (repo: string, number: number, extra: Partial<GraphIssue>): GraphI
 
 /** An epic (#1) with one story per ref: story #2 names `refs[0]`, #3 names `refs[1]`, and so on. */
 const issuesNaming = (repo: string, refs: string[]): GraphIssue[] => [
-  issue(repo, 1, { labels: ['epic'], parent: null, body: '## Goal\nOne goal.' }),
+  issue(repo, 1, { labels: ['epic'], parent: null, body: 'Outcome: One outcome.\n\n## Goal\nOne goal.' }),
   ...refs.map((ref, i) => issue(repo, i + 2, { body: `## Done when\n- \`journey:\` \`${ref}\`\n\n## Won't\n- nothing\n\n## Related\n- #1: the epic` })),
 ]
 
@@ -133,6 +133,17 @@ const hubOver = (listings: Map<string, Listing>, stories: Record<string, string[
   }
   return { github, store, asked, logs, backfill }
 }
+
+describe('the served epic row carries its goal (docketship#185)', () => {
+  it('/api/rows gives the epic row the goal from its Outcome: line, not the first sentence of its summary', async () => {
+    const hub = hubOver(new Map(), { [APP]: [] })
+    await hub.backfill()
+    const base = await serve(hub.github)
+    const res = await fetch(`${base}/api/rows?$limit=100`, { headers: auth })
+    const page = (await res.json()) as { data: Array<{ key: string; goal: string | null }> }
+    expect(page.data.find((row) => row.key === `epic:${APP}#1`)?.goal).toBe('One outcome.')
+  })
+})
 
 describe('the served rows check journey: items against the feature map of their own repo (#4794)', () => {
   it('a story that names a feature outside its repo map gets the finding; a mapped feature does not', async () => {

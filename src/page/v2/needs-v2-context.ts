@@ -3,7 +3,7 @@ import { firstSentence } from '../needs-helpers.js'
 
 // docketship#53: where a Needs You card belongs: its repo, epic, story and PR, the epic's goal and the story's reason. Pure; no React.
 
-export type ContextRead = Pick<AttentionRow, 'threadUrl' | 'about' | 'epic' | 'url' | 'title'>
+export type ContextRead = Pick<AttentionRow, 'threadUrl' | 'about' | 'goal' | 'epic' | 'url' | 'title'>
 
 type EpicRef = { key: string; title: string; url: string }
 
@@ -47,5 +47,8 @@ export function contextOf(row: AttentionRow, story: ContextRead | null | undefin
   }
 }
 
-/** The epic's goal: the first sentence of the epic row's `about`; empty until that row is read, and when it has none. */
-export const goalOf = (epic: Pick<AttentionRow, 'about'> | null | undefined): string => firstSentence((epic?.about ?? '').trim())
+/** docketship#185: the epic's goal: the epic row's `goal` when set, else its title without the `EPIC:` prefix; empty until that row is read. The epic's `about` is never read. */
+export function goalOf(epic: Pick<AttentionRow, 'goal' | 'title'> | null | undefined): string {
+  const goal = (epic?.goal ?? '').trim()
+  return goal !== '' ? goal : (epic?.title ?? '').replace(/^\s*EPIC:\s*/i, '').trim()
+}

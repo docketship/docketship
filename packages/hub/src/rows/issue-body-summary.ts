@@ -4,6 +4,8 @@
 const FENCE = /^\s*(```|~~~)/
 const HEADING = /^#{1,6}\s/
 const GOAL_HEADING = /^#{1,6}\s*Goal\s*:?\s*$/i
+/** docketship#185: an `Outcome:` line, bare, bulleted or bold (`**Outcome:** text`); group 1 is the text after the label. */
+const OUTCOME_LINE = /^\s*(?:[-*]\s+)?(?:\*\*Outcome:?\*\*:?|Outcome:)\s*(\S.*)$/i
 
 /**
  * docketship#3273: a copy of `text` that keeps no reference to the body it was cut from. `split`, `trim` and a one-element `join` return slices of the body, and a held page row would keep the whole
@@ -38,9 +40,13 @@ export function aboutOf(body: string): string | null {
   return own(paragraph.join(' '))
 }
 
-/** The paragraph text under a `## Goal` heading, up to the next heading; null when the body has no such section or it is empty. */
+/** The goal an issue body states: the text of its first `Outcome:` line, else the paragraph text under a `## Goal` heading up to the next heading; null when the body has neither or the text is empty. */
 export function goalOf(body: string): string | null {
   const lines = withoutFences(body.split(/\r\n|\r|\n/))
+  for (const line of lines) {
+    const outcome = OUTCOME_LINE.exec(line)?.[1]?.replace(/\s+/g, ' ').trim()
+    if (outcome !== undefined && outcome !== '') return own(outcome)
+  }
   const at = lines.findIndex((l) => GOAL_HEADING.test(l))
   if (at === -1) return null
   const text: string[] = []
