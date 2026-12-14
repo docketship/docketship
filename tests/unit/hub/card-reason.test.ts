@@ -109,3 +109,25 @@ describe('createCardReason', () => {
     expect(h.calls).toHaveLength(2)
   })
 })
+
+describe('createCardReason owner name', () => {
+  it('sends the thread text and keeps the reply with the owner named as you', async () => {
+    const texts: string[] = []
+    const reasons = createCardReason({
+      call: async (body) => {
+        texts.push(body.messages[0]!.content)
+        return reply('{"reason":"Only Dana can send that request.","after":"Dana merges the PR."}')
+      },
+      pickOf: () => 'merge',
+      now: () => 0,
+      warn: () => undefined,
+      owner: () => ({ login: 'danaokafor', name: 'Dana Okafor' }),
+    })
+    const r = read('Parked waiting on Dana Okafor.')
+    reasons.sync([card('pr:o/r#1', r)] as never)
+    await reasons.settled()
+    expect(texts[0]).toContain('Parked waiting on you.')
+    expect(texts[0]).not.toMatch(/Dana/)
+    expect(reasons.get(r)).toEqual({ reason: 'Only you can send that request.', after: 'You merge the PR.' })
+  })
+})

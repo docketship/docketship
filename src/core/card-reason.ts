@@ -2,6 +2,7 @@
 // This module builds the Messages API request, reads the reply and lays the text over the card. It makes no call. Pure.
 import { diffStat } from './card-insight.js'
 import type { Decision, RecommendationRead } from './model.js'
+import type { Owner } from './owner.js'
 
 /** The only model that writes these lines. */
 export const REASON_MODEL = 'claude-haiku-5-5'
@@ -36,16 +37,57 @@ export interface CardReason {
 /** The first `n` sentences of a model's text; the prompt asks for the limit and this holds it. */
 const firstSentences = (text: string, n: number): string => text.split(/(?<=[.!?])\s+(?=[A-Z"(])/).slice(0, n).join(' ').trim()
 
+/** Third-person verbs that change form after "you". */
+const AGREE: Record<string, string> = { has: 'have', is: 'are', was: 'were', does: 'do', "hasn't": "haven't", "isn't": "aren't", "wasn't": "weren't", "doesn't": "don't" }
+/** Words before the owner's name that make the name an object, so the word after it is no verb of the owner's. */
+const OBJECT_BEFORE = /(?:^|\s)(?:on|to|for|from|with|by|at|of|about|than|ask|asks|tell|tells|let|lets|ping|pings)\s*$/i
+const MARK = '\u0000'
+const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** The verb form after "you": `has` becomes `have`, `needs` becomes `need`, `applies` becomes `apply`. Other words stay. */
+function agree(word: string): string {
+  const fixed = AGREE[word]
+  if (fixed !== undefined) return fixed
+  if (!/^[a-z]+s$/.test(word) || /(?:ss|us|is|as)$/.test(word)) return word
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`
+  if (/(?:ch|sh|x|o)es$/.test(word)) return word.slice(0, -2)
+  return word.slice(0, -1)
+}
+
+/**
+ * The text with the owner's full name, first name and GitHub login written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
+ * and a sentence-opening "You" capitalized. The default owner ("the owner") names no one and leaves the text as it was. Haiku copies names from thread text, so the
+ * hub applies this to what it sends and to what Haiku returns.
+ */
+export function secondPerson(text: string, owner: Owner | undefined): string {
+  if (owner === undefined) return text
+  const names = [owner.name, owner.name.split(/\s+/)[0] ?? '']
+    .filter((n) => n.length >= 2 && n.toLowerCase() !== 'the owner' && n.toLowerCase() !== 'the')
+    .sort((a, b) => b.length - a.length)
+  const login = owner.login.length >= 2 && owner.login !== 'owner' ? owner.login : undefined
+  if (names.length === 0 && login === undefined) return text
+  let out = text
+  if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
+  for (const name of names) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w)`, 'g'), `${MARK}you${MARK}`)
+  if (!out.includes(MARK)) return text
+  out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
+  out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
+    OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK}${space}${agree(word)}`)
+  out = out.replace(new RegExp(`(^|[.!?]\\s+)${MARK}(you|your)${MARK}`, 'g'), (_w, lead: string, word: string) => `${lead}${word[0]!.toUpperCase()}${word.slice(1)}`)
+  return out.replaceAll(MARK, '')
+}
+
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
 
 /** The Messages API request for one read: the card's question and why, the picked option, the thread's last message, the PR body and the diff stat. */
-export function reasonRequest(read: RecommendationRead, picked: RecommendationRead['options'][number]): CardReasonRequest {
+export function reasonRequest(read: RecommendationRead, picked: RecommendationRead['options'][number], owner?: Owner): CardReasonRequest {
+  const you = (text: string): string => secondPerson(text, owner)
   const parts = [
-    `The card asks the owner:\n${cut(read.question)}`,
-    read.why.trim() === '' ? '' : `Why it is the owner's:\n${cut(read.why)}`,
-    `The option the owner should take:\n${picked.label}: ${picked.outcome}`,
-    read.thread === undefined ? '' : `The thread's last message:\n${cut(read.thread)}`,
-    read.prBody === undefined ? '' : `The pull request body:\n${cut(read.prBody)}`,
+    `The card asks the owner:\n${cut(you(read.question))}`,
+    read.why.trim() === '' ? '' : `Why it is the owner's:\n${cut(you(read.why))}`,
+    `The option the owner should take:\n${picked.label}: ${you(picked.outcome)}`,
+    read.thread === undefined ? '' : `The thread's last message:\n${cut(you(read.thread))}`,
+    read.prBody === undefined ? '' : `The pull request body:\n${cut(you(read.prBody))}`,
     read.insight?.diff === undefined ? '' : `The diff: ${diffStat(read.insight.diff)}`,
     read.base === undefined ? '' : `The pull request merges into the ${read.base} branch.`,
   ].filter((p) => p !== '')
@@ -64,8 +106,8 @@ export function reasonRequest(read: RecommendationRead, picked: RecommendationRe
   }
 }
 
-/** The reason and after of a Messages API reply. Throws (naming the cause) on a refusal, a cut-off reply, a reply with no text block, text that is not JSON, or an empty field. */
-export function readReason(message: unknown): CardReason {
+/** The reason and after of a Messages API reply, with the owner's name written as "you". Throws (naming the cause) on a refusal, a cut-off reply, a reply with no text block, text that is not JSON, or an empty field. */
+export function readReason(message: unknown, owner?: Owner): CardReason {
   const m = message as { stop_reason?: unknown; content?: unknown } | null
   if (m?.stop_reason === 'refusal') throw new Error('Claude refused the card reason (stop_reason refusal)')
   if (m?.stop_reason === 'max_tokens') throw new Error('Claude cut the card reason off (stop_reason max_tokens)')
@@ -76,7 +118,7 @@ export function readReason(message: unknown): CardReason {
     const value = json?.[field]
     if (typeof value !== 'string' || value.trim() === '') throw new Error(`Claude answered with no ${field}`)
   }
-  return { reason: (json!.reason as string).trim(), after: (json!.after as string).trim() }
+  return { reason: secondPerson((json!.reason as string).trim(), owner), after: secondPerson((json!.after as string).trim(), owner) }
 }
 
 /**

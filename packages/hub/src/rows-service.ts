@@ -55,6 +55,7 @@ import { createStaleChecker, staleCandidates } from './stale-checker.ts'
 import { createAskRewrite } from './ask-rewrite.ts'
 import { createRecommendationPick } from './recommendation-pick.ts'
 import { createCardReason } from './card-reason.ts'
+import { currentOwner } from '../../../src/core/owner.ts'
 import type { CardReasonRequest } from '../../../src/core/card-reason.ts'
 import type { RecommendationPickRequest } from '../../../src/core/recommendation-pick.ts'
 import type { AskRewriteRequest } from '../../../src/core/ask-rewrite.ts'
@@ -376,7 +377,7 @@ export const createRowsService = (deps: RowsDeps) => {
   const staleChecker = deps.workflowChange === undefined ? undefined : createStaleChecker({ readChange: deps.workflowChange, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
   const askRewrite = deps.askRewrite === undefined ? undefined : createAskRewrite({ call: deps.askRewrite, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
   const recommendationPick = deps.recommendationPick === undefined ? undefined : createRecommendationPick({ call: deps.recommendationPick, now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
-  const cardReason = deps.cardReason === undefined || recommendationPick === undefined ? undefined : createCardReason({ call: deps.cardReason, pickOf: (read) => recommendationPick.get(read), now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) })
+  const cardReason = deps.cardReason === undefined || recommendationPick === undefined ? undefined : createCardReason({ call: deps.cardReason, pickOf: (read) => recommendationPick.get(read), now: () => now().getTime(), onChange: () => recomputeForAnswer(), warn: (message) => deps.log?.(message) , owner: currentOwner })
   let held: { stamp: string; validUntil: number; rows: PageRow[]; core: ReadonlyMap<string, Row>; byKey: ReadonlyMap<string, PageRow>; running: number } | undefined
   /** How many times the mirror's change log has shown a new entry: a write by another reader of the same state store (the bridge's picker source) moves it. */
   let logSeen = 0

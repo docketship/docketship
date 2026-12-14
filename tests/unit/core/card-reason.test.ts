@@ -1,6 +1,6 @@
 // docketship#200: Claude Haiku writes the reason and After this of a card whose recommendation the hub drafted. The request builder and the reply reader are pure.
 import { describe, expect, it } from 'vitest'
-import { reasonRequest, readReason, withCardReason, REASON_MODEL } from '../../../src/core/card-reason.js'
+import { reasonRequest, readReason, secondPerson, withCardReason, REASON_MODEL } from '../../../src/core/card-reason.js'
 import type { Decision, RecommendationRead } from '../../../src/core/model.js'
 
 const read = (): RecommendationRead => ({
@@ -88,5 +88,38 @@ describe('withCardReason', () => {
     expect(withCardReason(d(), read(), 'merge', undefined)).toEqual(d())
     expect(withCardReason(d(), read(), undefined, { reason: 'a', after: 'b' })).toEqual(d())
     expect(withCardReason(d(), read(), 'nope', { reason: 'a', after: 'b' })).toEqual(d())
+  })
+})
+
+describe('secondPerson', () => {
+  const owner = { login: 'danaokafor', name: 'Dana Okafor' }
+
+  it('replaces the full name, the first name and the login with "you", and fixes the verb after it', () => {
+    expect(secondPerson('Dana has not issued the dev probe invite.', owner)).toBe('You have not issued the dev probe invite.')
+    expect(secondPerson('The story is parked waiting on Dana Okafor.', owner)).toBe('The story is parked waiting on you.')
+    expect(secondPerson('Only Dana can send that request, and @danaokafor is the only reviewer.', owner)).toBe('Only you can send that request, and you are the only reviewer.')
+    expect(secondPerson('Dana needs to approve it. Dana applies the label.', owner)).toBe('You need to approve it. You apply the label.')
+    expect(secondPerson("The merge waits for Dana's approval.", owner)).toBe('The merge waits for your approval.')
+  })
+
+  it('leaves a name that is part of a longer word, and text with no owner, as it was', () => {
+    expect(secondPerson('Danaher wrote the test.', owner)).toBe('Danaher wrote the test.')
+    expect(secondPerson('All 20 checks pass.', owner)).toBe('All 20 checks pass.')
+    expect(secondPerson('The owner merges it.', { login: 'owner', name: 'the owner' })).toBe('The owner merges it.')
+  })
+})
+
+describe('owner name', () => {
+  const owner = { login: 'danaokafor', name: 'Dana Okafor' }
+
+  it('sends Haiku the thread text with the owner named as you', () => {
+    const named = { ...read(), thread: 'Only Dana can send that request.', why: 'Dana Okafor owns the merge.' }
+    const text = reasonRequest(named, named.options[0]!, owner).messages[0]!.content
+    expect(text).not.toMatch(/Dana/)
+    expect(text).toContain('Only you can send that request.')
+  })
+
+  it('reads a reply that names the owner as you', () => {
+    expect(readReason(message('{"reason":"Dana has not issued the invite.","after":"Dana merges the PR."}'), owner)).toEqual({ reason: 'You have not issued the invite.', after: 'You merge the PR.' })
   })
 })

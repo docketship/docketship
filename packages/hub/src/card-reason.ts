@@ -4,6 +4,7 @@
 import { pickKey } from '../../../src/core/recommendation-pick.ts'
 import { readReason, reasonRequest, type CardReason, type CardReasonRequest } from '../../../src/core/card-reason.ts'
 import type { RecommendationRead, Row } from '../../../src/core/model.ts'
+import type { Owner } from '../../../src/core/owner.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
 
 const CONCURRENCY = 2
@@ -23,6 +24,8 @@ export interface CardReasonOptions {
   /** Called when a call kept a reason, so the next rows compute shows it. */
   onChange?: () => void
   warn: (message: string) => void
+  /** The install's owner; the request and the reply name this person as "you" (`secondPerson`). */
+  owner?: () => Owner
   timeoutMs?: number
 }
 
@@ -59,9 +62,9 @@ export function createCardReason(options: CardReasonOptions): CardReasonService 
       const job = queue.shift()!
       active += 1
       const picked = job.read.options.find((o) => o.op === job.op)
-      withTimeout(picked === undefined ? Promise.reject(new Error(`the pick ${job.op} is not an option`)) : Promise.resolve().then(() => options.call(reasonRequest(job.read, picked))), timeoutMs)
+      withTimeout(picked === undefined ? Promise.reject(new Error(`the pick ${job.op} is not an option`)) : Promise.resolve().then(() => options.call(reasonRequest(job.read, picked, options.owner?.()))), timeoutMs)
         .then((message) => {
-          reasons.set(job.key, readReason(message))
+          reasons.set(job.key, readReason(message, options.owner?.()))
           options.onChange?.()
         })
         .catch((error: unknown) => {
