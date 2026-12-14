@@ -1,7 +1,7 @@
 // docketship#184: the one TypeSafe call that picks a drafted recommendation also asks for a card's What it changes, Risk and After this.
 // TypeSafe answers choices, not prose, so each field is a candidate sentence the code built and the Choice picked. A field whose answer is missing, outside the candidates or below the thresholds stays unset.
 import { describe, expect, it } from 'vitest'
-import { diffStat, readInsight } from '../../../src/core/card-insight.js'
+import { diffStat, insightReadOf, readInsight, withInsight } from '../../../src/core/card-insight.js'
 import { pickRequest, type RecommendationRead } from '../../../src/core/recommendation-pick.js'
 
 const read: RecommendationRead = {
@@ -74,5 +74,31 @@ describe('readInsight', () => {
   it('returns no fields for a response with no answers', () => {
     expect(readInsight({}, read)).toEqual({})
     expect(readInsight(null, read)).toEqual({})
+  })
+})
+
+describe('insightReadOf', () => {
+  const inputs = { options: [{ label: 'Merge', outcome: 'merge the PR' }], prBody: 'Opens the release PR with a token. Adds a test for it.', storyOutcome: 'The promote job opens the release PR.', epicTitle: 'Release automation' }
+  it('lists the sentences of the PR body and the story, and one After sentence per option', () => {
+    const r = insightReadOf({ ...inputs, closes: ['story:acme/app#1924'], ci: 'success', heldFiles: 0, diff: { files: 3, added: 80, removed: 2 } })!
+    expect(r.changes).toEqual(['Opens the release PR with a token.', 'Adds a test for it.', 'The promote job opens the release PR.'])
+    expect(r.after).toEqual(['The PR merges and closes #1924.', 'After Merge: merge the PR.'])
+    expect(r.reason).toBe('3 files, +80 −2; no file on a hold path; CI success.')
+    expect(r.epic).toBe('Release automation')
+  })
+  it('names the hold path files in the Risk reason, and says a card with no PR has none', () => {
+    expect(insightReadOf({ ...inputs, ci: 'failure', heldFiles: 2 })!.reason).toBe('2 files on a hold path; CI failure.')
+    expect(insightReadOf(inputs)!.reason).toContain('No PR yet')
+  })
+  it('returns null for a card with no text, story or diff', () => {
+    expect(insightReadOf({ options: [{ label: 'Merge', outcome: 'merge the PR' }] })).toBeNull()
+  })
+})
+
+describe('withInsight', () => {
+  it('keeps what the decision has for a field the insight leaves unset, and takes the fields it sets', () => {
+    expect(withInsight({ changes: '3 files, +80 −2' }, { after: 'The PR merges.' })).toEqual({ changes: '3 files, +80 −2', after: 'The PR merges.' })
+    expect(withInsight({ changes: '3 files, +80 −2' }, { changes: 'Opens it. 3 files, +80 −2.' })).toEqual({ changes: 'Opens it. 3 files, +80 −2.' })
+    expect(withInsight({ after: 'x' }, undefined)).toEqual({ after: 'x' })
   })
 })
