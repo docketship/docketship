@@ -2,6 +2,7 @@
 // decision-log text. It keeps each unanswered parked bullet (as `parkedBullets` reads "answered"), every answer-pass marker (on the Outcome line, where `answerDone` still finds it) and every other
 // section byte for byte. Story text also sits under log headings, so it keeps reference paragraphs (`Epic:`, `blocked by:`, `Spec:`, `**Won't:**`), a comment on its own line, and all that follows a
 // `---` rule. A body in which a review item would read differently afterwards is held; an item that sat in the removed text leaves with it.
+import { fenceRanges, parseMarkdown, walk } from '../../packages/markdown/src/index.ts'
 import { NONE_BULLET, parkedBullets } from './parked-bullets.js'
 import { normalizeIssueBody } from './issue-body.js'
 import { ownerDoneWhenItems, stripAcceptedMarkerLines } from './review-items.js'
@@ -20,19 +21,70 @@ type CompactResult =
 const LOG_HEADING = /^##[ \t]+(Guesses|Parked)(?:[ \t]+\(.*\))?[ \t]*$/
 const OUTCOME_HEADING = /^##[ \t]+Outcome[ \t]*$/
 const SECTION_END = /^##?[ \t]/
-const FENCE = /^\s*(```|~~~)/
 const TOP_ITEM = /^(?:[-*+]|\d+[.)])[ \t]+/
 const QUESTION_ITEM = /^[-*][ \t]+/
 /** The first line of a paragraph about the story, not about a decision: threads and filing tools append these under whatever section the body ends with. */
-const REFERENCE = /^(?:(?:epic|parent|blocked by|after|pr|merged|closes|refs|spec|source|related|order)[ \t]*:|(?:closes|refs|epic)[ \t]+#\d|follow-?up of #\d|\*\*won['’]t:?\*\*)/i
-/** A line that is only HTML comments: a status or review-item marker, which a line-anchored reader must still find. */
-const COMMENT_LINE = /^(?:<!--(?:(?!-->).)*-->[ \t]*)+$/
+const REFERENCE = /^(?:(?:epic|parent|blocked by|after|pr|merged|closes|refs|spec|source|related|order)[ \t]*:|(?:closes|refs|epic)[ \t]+#\d|follow-?up of #\d)/i
 /** A thematic break after a blank line. Filing tools put it above the story's supplemental text. */
 const RULE = /^(?:-{3,}|\*{3,}|_{3,})[ \t]*$/
-const ANSWER_MARKER = /<!-- answer-pass [^\n]*?-->/g
-const COMMENT = /<!--[\s\S]*?-->/g
+const ANSWER_PASS = '<!-- answer-pass '
+const BOLD_WONT = ["**won't:**", "**won't**", '**won’t:**', '**won’t**']
+
+/** `**Won't:**` or `**Won't**`, in any case, at the start of the line (a reference paragraph a story's text keeps). */
+const startsBoldWont = (line: string): boolean => BOLD_WONT.some((prefix) => line.toLowerCase().startsWith(prefix))
+
+/** A line that is only HTML comments: a status or review-item marker, which a line-anchored reader must still find. */
+function isCommentLine(line: string): boolean {
+  let rest = line
+  if (rest === '') return false
+  while (rest !== '') {
+    const close = rest.startsWith('<!--') ? rest.indexOf('-->', 4) : -1
+    if (close < 0) return false
+    rest = rest.slice(close + 3).replace(/^[ \t]+/, '')
+  }
+  return true
+}
+
+/** Each `<!-- ... -->` in `text`, the whole comment. With `start` set, only a comment that opens with it and closes on its own line. */
+function commentsIn(text: string, start = '<!--'): string[] {
+  const found: string[] = []
+  for (let at = text.indexOf(start); at >= 0; at = text.indexOf(start, at + 1)) {
+    const close = text.indexOf('-->', at + 4)
+    if (close < 0) break
+    const comment = text.slice(at, close + 3)
+    if (start !== '<!--' && comment.includes('\n')) continue
+    found.push(comment)
+    at = close + 2
+  }
+  return found
+}
 /** The line this fold writes, so a story that reopens and closes again adds to it instead of writing a second one. */
-const FOLD_LINE = /^(?:PR #(\d+) merged; )?(\d+) guess(?:es)?, (\d+) parked(?:, all answered|, (\d+) still open)?((?:[ \t]+<!--.*?-->)*)[ \t]*$/
+const FOLD_COUNTS = /^(?:PR #(\d+) merged; )?(\d+) guess(?:es)?, (\d+) parked(?:, all answered|, (\d+) still open)?/
+
+/** The counts and markers of a line an earlier fold wrote: the counts, then any number of HTML comments, each after a space or tab. */
+interface FoldLine {
+  pr: string | undefined
+  guesses: string
+  parked: string
+  open: string | undefined
+  markers: string[]
+}
+
+function parseFoldLine(line: string): FoldLine | null {
+  const counts = FOLD_COUNTS.exec(line)
+  if (counts === null) return null
+  const markers: string[] = []
+  let rest = line.slice(counts[0].length)
+  while (rest !== '') {
+    const spaced = rest.replace(/^[ \t]+/, '')
+    if (spaced === '') break
+    const close = spaced.startsWith('<!--') && spaced.length < rest.length ? spaced.indexOf('-->', 4) : -1
+    if (close < 0) return null
+    markers.push(spaced.slice(0, close + 3))
+    rest = spaced.slice(close + 3)
+  }
+  return { pr: counts[1], guesses: counts[2]!, parked: counts[3]!, open: counts[4], markers }
+}
 
 interface Section {
   /** The heading line, or null for the text before the first one. */
@@ -40,13 +92,21 @@ interface Section {
   lines: string[]
 }
 
+/** Whether source line `line` (1-based) of `lines` sits in a fenced block, as the AST reads the block; with `after`, the state once that line is read (the opening fence line is then inside, the closing one is not). */
+function fenceStates(lines: readonly string[]): { inside: (line: number) => boolean; after: (line: number) => boolean } {
+  const ranges = fenceRanges(parseMarkdown(lines.join('\n')))
+  return {
+    inside: (line) => ranges.some((range) => range.line < line && line <= range.end),
+    after: (line) => ranges.some((range) => range.line <= line && line < range.end),
+  }
+}
+
 /** The body cut at each `#` or `##` heading that sits outside a code fence. */
 function sectionsOf(lines: readonly string[]): Section[] {
   const sections: Section[] = [{ heading: null, lines: [] }]
-  let fenced = false
-  for (const line of lines) {
-    if (FENCE.test(line)) fenced = !fenced
-    if (!fenced && SECTION_END.test(line)) sections.push({ heading: line, lines: [] })
+  const fence = fenceStates(lines)
+  for (const [index, line] of lines.entries()) {
+    if (!fence.inside(index + 1) && !fence.after(index + 1) && SECTION_END.test(line)) sections.push({ heading: line, lines: [] })
     else sections[sections.length - 1]!.lines.push(line)
   }
   return sections
@@ -64,17 +124,18 @@ export function hasLogSection(body: string): boolean {
 
 type Chunk = { kind: 'item' | 'keep' | 'log'; lines: string[] }
 
-const isKept = (line: string): boolean => REFERENCE.test(line) || (COMMENT_LINE.test(line) && !line.includes('<!-- answer-pass '))
+const isKept = (line: string): boolean => REFERENCE.test(line) || startsBoldWont(line) || (isCommentLine(line) && !line.includes(ANSWER_PASS))
 
 /** A log section's lines as list items (each with its nested, wrapped and fenced lines), paragraphs to keep (each with its wrapped lines), and other log text. */
 function chunksOf(lines: readonly string[]): Chunk[] {
   const chunks: Chunk[] = []
-  let fenced = false
+  const fence = fenceStates(lines)
   let inComment = false
   /** The list item or kept paragraph the next line may belong to. */
   let held: Chunk | null = null
   let blanks: string[] = []
   for (const [index, line] of lines.entries()) {
+    const fenced = fence.inside(index + 1)
     if (!fenced && !inComment && line.trim() === '') {
       blanks.push(line)
       continue
@@ -94,8 +155,7 @@ function chunksOf(lines: readonly string[]): Chunk[] {
       chunks.push(held ?? { kind: 'log', lines: [line] })
     }
     blanks = []
-    if (FENCE.test(line)) fenced = !fenced
-    if (!fenced) {
+    if (!fence.after(index + 1)) {
       const opened = line.lastIndexOf('<!--')
       if (opened >= 0 && line.indexOf('-->', opened) < 0) inComment = true
       else if (line.includes('-->')) inComment = false
@@ -109,10 +169,20 @@ const isNone = (item: Chunk): boolean => NONE_BULLET.test(item.lines[0]!.replace
 /** True for a parked question nobody answered: what `parkedBullets` reads from this one bullet. */
 const isOpenQuestion = (item: Chunk): boolean => QUESTION_ITEM.test(item.lines[0]!) && parkedBullets(['## Parked', ...item.lines].join('\n'))?.[0]?.answered === false
 
+/** The text of `text` outside a code fence and a code span: the paragraphs, headings and HTML blocks the AST reads, one to a line. */
+function proseOf(text: string): string {
+  const parts: string[] = []
+  for (const node of walk(parseMarkdown(text))) {
+    if (node.type === 'text') parts.push(node.text)
+    else if (node.type === 'other') parts.push(node.raw)
+    else if (node.type === 'section') parts.push(node.title)
+  }
+  return parts.join('\n')
+}
+
 /** The HTML comments in removed text. An answer-pass marker always survives; another comment quoted in code is only text. */
 function markersIn(text: string): string[] {
-  const prose = text.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1.*$/gm, '').replace(/`[^`\n]*`/g, '')
-  return [...(text.match(ANSWER_MARKER) ?? []), ...(prose.match(COMMENT) ?? [])]
+  return [...commentsIn(text, ANSWER_PASS), ...commentsIn(proseOf(text))]
 }
 
 const trimBlank = (lines: readonly string[]): string[] => {
@@ -142,14 +212,14 @@ function outcomeLine({ pr, guesses, parked, open, markers }: Counts): string {
 }
 
 /** The counts of a line an earlier fold wrote. Its open bullets are still under `## Parked`, so the new count adds them again. */
-function addEarlier(counts: Counts, line: RegExpExecArray): Counts {
-  const [, pr, guesses, parked, open, markers] = line
+function addEarlier(counts: Counts, line: FoldLine): Counts {
+  const { pr, guesses, parked, open, markers } = line
   return {
     pr: counts.pr ?? (pr === undefined ? null : Number(pr)),
     guesses: counts.guesses + Number(guesses),
     parked: counts.parked + Number(parked) - Number(open ?? 0),
     open: counts.open,
-    markers: [...((markers ?? '').match(COMMENT) ?? []), ...counts.markers],
+    markers: [...markers, ...counts.markers],
   }
 }
 
@@ -201,8 +271,8 @@ export function compactBody(body: string, facts: OutcomeFacts): CompactResult {
   if (!changes) return { kind: 'nothing' }
 
   const outcome = sections.find((section) => section.heading !== null && OUTCOME_HEADING.test(section.heading))
-  const earlier = outcome?.lines.findIndex((line) => FOLD_LINE.test(line)) ?? -1
-  const merged = earlier < 0 ? counts : addEarlier(counts, FOLD_LINE.exec(outcome!.lines[earlier]!)!)
+  const earlier = outcome?.lines.findIndex((line) => parseFoldLine(line) !== null) ?? -1
+  const merged = earlier < 0 ? counts : addEarlier(counts, parseFoldLine(outcome!.lines[earlier]!)!)
   const line = outcomeLine(merged)
 
   const out: string[] = []

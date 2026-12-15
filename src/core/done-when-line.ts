@@ -2,6 +2,7 @@
 // The comment's shape is written by `commentBody` in src/done-check/done-check.ts: a head line, then one block per item, each
 // `- [x]|[ ] **<status>**: <reason>`, the item text, and (when the item printed output) a fenced block of `[<sha7>] <line>` lines.
 // Pure: no I/O.
+import { parseMarkdown, positionOf } from '../../packages/markdown/src/index.ts'
 
 /** The commit status context `docketship done-check` posts (src/done-check/done-check.ts `DONE_CHECK_CONTEXT` is this value). */
 export const DONE_WHEN_CONTEXT = 'docketship/done-when'
@@ -27,34 +28,51 @@ export function untrustedBodyBuild(value: string | null): string | null | undefi
   return value !== null && value.startsWith(`${UNTRUSTED_BODY_VALUE}@`) ? value.slice(UNTRUSTED_BODY_VALUE.length + 1) : undefined
 }
 
-const COMMENT_HEAD = /^docketship done-check at `/
+/** The first characters of a done-check comment: the head line writes the commit sha in a code span right after them. */
+const COMMENT_HEAD_PREFIX = 'docketship done-check at `'
 /** True when `body` is a `docketship done-check` comment the hub wrote (its head line). */
 export function isDoneCheckComment(body: string): boolean {
-  return COMMENT_HEAD.test(body)
+  return body.startsWith(COMMENT_HEAD_PREFIX)
 }
 
-const UNMET_ITEM = /^- \[ \] \*\*[a-z-]+\*\*(?:: (.*))?$/
-const FENCE = /^ {2}```\s*$/
+const UNMET_PREFIX = '- [ ] **'
+const STATUS_RE = /^[a-z-]+$/
 const STAMP = /^\[[0-9a-f]{7}\] ?/
 const CUT_MARKER = /^\(\d+ earlier lines cut\)$/
+/** `commentBody` writes the cut marker line (`[abcdef0] (6 earlier lines cut)`) with no indent, inside a fence it indents by two. */
+const CUT_LINE = /^\[[0-9a-f]{7}\] \(\d+ earlier lines cut\)$/
 
-/** The first output line of the first unmet item in one done-check comment (its reason when the item printed none); null when every item is met. */
+/** The reason after the status in an unmet item's first line (`- [ ] **fail**: exited 1`), '' when it has none; undefined when the line is no such item. */
+function unmetReason(line: string): string | undefined {
+  if (!line.startsWith(UNMET_PREFIX)) return undefined
+  const rest = line.slice(UNMET_PREFIX.length)
+  const close = rest.indexOf('**')
+  if (close < 1 || !STATUS_RE.test(rest.slice(0, close))) return undefined
+  const tail = rest.slice(close + 2)
+  if (tail === '') return ''
+  return tail.startsWith(': ') ? tail.slice(2) : undefined
+}
+
+/**
+ * The first output line of the first unmet item in one done-check comment (its reason when the item printed none); null when every item is met. The comment is one list: an item is
+ * a checkbox, its text is nested under it, and the output it printed is the fenced block under it.
+ */
 function lineOfComment(comment: string): string | null {
-  const lines = comment.split('\n')
-  for (let i = 0; i < lines.length; i++) {
-    const head = UNMET_ITEM.exec(lines[i] ?? '')
-    if (head === null) continue
-    // The item's block ends at the next item bullet; its fence, when it has one, opens before that.
-    let j = i + 1
-    while (j < lines.length && !/^- \[[ x]\] /.test(lines[j] ?? '') && !FENCE.test(lines[j] ?? '')) j++
-    if (j < lines.length && FENCE.test(lines[j] ?? '')) {
-      for (let k = j + 1; k < lines.length && !FENCE.test(lines[k] ?? ''); k++) {
-        const text = (lines[k] ?? '').replace(/^ {2}/, '').replace(STAMP, '').trim()
+  // An unindented line ends a fence that sits in a list item, so the cut marker gets its two spaces back before the comment is read as Markdown.
+  const lines = comment.split('\n').map((line) => (CUT_LINE.test(line) ? `  ${line}` : line))
+  for (const list of parseMarkdown(lines.join('\n')).children) {
+    if (list.type !== 'list') continue
+    for (const item of list.items) {
+      const at = positionOf(item)
+      const reason = item.type === 'checkbox' && !item.checked && at !== undefined ? unmetReason(lines[at.line - 1] ?? '') : undefined
+      if (reason === undefined) continue
+      const fence = item.children.find((child) => child.type === 'fence' && child.style === 'fenced')
+      for (const output of fence?.type === 'fence' ? fence.text.split('\n') : []) {
+        const text = output.replace(STAMP, '').trim()
         if (text !== '' && !CUT_MARKER.test(text)) return text
       }
+      return reason.trim() === '' ? null : reason.trim()
     }
-    const reason = (head[1] ?? '').trim()
-    return reason === '' ? null : reason
   }
   return null
 }
@@ -63,12 +81,13 @@ function lineOfComment(comment: string): string | null {
 export function doneWhenLineOf(comments: readonly string[]): string | null {
   for (let i = comments.length - 1; i >= 0; i--) {
     const comment = comments[i] ?? ''
-    if (COMMENT_HEAD.test(comment)) return lineOfComment(comment)
+    if (isDoneCheckComment(comment)) return lineOfComment(comment)
   }
   return null
 }
 
-const COMMENT_COUNTS = /^docketship done-check at `([0-9a-f]+)` \(.*\): (\d+) passed, (\d+) failed, (\d+) unrunnable/
+const SHA_RE = /^[0-9a-f]+$/
+const COUNTS_RE = /^ \(.*\): (\d+) passed, (\d+) failed, (\d+) unrunnable/
 
 /**
  * docketship#4328: whether the newest done-check comment, written at `headSha`, counts 0 failed and 1 or more unrunnable items. Its status is red, and a Fix thread cannot repair it:
@@ -77,10 +96,14 @@ const COMMENT_COUNTS = /^docketship done-check at `([0-9a-f]+)` \(.*\): (\d+) pa
 export function doneWhenUnrunnableOnly(comments: readonly string[], headSha: string | null): boolean {
   if (headSha === null || headSha === '') return false
   for (let i = comments.length - 1; i >= 0; i--) {
-    const counts = COMMENT_COUNTS.exec((comments[i] ?? '').split('\n', 1)[0] ?? '')
+    const head = (comments[i] ?? '').split('\n', 1)[0] ?? ''
+    if (!head.startsWith(COMMENT_HEAD_PREFIX)) continue
+    const afterTick = head.slice(COMMENT_HEAD_PREFIX.length)
+    const close = afterTick.indexOf('`')
+    const sha = afterTick.slice(0, close)
+    const counts = close < 1 || !SHA_RE.test(sha) ? null : COUNTS_RE.exec(afterTick.slice(close + 1))
     if (counts === null) continue
-    const sha = counts[1]!
-    return (headSha.startsWith(sha) || sha.startsWith(headSha)) && Number(counts[3]) === 0 && Number(counts[4]) >= 1
+    return (headSha.startsWith(sha) || sha.startsWith(headSha)) && Number(counts[2]) === 0 && Number(counts[3]) >= 1
   }
   return false
 }

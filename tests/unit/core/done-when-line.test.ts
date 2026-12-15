@@ -32,6 +32,15 @@ describe('doneWhenLineOf', () => {
     expect(doneWhenLineOf([blank])).toBe('boom')
   })
 
+  it('reads a later item after an earlier item that printed more lines than the comment keeps', () => {
+    const many = Array.from({ length: 45 }, (_, i) => `[abcdef0] pass ${i + 1}`)
+    const comment = commentBody(SHA, 'node 24', [
+      { item: item('- `cmd:` `pnpm a`'), status: 'pass', reason: null, lines: many },
+      { item: item('- `cmd:` `pnpm b`'), status: 'fail', reason: 'exited 1, expected 0', lines: ['[abcdef0] second item broke'] },
+    ])
+    expect(doneWhenLineOf([comment])).toBe('second item broke')
+  })
+
   it('reads the newest done-check comment, and null when none exists or every item passed', () => {
     const old = commentBody(SHA, 'node 24', [{ item: item('- `cmd:` `x`'), status: 'fail', reason: 'exited 1, expected 0', lines: ['[abcdef0] old failure'] }])
     const fresh = commentBody(SHA, 'node 24', [{ item: item('- `cmd:` `x`'), status: 'fail', reason: 'exited 1, expected 0', lines: ['[abcdef0] new failure'] }])

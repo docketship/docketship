@@ -1,3 +1,5 @@
 export type * from './ast.ts'
 export { parseMarkdown } from './parse.ts'
 export { childrenOf, plainText, walk } from './walk.ts'
+export { positionOf, type Position } from './position.ts'
+export { fenceLines, fenceRanges } from './fence-lines.ts'
