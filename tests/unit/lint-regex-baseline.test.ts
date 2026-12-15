@@ -33,6 +33,21 @@ describe('scripts/lint-regex.ts --list', () => {
   })
 })
 
+// REGEX-240: these four files read a story body through the Markdown AST, so the baseline holds no Markdown-syntax regex for them.
+describe('the checked-in baseline', () => {
+  const READ_THROUGH_THE_AST = ['src/core/done-when-items.ts', 'src/core/done-when-line.ts', 'src/core/issue-body.ts', 'src/core/story-outcome.ts']
+
+  it('lists no Markdown-syntax entry for done-when-items, done-when-line, issue-body or story-outcome', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { entries: { file: string; bucket: string }[] }
+    expect(baseline.entries.filter((entry) => READ_THROUGH_THE_AST.includes(entry.file) && entry.bucket === 'markdown')).toEqual([])
+  })
+
+  it('prints no markdown row for the four files', async () => {
+    const rows = (await lint(repoRoot, ['--list'])).trim().split('\n')
+    expect(rows.filter((row) => READ_THROUGH_THE_AST.some((file) => row.startsWith(`${file}:`)) && row.endsWith(' markdown'))).toEqual([])
+  })
+})
+
 async function boundaryFindings(cwd: string): Promise<string[]> {
   try {
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', boundariesScript, '--no-baseline'], { cwd })

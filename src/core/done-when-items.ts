@@ -1,6 +1,7 @@
 // The `cmd:` and `journey:` bullets of a body's `## Done when` section, as `done-check` reads them (#950), and the lint that
 // names a `cmd:` item no shell can run (#3484). Pure: no I/O. `src/done-check/done-check.ts` runs what this file parses.
 import { createHash } from 'node:crypto'
+import { parseMarkdown, positionOf, type BlockNode, type CheckboxNode, type DocumentNode, type ListItemNode } from '../../packages/markdown/src/index.ts'
 
 /** One `cmd:` or `journey:` bullet under `## Done when`, in order. */
 export interface DoneWhenItemLine {
@@ -35,13 +36,89 @@ export interface JoinedCommand {
   expectPrints?: string
 }
 
-const BACKTICK_SPAN_RE = /`([^`\n]+)`/g
-/** `- `cmd:` x` and `- `journey:` x`, plus their checkbox forms, `- [ ] cmd: x` and `- [x] `cmd:` x` (#3500, #4795). A checkbox `journey:` with no backticks is an item only when a ref follows the tag. */
-const ITEM_BULLET_RE = /^\s*[-*]\s*(?:`(cmd|journey):`|\[[ xX]\]\s*(?:`(cmd|journey):`|(cmd|journey(?=:\s*`?[a-z0-9][a-z0-9-]*\/[a-z0-9])):))\s*(.*)$/
-/** The plain form, `- cmd: x`, which is an item only in the shape `readItemBullet` accepts (docketship#4265). */
-const PLAIN_CMD_BULLET_RE = /^\s*[-*]\s+cmd:\s*(.*)$/
+const TICK = '`'
 /** docketship#4323: the mark right after a `cmd:` tag, before the command. The word elsewhere in an item marks nothing. */
 const POST_DEPLOY_RE = /^post-deploy\s+/
+const NEWLINE_RE = /\r\n|\r|\n/
+
+/** One backticked span of a line: `text` is what sits between the ticks, `index` is where the opening tick is, `end` is the index after the closing one. */
+interface Span {
+  text: string
+  index: number
+  end: number
+}
+
+/** The backticked spans of `text`, left to right: a tick, one or more characters that are no tick and no newline, a tick. A tick that opens no span is skipped. */
+function backtickSpans(text: string): Span[] {
+  const spans: Span[] = []
+  let at = 0
+  while (at < text.length) {
+    if (text[at] !== TICK) {
+      at++
+      continue
+    }
+    let close = at + 1
+    while (close < text.length && text[close] !== TICK && text[close] !== '\n') close++
+    if (close > at + 1 && text[close] === TICK) {
+      spans.push({ text: text.slice(at + 1, close), index: at, end: close + 1 })
+      at = close + 1
+    } else at++
+  }
+  return spans
+}
+
+type ItemNode = ListItemNode | CheckboxNode
+
+/** A tag-shaped list item before the plain-bullet check: `plain` marks a bare `- cmd:` bullet, which is an item only with a program command right after the tag (docketship#4265). */
+interface ItemCandidate {
+  tag: 'cmd' | 'journey'
+  rest: string
+  plain: boolean
+}
+
+/** A checkbox item with an unticked `journey:` tag is an item only when a ref (`flux/slug`, ticked or not) follows the colon. */
+const JOURNEY_REF_RE = /^[a-z0-9][a-z0-9-]*\/[a-z0-9]/
+function journeyRefFollows(afterColon: string): boolean {
+  const text = afterColon.trimStart()
+  return JOURNEY_REF_RE.test(text.startsWith(TICK) ? text.slice(1) : text)
+}
+
+/**
+ * The tag and the text after it when the list item `node` (the AST node of source line `raw`) is a `- `cmd:` x` or `- `journey:` x` bullet, or its checkbox form
+ * `- [ ] cmd: x` (#3500, #4795), or a plain `- cmd: x` bullet; null otherwise. The AST says the line is a bullet outside a fence at the right place; `raw` gives `rest` as written.
+ */
+function itemCandidate(node: ItemNode, raw: string): ItemCandidate | null {
+  const lead = node.children[0]
+  const first = lead?.type === 'paragraph' ? lead.children[0] : undefined
+  const trimmed = raw.trimStart()
+  if (first === undefined || (trimmed[0] !== '-' && trimmed[0] !== '*')) return null
+  let body = trimmed.slice(1)
+  const spaced = body.length > 0 && body.trimStart() !== body
+  body = body.trimStart()
+  if (node.type === 'checkbox') {
+    if (body[0] !== '[' || body[2] !== ']') return null
+    body = body.slice(3).trimStart()
+  }
+  for (const tag of ['cmd', 'journey'] as const) {
+    const ticked = `${TICK}${tag}:${TICK}`
+    if (first.type === 'code-span' && first.text === `${tag}:` && body.startsWith(ticked)) return { tag, rest: body.slice(ticked.length).trimStart(), plain: false }
+  }
+  if (first.type !== 'text') return null
+  if (node.type === 'checkbox') {
+    if (first.text.startsWith('cmd:') && body.startsWith('cmd:')) return { tag: 'cmd', rest: body.slice(4).trimStart(), plain: false }
+    if (first.text.startsWith('journey:') && body.startsWith('journey:') && journeyRefFollows(body.slice(8))) return { tag: 'journey', rest: body.slice(8).trimStart(), plain: false }
+    return null
+  }
+  return spaced && first.text.startsWith('cmd:') && body.startsWith('cmd:') ? { tag: 'cmd', rest: body.slice(4).trimStart(), plain: true } : null
+}
+
+/** The list item a single line is, read as its own document; null when the line is no bullet. */
+function lineItem(line: string): ItemNode | null {
+  const doc = parseMarkdown(line.trimStart())
+  const list = doc.children[0]
+  return doc.children.length === 1 && list?.type === 'list' && !list.ordered ? (list.items[0] ?? null) : null
+}
+
 /** Whether a line is an item bullet, wherever it sits in the body (#3500: `done-check-lint` strips these lines to find what the rest of a story names). */
 export function isDoneWhenItemLine(line: string): boolean {
   return readItemBullet(line) !== null
@@ -55,17 +132,22 @@ export function isDoneWhenItemLine(line: string): boolean {
  * `unreadCmdLineFindings` names each plain bullet that is not an item.
  */
 function readItemBullet(line: string): { tag: 'cmd' | 'journey'; rest: string } | null {
-  const bullet = ITEM_BULLET_RE.exec(line)
-  if (bullet !== null) return { tag: (bullet[1] ?? bullet[2] ?? bullet[3]) as 'cmd' | 'journey', rest: bullet[4] ?? '' }
-  const rest = PLAIN_CMD_BULLET_RE.exec(line)?.[1]
-  const lead = rest === undefined ? undefined : /^`([^`\n]+)`/.exec(rest.replace(POST_DEPLOY_RE, ''))?.[1]
-  if (rest === undefined || lead === undefined || !isProgramSpan(splitExit(lead).command)) return null
-  const commands = [splitExit(lead), ...joinedCommands(rest, [...rest.matchAll(BACKTICK_SPAN_RE)], 0)]
+  if (!line.includes('cmd:') && !line.includes('journey:')) return null
+  const node = lineItem(line)
+  return node === null ? null : acceptCandidate(itemCandidate(node, line))
+}
+
+function acceptCandidate(candidate: ItemCandidate | null): { tag: 'cmd' | 'journey'; rest: string } | null {
+  if (candidate === null) return null
+  if (!candidate.plain) return { tag: candidate.tag, rest: candidate.rest }
+  const { rest } = candidate
+  const lead = backtickSpans(rest.replace(POST_DEPLOY_RE, '')).find((span) => span.index === 0)?.text
+  if (lead === undefined || !isProgramSpan(splitExit(lead).command)) return null
+  const commands = [splitExit(lead), ...joinedCommands(rest, backtickSpans(rest), 0)]
   return commands.some((c) => findRefusedChanges(c.command).length > 0) ? null : { tag: 'cmd', rest }
 }
 
 const EXITS_RE = /\s+exits\s+(\d+)\s*$/
-const KNOWN_BAD_RE = /known-bad:\s*`([^`\n]+)`/
 const BARE_FILENAME_RE = /\.[A-Za-z0-9]{1,6}$/
 const ENV_ASSIGNMENT_RE = /^[A-Za-z_][A-Za-z0-9_]*=/
 const HTTP_METHOD_RE = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|TRACE|CONNECT)$/
@@ -116,15 +198,15 @@ export function isNumberClaim(claim: string): boolean {
  * docketship#4277, #4373: what an item says the command in span `index` prints: the next span, when only `PRINTS_GAP_RE` words come
  * before it and the words after it do not make it a range, a unit, one of several outputs or the first of two.
  */
-function printedClaim(rest: string, matches: readonly RegExpMatchArray[], index: number): { expectPrints?: string } {
-  const command = matches[index] as RegExpMatchArray
+function printedClaim(rest: string, matches: readonly Span[], index: number): { expectPrints?: string } {
+  const command = matches[index] as Span
   const value = matches[index + 1]
   if (value === undefined) return {}
-  const gap = rest.slice((command.index ?? 0) + command[0].length, value.index).trim()
-  const text = (value[1] ?? '').trim()
-  const after = rest.slice((value.index ?? 0) + value[0].length)
+  const gap = rest.slice(command.end, value.index).trim()
+  const text = value.text.trim()
+  const after = rest.slice(value.end)
   const next = matches[index + 2]
-  const moreOutput = next !== undefined && THEN_RE.test(rest.slice((value.index ?? 0) + value[0].length, next.index).trim()) && !isProgramSpan((next[1] ?? '').trim())
+  const moreOutput = next !== undefined && THEN_RE.test(rest.slice(value.end, next.index).trim()) && !isProgramSpan(next.text.trim())
   const qualified = moreOutput || NOT_THE_OUTPUT_RE.test(after) || (!isNumberClaim(text) && ALTERNATIVE_RE.test(after))
   return PRINTS_GAP_RE.test(gap) && text !== '' && !qualified ? { expectPrints: text } : {}
 }
@@ -157,16 +239,16 @@ function isProgramSpan(span: string): boolean {
  * context or quoted output is no command. Nothing after `known-bad:` is joined.
  * docketship#4181: a later span that reads as a program and is not joined is `skipped`: `done-check` does not run it, and the lint names it.
  */
-function laterSpans(rest: string, matches: readonly RegExpMatchArray[], first: number): { joined: JoinedCommand[]; skipped: string[] } {
+function laterSpans(rest: string, matches: readonly Span[], first: number): { joined: JoinedCommand[]; skipped: string[] } {
   const joined: JoinedCommand[] = []
   const skipped: string[] = []
   let previousIsCommand = true
   for (let i = first + 1; i < matches.length; i++) {
-    const before = matches[i - 1] as RegExpMatchArray
-    const match = matches[i] as RegExpMatchArray
-    const gap = rest.slice((before.index ?? 0) + before[0].length, match.index).trim()
+    const before = matches[i - 1] as Span
+    const match = matches[i] as Span
+    const gap = rest.slice(before.end, match.index).trim()
     if (gap.includes('known-bad:')) break
-    const span = (match[1] ?? '').trim()
+    const span = match.text.trim()
     const program = isProgramSpan(span)
     previousIsCommand = (JOIN_WORD_RE.test(gap) || (previousIsCommand && LIST_GAP_RE.test(gap))) && program
     if (previousIsCommand) joined.push({ ...splitExit(span), ...printedClaim(rest, matches, i) })
@@ -175,63 +257,89 @@ function laterSpans(rest: string, matches: readonly RegExpMatchArray[], first: n
   return { joined, skipped }
 }
 
-function joinedCommands(rest: string, matches: readonly RegExpMatchArray[], first: number): JoinedCommand[] {
+function joinedCommands(rest: string, matches: readonly Span[], first: number): JoinedCommand[] {
   return laterSpans(rest, matches, first).joined
 }
 
 // #3696: `## Done when`, `## Done-when` and a line-leading `Done when:` (the inline form normalizeIssueBody writes) each open the section.
-const DONE_WHEN_HEADING_RE = /^#{1,6}\s*Done[ -]when\s*:?\s*$/i
+const DONE_WHEN_TITLE_RE = /^Done[ -]when\s*:?\s*$/i
+/** Whether a heading's text names the Done when section (`Done when`, `Done-when`, either with a colon). */
+export const isDoneWhenTitle = (title: string): boolean => DONE_WHEN_TITLE_RE.test(title.trim())
 const DONE_WHEN_INLINE_RE = /^Done[ -]when\s*:/i
 const WONT_INLINE_RE = /^Won['’]t\s*:/i
-// #4310: a bold Won't line (`**Won't:**`, `**Won't**:`, `__Won't:__`) and a setext Won't heading (the line `Won't`, `Won't:`, then `---` or `===`).
-const WONT_BOLD_RE = /^(?:\*\*|__)\s*Won['’]t\s*:?\s*(?:\*\*|__)/i
-const WONT_BARE_RE = /^Won['’]t\s*:?\s*$/i
-const SETEXT_UNDERLINE_RE = /^(?:=+|-+)\s*$/
+const WONT_WORD_RE = /^Won['’]t\s*:?\s*/i
+const HANDOFF_TITLE_RE = /^Handoff\s*:?\s*$/i
 
-/**
- * `open` for a line that starts the Done when section, `close` for one that ends it (any other heading, a line-leading `Won't:`, a bold
- * Won't line, or a Won't line that the line after it (`next`) underlines as a setext heading), `null` otherwise.
- */
-function doneWhenEdge(line: string, next?: string): 'open' | 'close' | null {
-  if (DONE_WHEN_HEADING_RE.test(line.trim()) || DONE_WHEN_INLINE_RE.test(line)) return 'open'
-  if (/^#{1,6}\s/.test(line) || WONT_INLINE_RE.test(line) || WONT_BOLD_RE.test(line)) return 'close'
-  if (next !== undefined && WONT_BARE_RE.test(line) && SETEXT_UNDERLINE_RE.test(next)) return 'close'
-  return null
+/** #4310: a bold Won't line (`**Won't:**`, `**Won't**:`, `__Won't:__`). The AST holds it as the text `Won't:`, so the source line tells it from a plain one. */
+function isBoldWont(line: string): boolean {
+  const mark = line.slice(0, 2)
+  if (mark !== '**' && mark !== '__') return false
+  const inside = line.slice(2).trimStart()
+  const word = WONT_WORD_RE.exec(inside)
+  const after = word === null ? '' : inside.slice(word[0].length)
+  return after.startsWith('**') || after.startsWith('__')
 }
 
-const HANDOFF_HEADING_RE = /^#{1,6}\s*Handoff\s*:?\s*$/i
-const ANY_HEADING_RE = /^#{1,6}\s/
+type Edge = 'open' | 'close' | null
+
+/** The edge a source line that starts a paragraph or a list label makes: a line-leading `Done when:` opens, a line-leading `Won't:` or a bold Won't line closes. */
+function inlineEdge(line: string, underHandoff: boolean): Edge {
+  if (DONE_WHEN_INLINE_RE.test(line)) return underHandoff ? null : 'open'
+  return WONT_INLINE_RE.test(line) || isBoldWont(line) ? 'close' : null
+}
 
 /**
- * `doneWhenEdge` for each line of a body. docketship#4757: a line-leading `Done when:` under a `## Handoff` heading is a progress label a
- * thread wrote (`_issue-steps.md` step 5), not the story's section, so it opens nothing and the ticked bullets below it are no items.
- * A `## Done when` heading, and an inline line under any other heading, open the section as before.
+ * `open` for the heading or line that starts the Done when section, `close` for one that ends it (any other heading, a line-leading `Won't:`, a bold
+ * Won't line, or a Won't setext heading), `null` for each other line, one inside a fence included. docketship#4757: a line-leading `Done when:` under a
+ * `## Handoff` heading is a progress label a thread wrote (`_issue-steps.md` step 5), not the story's section, so it opens nothing and the ticked bullets
+ * below it are no items. A `## Done when` heading, and an inline line under any other heading, open the section as before.
  */
-export function doneWhenEdges(lines: readonly string[]): Array<'open' | 'close' | null> {
+function edgesOf(lines: readonly string[], doc: DocumentNode): Edge[] {
+  const edges: Edge[] = lines.map(() => null)
   let underHandoff = false
-  return lines.map((line, i) => {
-    const edge = doneWhenEdge(line, lines[i + 1])
-    if (HANDOFF_HEADING_RE.test(line.trim())) underHandoff = true
-    else if (ANY_HEADING_RE.test(line)) underHandoff = false
-    return edge === 'open' && underHandoff && DONE_WHEN_INLINE_RE.test(line) ? null : edge
-  })
+  const visit = (nodes: readonly BlockNode[]): void => {
+    for (const node of nodes) {
+      const at = positionOf(node)
+      if (at === undefined) continue
+      if (node.type === 'section') {
+        const title = node.title.trim()
+        underHandoff = HANDOFF_TITLE_RE.test(title)
+        edges[at.line - 1] = isDoneWhenTitle(title) ? 'open' : 'close'
+        visit(node.children)
+      } else if (node.type === 'paragraph' || (node.type === 'list' && node.label !== null)) {
+        const last = node.type === 'paragraph' ? at.end : at.line
+        for (let n = at.line; n <= last; n++) edges[n - 1] = inlineEdge(lines[n - 1] ?? '', underHandoff)
+      }
+    }
+  }
+  visit(doc.children)
+  return edges
+}
+
+/** `edgesOf` for each line of a body. */
+export function doneWhenEdges(lines: readonly string[]): Edge[] {
+  return edgesOf(lines, parseMarkdown(lines.join('\n')))
 }
 
 /** True when some line of the body opens a Done when section (see `doneWhenEdges`). */
 export function hasDoneWhenSection(body: string): boolean {
-  return doneWhenEdges(body.split(/\r\n|\r|\n/)).includes('open')
+  return doneWhenEdges(body.split(NEWLINE_RE)).includes('open')
 }
 
-/** The lines under the body's Done when section (`doneWhenEdge`), the line that opens it included. */
-export function doneWhenLines(body: string): string[] {
+/** Whether each line of a body sits under its Done when section, the line that opens it included. */
+function sectionFlags(edges: readonly Edge[]): boolean[] {
   let inDoneWhen = false
-  const lines = body.split(/\r\n|\r|\n/)
-  const edges = doneWhenEdges(lines)
-  return lines.filter((_line, i) => {
-    const edge = edges[i] ?? null
+  return edges.map((edge) => {
     if (edge !== null) inDoneWhen = edge === 'open'
     return inDoneWhen
   })
+}
+
+/** The lines under the body's Done when section (`edgesOf`), the line that opens it included. */
+export function doneWhenLines(body: string): string[] {
+  const lines = body.split(NEWLINE_RE)
+  const flags = sectionFlags(doneWhenEdges(lines))
+  return lines.filter((_line, i) => flags[i] === true)
 }
 
 /**
@@ -243,18 +351,53 @@ export function doneCheckDigest(body: string): string {
   return createHash('sha256').update(items.join('\n')).digest('hex').slice(0, 16)
 }
 
+/** The list items (bullets and checkboxes, nested ones too) of the nodes, in source order. A fence, a quote and an `Options:` list hold none. */
+function* itemsIn(nodes: readonly BlockNode[]): Generator<ItemNode> {
+  for (const node of nodes) {
+    if (node.type === 'section') yield* itemsIn(node.children)
+    else if (node.type === 'list') {
+      for (const item of node.items) {
+        yield item
+        yield* itemsIn(item.children)
+      }
+    }
+  }
+}
+
+/** Each list item that sits under the body's Done when section, with its source line as written. A line inside a fence there holds no item. */
+function sectionItems(body: string): Array<{ node: ItemNode; line: string }> {
+  const lines = body.split(NEWLINE_RE)
+  const doc = parseMarkdown(lines.join('\n'))
+  const flags = sectionFlags(edgesOf(lines, doc))
+  const found: Array<{ node: ItemNode; line: string }> = []
+  for (const node of itemsIn(doc.children)) {
+    const at = positionOf(node)
+    if (at !== undefined && flags[at.line - 1] === true) found.push({ node, line: lines[at.line - 1] ?? '' })
+  }
+  return found
+}
+
+/** The text of the first backtick span after `known-bad:`, which must exit non-zero; null when the item declares none. */
+function knownBadCommand(rest: string): string | null {
+  const marker = 'known-bad:'
+  for (let at = rest.indexOf(marker); at >= 0; at = rest.indexOf(marker, at + 1)) {
+    const span = backtickSpans(rest.slice(at + marker.length).trimStart()).find((one) => one.index === 0)
+    if (span !== undefined) return span.text.trim()
+  }
+  return null
+}
+
 /** The `cmd:` and `journey:` bullets under the body's Done when section, in order. A body with no such section has none. */
 export function scanDoneWhenItems(body: string): DoneWhenItemLine[] {
   const items: DoneWhenItemLine[] = []
-  for (const line of doneWhenLines(body)) {
-    const bullet = readItemBullet(line)
+  for (const { node, line } of sectionItems(body)) {
+    const bullet = acceptCandidate(itemCandidate(node, line))
     if (bullet === null) continue
     const { tag, rest } = bullet
-    const matches = [...rest.matchAll(BACKTICK_SPAN_RE)]
-    const spans = matches.map((m) => m[1] ?? '')
+    const matches = backtickSpans(rest)
+    const spans = matches.map((m) => m.text)
     const first = spans.findIndex((s) => !s.startsWith('known-bad:') && isCommandSpan(s))
     const parsed = first === -1 ? null : splitExit(spans[first] ?? '')
-    const bad = KNOWN_BAD_RE.exec(rest)
     const later = first === -1 ? { joined: [], skipped: [] } : laterSpans(rest, matches, first)
     items.push({
       tag,
@@ -268,14 +411,15 @@ export function scanDoneWhenItems(body: string): DoneWhenItemLine[] {
       ...(first === -1 ? {} : printedClaim(rest, matches, first)),
       joined: later.joined,
       skipped: later.skipped,
-      knownBad: bad === null ? null : (bad[1] ?? '').trim(),
+      knownBad: knownBadCommand(rest),
     })
   }
   return items
 }
 
 /** `<program>: <path>: No such file or directory`, with the path plain (BSD) or quoted (GNU: `‘path’`). */
-const NO_SUCH_FILE_RE = /^(?:[^\s:][^:]*: )?(?:sh: \d+: )?['"‘`]?([^'"’`:]+?)['"’`]?: No such file or directory$/
+// The shell quotes the path with a tick in GNU's `‘path’` and in some shells' `path'; it is not Markdown, so the tick is written as \u0060.
+const NO_SUCH_FILE_RE = /^(?:[^\s:][^:]*: )?(?:sh: \d+: )?['"‘\u0060]?([^'"’\u0060:]+?)['"’\u0060]?: No such file or directory$/
 
 /** docketship#103: the path a command's output reports as `No such file or directory`, other than `commandWord` itself; null when it names none. A program that cannot exec its argument (`nice .venv/bin/python`) exits 127 too, and the reason must name that path, not the program. */
 export function missingFileOf(output: string, commandWord: string | null): string | null {
@@ -399,9 +543,9 @@ export function doneWhenCmdFindings(body: string, pathExists?: (path: string) =>
 
 /** docketship#4265: one finding for each plain `- cmd:` bullet in a body's `## Done when` that is not an item (`readItemBullet`). It has no item number; the message quotes the line. */
 export function unreadCmdLineFindings(body: string): Array<Omit<CmdLintFinding, 'number'>> {
-  return doneWhenLines(body)
-    .filter((line) => PLAIN_CMD_BULLET_RE.test(line) && readItemBullet(line) === null)
-    .map((line) => ({ line: line.trim(), message: `done-check skips the Done-when line "${line.trim()}": a plain \`- cmd:\` bullet runs only when a program command in backticks comes right after the tag and no command in it changes cloud infrastructure, writes to a database or takes the machine off the tailnet` }))
+  return sectionItems(body)
+    .filter(({ node, line }) => itemCandidate(node, line)?.plain === true && acceptCandidate(itemCandidate(node, line)) === null)
+    .map(({ line }) => ({ line: line.trim(), message: `done-check skips the Done-when line "${line.trim()}": a plain \`- cmd:\` bullet runs only when a program command in backticks comes right after the tag and no command in it changes cloud infrastructure, writes to a database or takes the machine off the tailnet` }))
 }
 
 /** #3484: the messages of `doneWhenCmdFindings`, `unreadCmdLineFindings` and the open-quote findings (#4348), which the hub adds to a story's `lint`. */
@@ -598,15 +742,15 @@ function saysEmpty(prose: string, counts: boolean): boolean {
 }
 
 /** The item's text after the span at `index`, up to `known-bad:` or the next program span. A span of `0` reads as `0`; each other span reads as `_`. */
-function proseAfter(rest: string, matches: readonly RegExpMatchArray[], index: number): string {
+function proseAfter(rest: string, matches: readonly Span[], index: number): string {
   let prose = ''
-  let from = (matches[index]?.index ?? 0) + (matches[index]?.[0].length ?? 0)
+  let from = matches[index]?.end ?? 0
   for (const next of matches.slice(index + 1)) {
     const gap = rest.slice(from, next.index)
     prose += gap
-    if (gap.includes('known-bad:') || isProgramSpan((next[1] ?? '').trim())) return prose.split('known-bad:')[0] as string
-    prose += (next[1] ?? '').trim() === '0' ? '0' : '_'
-    from = (next.index ?? 0) + next[0].length
+    if (gap.includes('known-bad:') || isProgramSpan(next.text.trim())) return prose.split('known-bad:')[0] as string
+    prose += next.text.trim() === '0' ? '0' : '_'
+    from = next.end
   }
   return (prose + rest.slice(from)).split('known-bad:')[0] as string
 }
@@ -619,12 +763,12 @@ export function noMatchExitFindings(body: string): CmdLintFinding[] {
   return scanDoneWhenItems(body).flatMap((item, position) => {
     if (item.tag !== 'cmd' || item.command === null) return []
     const run: JoinedCommand[] = [{ command: item.command, expectExit: item.expectExit }, ...item.joined]
-    const matches = [...item.rest.matchAll(BACKTICK_SPAN_RE)]
+    const matches = backtickSpans(item.rest)
     const findings: CmdLintFinding[] = []
     let next = 0
     matches.forEach((match, index) => {
       const one = run[next]
-      if (one === undefined || splitExit(match[1] ?? '').command !== one.command) return
+      if (one === undefined || splitExit(match.text).command !== one.command) return
       next++
       const search = one.expectExit === 0 ? exitSearch(one.command) : null
       if (search === null) return

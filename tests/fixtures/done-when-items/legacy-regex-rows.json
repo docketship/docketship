@@ -1,0 +1,2272 @@
+[
+ {
+  "source": "tests/fixtures/action-spec-develop.json.define.tip",
+  "body": "Define: start a thread that writes the Done when",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/answer-issue.txt",
+  "body": "This story has open questions. Answer each one below, one at a time:\n\n1. Which directory holds the templates?\n2. Does Wake need a PR URL?\n\nWrite each answer into the GitHub issue. Move each answered bullet out of `## Parked` into a `## Answered` section, with the answer under it, so `## Parked` keeps only open questions. When no open question stays and the story carries `needs-decision`, remove the label (gh issue edit <issue url> --remove-label needs-decision). Then mark the story ready.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/approve-issue-lint.txt",
+  "body": "Approval walkthrough for story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\". Ada pressed Approve in the picker. The picker adds no label itself. The GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103.\n\nDo not build the story, push, or open a pull request in this thread. Do not add the `approved` label before Ada answers yes.\n1. Read the issue (gh issue view 103 --repo example-owner/docketship), its parent epic, and the code it names. Run a command for every claim about the repo. Run the `story related` command, `docketship story related example-owner/docketship 103`, read each candidate, and check whether the issue's `## Related` section lists it as `agrees` or `conflicts:`. Do not edit the issue body for this; a candidate `## Related` leaves out goes into the Conflicts with: section of the question. The picker found these drafting problems in the issue: Done when is a bold line (\"**Done when**\" on line 4), not a \"## Done when\" heading. When one of them is a bold \"**Done when**\" line, offer the one-line fix as an option in the same question (replace that line with a \"## Done when\" heading and PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), and apply it only after Ada picks it.\n2. Explain the story to Ada inside the AskUserQuestion question text, as one question, in plain English that a reader with no context on the repo follows. Write it in sections, each heading on its own line with a blank line before it, in this order: What changes:, Why it matters:, Done when:, Risk:, Conflicts with:, Claude recommends:. Conflicts with: names each story or PR from `## Related` marked `conflicts:` and how it resolves, and each candidate `## Related` leaves out, or says none. Keep each section to one or two short sentences; Done when has one Done-when item per numbered line, as one plain sentence each. Put the issue link on its own line, and every other link and file path the question depends on in the section that needs it. A Tier 2 story uses the decision card from the contract below in place of these sections, followed by the Conflicts with: section.\n3. The options are: approve the story, and not yet. The recommended option goes first, as the contract below says.\n4. Add the label only after Ada answers yes, with this command: gh api repos/example-owner/docketship/issues/103/labels -X POST -f 'labels[]=approved'. Read the issue's labels back (gh api repos/example-owner/docketship/issues/103/labels --jq '.[].name') and confirm `approved` is there. If the label write answers that the label does not exist, create it first (gh label create approved --repo example-owner/docketship --color 0E8A16 --description \"Approved to start\") and repeat the write.\n5. If Ada answers not yet, or asks for a change, apply only the change they name to the issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), leave the label off, and end the turn. Ada presses Approve again when he is ready.\n6. This thread approves this one story. Do not start the story, and do not approve another story, whatever Ada answers.\n\nThis thread is done when Ada has answered and, after a yes, the label is on the issue.\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/approve-issue.txt",
+  "body": "Approval walkthrough for story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\". Ada pressed Approve in the picker. The picker adds no label itself. The GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103.\n\nDo not build the story, push, or open a pull request in this thread. Do not add the `approved` label before Ada answers yes.\n1. Read the issue (gh issue view 103 --repo example-owner/docketship), its parent epic, and the code it names. Run a command for every claim about the repo. Run the `story related` command, `docketship story related example-owner/docketship 103`, read each candidate, and check whether the issue's `## Related` section lists it as `agrees` or `conflicts:`. Do not edit the issue body for this; a candidate `## Related` leaves out goes into the Conflicts with: section of the question.\n2. Explain the story to Ada inside the AskUserQuestion question text, as one question, in plain English that a reader with no context on the repo follows. Write it in sections, each heading on its own line with a blank line before it, in this order: What changes:, Why it matters:, Done when:, Risk:, Conflicts with:, Claude recommends:. Conflicts with: names each story or PR from `## Related` marked `conflicts:` and how it resolves, and each candidate `## Related` leaves out, or says none. Keep each section to one or two short sentences; Done when has one Done-when item per numbered line, as one plain sentence each. Put the issue link on its own line, and every other link and file path the question depends on in the section that needs it. A Tier 2 story uses the decision card from the contract below in place of these sections, followed by the Conflicts with: section.\n3. The options are: approve the story, and not yet. The recommended option goes first, as the contract below says.\n4. Add the label only after Ada answers yes, with this command: gh api repos/example-owner/docketship/issues/103/labels -X POST -f 'labels[]=approved'. Read the issue's labels back (gh api repos/example-owner/docketship/issues/103/labels --jq '.[].name') and confirm `approved` is there. If the label write answers that the label does not exist, create it first (gh label create approved --repo example-owner/docketship --color 0E8A16 --description \"Approved to start\") and repeat the write.\n5. If Ada answers not yet, or asks for a change, apply only the change they name to the issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), leave the label off, and end the turn. Ada presses Approve again when he is ready.\n6. This thread approves this one story. Do not start the story, and do not approve another story, whatever Ada answers.\n\nThis thread is done when Ada has answered and, after a yes, the label is on the issue.\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/define-issue.txt",
+  "body": "Define story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\". Its issue lacks a \"## Done when\", a \"## Won't\" or a \"## Related\" section. The GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103.\n\nDo not build the story, push, or open a pull request in this thread. Do not change the story's status.\n1. Read the issue (gh issue view 103 --repo example-owner/docketship), its parent epic, and the code it names. Run a command for every claim about the repo.\n2. Get the repo's story skeleton: `docketship body-template example-owner/docketship story`. Keep every section the issue already has. Then run the `story related` command, `docketship story related example-owner/docketship 103`, and read each candidate it prints. Write an \"## Overlap\" section with one line for each candidate: `supersedes #N`, `extends #N` or `distinct from #N: <reason>`.\n3. Draft the missing sections. \"## Done when\": one item per line, each starting with exactly one tag, `test:` (a test that fails first and passes at the end), `cmd:` (a command to run and the output it must print), or `owner:` (a check only Ada can make). \"## Won't\": what this story leaves out, one line each. A `cmd:` item that opens with a word that is not a command (`owner:`, `services/x.py`, `domain/*`), names a `<placeholder>` or writes to GitHub reads Draft with a lint naming the item. If the issue already has a \"## Done when\" with an untagged item, add the tag and leave the item's words alone. \"## Related\": one line per candidate, `- #<n>: <assumption both stories share>. agrees` or `. conflicts: <how, and how it resolves>`; each conflict also goes under \"## Open questions\". With no candidates, write `- none found: <the search the command printed>`.\n4. PATCH the issue body with the drafted sections added, keeping the existing text (including a legacy `<!-- conductor: ... -->` line, if the body still has one) as it is: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file. Read the body back and confirm the sections are there.\n5. Post the drafted sections as a plain chat message before you ask anything: each Done-when item and the file or command it rests on.\n\nOwner inputs: write a \"## Owner inputs\" section with one top-level bullet for every owner-only class the story will need before or during the build (a secret, an infrastructure apply, a credential, data only Ada holds; the classes in the owner-only gate). Each bullet reads `- <NAME>: <what is needed and why>`. When Ada runs a command for it, nest a fenced command block under the bullet. A secret input names the secret and never holds its value; Ada supplies it through the secret card. A story with no owner-only need gets no section. The hub starts the story only after each input has an answer, so an input missing here stops the build later with a question.\n\nDone-when drafting rules:\n- A `cmd:` item checks only output produced after the change: it runs against a fresh log or a file the command writes itself, never a count over a log that holds lines from before the change.\n- A timing item names its load condition (the load average it holds under) and how it is measured (the command and the number of runs).\n- A `cmd:` item that can pass only once the change is deployed puts `post-deploy` right after its tag, before the command (`` `cmd:` post-deploy `<command>` ``): done-check leaves it for the merge commit. A thread whose PR reads red on `docketship/done-when` for such an item adds the word to the item and reruns `done-check`.\n- No item waits on elapsed time. An item that needs a day of data is left out or rewritten as a check that runs now.\n- Existing data moves with the change: a story that changes what existing rows, cards, records or files show, or how a process reads them, carries a `cmd:` item that brings every existing item to the new shape (a backfill, a migration, or a press of the new action on each) and prints how many it changed and how many remain. A change that only reaches items created after it merges leaves Ada's backlog on the old behavior (#3189 shipped card briefs on 2026-11-12 and none of the 153 cards already in the queue had one). Check: none (a drafting rule read by the story's author; no check reads a Done-when for a backfill item).\n- A UI story whose surface has a file in the repo's feature map (`verify/features/`, or the `features/` directory of its verify skill under `.ai/skills/`) carries a `journey:` item that names a journey in that file as `<feature>/<name>`. A `journey:` line holds only `<feature>/<name>`; notes go on an indented line below it.\n- An `owner:` item names what Ada opens and where (a URL or a file link), and an image they must see is posted as a file link in chat before the question.\n- A live probe that touches Ada's apps (focusing T3, opening windows) goes into the Done-when only when Ada approves it there; otherwise it stays out. The thread never asks for it mid-build.\n- A drafter that adds `needs-decision` writes a `## Parked` bullet in the same issue body, in the same step or before the label goes on: the question, why the story waits on it, and Claude's recommendation. This covers an issue the thread files too: `gh issue create --label needs-decision` takes a body that already holds the bullet. A label with no bullet shows a card with no question.\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/full-start-issue.txt",
+  "body": "Work story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\" (parent example-owner/docketship#102). Read the GitHub issue first and fill in its Done-when there, then end your reply with a final line `GOAL: <condition>` holding that condition, where the condition opens with: \"This goal is satisfied when EITHER the story status is `blocked` or `needs-input` and the final message names the reason and carries the AskUserQuestion call, OR every item below holds:\". Before anything else, classify this change as Trivial, Standard, or Complex, and write `Triage: <size>` into the story's record under `## RESUME`.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\nThis first reply ends with the GOAL line; every later turn ends in one of the three ways below.\n\nWorking rules:\n- Secrets: call T3 `request_secret` for a secret value; never write the secret value in a message, file or commit. Pass the returned secret reference to the tool that needs it.\n- Triage: before the first edit, write `Triage: <size>` (Trivial, Standard, or Complex) into the story's record under `## RESUME`.\n- Done-when: each item starts with one tag, `test:`, `cmd:`, or `owner:`. A `## Won't` line narrows it; widening it needs Ada.\n- Tests first: write the failing test at the HTTP or CLI boundary, watch it fail, then implement. Every suite result you report pastes the runner's count line (\"N passed, M failed\").\n- Test command: CI runs Node 24, the Node `.nvmrc` names. `pnpm exec` runs that Node (`devEngines.runtime` pins it), so while editing, run `nice -n 10 pnpm exec vitest run --maxWorkers=2 <test file>` on the files you changed, never a bare `pnpm test`, which starts one worker per core; run the full suite once per push, not once per edit: `nice -n 10 pnpm test:full`. `nice -n 10` gives test runs less CPU than the bridge, so the picker page stays current while many threads test, and it leaves each test's `git` at full speed, where a background clamp timed real-git tests out (#1741). A suite result counts only from the `.nvmrc` Node; the Node binary the picker commands below name is for those commands alone. Check: `tests/unit/brief-templates.test.ts` (asserts the rule text names `nice -n 10`, `pnpm exec` and the `.nvmrc` Node; no gate runs a bare `pnpm test`).\n- Dead ends: each approach that failed goes under `## Dead ends` in the story's record as `- <approach>: expected <X>, saw <Y>`, written when it fails and before the next edit. A resumed thread reads `## Dead ends` before its first edit and does not repeat a listed approach; a context reset, a new session and a verify send-back each count as a resume.\n- GitHub access: read an issue or PR through the hub with `docketship gh get <owner/repo> issues|issue <n>|pulls|pull <n>|checks <n>` (`checks <n>` lists the check runs of PR `<n>`), which spares Ada's `gh` login its rate budget. Write (comments, issue and PR edits, `gh pr create`) through `gh` as the App, with the token lookup and the write in one command: `app_token=$(docketship gh-token <owner/repo>) && [ -n \"$app_token\" ] && GH_TOKEN=\"$app_token\" gh ...` takes that repo's App installation token, and `gh` does not run when the lookup fails or prints nothing. Never move the lookup into the write's own `GH_TOKEN=$(...)` prefix: a failed `$(...)` there does not stop the command, so `gh` writes under Ada's login (#4291), and a thread never sets `GH_TOKEN` to any other value by hand. Only a lookup that fails with `No GitHub App installation covers the requested repo` means the repo has no App: write to that repo with plain `gh`, on Ada's login. After any other lookup failure, write nothing on that login; fix what the error names and run the command again, and quote the error in the final message if it still fails. Merges and approvals stay with Ada's login. Check: `tests/unit/brief-gh-token.test.ts` (runs the rendered command in a shell with a failing lookup and a fake `gh`).\n- Automation marker: the first line of every comment, review or issue body a thread posts is `🤖 docketship · <model>`, naming the model that wrote it. A merge or approval has no marker, because those stay on Ada's login. Check: `tests/unit/brief-templates.test.ts`.\n\nTrigger rules (read a file with `docketship rule <file>` before you act on its trigger):\n- before the PR (caller scan, raptor pass, preflight, generated records, PR body): rules/before-pr.md\n- a test, a latency fix or a test container: rules/tests.md\n- a PR deletes, renames or retires code, docs or tests: rules/deleting-code.md\n- a check failed: rules/red-checks.md\n- before writing a subagent brief: rules/child-briefs.md\n- a follow-up to file or a story to draft: rules/follow-ups.md\n- waiting on a command or a check-back: rules/waiting.md\n- a rebase or a conflict: rules/rebasing.md\n- writing or editing a Done-when or `## Overlap` line: rules/done-when-drafting.md\n\nThis message overrides any installed docketship skill for this thread. Where a skill or a section of AGENTS.md or CLAUDE.md says otherwise, follow this message.\n\nPut every link, file path and step a question depends on in the AskUserQuestion question text, or in a file opened with preview_open whose path the question text names. Chat text before the call is a courtesy copy, because T3 often shows Ada only a one-line summary of it.\n\nRun every reversible step Claude can run (local config, deploy commands Ada authorized, test runs) instead of asking Ada to run it. Before any question, read this thread's earlier questions and Ada's answers; never ask a question twice. Rebasing this thread's own story or fix branch onto its base, resolving its conflicts so both sides' behavior survives, and `git push --force-with-lease` are such steps: run them without asking, even on a PR whose path a merge hold covers. A conflict whose resolution would drop one side's behavior goes under `## Parked` with both versions. Never force-push `develop` or `main`.\n\nEnd every turn in exactly one of three ways:\n1. The thread's job is done and no question is pending. A thread that builds is done when every Done-when item holds, its PR is merged (or it needed no PR), and its follow-ups are filed with issue numbers; a thread that reviews, unblocks or answers is done once it has set the story's status. A build thread never runs a post-merge command: once its PR merges, the bridge runs the story's `cmd:` items at the merge commit and posts the result on the PR (reqts/merge-lane.md §3). End the final message with this block, verbatim:\n____________________\nYOU CAN SETTLE THIS ISSUE NOW.\n____________________\n   A repo whose policy sets `verify` runs that command in this thread's worktree when the thread ends with the settle block: a failure sends the last 40 lines back once, so fix it, commit, and end with the settle block again.\n2. Ada must decide something: end the turn with one AskUserQuestion call (up to four questions, each with real options).\n3. The thread waits on something that is not a decision: end the final message with one line, in exactly one of these seven forms. Each kind is upper case, and the line is the last non-blank line of the message:\n- `WAITING ON CHECKS: <what> (<wake>)`: a command this thread started will finish and its output is the next thing this thread reads. Arm the wake first: start a background task or monitor whose task ID Claude passes to t3_background_wait. It never names a PR: the bridge watches every PR's checks and merges it, so a thread with no other work settles instead of waiting on CI. Example: `WAITING ON CHECKS: the full test suite (t3_background_wait)`.\n- `WAITING ON MERGE <ref>: <what>`: a close wait. First add a `blocked_by` link for `<ref>` on the story (`gh api repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by -X POST -F issue_id=<blocker's issue id>`), then end with this line. It starts no wake: the bridge settles this thread, and the row reads blocked until the ref closes. `<ref>` is `#N` or `owner/repo#N`. Example: `WAITING ON MERGE #582: the parser story`.\n- `WAITING ON #N`: another issue or another thread's PR must close. First add a `blocked_by` link for `#N` on the story, with the command above, then end with this line. The bridge settles this thread and the row restarts on the closed issue's own state. Use this, not CHECKS, for another thread's PR.\n- `WAITING ON #children`: an epic's stories are all filed and linked as sub-issues. The bridge settles this thread and starts Verify when the last child closes; Ada closes the epic.\n- `WAITING ON OWNER: <the exact step> (<why Claude cannot run it>)`: a step only Ada can take. Example: `WAITING ON OWNER: add the GITHUB_TOKEN secret in repo settings (Claude has no admin access)`. Above it, write exactly one body line `Claude recommends: <action>. <reason>.` for the card; without it, one nudge.\n- `WAITING ON PERSON @<login>: <what>`: another person must answer or act. Example: `WAITING ON PERSON @kiya-rah: answers to questions A to E on issue #156`.\n- `WAITING ON UNTIL <YYYY-MM-DD or ISO instant>: <what>`: a date or time must pass. Example: `WAITING ON UNTIL 2026-10-24: the week-green condition`.\nA decision (a merge approval, a choice between options) is an AskUserQuestion call under way 2, never a WAITING ON line. A WAITING ON line with no kind from this list is not recognised; the bridge nudges the thread to end again.\n\nMore trigger rules (read a file with `docketship rule <file>` before you act on its trigger):\n- asking, parking or reaching past this thread's own work: rules/owner-only.md\n- a decision to make or a question to write: rules/decisions.md\n- ending on `WAITING ON OWNER:`, a `## Parked` entry or a merge hold: rules/parking-brief.md\n- a merge, a comment on this thread's own PR, or a story that needs another PR's code: rules/merge-policy.md",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/partial-contract.txt",
+  "body": "This message overrides any installed docketship skill for this thread. Where a skill or a section of AGENTS.md or CLAUDE.md says otherwise, follow this message.\n\nPut every link, file path and step a question depends on in the AskUserQuestion question text, or in a file opened with preview_open whose path the question text names. Chat text before the call is a courtesy copy, because T3 often shows Ada only a one-line summary of it.\n\nRun every reversible step Claude can run (local config, deploy commands Ada authorized, test runs) instead of asking Ada to run it. Before any question, read this thread's earlier questions and Ada's answers; never ask a question twice. Rebasing this thread's own story or fix branch onto its base, resolving its conflicts so both sides' behavior survives, and `git push --force-with-lease` are such steps: run them without asking, even on a PR whose path a merge hold covers. A conflict whose resolution would drop one side's behavior goes under `## Parked` with both versions. Never force-push `develop` or `main`.\n\nEnd every turn in exactly one of three ways:\n1. The thread's job is done and no question is pending. A thread that builds is done when every Done-when item holds, its PR is merged (or it needed no PR), and its follow-ups are filed with issue numbers; a thread that reviews, unblocks or answers is done once it has set the story's status. A build thread never runs a post-merge command: once its PR merges, the bridge runs the story's `cmd:` items at the merge commit and posts the result on the PR (reqts/merge-lane.md §3). End the final message with this block, verbatim:\n____________________\nYOU CAN SETTLE THIS ISSUE NOW.\n____________________\n   A repo whose policy sets `verify` runs that command in this thread's worktree when the thread ends with the settle block: a failure sends the last 40 lines back once, so fix it, commit, and end with the settle block again.\n2. Ada must decide something: end the turn with one AskUserQuestion call (up to four questions, each with real options).\n3. The thread waits on something that is not a decision: end the final message with one line, in exactly one of these seven forms. Each kind is upper case, and the line is the last non-blank line of the message:\n- `WAITING ON CHECKS: <what> (<wake>)`: a command this thread started will finish and its output is the next thing this thread reads. Arm the wake first: start a background task or monitor whose task ID Claude passes to t3_background_wait. It never names a PR: the bridge watches every PR's checks and merges it, so a thread with no other work settles instead of waiting on CI. Example: `WAITING ON CHECKS: the full test suite (t3_background_wait)`.\n- `WAITING ON MERGE <ref>: <what>`: a close wait. First add a `blocked_by` link for `<ref>` on the story (`gh api repos/<owner>/<repo>/issues/<n>/dependencies/blocked_by -X POST -F issue_id=<blocker's issue id>`), then end with this line. It starts no wake: the bridge settles this thread, and the row reads blocked until the ref closes. `<ref>` is `#N` or `owner/repo#N`. Example: `WAITING ON MERGE #582: the parser story`.\n- `WAITING ON #N`: another issue or another thread's PR must close. First add a `blocked_by` link for `#N` on the story, with the command above, then end with this line. The bridge settles this thread and the row restarts on the closed issue's own state. Use this, not CHECKS, for another thread's PR.\n- `WAITING ON #children`: an epic's stories are all filed and linked as sub-issues. The bridge settles this thread and starts Verify when the last child closes; Ada closes the epic.\n- `WAITING ON OWNER: <the exact step> (<why Claude cannot run it>)`: a step only Ada can take. Example: `WAITING ON OWNER: add the GITHUB_TOKEN secret in repo settings (Claude has no admin access)`. Above it, write exactly one body line `Claude recommends: <action>. <reason>.` for the card; without it, one nudge.\n- `WAITING ON PERSON @<login>: <what>`: another person must answer or act. Example: `WAITING ON PERSON @kiya-rah: answers to questions A to E on issue #156`.\n- `WAITING ON UNTIL <YYYY-MM-DD or ISO instant>: <what>`: a date or time must pass. Example: `WAITING ON UNTIL 2026-10-24: the week-green condition`.\nA decision (a merge approval, a choice between options) is an AskUserQuestion call under way 2, never a WAITING ON line. A WAITING ON line with no kind from this list is not recognised; the bridge nudges the thread to end again.\n\nMore trigger rules (read a file with `docketship rule <file>` before you act on its trigger):\n- asking, parking or reaching past this thread's own work: rules/owner-only.md\n- a decision to make or a question to write: rules/decisions.md\n- ending on `WAITING ON OWNER:`, a `## Parked` entry or a merge hold: rules/parking-brief.md\n- a merge, a comment on this thread's own PR, or a story that needs another PR's code: rules/merge-policy.md",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/partial-work-rules.txt",
+  "body": "Working rules:\n- Secrets: call T3 `request_secret` for a secret value; never write the secret value in a message, file or commit. Pass the returned secret reference to the tool that needs it.\n- Triage: before the first edit, write `Triage: <size>` (Trivial, Standard, or Complex) into the story's record under `## RESUME`.\n- Done-when: each item starts with one tag, `test:`, `cmd:`, or `owner:`. A `## Won't` line narrows it; widening it needs Ada.\n- Tests first: write the failing test at the HTTP or CLI boundary, watch it fail, then implement. Every suite result you report pastes the runner's count line (\"N passed, M failed\").\n- Test command: CI runs Node 24, the Node `.nvmrc` names. `pnpm exec` runs that Node (`devEngines.runtime` pins it), so while editing, run `nice -n 10 pnpm exec vitest run --maxWorkers=2 <test file>` on the files you changed, never a bare `pnpm test`, which starts one worker per core; run the full suite once per push, not once per edit: `nice -n 10 pnpm test:full`. `nice -n 10` gives test runs less CPU than the bridge, so the picker page stays current while many threads test, and it leaves each test's `git` at full speed, where a background clamp timed real-git tests out (#1741). A suite result counts only from the `.nvmrc` Node; the Node binary the picker commands below name is for those commands alone. Check: `tests/unit/brief-templates.test.ts` (asserts the rule text names `nice -n 10`, `pnpm exec` and the `.nvmrc` Node; no gate runs a bare `pnpm test`).\n- Dead ends: each approach that failed goes under `## Dead ends` in the story's record as `- <approach>: expected <X>, saw <Y>`, written when it fails and before the next edit. A resumed thread reads `## Dead ends` before its first edit and does not repeat a listed approach; a context reset, a new session and a verify send-back each count as a resume.\n- GitHub access: read an issue or PR through the hub with `docketship gh get <owner/repo> issues|issue <n>|pulls|pull <n>|checks <n>` (`checks <n>` lists the check runs of PR `<n>`), which spares Ada's `gh` login its rate budget. Write (comments, issue and PR edits, `gh pr create`) through `gh` as the App, with the token lookup and the write in one command: `app_token=$(docketship gh-token <owner/repo>) && [ -n \"$app_token\" ] && GH_TOKEN=\"$app_token\" gh ...` takes that repo's App installation token, and `gh` does not run when the lookup fails or prints nothing. Never move the lookup into the write's own `GH_TOKEN=$(...)` prefix: a failed `$(...)` there does not stop the command, so `gh` writes under Ada's login (#4291), and a thread never sets `GH_TOKEN` to any other value by hand. Only a lookup that fails with `No GitHub App installation covers the requested repo` means the repo has no App: write to that repo with plain `gh`, on Ada's login. After any other lookup failure, write nothing on that login; fix what the error names and run the command again, and quote the error in the final message if it still fails. Merges and approvals stay with Ada's login. Check: `tests/unit/brief-gh-token.test.ts` (runs the rendered command in a shell with a failing lookup and a fake `gh`).\n- Automation marker: the first line of every comment, review or issue body a thread posts is `🤖 docketship · <model>`, naming the model that wrote it. A merge or approval has no marker, because those stay on Ada's login. Check: `tests/unit/brief-templates.test.ts`.\n\nTrigger rules (read a file with `docketship rule <file>` before you act on its trigger):\n- before the PR (caller scan, raptor pass, preflight, generated records, PR body): rules/before-pr.md\n- a test, a latency fix or a test container: rules/tests.md\n- a PR deletes, renames or retires code, docs or tests: rules/deleting-code.md\n- a check failed: rules/red-checks.md\n- before writing a subagent brief: rules/child-briefs.md\n- a follow-up to file or a story to draft: rules/follow-ups.md\n- waiting on a command or a check-back: rules/waiting.md\n- a rebase or a conflict: rules/rebasing.md\n- writing or editing a Done-when or `## Overlap` line: rules/done-when-drafting.md",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/review-issue-no-pr.txt",
+  "body": "Review story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\" before Ada has to. It has no pull request yet. The GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103.\n\nDo not edit code, push, or open a pull request in this thread.\n1. Investigate: read the pull request (state, merge status, checks, changed files) and the story's \"## Done when\" and \"## Won't\". Check each Done-when line against what is actually in the repo. Run a command for every claim.\n2. Post your findings as a plain chat message before you ask anything. For each Done-when line: what you checked, the command, what it showed. Say what you could not verify. This message contains no question.\n   Then store the same findings as the story's brief: write a `## For the owner` block (What, Why Ada, Evidence, Recommendation, Options; the contract below describes each part) to a file and run `docketship brief post example-owner/docketship 103 --file <path>`.\n3. End the same turn with one AskUserQuestion call (up to four questions, each with real options). The answers must settle the story as one of: deferred, blocked on something named, ready, or active. Ask only what the findings left open, and give each question Claude's recommendation (the option marked `(Recommended)`, first) with a one-line reason. When the findings settle the status, say so and recommend that status.\n4. After Ada answers, set the status with one command and end the turn:\n- ready: docketship issue-status example-owner/docketship 103 ready\n- active (more work to do): docketship issue-status example-owner/docketship 103 active\n- blocked on something named: docketship issue-status example-owner/docketship 103 blocked \"<what blocks it>\" --ref owner/repo#N. Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n- deferred (until a date): docketship issue-status --until <YYYY-MM-DD> example-owner/docketship 103 deferred\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/review-issue.txt",
+  "body": "Review story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\" before Ada has to. Its pull request: https://github.com/example-owner/docketship/pull/130. The GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103.\n\nDo not edit code, push, or open a pull request in this thread.\n1. Investigate: read the pull request (state, merge status, checks, changed files) and the story's \"## Done when\" and \"## Won't\". Check each Done-when line against what is actually in the repo. Run a command for every claim.\n2. Post your findings as a plain chat message before you ask anything. For each Done-when line: what you checked, the command, what it showed. Say what you could not verify. This message contains no question.\n   Then store the same findings as the story's brief: write a `## For the owner` block (What, Why Ada, Evidence, Recommendation, Options; the contract below describes each part) to a file and run `docketship brief post example-owner/docketship 103 --file <path>`.\n3. End the same turn with one AskUserQuestion call (up to four questions, each with real options). The answers must settle the story as one of: deferred, blocked on something named, ready, or active. Ask only what the findings left open, and give each question Claude's recommendation (the option marked `(Recommended)`, first) with a one-line reason. When the findings settle the status, say so and recommend that status.\n4. After Ada answers, set the status with one command and end the turn:\n- ready: docketship issue-status example-owner/docketship 103 ready\n- active (more work to do): docketship issue-status example-owner/docketship 103 active\n- blocked on something named: docketship issue-status example-owner/docketship 103 blocked \"<what blocks it>\" --ref owner/repo#N. Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n- deferred (until a date): docketship issue-status --until <YYYY-MM-DD> example-owner/docketship 103 deferred\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/start-goal-issue.txt",
+  "body": "/goal This goal is satisfied when EITHER the story status is `blocked` or `needs-input` and the final message names the reason and carries the AskUserQuestion call, OR every item below holds:\n- test: the golden test passes Before anything else, classify this change as Trivial, Standard, or Complex, and write `Triage: <size>` into the story's record under `## RESUME`.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/start-goal-special.txt",
+  "body": "/goal This goal is satisfied when EITHER the story status is `blocked` or `needs-input` and the final message names the reason and carries the AskUserQuestion call, OR every item below holds:\na {{title}} and $& stay literal Before anything else, classify this change as Trivial, Standard, or Complex, and write `Triage: <size>` into the story's record under `## RESUME`.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/start-issue-lessons.txt",
+  "body": "Work story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\" (parent example-owner/docketship#102). Read the GitHub issue first and fill in its Done-when there, then end your reply with a final line `GOAL: <condition>` holding that condition, where the condition opens with: \"This goal is satisfied when EITHER the story status is `blocked` or `needs-input` and the final message names the reason and carries the AskUserQuestion call, OR every item below holds:\". Before anything else, classify this change as Trivial, Standard, or Complex, and write `Triage: <size>` into the story's record under `## RESUME`.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\nThis first reply ends with the GOAL line; every later turn ends in one of the three ways below.\n\n[[work-rules]]\n\n[[contract]]\n\nLessons from other threads (docketship lesson <id> prints the full text):\nL-41 Run vitest with --maxWorkers=2 on this machine\nL-87 Brief goldens: regenerate with -u and read the diff",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/start-issue-no-parent.txt",
+  "body": "Work story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\". Read the GitHub issue first and fill in its Done-when there, then end your reply with a final line `GOAL: <condition>` holding that condition, where the condition opens with: \"This goal is satisfied when EITHER the story status is `blocked` or `needs-input` and the final message names the reason and carries the AskUserQuestion call, OR every item below holds:\". Before anything else, classify this change as Trivial, Standard, or Complex, and write `Triage: <size>` into the story's record under `## RESUME`.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\nThis first reply ends with the GOAL line; every later turn ends in one of the three ways below.\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/start-issue.txt",
+  "body": "Work story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\" (parent example-owner/docketship#102). Read the GitHub issue first and fill in its Done-when there, then end your reply with a final line `GOAL: <condition>` holding that condition, where the condition opens with: \"This goal is satisfied when EITHER the story status is `blocked` or `needs-input` and the final message names the reason and carries the AskUserQuestion call, OR every item below holds:\". Before anything else, classify this change as Trivial, Standard, or Complex, and write `Triage: <size>` into the story's record under `## RESUME`.\n\nThe GitHub issue is this story's record: https://github.com/example-owner/docketship/issues/103. Read it first (gh issue view 103 --repo example-owner/docketship).\nA thread that files a bug (an issue labelled `bug`) sets exactly one tier label on it: `tier:stops-all` (stops everything, budget 1 hour), `tier:stops-project` (stops a project, 1 day), `tier:broken` (a broken feature, 1 week) or `tier:rough` (a rough edge, no budget). A bug with no tier label reads as broken.\n1. If the issue lacks a \"## Done when\" or a \"## Won't\" section, write them (the repo's story skeleton: `docketship body-template example-owner/docketship story`; an epic: `docketship body-template example-owner/docketship epic`), then PATCH the issue body: gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file\n2. If product input is still needed, run: docketship issue-status example-owner/docketship 103 needs-input \"<question>\" (or blocked, or ready, with a reason in place of needs-input), then end the turn with one batched AskUserQuestion call (up to four questions, each with real options). Pass one `--ref owner/repo#N` for every issue or PR the blocker names. When an open PR blocks, pass that PR, not the issue it closes: the block lifts only when every ref closes. Omit `--ref` only when nothing closes the blocker.\n3. Otherwise run `gh pr list --repo example-owner/docketship --state all --search 103`. If another thread has an open PR for this story, do not start a second: build on no open PR's branch unless the story's `blocked_by` links name it, and end the turn with the settle block; the row already reads in-review from that PR, and the bridge watches it. If the repo has a MISTAKES.md, read the newest entries of the repo's MISTAKES.md and any that match this story. Then run: docketship issue-status example-owner/docketship 103 active, and start the work on a new story/ branch. If the Done-when already holds and no PR is needed, do not leave the story marked active: run docketship issue-status example-owner/docketship 103 done --done-by <ref> (comments the link to the commit or issue <ref> that did the work and closes the issue as completed), then settle.\n4. Start the PR body from `docketship body-template example-owner/docketship pr`. The PR body must contain: Closes #103. If the story record's ## Parked section lists a remainder this PR does not build, write Refs #103 instead. Immediately before `gh pr create`, run `gh pr list --repo example-owner/docketship --state all --search 103` again. If another thread has an open PR for this story, open no PR, delete the thread's own branch if it holds nothing else, and end the turn with the settle block. Immediately after `gh pr create`, run that `gh pr list` once more. If an open PR with a lower number names this story, close the thread's own PR with `gh pr close <number> --comment \"duplicate of #<lower number>\"` and end the turn with the settle block; the lower number wins, so two simultaneous creates leave one PR.\n5. After `gh pr create`, hand off the CI wakes: write the Done-when progress (each item `- [x]` or `- [ ]` with its evidence) and the open risks under a `## Handoff` heading in the story's issue body (gh api repos/example-owner/docketship/issues/103 -X PATCH -F body=@file), arm no PR watch, and end with the settle block. This is the one case where the settle block goes out with the PR still open: the bridge settles this thread and starts a fresh Sonnet thread for each red or conflicting head sha, from the issue body, the PR diff and the failing log. A `cmd:` item that names `<merge sha>` stays `- [ ]` under `## Handoff`; the bridge runs it at the merge commit once the PR merges and checks it off itself.\n6. This goal is also satisfied when the story status is `blocked` or `needs-input` (set in step 2) and your final message names the reason and carries the AskUserQuestion call. After two consecutive Stop-hook rejections with nothing you checked having changed, send one line and make no more tool calls.\n\nThis first reply ends with the GOAL line; every later turn ends in one of the three ways below.\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/thread-long-fields.txt",
+  "body": "Thread on this env row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.\nContext\nSubject: env docketship:BRIEF:BRIEF-1 \"A very long title A very long title A very long title A very long title A very long title A very long title A very long title A very long title A v…\"\nState: ready (reason reason reason reason reason reason reason reason reason reason reason reason reason reason reason reason reaso…)\nIntent: thread (Ada pressed \"Thread on this\" on this row; do what they ask next)\nNeighbors: none\nHistory (settled threads on this row or its neighbors, newest first):\n- t-1 \"Settled thread 1\": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Don…\n- t-2 \"Settled thread 2\": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Don…\nExit contract: this row has no issue. Post a summary of what you found or changed, then stop; the thread settles.\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/thread-no-history.txt",
+  "body": "Thread on this story row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.\nContext\nSubject: story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\"\nURL: https://github.com/example-owner/docketship/issues/103\nState: ready\nIntent: thread (Ada pressed \"Thread on this\" on this row; do what they ask next)\nNeighbors:\n- Epic: example-owner/docketship#102\nHistory: no settled threads on this row or its neighbors.\nExit contract (end the turn after one):\n- ready: docketship issue-status example-owner/docketship 103 ready\n- active: docketship issue-status example-owner/docketship 103 active\n- blocked: docketship issue-status example-owner/docketship 103 blocked \"<what blocks it>\"\n- deferred: docketship issue-status --until <YYYY-MM-DD> example-owner/docketship 103 deferred\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/thread-trimmed-history.txt",
+  "body": "Thread on this story row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.\nContext\nSubject: story docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\"\nURL: https://github.com/example-owner/docketship/issues/103\nState: ready\nIntent: thread (Ada pressed \"Thread on this\" on this row; do what they ask next)\nNeighbors:\n- Epic: example-owner/docketship#102\nHistory (settled threads on this row or its neighbors, newest first):\n- t-1 \"Settled thread 1\": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. D…\n- t-2 \"Settled thread 2\": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. D…\n- t-3 \"Settled thread 3\": Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. Done. D…\nEarlier:\n- t-4 \"Settled thread 4\"\nExit contract (end the turn after one):\n- ready: docketship issue-status example-owner/docketship 103 ready\n- active: docketship issue-status example-owner/docketship 103 active\n- blocked: docketship issue-status example-owner/docketship 103 blocked \"<what blocks it>\"\n- deferred: docketship issue-status --until <YYYY-MM-DD> example-owner/docketship 103 deferred\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/brief/golden/thread-unavailable.txt",
+  "body": "Thread on this pr row. Read the context below. Pick the thread's mode from the row (diagnose and report, design and file stories, or build and open a PR). Post a Done-when Claude drafted from the row in a chat message and start work in the same turn. Ask Ada only when the row has open questions (State `needs-input`, or a blocked reason, in the context below); then end the turn with one AskUserQuestion call holding those questions.\nContext\nSubject: pr docketship:BRIEF:BRIEF-1 \"Each action renders its first message from a template file\"\nState: ready\nIntent: thread (Ada pressed \"Thread on this\" on this row; do what they ask next)\nNeighbors:\n- Closes: none\nHistory unavailable: the thread record could not be read\nExit contract: this row has no issue. Post a summary of what you found or changed, then stop; the thread settles.\n\n[[work-rules]]\n\n[[contract]]",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/cards/golden/ended-claims-done.txt",
+  "body": "STORY #103 · acme/widgets\n\nRetry failed webhooks with backoff: Accept it?\n\nTITLE\n  Retry failed webhooks with backoff\n\nTHE THREAD’S QUESTION\n  The thread says the work is done. Accept it?\n\nWHY IT’S YOURS\n  It ended saying its Done-when holds. Check what it did, then settle it, or\n  reply with what is still missing.\n\nDO THIS · PICKING ONE SENDS IT TO THE THREAD\n  [ Settle thread ]\n    mark the thread settled; the story and any PR stay as they are\n  [ Reply box ] Reply to the thread\n\nOR ACT NOW\n  [ Discuss in T3 ] [ Open issue ]\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/cards/golden/ended-question-production-data.txt",
+  "body": "STORY #106 · acme/widgets\n\nRun this (or a fuller count) after the merge, or drop your item now?\n\nTITLE\n  Retry failed webhooks with backoff\n\nClaude recommends: Run this (or a fuller count) after the merge. You run it\nafter the PR merges, because the fix tolerates the value on read.\n\nWHY IT’S YOURS\n  The second Done-when item needs a read-only query on the production\n  database. The story's scope rules reserve production queries for you.\n\nFROM THE THREAD’S LAST MESSAGE\n    SELECT count(*) AS orphaned FROM webhooks WHERE account_id IS NULL;\n\nDO THIS · PICKING ONE SENDS IT TO THE THREAD\n  [ Run this (or a fuller count) after the merge ] CLAUDE'S PICK\n  [ Drop your item now ]\n  [ Reply box ] Reply to the thread\n\n▸ LINKED PRS · 1\n\nOR ACT NOW\n  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/cards/golden/story-approve-spec.txt",
+  "body": "STORY #125 · acme/widgets\n\nApprove \"Retry failed webhooks with backoff\" so automation can build it?\n\nClaude recommends: Approve. Its Done-when has 2 checks automation can run\n(test, cmd); the other 1 line stays yours.\n\nWHY IT’S YOURS\n  Approving starts it: automation builds it, because its repo starts only\n  approved stories. Nothing runs until you approve. 1 Done-when line (owner)\n  stays yours to record on the issue; automation builds the rest.\n\nDO THIS · PICKING ONE SENDS IT TO THE THREAD\n  [ Approve ] CLAUDE'S PICK\n    mark it approved so automation can build it\n  [ Close ]\n    close the issue\n  [ Reply box ] Or tell a new thread what to do\n\nWHAT IT DOES\n  A failed webhook is retried with backoff.\n\n▸ DONE WHEN · 3 ITEMS\n\nOR ACT NOW\n  [ Discuss in T3 ] [ Open issue ]\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/cards/golden/story-define.txt",
+  "body": "STORY #135 · acme/widgets\n\nWrite this story’s Done-when?\n\nTITLE\n  Retry failed webhooks with backoff\n\nWHY IT’S YOURS\n  It cannot start without one (no Done-when).\n\nDO THIS · PICKING ONE SENDS IT TO THE THREAD\n  [ Close ]\n    close the issue\n  [ Reply box ] Or tell a new thread what to do\n\nOR ACT NOW\n  [ Discuss in T3 ] [ Open issue ]\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/cards/golden/story-done-claimed-unticked.txt",
+  "body": "STORY #138 · acme/widgets\n\nClose the story with all 2 of its Done-when lines still unticked?\n\nTITLE\n  Retry failed webhooks with backoff\n\nWHY IT’S YOURS\n  Its last build thread ended as finished, and that ending ticks no\n  Done-when line. The lines still unticked are listed under Done when. The\n  hub did not close the story itself: the story has an owner Done-when line.\n\nDO THIS · PICKING ONE SENDS IT TO THE THREAD\n  [ Close ]\n    close the issue\n  [ Reply box ] Or tell a new thread what to do\n\n▸ DONE WHEN · 2 ITEMS\n\nOR ACT NOW\n  [ Discuss in T3 ] [ Open issue ]\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/cards/golden/waiting-on-verified-epic.txt",
+  "body": "EPIC #112 · acme/widgets\n\nAccept this item so docketship can close the epic?\n\nTITLE\n  Retry failed webhooks with backoff\n\nTHE THREAD’S QUESTION\n  Accept this item so docketship can close the epic? \"you confirm the retry\n  limit with the customer\"\n\nWHY IT’S YOURS\n  The verify thread checked every Done-when item against develop and posted\n  its evidence on the epic. Each item here is one only you can confirm, so\n  the epic stays open until you accept it.\n\nDO THIS · PICKING ONE SENDS IT TO THE THREAD\n  [ Accept ]\n    post your acceptance on the epic; docketship closes it on its next pass\n  [ Settle thread ]\n    mark the thread settled; the story and any PR stay as they are\n  [ Reply box ] Reply to the thread\n\nOR ACT NOW\n  [ Discuss in T3 ] [ Open issue ]\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/done-check/pr-1590-done-when.md",
+  "body": "# The `## Done when` block from Example-Org/example-app#1590\n\nThe three `cmd:` bullets below are copied from the PR body at `d16c3f8e1`. A backticked filename or a path pattern with\n`<slug>` comes before the real command in each of the first two.\n\n## Done when\n\n- `cmd:` entries live one per file in `mistakes/YYYY-MM-DD-<slug>.md`, and `MISTAKES.md` keeps only the format and the instruction to add a file: `/usr/bin/grep -c '^## 20' MISTAKES.md` prints `0`, and `ls mistakes | wc -l` prints the number of entries `MISTAKES.md` held before the PR (151 on 2026-10-26)\n- `cmd:` `CLAUDE.md`'s MISTAKES.md section names the directory: `/usr/bin/grep -n 'mistakes/' CLAUDE.md` prints a line under `## MISTAKES.md`\n- `cmd:` existing entries move into the directory in the same PR: `git diff --name-only origin/develop...HEAD` lists `MISTAKES.md` and the new `mistakes/` files\n",
+  "hasSection": true,
+  "edges": [
+   "close",
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `cmd:` entries live one per file in `mistakes/YYYY-MM-DD-<slug>.md`, and `MISTAKES.md` keeps only the format and the instruction to add a file: `/usr/bin/grep -c '^## 20' MISTAKES.md` prints `0`, and `ls mistakes | wc -l` prints the number of entries `MISTAKES.md` held before the PR (151 on 2026-10-26)",
+   "- `cmd:` `CLAUDE.md`'s MISTAKES.md section names the directory: `/usr/bin/grep -n 'mistakes/' CLAUDE.md` prints a line under `## MISTAKES.md`",
+   "- `cmd:` existing entries move into the directory in the same PR: `git diff --name-only origin/develop...HEAD` lists `MISTAKES.md` and the new `mistakes/` files",
+   ""
+  ],
+  "rows": [
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` entries live one per file in `mistakes/YYYY-MM-DD-<slug>.md`, and `MISTAKES.md` keeps only the format and the instruction to add a file: `/usr/bin/grep -c '^## 20' MISTAKES.md` prints `0`, and `ls mistakes | wc -l` prints the number of entries `MISTAKES.md` held before the PR (151 on 2026-10-26)",
+    "rest": "entries live one per file in `mistakes/YYYY-MM-DD-<slug>.md`, and `MISTAKES.md` keeps only the format and the instruction to add a file: `/usr/bin/grep -c '^## 20' MISTAKES.md` prints `0`, and `ls mistakes | wc -l` prints the number of entries `MISTAKES.md` held before the PR (151 on 2026-10-26)",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [
+     "mistakes/YYYY-MM-DD-<slug>.md",
+     "MISTAKES.md",
+     "/usr/bin/grep -c '^## 20' MISTAKES.md",
+     "0",
+     "ls mistakes | wc -l",
+     "MISTAKES.md"
+    ],
+    "command": "/usr/bin/grep -c '^## 20' MISTAKES.md",
+    "expectExit": 0,
+    "expectPrints": "0",
+    "joined": [
+     {
+      "command": "ls mistakes | wc -l",
+      "expectExit": 0
+     }
+    ],
+    "skipped": [],
+    "knownBad": null
+   },
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` `CLAUDE.md`'s MISTAKES.md section names the directory: `/usr/bin/grep -n 'mistakes/' CLAUDE.md` prints a line under `## MISTAKES.md`",
+    "rest": "`CLAUDE.md`'s MISTAKES.md section names the directory: `/usr/bin/grep -n 'mistakes/' CLAUDE.md` prints a line under `## MISTAKES.md`",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [
+     "CLAUDE.md",
+     "/usr/bin/grep -n 'mistakes/' CLAUDE.md",
+     "## MISTAKES.md"
+    ],
+    "command": "/usr/bin/grep -n 'mistakes/' CLAUDE.md",
+    "expectExit": 0,
+    "joined": [],
+    "skipped": [],
+    "knownBad": null
+   },
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` existing entries move into the directory in the same PR: `git diff --name-only origin/develop...HEAD` lists `MISTAKES.md` and the new `mistakes/` files",
+    "rest": "existing entries move into the directory in the same PR: `git diff --name-only origin/develop...HEAD` lists `MISTAKES.md` and the new `mistakes/` files",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [
+     "git diff --name-only origin/develop...HEAD",
+     "MISTAKES.md",
+     "mistakes/"
+    ],
+    "command": "git diff --name-only origin/develop...HEAD",
+    "expectExit": 0,
+    "joined": [],
+    "skipped": [],
+    "knownBad": null
+   }
+  ]
+ },
+ {
+  "source": "tests/fixtures/epic-table/captured-epic-inputs.jsonl:5.issue.epicChildren.problems[0]",
+  "body": "#5 has no ## Done when heading",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/github-webhooks/sub-issues-parent_issue_added.json.sub_issue.body",
+  "body": "The design loop needs pictures of every screen it judges. A command renders the frame and the picker from fixture data and saves screenshots, so a judge panel can score the same states every run.\n\n## Done when\n- `cmd:` `docketship design render --out <dir>` writes PNGs of the picker (empty, typical, busy, error) at phone (390×844) and desktop (1440×900) sizes, and of the frame dashboard at its wall size, from fixtures in `tests/fixtures/design/`.\n- `test:` the fixtures cover a needs-you row, a running row, a blocked row, a stale-banner page and a failed-press banner.\n\n## Won't\n- Rendering from live hub data.\n\nEpic: docketship/docketship#2389\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "- `cmd:` `docketship design render --out <dir>` writes PNGs of the picker (empty, typical, busy, error) at phone (390×844) and desktop (1440×900) sizes, and of the frame dashboard at its wall size, from fixtures in `tests/fixtures/design/`.",
+   "- `test:` the fixtures cover a needs-you row, a running row, a blocked row, a stale-banner page and a failed-press banner.",
+   ""
+  ],
+  "rows": [
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` `docketship design render --out <dir>` writes PNGs of the picker (empty, typical, busy, error) at phone (390×844) and desktop (1440×900) sizes, and of the frame dashboard at its wall size, from fixtures in `tests/fixtures/design/`.",
+    "rest": "`docketship design render --out <dir>` writes PNGs of the picker (empty, typical, busy, error) at phone (390×844) and desktop (1440×900) sizes, and of the frame dashboard at its wall size, from fixtures in `tests/fixtures/design/`.",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [
+     "docketship design render --out <dir>",
+     "tests/fixtures/design/"
+    ],
+    "command": "docketship design render --out <dir>",
+    "expectExit": 0,
+    "joined": [],
+    "skipped": [],
+    "knownBad": null
+   }
+  ]
+ },
+ {
+  "source": "tests/fixtures/github-webhooks/sub-issues-parent_issue_added.json.parent_issue.body",
+  "body": "```yaml\nid: DESIGNS\n```\n\nThe wall frame and the picker page work, but Owner rates their design \"okay, not good\". This epic improves both through an automated design loop: render the screen, have a panel of AI judges with different needs critique it, change the design, and repeat until the panel's scores stop improving and clear a bar.\n\n## Done when\n\n- `cmd:` A design-loop command renders the frame and the picker from fixture data (empty, typical, busy, error states; phone and wall sizes) and writes screenshots.\n- `test:` A judge panel scores each screenshot with named personas (for example: Owner on his phone between meetings, a glanceable wall display seen from across a room, a new T3 user, an accessibility reviewer, a visual designer), each returning findings tied to a screen region and a score.\n- `test:` The loop applies changes, re-renders, re-scores, and keeps a change only when the panel's aggregate improves without any persona dropping below its floor; it stops at a score bar or a round limit and records every round.\n- `Owner:` the final frame and picker designs, with before and after screenshots per round, read as good to him.\n\n## Won't\n\n- New features on either screen; this is design only.\n- Trusting the panel without Owner: he approves the end state.\n\n## Starting points (research, 2026-11-07)\n\n- Persona panels beat a single judge: ESPP (\"Beyond a Single Judge: Simulating Social Persona Panels for Generative UI Evaluation\") has evidence-grounded personas rate a screenshot, exchange views and aggregate with Delphi-style weighting; it reports correlation with human ratings rising from 0.716 to 0.922 over a single LLM judge, and plain averaging of five samples recovers only about a third of that gap. https://www.alphaxiv.org/abs/2607.28439\n- Persona-conditioned prediction of a user's answer about a screenshot: PerceptUI. https://huggingface.co/papers/2606.05697\n- Critic-in-the-loop refinement of rendered pages: Sansford et al., \"Vision-Guided Iterative Refinement for Frontend Code Generation\", up to 17.8% better over three cycles. https://arxiv.org/abs/2604.05839\n- Accept-only-improving revisions and a zero score for a page that fails to render: ReLook. https://arxiv.org/abs/2510.11498\n- Region-tied critique comments refined iteratively: Duan et al., visual prompting for design critique. https://www.themoonlight.io/review/visual-prompting-with-iterative-refinement-for-design-critique-generation\n- Judges should also exercise the running page, not only static images: UXBench. https://www.alphaxiv.org/abs/2606.16262\n\n## Order\n\nFuture epic: starts after the hub rebuild (#2005) retires the bridges, since the page and frame move to the hub there. Stories are filed when it starts.\n\nFiled 2026-11-07 at Owner's request.\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `cmd:` A design-loop command renders the frame and the picker from fixture data (empty, typical, busy, error states; phone and wall sizes) and writes screenshots.",
+   "- `test:` A judge panel scores each screenshot with named personas (for example: Owner on his phone between meetings, a glanceable wall display seen from across a room, a new T3 user, an accessibility reviewer, a visual designer), each returning findings tied to a screen region and a score.",
+   "- `test:` The loop applies changes, re-renders, re-scores, and keeps a change only when the panel's aggregate improves without any persona dropping below its floor; it stops at a score bar or a round limit and records every round.",
+   "- `Owner:` the final frame and picker designs, with before and after screenshots per round, read as good to him.",
+   ""
+  ],
+  "rows": [
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` A design-loop command renders the frame and the picker from fixture data (empty, typical, busy, error states; phone and wall sizes) and writes screenshots.",
+    "rest": "A design-loop command renders the frame and the picker from fixture data (empty, typical, busy, error states; phone and wall sizes) and writes screenshots.",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [],
+    "command": null,
+    "expectExit": 0,
+    "joined": [],
+    "skipped": [],
+    "knownBad": null
+   }
+  ]
+ },
+ {
+  "source": "tests/fixtures/linear/team-eng.issue-facts.json[0].outsideText[0].text",
+  "body": "The cart survives a dropped connection.\n\n## Done when\n\n- test: the offline suite passes\n\n## Parked\n\n- An epic question is not read.\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- test: the offline suite passes",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/linear/team-eng.issue-facts.json[1].outsideText[0].text",
+  "body": "## Done when\n\n- test: a reload keeps the cart\n",
+  "hasSection": true,
+  "edges": [
+   "open",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- test: a reload keeps the cart",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/linear/team-eng.issue-facts.json[2].outsideText[0].text",
+  "body": "## Done when\n\n- test: the banner renders\n",
+  "hasSection": true,
+  "edges": [
+   "open",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- test: the banner renders",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/linear/team-eng.issue-facts.json[5].outsideText[0].text",
+  "body": "## Done when\n\n- test: a queued order posts once\n",
+  "hasSection": true,
+  "edges": [
+   "open",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- test: a queued order posts once",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/linear/team-eng.issue-facts.json[8].outsideText[0].text",
+  "body": "## Done when\n\n- test: a batch of 10 posts\n",
+  "hasSection": true,
+  "edges": [
+   "open",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- test: a batch of 10 posts",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/linear/team-eng.issue-facts.json[9].outsideText[0].text",
+  "body": "No done-when yet.\n\n## Owner inputs\n\n- STRIPE_KEY: the live key\n",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[0].presentation.label",
+  "body": "the owner: accept or reject the `Owner:` Done-when item on #2868 from the posted brief (only the owner can record that acceptance)",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[0].presentation.expect",
+  "body": "the question's first sentence breaks the headline limits (the sentence is 127 characters (over 100); it holds a code span): \"accept or reject the `Owner:` Done-when item on #2868 from the posted brief (only the owner can record that acceptance)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[0].presentation.decision.question",
+  "body": "accept or reject the `Owner:` Done-when item on #2868 from the posted brief (only the owner can record that acceptance)",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[0].presentation.decision.brief.why",
+  "body": "Owner-only: owner-done-when. The `Owner:` Done-when item (a hub started on Studio with Redis down serves the picker once Redis answers) has no the owner record, so Claude cannot check it.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[1].presentation.decision.brief.why",
+  "body": "#3244 carries `needs-decision` and no `approved` label, so its spec is waiting on Owner. Claude never approves a story for Owner. The epic's Done-when says every story under it is closed, so #3244 blocks the close.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[1].presentation.decision.brief.evidence",
+  "body": "- `gh api repos/docketship/docketship/issues/2950` shows 30 of 31 sub-issues completed. #3244 is the open one. - The verify on develop `341d92b4b` (https://github.com/docketship/docketship/issues/2950#issuecomment-6815304462) found both Done-when items holding in behavior. `tests/browser/home.test.ts` passed 14 of 14. - That verify filed #3177 for a missing assertion on the 390px bug row. #3177 closed as completed at 2026-11-12T05:36Z. - #3244: \"A brief's Options are written in AskUserQuestion's questions shape, and the hub carries them on the card's decision\". Its evidence line records that Owner saw some cards mark Claude's pick in a \"Claude recommends\" box and others only with \"(Recommended)\" inside a label, and that the 66 briefs in the queue use at least six layouts. - #2951 to #2958 are the eight stories in the epic's plan. The 23 follow-ups ran from #2980 to #3166, and #3244 came after them.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[5].presentation.decision.why",
+  "body": "It ended saying its Done-when holds. Check what it did, then settle it, or reply with what is still missing.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[5].presentation.decision.brief.recommendation",
+  "body": "Mark reviewed (Recommended): the change matches the Done-when of issue 1726, and `pulumi preview` is the check that settles whether CloudWatch accepts the alarm. One residual risk goes into the apply. The comment in `ntop.ts` says a connected DCV session sends far more than 5 MB per five minutes, and no measurement backs that. `dcv-idle-stop.ps1` counts an established TCP connection on port 8443 as active, while the new alarm stops any session whose NetworkOut stays under 5 MB per 5 minutes for 3 hours, whatever the CPU does. A client left connected on a static screen during a long CPU-bound run could be stopped at hour 3. The old expression also required CPU under 2 percent.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[14].presentation.decision.brief.recommendation",
+  "body": "Apply the stack, running `pulumi preview` first. It unblocks the last Done-when item, and the build then costs one `BUILD_GENERAL1_MEDIUM` run.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[17].presentation.label",
+  "body": "Cap value for `POST /api/data/upload`: the cap merged as 50 MiB for the whole request (PR #1270, `_MAX_UPLOAD_BODY_BYTES` in `services/api/api/routers/data.py:212`). The `Owner:` Done-when item needs Owner to name the value in a comment on this issue; his 2026-11-08 \"take non-MechE defaults\" approval named no value, so the item stays open. Options: (a) comment \"50 MB\" to accept the merged cap, (b) name another value, and Claude changes the one constant in a follow-up PR. Claude recommends (a) with 50 MiB: it equals the largest existing upload cap (`viewer._MAX_STL_UPLOAD_BYTES`, `geometry_templates._MAX_CAD_SIZE_BYTES`, `orientation._MAX_ORIENTATION_UPLOAD_BYTES`), and the change is one constant if real CFD exports run larger. Default Claude takes if no answer: keep 50 MiB. Owner answers in a comment, then removes `needs-decision`.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[19].presentation.decision.brief.why",
+  "body": "The story's `owner:` Done-when item and its `## Won't` reserve the A2L and 2P accuracy figures for the owner or a MechE reviewer, because customers read them.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[20].presentation.decision.brief.why",
+  "body": "Owner-only class mech-eng. The pick changes the plate count and duty a customer sees, and physics stories need a human sign-off: a mechanical engineer (reviewer-a or Kiya-Rah) or Owner. The Done-when needs that answer quoted here with its date.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[28].presentation.label",
+  "body": "Should Owner merge PR #1622 (https://github.com/acme/prediction/pull/1622), now that release PRs into `prod` are `MERGEABLE` without it? On 2026-11-11 `gh pr list --repo acme/prediction --base prod --state open` printed #1947, #1941 and #1940 as `MERGEABLE`, and `git merge-tree --write-tree origin/prod origin/develop` exits 0. `prod`'s head `5d903489` is the merge commit of promote PR #1664, and the merge base of `prod` and `develop` is `d1bc5d83`. Done-when item 1 (`git merge-base --is-ancestor origin/prod HEAD`) still fails on `develop` and holds on #1622's head. Merge with \"Create a merge commit\" only; a squash drops `prod`'s parent. Claude recommends merging: #1622 changes no file, and without it `prod`'s head stays outside `develop`'s history, so the next squash-merged release PR can bring back the conflict. Default if Owner does not answer: the PR stays open with `needs-review`.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[30].presentation.decision.brief.recommendation",
+  "body": "run the import, read the targeted preview, then the targeted up, because that adopts the live rule, satisfies both Done-when commands and leaves `develop` unprotected only until its own decision.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[30].presentation.decision.brief.options",
+  "body": "run the commands, after which a thread re-runs the two Done-when commands and records the result; or say \"bare pulumi up\", after which GitHub gets a duplicate `prod` ruleset and `develop`'s checks switch on; or decline, after which the manual ruleset stays and Done-when item 1 is edited to its name.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[34].presentation.decision.brief.why",
+  "body": "Closing now means rewording Done-when item 2 to the narrower reading (operations that need an LLM, S3 or an invite token), and a spec edit of that kind is Owner's call.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[34].presentation.decision.brief.evidence",
+  "body": "- PR #1701 (https://github.com/acme/prediction/pull/1701) shows MERGED at 2026-11-03T18:08:12Z; its `gate`, `test-api-contract` and `moscow-review` checks read SUCCESS. - `scripts/test.sh api-contract` gave `Tests 422 passed (422)`, exit 0, on 13a532ae (recorded in the story's Handoff). - On `origin/develop` at 7acb56c73, `tests/api-contract/test/operation-findings.ts` has no `trial`, `jobs`, `assembly` or `absent` group (checked with `grep -E 'group: \"'`). The `files`, `llm`, `multipart`, `service` and `token` groups remain. - The 70 unreached operations shrank to 39 (story Done-when evidence). #1700 (12 operations behind a reset token, passkey, multipart upload or simulation launch) is CLOSED. #1698 (26 S3-backed operations, LocalStack) is OPEN.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[34].presentation.decision.brief.options",
+  "body": "- Close #1684 with the narrower reading (Recommended): Claude rewords Done-when item 2 and closes the story; #1698 continues alone. - Keep #1684 open: the story waits for #1698, then closes on its own Done-when.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[34].presentation.decision.questions[0].options[0].description",
+  "body": "Claude rewords Done-when item 2 and closes the story; #1698 continues alone.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[34].presentation.decision.questions[0].options[1].description",
+  "body": "The story waits for #1698, then closes on its own Done-when.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[35].presentation.label",
+  "body": "Asking: Owner-only: owner-done-when. Does the 2 x 3 weld-access drawing show what Owner needs? The image is in PR 1752's Files changed tab: https://github.com/acme/prediction/pull/1752/files (file reports/modular/2026-11-03/weld_keepout_2x3.png, numbers in weld_pass.csv beside it). The README table in the same folder lists the failing check, weld_access:stagger_extent. Claude recommends 'Drawing is enough' after Owner opens it, because the drawing and the CSV show the stagger failure. Either answer leaves the Phase 3 question as Owner set it: waiting until Phase 2 is approved.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[35].presentation.decision.brief.why",
+  "body": "Both Done-when lines are tagged `Owner:`, and the `## Won't` line bars cloud compute until Owner approves spending on it.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[35].presentation.decision.questions[0].options[0].description",
+  "body": "Owner comments on #1707 and the first Owner: Done-when item gets ticked.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[37].presentation.decision.brief.evidence",
+  "body": "- `services/api/api/routers/auth.py:377` on develop (d5511640) sets `user.reset_token_expires = datetime.utcnow()`, the time of issue. `reset_password` (lines 383-405) looks the user up by `reset_token` alone and never reads the column. - `rg reset_token_expires` over the file finds two hits (lines 377 and 400); the issue counts a third in `models/user.py:69`. - The issue states no expiry window. Its Done-when says a token \"older than its expiry window\" gets 400 and a fresh token gets 200. The file has no reset-token lifetime constant; the `ACCESS_TOKEN_EXPIRE_MINUTES` and `REFRESH_TOKEN_EXPIRE_DAYS` constants are for login tokens. - `forgot_password` (lines 365-381) stores the token and returns the message; the function contains no email-send call. Claude did not check whether another path delivers the token. - PR #1774 touches `reset-password` spec responses (400, 401, 403) and is open. It does not change the expiry logic.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[43].presentation.label",
+  "body": "`\"\"` against `format: date-time`: 27 lines in `services/api/api/routers` (assembly.py 5, cfd_runs.py 3, document_registry.py 2, file_transfers.py 11, simulations.py 2, viewer.py 4, checked on `origin/develop`) send `\"\"` for a missing `*_at` value, and `\"\"` is not a valid `date-time`. Options: (1) put `format: date-time` on every `*_at` field as the Done-when says, and file a follow-up story that moves the `\"\"` sites to `null` with `anyOf` date-time and null; the spec then misdescribes `\"\"` until that story merges. (2) Put `format: date-time` only on fields no router fills with `\"\"`; the Done-when's \"every\" becomes \"every field without a `\"\"` site\". (3) Change the 27 sites to return `null` in this story; clients that read `\"\"` then break, and the Won't leaves that open. Claude's default: option 1, because it matches the Done-when and the Won't as written and keeps the response bytes unchanged. Next step: Owner picks 1, 2 or 3.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[52].presentation.decision.brief.evidence",
+  "body": "- `curl` on `https://flux.dev.example.dev/app/2p` printed `200` on 2026-11-12. - Four of five Done-when boxes hold (site returns 200, bundle reads its API host from `config/<env>.yaml`, a push publishes a bundle, sign-in credentials landed in #347). - #341 closed as done by #347 on 2026-10-25, so it no longer blocks. - `owner@example.com` is the bootstrapped dev admin (#358), so Google sign-in should not return 403 (Claude's 2026-10-23 pre-check). - Docketship parked the story on 2026-11-03 because the hour budget ran out (87.4 of 72 hours).",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[54].presentation.label",
+  "body": "Asking: Owner-only: spec-approval. Should #594's Won't line allow one registrar name-server write by Owner in Datalab's account?\n\nContext: PR https://github.com/acme/prediction/pull/1608 (story https://github.com/acme/prediction/issues/594). The Won't bars any write to Datalab's account (372753246186). The PR's cutover-zone-nameservers.sh --apply updates acme.com's name servers at Amazon Registrar in that account, and Done-when 1 (public dig for flux.acme.com) needs that delegation to move. Live check 2026-11-14: dig for flux.acme.com and old-flux.acme.com returns NXDOMAIN from 8.8.8.8 and 1.1.1.1. A PR brief dated 2026-11-12 records Owner accepting this one write, but the issue's Won't does not. Separately, the PR's copy script cannot run (port-zone-records.sh:102 wraps the batch in ChangeBatch; aws-cli 2.37.7 rejects it), so the story stays active whichever option Owner picks. Full brief: posted on the issue by Claude.\n\nClaude recommends: Yes, amend the Won't line, because the 2026-11-12 brief already records the acceptance and Done-when 1 cannot pass without the delegation moving.",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[54].presentation.decision.question",
+  "body": "spec-approval. Should #594's Won't line allow one registrar name-server write by Owner in Datalab's account?\n\nContext: PR https://github.com/acme/prediction/pull/1608 (story https://github.com/acme/prediction/issues/594). The Won't bars any write to Datalab's account (372753246186). The PR's cutover-zone-nameservers.sh --apply updates acme.com's name servers at Amazon Registrar in that account, and Done-when 1 (public dig for flux.acme.com) needs that delegation to move. Live check 2026-11-14: dig for flux.acme.com and old-flux.acme.com returns NXDOMAIN from 8.8.8.8 and 1.1.1.1. A PR brief dated 2026-11-12 records Owner accepting this one write, but the issue's Won't does not. Separately, the PR's copy script cannot run (port-zone-records.sh:102 wraps the batch in ChangeBatch; aws-cli 2.37.7 rejects it), so the story stays active whichever option Owner picks. Full brief: posted on the issue by Claude.\n\nClaude recommends: Yes, amend the Won't line, because the 2026-11-12 brief already records the acceptance and Done-when 1 cannot pass without the delegation moving.",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[54].presentation.decision.brief.evidence",
+  "body": "Done-when 1 to 4 fail live on 2026-11-14: `dig flux.acme.com` and `dig old-flux.acme.com` return NXDOMAIN from 8.8.8.8 and 1.1.1.1, `curl https://flux.acme.com/api/health` fails with `Could not resolve host`, and acme.com still delegates to `ns-873.awsdns-45.net` and three siblings. Done-when 5 and 6 hold on `origin/develop` (`infra-scaffold.test.ts:1319` and `:1288`); `config/prod.yaml:43` leaves `fluxAliasZoneId` empty, so the records are gated off. PR 1608 head `ac7f6328` is mergeable CLEAN with 13 checks passed and 0 failed, 155 commits behind develop. The MoSCoW Must is unfixed and reproduced offline: `port-zone-records.sh:102` wraps the batch in `{ChangeBatch: ...}`, and aws-cli 2.37.7 answers `Missing required parameter in ChangeBatch: \"Changes\"`; the bare batch passes validation. Not verified: `infra/tests` locally (no node_modules), either script against a live zone, the Google OAuth console, the Vercel domain add for `old-flux`. PR 1186 (#785) must merge before `fluxAliasZoneId` is set; it is open with `hygiene` failing.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[54].presentation.decision.brief.recommendation",
+  "body": "Yes, amend the Won't line (Recommended). A PR brief dated 2026-11-12 records Owner's acceptance of this one registrar write, and Done-when 1 cannot pass while the delegation stays in Datalab's zone.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[56].presentation.label",
+  "body": "(Answered 2026-10-19, then superseded.) Ceiling for a request with no pressure budget. Owner chose 70 kPa per side. Kiya (reviewer-b) asked on 2026-10-25 for it to be removed; the PR now answers 422 naming `hot_dp_pa` / `cold_dp_pa` instead. Done-when item 2 and the `Owner:` item still describe the 70 kPa default. Claude recommends Owner rewrite item 2 to \"a request with no pressure budget answers 422 naming the field\", because the 422 returns no candidate at all and the item as written cannot be checked against the code. Claude's default: leave the Done-when text unchanged (widening or narrowing it needs Owner) and let the PR body carry the change.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[64].presentation.label",
+  "body": "Which key replaces `denylist:<line>` in `tests/.leak-allow`? `tests/.leak-allow` is committed to the tree, so the key cannot carry the pattern text, and a plain hash of a short owner name is reversible by guessing. Options: (a) key on a hash of the pattern text (stable across machines, reversible for a first name); (b) key on `denylist` alone, so an allow entry covers any denylist hit in its path (no per-pattern precision; the entry is already path-scoped); (c) key on a label read from the denylist file (needs a format change to a file this story's Won't forbids editing). Claude's default: (b), because it needs no pattern-derived value in the tree and meets the Done-when test.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-18.json[64].presentation.decision.recommendation",
+  "body": "key on `denylist` alone. It needs no pattern-derived value in the tree and meets the Done-when test.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[0].state.work.ending.text",
+  "body": "run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[0].state.work.ending.limit",
+  "body": "the question's first sentence breaks the headline limits (the sentence is 201 characters (over 100); it holds a code span): \"run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[0].state.facts.detail",
+  "body": "held for Owner Name: the epic has an unaccepted owner: Done-when item",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[0].presentation.label",
+  "body": "Owner Name: run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether to close the epic (Owner Name owns the owner: Done-when item and epic closure)",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[1].state.work.ending.text",
+  "body": "run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[1].state.work.ending.limit",
+  "body": "the question's first sentence breaks the headline limits (the sentence is 203 characters (over 100); it holds a code span): \"run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)\". Open with one plain question of 100 characters or fewer and move the facts into the brief.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[1].presentation.label",
+  "body": "Owner Name: run the tutorial on a clean machine from install to one finished sample story, then close epic #2344 or report what broke (Claude cannot run a clean-machine install or accept the `Owner:` Done-when item)",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[28].state.work.question",
+  "body": "Owner-only: spec-approval\n\nStory: https://github.com/example/prediction/issues/2011\n\nWhat and why:\nThe one-off task that sets up the release service's database (infra/platform/releases-policies.ts, function releasesBootstrapPolicy) can read three database passwords from the secret store, and nothing in the task uses that permission (a search of services/releases/src for secretsmanager returns no hit). The task also runs database migrations, so any code a migration pulls in could read the three passwords with the task's own credentials. Claude would remove the permission.\n\nIf yes:\nClaude adds the approved label to #2011 and stops. A later build thread writes a failing test first, removes the permission, and opens a PR. A person reviews that PR before the change applies to AWS.\n\nIf no:\nThe label stays off. The task keeps the unused permission until the story is approved.\n\nWho it affects:\nOnly the one-off setup and migration task of the release service. The running service and its other tasks are untouched.\n\nUndo:\nRevert the PR and apply the infrastructure again; the permission returns.\n\nCost:\nNo spend. Review time on one small IAM change.\n\nClaude recommends:\nApprove. The change is small and the Done-when is testable: (1) a test in infra/tests/releases-policies.test.ts asserts the task role has no inline policy or one that names no secret; (2) a dev infrastructure preview shows the policy removed and no other change. Build order matters: the issue says PR #2009 already merged and renamed the task to releases-admin, but Claude checked and PR #2009 (https://github.com/example/prediction/pull/2009) is still open, and develop still names the task releases-bootstrap. The build thread adds a 'blocked by #1988' link when it starts, so it waits for #2009 to merge.\n\nConflicts with:\nStory #1988 / PR #2009 (https://github.com/example/prediction/issues/1988): it edits the same three files (infra/platform/releases-policies.ts, infra/platform/releases.ts, infra/tests/releases-policies.test.ts) and creates the releases-admin task this story edits, so this story waits for it. PR #1091 (https://github.com/example/prediction/pull/1091, story #898) edits the same three files; expect a small merge conflict, no behavior clash. The issue has no Related section, and the related-story CLI failed on a data error (expected array, received null at entry 91), so Claude found these by searching open PRs and issues.",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[28].presentation.label",
+  "body": "Asking: Owner-only: spec-approval\n\nStory: https://github.com/example/prediction/issues/2011\n\nWhat and why:\nThe one-off task that sets up the release service's database (infra/platform/releases-policies.ts, function releasesBootstrapPolicy) can read three database passwords from the secret store, and nothing in the task uses that permission (a search of services/releases/src for secretsmanager returns no hit). The task also runs database migrations, so any code a migration pulls in could read the three passwords with the task's own credentials. Claude would remove the permission.\n\nIf yes:\nClaude adds the approved label to #2011 and stops. A later build thread writes a failing test first, removes the permission, and opens a PR. A person reviews that PR before the change applies to AWS.\n\nIf no:\nThe label stays off. The task keeps the unused permission until the story is approved.\n\nWho it affects:\nOnly the one-off setup and migration task of the release service. The running service and its other tasks are untouched.\n\nUndo:\nRevert the PR and apply the infrastructure again; the permission returns.\n\nCost:\nNo spend. Review time on one small IAM change.\n\nClaude recommends:\nApprove. The change is small and the Done-when is testable: (1) a test in infra/tests/releases-policies.test.ts asserts the task role has no inline policy or one that names no secret; (2) a dev infrastructure preview shows the policy removed and no other change. Build order matters: the issue says PR #2009 already merged and renamed the task to releases-admin, but Claude checked and PR #2009 (https://github.com/example/prediction/pull/2009) is still open, and develop still names the task releases-bootstrap. The build thread adds a 'blocked by #1988' link when it starts, so it waits for #2009 to merge.\n\nConflicts with:\nStory #1988 / PR #2009 (https://github.com/example/prediction/issues/1988): it edits the same three files (infra/platform/releases-policies.ts, infra/platform/releases.ts, infra/tests/releases-policies.test.ts) and creates the releases-admin task this story edits, so this story waits for it. PR #1091 (https://github.com/example/prediction/pull/1091, story #898) edits the same three files; expect a small merge conflict, no behavior clash. The issue has no Related section, and the related-story CLI failed on a data error (expected array, received null at entry 91), so Claude found these by searching open PRs and issues.",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[35].state.facts.detail",
+  "body": "Owner-only: owner-done-when",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[39].state.work.question",
+  "body": "Owner-only: owner-done-when\n\nWhich status should the break-glass CI story take while its live AWS checks remain? Context: PR https://github.com/example/prediction/pull/2344 is clean and all its checks pass, with merge held for Owner Name. In AWS, only 2 of the 8 CodeBuild projects exist, and the prod deploy role is missing. Claude recommends Active: nothing more is left for Claude to build; the rest is Owner Name's apply and live-build steps. The full findings are in the brief on https://github.com/example/prediction/issues/589.",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[39].state.work.questions[0].options[0].description",
+  "body": "Matches the facts: four owner-run Done-when lines are still open, so the story stays open; Claude builds nothing more.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[39].state.work.questions[0].options[2].description",
+  "body": "Marks the story ready, though four owner-run Done-when lines are still unmet.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-live-2026-11-24.json[39].presentation.label",
+  "body": "Asking: Owner-only: owner-done-when\n\nWhich status should the break-glass CI story take while its live AWS checks remain? Context: PR https://github.com/example/prediction/pull/2344 is clean and all its checks pass, with merge held for Owner Name. In AWS, only 2 of the 8 CodeBuild projects exist, and the prod deploy role is missing. Claude recommends Active: nothing more is left for Claude to build; the rest is Owner Name's apply and live-build steps. The full findings are in the brief on https://github.com/example/prediction/issues/589.",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[4].presentation.decision.brief.what",
+  "body": "The test-only module cleanup epic (MODULE) has its Done-when met, and The owner decides whether two hand-run probe scripts stay before the epic closes.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[8].state.facts.detail",
+  "body": "held for Ann Owner: the epic has an unaccepted owner: Done-when item",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[21].presentation.decision.brief.recommendation",
+  "body": "Mark reviewed (Recommended): the diff is two container fields plus tests, and the unverified dev timing is covered by the two `cmd:` Done-when items that run after merge, apply and deploy.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[31].presentation.decision.brief.recommendation",
+  "body": "Mark reviewed (Recommended): the change matches the Done-when of issue 1726, and `pulumi preview` is the check that settles whether CloudWatch accepts the alarm. One residual risk goes into the apply.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[67].presentation.label",
+  "body": "Red: status docketship/done-when pending since 2026-11-13T10:58:30Z",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[76].presentation.decision.brief.recommendation",
+  "body": "Leave it parked (Recommended). The story's only Done-when item needs a new failure with the `auth.error` text, and no such failure is on the issue, so a new budget buys a thread with nothing to read.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[79].presentation.decision.brief.what",
+  "body": "Done-when item 1 of #1730 still fails after the map refresh: a `main.py` change selects 146 of 243 test files (60%). The refresh ran `scripts/coverage-map.sh` on develop 80eef747, and the target is under 50%.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[84].presentation.label",
+  "body": "Asking: Owner-only: secret. Does The owner rotate the npm token and hand Claude a new one to publish 0.1.0?\n\nStory: https://github.com/docketship/docketship/issues/2345\n\nWhat and why\nThe npm token in ~/.npmrc printed into a Claude thread's tool output on 2026-11-13. The fourth Done-when item (publish docketship 0.1.0) needs a working token; PR #3270 is merged at f4d24e1ae and the registry holds 0.0.1 ",
+  "hasSection": false,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[84].presentation.decision.brief.what",
+  "body": "the one-command install is merged; the last Done-when item, publishing docketship 0.1.0 to npm, waits on a new npm token.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[86].presentation.decision.brief.recommendation",
+  "body": "Yes, approve one live snapshot, because no replica cut can be shown to close the 2.1 MB gap and #3340 carries the snapshot diff as its first Done-when item.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[87].state.facts.detail",
+  "body": "Owner-only: alex-done-when",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[88].state.facts.detail",
+  "body": "Which story owns the \"The owner-only\" text that #3361's Done-when grep reaches? Options: (a) block #3361 on #3293 and #3296, which remove the prose, the `The owner-only:` question tag and the comments first; #3361 then renames the identifiers its grep still finds (`alex_only`, `alex-done-when`, `ALEX_ONLY_DEFAULT`, the `alex-only` decision kind, the `_alex-only.md` template name), each with an alias for the old spelling. (b) #3361 takes every `alex-only` spelling in `src` and `packages`, prose included, and #3293 and #3296 leave it alone. (c) #3361's grep narrows to the identifiers, case-sensitive, and the prose stays with #3293 and #3296 with no ordering between them. Claude's default: (a), because #3293's `grep -rIl The owner` and #3296's scope already cover the prose, and (a) keeps every Done-when line's words as written.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-now-trimmed.json[88].presentation.label",
+  "body": "Which story owns the \"The owner-only\" text that #3361's Done-when grep reaches? Options: (a) block #3361 on #3293 and #3296, which remove the prose, the `The owner-only:` question tag and the comments first; #3361 then renames the identifiers its grep still finds (`alex_only`, `alex-done-when`, `ALEX_ONLY_DEFAULT`, the `alex-only` decision kind, the `_alex-only.md` template name), each with an alias ",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[1].chips[1].text",
+  "body": "#2236 also fails hygiene, done-when, meche-review, moscow-review",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[17].recommendation",
+  "body": "Approve. The Done-when is one IAM test and one dev preview.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[27].question",
+  "body": "#1156 still fails done-when (1 of 2 items) and moscow-review after three Fixes. Run a Fix by hand?",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[28].question",
+  "body": "#1601 still fails done-when (its one item) and moscow-review after three Fixes. Run a Fix by hand?",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[30].question",
+  "body": "#1764 fails done-when, and its Fix pushed nothing. Run a Fix by hand?",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[31].question",
+  "body": "#1939 fails done-when, and its Fix pushed nothing. Run a Fix by hand?",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[32].question",
+  "body": "#2353 fails done-when, and its Fix pushed nothing. Run a Fix by hand?",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[36].question",
+  "body": "#1149 fails 1 of 3 Done-when items, and its review names an older commit. Run a Fix?",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/needs-sheet-2026-11-24.json[40].why",
+  "body": "The thread re-checks #2280’s Done-when.",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[0].body",
+  "body": "\"Needs you\" means Owner today. With several people, each row gets an addressee: the assignee for a story, the requested reviewer for a PR, the PR's author for a fix, and a repo maintainer as fallback. Running stays per machine; another person's live thread shows as a note from the subject record they publish.\n\n## Done when\n\n- `test:` two viewers on the same workspace see different Needs-you rows for the same graph, per their assignments.\n- `test:` a member without the maintainer role cannot Merge.\n\n## Won't\n\n- Billing or accounts beyond GitHub identity.\n\n## Stories\n\n1. TEAM-1 · proposed · Workspace members and roles live in the default config (#668)\n2. TEAM-2 · proposed · \"Needs you\" is computed per viewer (#669)\n3. TEAM-3 · proposed · A thread's subject record is published, so other viewers see whose thread is on a row (#670)\n4. TEAM-4 · proposed · Merge, Fix and Mark reviewed check the viewer's role (#671)\n\nafter: example-owner/docketship#7 (LIVE), example-owner/docketship#8 (CONFIG)",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` two viewers on the same workspace see different Needs-you rows for the same graph, per their assignments.",
+   "- `test:` a member without the maintainer role cannot Merge.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[1].body",
+  "body": "A needs-input story needs its assignee, or a maintainer when unassigned. A PR in `review` or `merge` needs a requested reviewer, or a maintainer when its author is a bot or a thread. A PR in `fix` needs its author or the person whose thread opened it. A red environment and an epic in `verify` need a maintainer.\n\n## Done when\n\n- `test:` on one fixture graph, a maintainer and a member see the Needs-you rows the rules above define.\n\n## Won't\n\n- Notifications.\n\nafter: example-owner/docketship#42 (TEAM-1), example-owner/docketship#25 (INBOX-6)\n\nEpic: example-owner/docketship#10\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` on one fixture graph, a maintainer and a member see the Needs-you rows the rules above define.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[2].body",
+  "body": "Merge and Mark reviewed need the maintainer role. Fix needs member or above. A guest sees the buttons disabled with the reason on hover.\n\n## Done when\n\n- `test:` the merge route answers 403 for a member and 200 for a maintainer.\n- `test:` a guest's Fix button is disabled with a reason.\n\n## Won't\n\n- Per-repo roles.\n\nafter: example-owner/docketship#42 (TEAM-1), example-owner/docketship#26 (INBOX-7)\n\nEpic: example-owner/docketship#10",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` the merge route answers 403 for a member and 200 for a maintainer.",
+   "- `test:` a guest's Fix button is disabled with a reason.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[3].body",
+  "body": "The picker shows a GitHub-tracked story as `ready` after its thread marks the issue `blocked` or `needs-review`, because the bridge never reads the issue's `<!-- conductor: {\"status\": ...} -->` marker.\n\nCause, from reading the code on `develop` (e9cc047):\n\n- `src/producer/picker/ladder.ts:485-486` builds every GitHub-tracker repo's rows with `classifierOptions` unless `legacyGithubLadder` is set. `src/producer/picker/build-async.ts:63` documents that production never sets it.\n- `src/producer/picker/classifier-rows.ts:134` sets `status: statusOfLane(c.lane)`. The lane comes from `src/producer/issue-graph/classify.ts`, which reads labels, open PRs, `blockedBy` links and the `## Done when` section. `rg \"parseIssueMarker|conductor:\"` finds no match in `classify.ts`.\n- The marker is parsed only by `githubStatusOverride` (`github-ladder.ts:60`), on the legacy path, and by `snooze.ts:83`.\n- Live case, 2026-10-07: #24's body has carried `{\"status\":\"blocked\",\"reason\":\"waits on INBOX-4 ...\"}` since 22:32Z. `GET /api/options` on port 8984 still served #24 as `ready` with `after: []` at 00:18Z, after a forced `POST /api/refresh`.\n- A comparison against the bridge's 00:11Z snapshot found the same mismatch on #3, #26 and #40 (marker `blocked`, row `ready`) and on #12 (marker `active`, row `draft`). This comparison was not re-checked.\n\nDone when:\n\n- `test:` an open issue whose marker reads `blocked` with a reason is served `blocked` with that reason, whatever its lane would otherwise be.\n- `test:` a marker reading `needs-review` serves the row `needs-review`.\n- `test:` an issue with no marker or an invalid one keeps the classifier's lane, and an invalid marker logs a warning naming the issue.\n- `cmd:` `curl -s localhost:<port>/api/options` on a rebuilt bridge serves #24 as `blocked`.\n\nWon't:\n\n- Read the body's `after:` line as a blocker (separate question: the classifier reads only GitHub `blocked_by` links).\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "Done when:",
+   "",
+   "- `test:` an open issue whose marker reads `blocked` with a reason is served `blocked` with that reason, whatever its lane would otherwise be.",
+   "- `test:` a marker reading `needs-review` serves the row `needs-review`.",
+   "- `test:` an issue with no marker or an invalid one keeps the classifier's lane, and an invalid marker logs a warning naming the issue.",
+   "- `cmd:` `curl -s localhost:<port>/api/options` on a rebuilt bridge serves #24 as `blocked`.",
+   ""
+  ],
+  "rows": [
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` `curl -s localhost:<port>/api/options` on a rebuilt bridge serves #24 as `blocked`.",
+    "rest": "`curl -s localhost:<port>/api/options` on a rebuilt bridge serves #24 as `blocked`.",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [
+     "curl -s localhost:<port>/api/options",
+     "blocked"
+    ],
+    "command": "curl -s localhost:<port>/api/options",
+    "expectExit": 0,
+    "joined": [],
+    "skipped": [],
+    "knownBad": null
+   }
+  ]
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[4].body",
+  "body": "Every thread docketship starts gets its working instructions from a brief that Owner edits, and docketship reads how the thread ended so the row shows the right next step.\n\nToday the instructions are strings in `src/launch/start.ts`: `firstMessage` (:59), `answerMessage` (:72), `reviewMessage` (:85) and `unblockMessage` (:119). They tell a thread to call `conductor-issue-status` (:37, :130-132), to run issue-loop's triage (:44-46), and to rely on the conductor and issue-loop skills for everything else. Owner cannot change them without a code change, and the working contract lives in three other places: the issue-loop skill, the conductor skill and a CLAUDE.md picker section. Threads end in prose waits, unrecorded questions and unfiled follow-ups (example-owner/docketship#91, example-org/example-app#711, #716, #720, #722, example-org/example-app#3, #5), and nothing in the bridge reads a thread's last turn except the goal watcher (`src/t3/goal-watch.ts:61-62`).\n\nDesign bullets, decided by Owner on 2026-10-08:\n\n- Each action (Start, Answer, Review, Unblock, \"Thread on this\", Wake) renders from a template file with named variables. Defaults ship in the package.\n- A committed repo template replaces the default; a personal copy replaces both.\n- The settings page lists each template with its source (default, repo, personal), edits the personal copy, and previews it rendered for a chosen row. example-owner/docketship#41 (VIEWS-3) keeps its Won't \"A template editor in the page\" for the issue-body and PR-body templates it still owns.\n- The default templates carry the working contract and state that they override the issue-loop and conductor skills. The brief replaces both skills and the CLAUDE.md picker sections as the thread's working instructions.\n- A thread ends in one of three ways: the settle banner, one AskUserQuestion, or `WAITING ON: <what> (<wake>)`. Docketship classifies the last turn, and wakes a waiting thread when its PR's checks finish or the PR conflicts.\n- Templates set story status through `t3-work-picker issue-status` (`src/cli.ts:30`), not through conductor commands.\n\n## Done when\n\n- `test:` a Start, Answer, Review and Unblock render byte-for-byte the messages `src/launch/start.ts` builds today for the same row (golden test).\n- `test:` a repo template replaces the default for that repo only, and a personal copy replaces both.\n- `test:` a thread whose last turn holds the settle banner shows Settle on its row.\n- `test:` a thread whose last turn ends `WAITING ON: CI (wake: checks finish)` shows as waiting, and a PR check result of `success` or `failure` sends that thread one turn.\n- `cmd:` `grep -rn 'conductor-issue\\|issue-loop' <default templates dir>` prints nothing.\n- `Owner:` edits a personal template on the settings page, starts a thread from a row, and sees the edit in that thread's first message.\n\n## Won't\n\n- A template language beyond named variable substitution. Loops and conditionals stay in the code that builds the variables.\n- The issue-body, PR-body, reconfirm and verify templates. example-owner/docketship#41 (VIEWS-3) keeps them.\n- Webhooks for the wake trigger. LIVE owns the event tiers; this epic reads the checks the poll already fetches.\n\n## Stories\n\n1. BRIEF-1 · proposed · Each action renders its first message from a template file with named variables, and defaults ship in the package (#103)\n2. BRIEF-2 · proposed · A committed repo template replaces the default, and a personal copy replaces both (#104)\n3. BRIEF-3 · proposed · The settings page lists each template with its source, edits the personal copy, and previews it for a chosen row (#105)\n4. BRIEF-4 · proposed · Default templates carry the working contract, the three allowed endings, and override the issue-loop and conductor skills (#106)\n5. BRIEF-5 · proposed · Templates set story status through t3-work-picker issue-status, with no conductor or issue-loop command (#107)\n6. BRIEF-6 · proposed · The bridge classifies each thread's last turn as settle, needs-input, waiting or missing an ending (#108)\n7. BRIEF-7 · proposed · The bridge wakes a waiting thread with one turn when its PR's checks finish or the PR conflicts (#109)\n8. BRIEF-8 · proposed · Docketship writes a docketship-thread marker into the git dir of every worktree it starts or reuses a thread in (#110)\n\nafter: INBOX-11 (#30)\n\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` a Start, Answer, Review and Unblock render byte-for-byte the messages `src/launch/start.ts` builds today for the same row (golden test).",
+   "- `test:` a repo template replaces the default for that repo only, and a personal copy replaces both.",
+   "- `test:` a thread whose last turn holds the settle banner shows Settle on its row.",
+   "- `test:` a thread whose last turn ends `WAITING ON: CI (wake: checks finish)` shows as waiting, and a PR check result of `success` or `failure` sends that thread one turn.",
+   "- `cmd:` `grep -rn 'conductor-issue\\|issue-loop' <default templates dir>` prints nothing.",
+   "- `Owner:` edits a personal template on the settings page, starts a thread from a row, and sees the edit in that thread's first message.",
+   ""
+  ],
+  "rows": [
+   {
+    "tag": "cmd",
+    "line": "- `cmd:` `grep -rn 'conductor-issue\\|issue-loop' <default templates dir>` prints nothing.",
+    "rest": "`grep -rn 'conductor-issue\\|issue-loop' <default templates dir>` prints nothing.",
+    "postDeploy": false,
+    "atMergeSha": false,
+    "spans": [
+     "grep -rn 'conductor-issue\\|issue-loop' <default templates dir>"
+    ],
+    "command": "grep -rn 'conductor-issue\\|issue-loop' <default templates dir>",
+    "expectExit": 0,
+    "joined": [],
+    "skipped": [],
+    "knownBad": null
+   }
+  ]
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[5].body",
+  "body": "A repo or a person cannot change what a started thread is told, because docketship has one set of templates and the code owns it.\n\nVIEWS-3 (example-owner/docketship#41) planned repo overrides for issue, PR and thread templates, with the Won't \"A template editor in the page\". On 2026-10-08 Owner moved thread templates into this epic and asked for a settings-page editor (BRIEF-3). This story takes the thread-template part of #41 and defines which file wins. #41 keeps the issue-body, PR-body, reconfirm and verify templates.\n\nPrecedence for one action on one row, highest first: the personal copy, the repo template, the packaged default from BRIEF-1.\n`src/config/config.ts:32` sets `DEFAULT_CONFIG_DIR` to `~/.config/t3-work-picker`, where the bridge already keeps `closing.json` and `prefs.json` (`src/config/config.ts:39`, `:41`, `:43`). A personal copy lives in `templates/<action>.md` under that directory.\nA repo template lives at `.github/<name>/templates/<action>.md` in the story's repo (the path VIEWS-3 named). The bridge has a `gh` runner (`src/server.ts:195`, `nodeGhRunner()`) and reads the file through the REST contents API, so no GraphQL budget is spent.\nCONFIG-2 (#37) owns the committed `.github/<name>.yml`. This story reads only the templates directory.\n\n## Done when\n\n- `test:` a repo with no override files gets the packaged default.\n- `test:` a repo template for Review replaces the default for that repo's Review threads and leaves its Start threads on the default.\n- `test:` a personal copy of the Review template replaces both the repo template and the default, in every repo.\n- `test:` deleting the personal copy restores the repo template.\n- `test:` a repo template read that fails with a 404 falls back to the default; any other error shows in the bridge log and falls back too.\n\n## Won't\n\n- A template editor in this story. BRIEF-3 adds the editor to the settings page.\n- Issue-body, PR-body, reconfirm and verify templates. example-owner/docketship#41 keeps them.\n\nafter: example-owner/docketship#37 (CONFIG-2), BRIEF-1 (#103)\n\nEpic: example-owner/docketship#102\n<!-- conductor: {\"status\":\"ready\"} -->\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` a repo with no override files gets the packaged default.",
+   "- `test:` a repo template for Review replaces the default for that repo's Review threads and leaves its Start threads on the default.",
+   "- `test:` a personal copy of the Review template replaces both the repo template and the default, in every repo.",
+   "- `test:` deleting the personal copy restores the repo template.",
+   "- `test:` a repo template read that fails with a 404 falls back to the default; any other error shows in the bridge log and falls back too.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[6].body",
+  "body": "Owner cannot see which template a thread will use or change one, because docketship has no settings page.\n\n`grep -rni settings src/page` finds no match. The page is one view: `src/page/app.tsx` mounts `src/page/components/header.tsx`, the row list and the By dependency view, and the bridge serves it from `GET /` (`src/app.ts:192`).\n`src/app.ts:221-223` already exposes `GET /api/prefs` and `PUT /api/prefs/:key`, backed by `PrefsStore` (`src/state/prefs-store.ts:1-20`) on `prefsPath` (`src/config/config.ts:43`). The settings routes follow that pattern.\n`GET /api/options` (`src/app.ts:341`) returns the rows the page shows. A preview takes one of those rows as the variable source.\nexample-owner/docketship#41 listed \"A template editor in the page\" as a Won't. Owner reversed that on 2026-10-08.\n\n## Done when\n\n- `test:` `GET /api/templates` lists Start, Answer, Review, Unblock, Thread on this and Wake, each with a `source` of `default`, `repo` or `personal` for a given project.\n- `test:` `PUT /api/templates/:action` writes the personal copy, and `DELETE /api/templates/:action` removes it.\n- `test:` `POST /api/templates/:action/preview` with a row id returns the template rendered for that row, and returns an error naming the variable when the personal copy uses an unknown one.\n- `Owner:` opens the settings page, edits the Review template, picks a row, and sees the rendered preview.\n\n## Won't\n\n- Editing the repo template. A repo template changes through a commit to that repo.\n- Editing the packaged default.\n- Version history for personal copies.\n\nafter: BRIEF-2 (#104)\n\nEpic: example-owner/docketship#102\n<!-- conductor: {\"status\":\"ready\"} -->\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` `GET /api/templates` lists Start, Answer, Review, Unblock, Thread on this and Wake, each with a `source` of `default`, `repo` or `personal` for a given project.",
+   "- `test:` `PUT /api/templates/:action` writes the personal copy, and `DELETE /api/templates/:action` removes it.",
+   "- `test:` `POST /api/templates/:action/preview` with a row id returns the template rendered for that row, and returns an error naming the variable when the personal copy uses an unknown one.",
+   "- `Owner:` opens the settings page, edits the Review template, picks a row, and sees the rendered preview.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.open.nodes[7].body",
+  "body": "A started thread gets its working rules from skills and CLAUDE.md sections that its brief never names, so it asks questions it should not, ends in prose, and files follow-ups nowhere.\n\n`src/launch/start.ts:44-46` tells every thread to run \"issue-loop's entry triage\". `src/launch/start.ts:37` and `:130-132` tell it to run `conductor-issue-status`. The brief carries no list of questions to skip, no ending rule and no follow-up rule.\nEach observed failure has an open issue, and this story absorbs all of them into the default templates:\n\n- example-owner/docketship#91: step 2 (`src/launch/start.ts:37`) ends a needs-review turn in prose instead of one AskUserQuestion.\n- example-org/example-app#711: a finished thread ends with no banner telling Owner he can settle it.\n- example-org/example-app#716: an AskUserQuestion names a URL or path that no earlier chat message posted.\n- example-org/example-app#720: a parent accepts a child's \"green\" report because the child brief asks for no test count.\n- example-org/example-app#722: a PR body names a follow-up with no issue behind it.\n- example-org/example-app#3: a thread that waits on CI idles for up to 127 minutes (the wake half is BRIEF-7).\n- example-org/example-app#5: a thread asks four kinds of question the skill already answers.\n\nContract in the defaults: triage; Done-when; tests first; PR rules; follow-ups filed with issue numbers before the PR opens; links and steps posted in chat before any AskUserQuestion; a test-count line in every child brief's Return line; a list of questions never to ask; the CI-wait rule. Every default states that it overrides the issue-loop and conductor skills.\nThree endings are allowed. The settle banner, verbatim:\n\n```\n____________________\nYOU CAN SETTLE THIS ISSUE NOW.\n____________________\n```\n\nThe second ending is one AskUserQuestion call. The third is a final line `WAITING ON: <what> (<wake>)`.\n\n## Done when\n\n- `test:` each default template contains the settle banner verbatim, the string `WAITING ON:`, and a sentence naming the issue-loop and conductor skills as overridden.\n- `test:` each default template that starts work names the follow-up rule, the test-count rule and the never-ask list.\n- `test:` the Start default has no `needs-review` instruction (see BRIEF-5 for the status command).\n- `test:` the \"Thread on this\" default ends its first turn with one AskUserQuestion that fixes the thread's mode (diagnose and report, design and file stories, or build and open a PR) and a Done-when Claude drafted from the row. This absorbs example-org/example-app#4; INBOX-11 (#30) adds the button.\n- `Owner:` reads the six defaults and confirms the contract matches the three sources it replaces.\n\n## Won't\n\n- Editing the issue-loop or conductor skills. The brief overrides them for docketship threads.\n- Enforcing the contract with a hook. The templates state it; BRIEF-6 observes the ending.\n\nafter: BRIEF-1 (#103)\n\nEpic: example-owner/docketship#102\n<!-- conductor: {\"status\":\"ready\"} -->\n\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` each default template contains the settle banner verbatim, the string `WAITING ON:`, and a sentence naming the issue-loop and conductor skills as overridden.",
+   "- `test:` each default template that starts work names the follow-up rule, the test-count rule and the never-ask list.",
+   "- `test:` the Start default has no `needs-review` instruction (see BRIEF-5 for the status command).",
+   "- `test:` the \"Thread on this\" default ends its first turn with one AskUserQuestion that fixes the thread's mode (diagnose and report, design and file stories, or build and open a PR) and a Done-when Claude drafted from the row. This absorbs example-org/example-app#4; INBOX-11 (#30) adds the button.",
+   "- `Owner:` reads the six defaults and confirms the contract matches the three sources it replaces.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/producer/issue-graph/docketship.page.json.data.repository.closed.nodes[0].body",
+  "body": "```yaml\nid: '25'\ntype: story\nparent: example-owner/docketship#6\nafter: [example-owner/docketship#22]\ndepth: full\ndepth_reason: 'Complex: fetch, graph, rows and page sections all change'\nstatus: claimed\nexpect_files: []\nclaim: {thread: 975caf64-84db-478d-ab2b-f6946429cf48, branch: story/6-25-inbox-6-pr-rows-carry-draft-checks-fix-r, worktree: /home/owner/Sites/system/docketship/.worktrees/6-25-inbox-6-pr-rows-carry-draft-checks-fix-r, at: '2026-10-08T14:38:49.325Z'}\n```\n\n## Outcome\n\nA PR row's state is derived from GitHub on each fetch: `draft`; `checks` while checks run; `fix` on red checks, a conflict, or changes requested; `review` when a hold applies; `auto` when the policy merges it and it is younger than the stall limit (6 hours); `merge` when green and routed to Owner.\n\nA hold is any of: a `needs-review` label (set by the thread that opened the PR), a `merge_hold` path or keyword match, a `risk: some` or `high` scope, `develop -> main`, an epic-closing PR, or a repo with no CI. The row's notes name the reason. The story status `needs-review` goes away: finished work that needs eyes is a PR in `review`.\n\nPrecedence: a thread waiting on Owner's input puts the row in Needs you: answer; a running thread puts it in Running; then the work state's section.\n\n## Done when\n\n- `test:` a PR with the `needs-review` label and green checks reads `review`, never `auto`.\n- `test:` a PR touching a `merge_hold.hold_paths` glob reads `review` with that reason in its notes.\n- `test:` a green PR in a `merge: true` repo reads `auto`, then `merge` after 6 hours unmerged.\n- `test:` a PR with a conflict reads `fix` even when its checks pass.\n- `test:` a red PR with a live T3 thread on its branch sits in Running.\n\n## Won't\n\n- The Merge and Fix buttons. INBOX-7 and INBOX-8.\n\nafter: example-owner/docketship#22 (INBOX-3)\n\nEpic: example-owner/docketship#6\n\n## RESUME\n\nPhase: SHIP\nTriage: Complex. The change crosses fetch (new PR fields), graph (PR node fields, registry policy), row projection, and page sections, and moves every existing PR row out of Waiting.\nNext action: PR #114 is open against develop; Owner merges once CI is green (docketship resolves merge=false).\n\n## Guesses\n\n- The 6-hour stall clock runs from the PR's `createdAt`. Alternative: the time its checks turned green, which the fetch does not carry.\n- A PR whose checks rollup is `none` counts as \"a repo with no CI\" and reads `review` with reason `no CI`. Alternative: probe the repo for `.github/workflows/`.\n- `merge: true` means the registry entry's `scope_risk.story` (else `risk`, default `some`) is `low` and `auto_merge` is true. Presence is ignored. Alternative: replicate `master-policy`'s presence-aware resolution.\n- An epic-closing PR is one whose closed stories cover every open sub-issue of their epic in the issue graph. Alternative: only a PR that closes the epic issue itself.\n- `merge_hold.hold` regexes match the PR title, body, and head branch, case-insensitive, as in `master_policy.py`.\n- A draft PR that no live thread holds reads `draft` and sits in the Draft section. Alternative: hidden, as the spec table says; hiding a row needs a filter the page lacks.\n- `merge` gets its own page section, Needs you: merge, after Review.\n- The story status `needs-review` already maps to `needs-input` since INBOX-4 (`src/producer/common/story-state.ts:7` lists it as a legacy marker), so this story removes nothing more.\n\n## Won't (added)\n\n- Presence-aware merge policy. Docketship reads the registry entry only.\n- A repo-level probe for CI workflows.\n<!-- conductor: {\"status\":\"done\"} -->\n\n## Log\n\n\n\n",
+  "hasSection": true,
+  "edges": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "open",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null,
+   null,
+   "close",
+   null,
+   null,
+   null,
+   null
+  ],
+  "doneWhenLines": [
+   "## Done when",
+   "",
+   "- `test:` a PR with the `needs-review` label and green checks reads `review`, never `auto`.",
+   "- `test:` a PR touching a `merge_hold.hold_paths` glob reads `review` with that reason in its notes.",
+   "- `test:` a green PR in a `merge: true` repo reads `auto`, then `merge` after 6 hours unmerged.",
+   "- `test:` a PR with a conflict reads `fix` even when its checks pass.",
+   "- `test:` a red PR with a live T3 thread on its branch sits in Running.",
+   ""
+  ],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/story-table/captured-story-inputs.jsonl:150.issue.lint[0]",
+  "body": "Done when is a bold line (\"**Done when**\" on line 1), not a \"## Done when\" heading",
+  "hasSection": false,
+  "edges": [
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ },
+ {
+  "source": "tests/fixtures/thread-table/captured-thread-inputs.jsonl:87.bound[0].messages[0].text",
+  "body": "Done-when written.\nGOAL: every test passes",
+  "hasSection": false,
+  "edges": [
+   null,
+   null
+  ],
+  "doneWhenLines": [],
+  "rows": []
+ }
+]

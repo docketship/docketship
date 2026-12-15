@@ -2,6 +2,7 @@
 // Pure: a string in, a tree out. No I/O, no clock, no internal import.
 import { Marked, type MarkedToken, type Token, type Tokens } from 'marked'
 import type { BlockNode, CheckboxNode, DocumentNode, InlineNode, ListItemNode, ListNode, OptionNode, OptionsNode, ParagraphNode, SectionNode } from './ast.ts'
+import { place, positionOf } from './position.ts'
 import { plainText } from './walk.ts'
 
 const lexer = new Marked({ gfm: true })
@@ -13,6 +14,10 @@ const isMarked = (token: Token): token is MarkedToken => MARKED_TYPES.has(token.
 const isSpace = (c: string | undefined): boolean => c === ' ' || c === '\n' || c === '\t' || c === '\r'
 const isLetter = (c: string | undefined): c is string => c !== undefined && c >= 'a' && c <= 'z'
 const OPTIONS = 'options'
+
+const newlines = (text: string): number => text.split('\n').length - 1
+/** The last source line of a token that starts at `line`, blank lines after it left out. */
+const endOf = (line: number, raw: string): number => line + newlines(raw.trimEnd())
 
 /** The letter of a `(a)` marker that starts at `at` in `text` (at the start or after whitespace), or null. */
 function markerAt(text: string, at: number): string | null {
@@ -131,10 +136,14 @@ function optionOf(item: ListItemNode | CheckboxNode): OptionNode | null {
   return { type: 'option', letter, children: [paragraph(body), ...more] }
 }
 
-function listNode(token: Tokens.List, label: string | null): ListNode | OptionsNode {
+function listNode(token: Tokens.List, label: string | null, line: number): ListNode | OptionsNode {
+  let itemLine = line
   const items = token.items.map((item): ListItemNode | CheckboxNode => {
-    const children = blocks(item.tokens)
-    return item.task ? { type: 'checkbox', checked: item.checked === true, children } : { type: 'item', children }
+    const children = blocks(item.tokens, itemLine)
+    const node: ListItemNode | CheckboxNode = item.task ? { type: 'checkbox', checked: item.checked === true, children } : { type: 'item', children }
+    place(node, itemLine, endOf(itemLine, item.raw))
+    itemLine += newlines(item.raw)
+    return node
   })
   if (label?.toLowerCase() === OPTIONS) {
     const options = items.map(optionOf)
@@ -144,15 +153,35 @@ function listNode(token: Tokens.List, label: string | null): ListNode | OptionsN
   return { type: 'list', ordered: token.ordered, label, items }
 }
 
-function blocks(tokens: readonly Token[]): BlockNode[] {
+/** A section ends where its last child ends. */
+function closeSections(nodes: readonly BlockNode[]): void {
+  for (const node of nodes) {
+    if (node.type !== 'section') continue
+    closeSections(node.children)
+    const at = positionOf(node)
+    const last = node.children.at(-1)
+    const lastEnd = last === undefined ? undefined : positionOf(last)?.end
+    if (at !== undefined && lastEnd !== undefined) place(node, at.line, Math.max(at.end, lastEnd))
+  }
+}
+
+/** `first` is the source line of the first token. Each block node gets its lines (`positionOf`). */
+function blocks(tokens: readonly Token[], first = 1): BlockNode[] {
   const root: BlockNode[] = []
   const open: SectionNode[] = []
-  for (const token of tokens.filter(isMarked)) {
+  let at = first
+  for (const raw of tokens) {
+    const line = at
+    at += newlines(raw.raw)
+    if (!isMarked(raw)) continue
+    const token = raw
+    const end = endOf(line, token.raw)
     const into = open.at(-1)?.children ?? root
     switch (token.type) {
       case 'heading': {
         while ((open.at(-1)?.depth ?? 0) >= token.depth) open.pop()
         const section: SectionNode = { type: 'section', depth: token.depth, title: plainText(inlines(token.tokens)), children: [] }
+        place(section, line, end)
         ;(open.at(-1)?.children ?? root).push(section)
         open.push(section)
         break
@@ -160,31 +189,33 @@ function blocks(tokens: readonly Token[]): BlockNode[] {
       case 'paragraph':
       case 'text': {
         const children = inlines(token.tokens)
-        into.push(inlineOptions(children) ?? paragraph(children))
+        into.push(place(inlineOptions(children) ?? paragraph(children), line, end))
         break
       }
       case 'list': {
         const label = labelOf(into.at(-1))
+        const labelLine = label === null ? undefined : positionOf(into.at(-1) as BlockNode)?.line
         if (label !== null) into.pop()
-        into.push(listNode(token, label))
+        into.push(place(listNode(token, label, line), labelLine ?? line, end))
         break
       }
       case 'code':
-        into.push({ type: 'fence', info: token.lang ?? '', text: token.text, style: token.codeBlockStyle === 'indented' ? 'indented' : 'fenced' })
+        into.push(place({ type: 'fence', info: token.lang ?? '', text: token.text, style: token.codeBlockStyle === 'indented' ? 'indented' : 'fenced' }, line, end))
         break
       case 'blockquote':
-        into.push({ type: 'quote', children: blocks(token.tokens) })
+        into.push(place({ type: 'quote', children: blocks(token.tokens, line) }, line, end))
         break
       case 'html':
       case 'table':
       case 'hr':
       case 'def':
-        into.push({ type: 'other', raw: token.raw.trim() })
+        into.push(place({ type: 'other', raw: token.raw.trim() }, line, end))
         break
       default:
         break
     }
   }
+  closeSections(root)
   return root
 }
 

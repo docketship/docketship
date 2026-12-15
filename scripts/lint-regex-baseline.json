@@ -1005,20 +1005,8 @@
     },
     {
       "file": "src/core/done-when-items.ts",
-      "hash": "045ea1f263e8",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
       "hash": "05da64fd8896",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
-      "hash": "114e1d6103cd",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1031,12 +1019,6 @@
       "file": "src/core/done-when-items.ts",
       "hash": "2a2244f0327a",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
-      "hash": "2c896be9ca86",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1065,20 +1047,14 @@
     },
     {
       "file": "src/core/done-when-items.ts",
-      "hash": "4bf7669a2b67",
-      "bucket": "markdown",
-      "count": 2
-    },
-    {
-      "file": "src/core/done-when-items.ts",
-      "hash": "563b40cd1348",
+      "hash": "3d6fb56b62f6",
       "bucket": "other",
       "count": 1
     },
     {
       "file": "src/core/done-when-items.ts",
-      "hash": "68c6929145c5",
-      "bucket": "markdown",
+      "hash": "563b40cd1348",
+      "bucket": "other",
       "count": 1
     },
     {
@@ -1089,20 +1065,8 @@
     },
     {
       "file": "src/core/done-when-items.ts",
-      "hash": "7042dbb6a0fe",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
       "hash": "737484a0db7d",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
-      "hash": "74916ff41570",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1143,18 +1107,6 @@
     },
     {
       "file": "src/core/done-when-items.ts",
-      "hash": "8f59818c6524",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
-      "hash": "96757d66c97e",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
       "hash": "b7ed547dfe4f",
       "bucket": "other",
       "count": 1
@@ -1163,12 +1115,6 @@
       "file": "src/core/done-when-items.ts",
       "hash": "bd059b591a21",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-items.ts",
-      "hash": "c15c5eee4e68",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1197,32 +1143,14 @@
     },
     {
       "file": "src/core/done-when-line.ts",
-      "hash": "505e228979cb",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-line.ts",
-      "hash": "65a60161937e",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-line.ts",
-      "hash": "741be6a9011f",
-      "bucket": "markdown",
+      "hash": "1384dd13b24f",
+      "bucket": "other",
       "count": 1
     },
     {
       "file": "src/core/done-when-line.ts",
       "hash": "bd0f3c0614e7",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/done-when-line.ts",
-      "hash": "f4e68707ce5d",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1289,24 +1217,6 @@
       "file": "src/core/hold-text.ts",
       "hash": "850e356ffd64",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/issue-body.ts",
-      "hash": "2c896be9ca86",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/issue-body.ts",
-      "hash": "537a88a999b5",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/issue-body.ts",
-      "hash": "8f59818c6524",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1971,50 +1881,14 @@
     },
     {
       "file": "src/core/story-outcome.ts",
-      "hash": "1d00ea0d7f28",
-      "bucket": "markdown",
+      "hash": "6bcdbab093fb",
+      "bucket": "other",
       "count": 1
     },
     {
       "file": "src/core/story-outcome.ts",
-      "hash": "24738e3c15ba",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/story-outcome.ts",
-      "hash": "325f41a04c1e",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/story-outcome.ts",
-      "hash": "44c68227a9e4",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/story-outcome.ts",
-      "hash": "4734e77cbbdc",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/story-outcome.ts",
-      "hash": "9c4dca32476c",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/story-outcome.ts",
-      "hash": "d8a1ce9ef38d",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/story-outcome.ts",
-      "hash": "f580afd17a57",
-      "bucket": "markdown",
+      "hash": "edf3c6bb9259",
+      "bucket": "other",
       "count": 1
     },
     {
