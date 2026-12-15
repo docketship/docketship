@@ -12,7 +12,7 @@ Docketship is an alpha. Issues and pull requests are welcome.
 
 - `pnpm check` runs typecheck, lint, and affected tests in one command.
 - `pnpm typecheck` runs `tsc` on the root workspace and `relay/`.
-- `pnpm lint` checks ports-and-adapters I/O (`scripts/lint-io.ts`), module boundaries (`scripts/lint-boundaries.ts`), and unused exports (`knip`).
+- `pnpm lint` checks ports-and-adapters I/O (`scripts/lint-io.ts`), regex complexity (`scripts/lint-regex.ts`), module boundaries (`scripts/lint-boundaries.ts`), and unused exports (`knip`).
 - `pnpm test:unit` runs the fast pure unit suite (~14s).
 - `pnpm exec vitest run --maxWorkers=2 <test file>` runs one test file. Avoid bare `pnpm test` (it spawns one worker per CPU core).
 - `pnpm test:full` runs the full cached suite; run it once before pushing.

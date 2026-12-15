@@ -147,8 +147,8 @@ describe('scripts/lint-io.ts', () => {
     expect(await lint(root)).toEqual({ code: 0, stdout: '', stderr: '' })
   })
 
-  it('passes on this repository, and `pnpm lint` runs it before knip', async () => {
-    expect(JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts.lint).toBe('node --experimental-strip-types --no-warnings scripts/lint-io.ts && node --experimental-strip-types --no-warnings scripts/lint-boundaries.ts && knip && knip -c knip.production.ts --include exports,types,files --max-issues 0')
+  it('passes on this repository, and `pnpm lint` runs it before lint-regex and knip', async () => {
+    expect(JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).scripts.lint).toBe('node --experimental-strip-types --no-warnings scripts/lint-io.ts && node --experimental-strip-types --no-warnings scripts/lint-regex.ts && node --experimental-strip-types --no-warnings scripts/lint-boundaries.ts && knip && knip -c knip.production.ts --include exports,types,files --max-issues 0')
     const result = await lint(repoRoot)
     expect(result.stdout).toBe('')
     expect(result.code).toBe(0)

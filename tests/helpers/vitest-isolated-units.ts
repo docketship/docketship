@@ -63,6 +63,8 @@ export const ISOLATED_UNIT_FILES: string[] = [
   'tests/unit/lesson.test.ts',
   'tests/unit/linear-tracker.test.ts',
   'tests/unit/lint-io.test.ts',
+  'tests/unit/lint-regex-baseline.test.ts',
+  'tests/unit/lint-regex.test.ts',
   'tests/unit/live-reload.test.ts',
   'tests/unit/measure-architecture.test.ts',
   'tests/unit/model-policy.test.ts',
