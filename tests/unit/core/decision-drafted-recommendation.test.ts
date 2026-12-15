@@ -29,8 +29,9 @@ describe('a card whose thread and brief carry no recommendation', () => {
     expect(d.recommendation).toBeUndefined()
   })
 
+  // docketship#222: a bare Reply or Answer is the card's blank text box, so these cards use real buttons.
   it('hands the model read the card question, its why, the options, the thread message and the PR body', () => {
-    const d = decisionFor(waitingOwner({ context: 'The diameters in the PR changed from 4 mm to 6 mm.' }), pres(ASK, ['reply', 'settle']), { title: 'L2L channels', draft: { ...DRAFT, prBody: 'Widens the L2L channels to 6 mm.' } })
+    const d = decisionFor(waitingOwner({ context: 'The diameters in the PR changed from 4 mm to 6 mm.' }), pres(ASK, ['settle', 'resume']), { title: 'L2L channels', draft: { ...DRAFT, prBody: 'Widens the L2L channels to 6 mm.' } })
     expect(d.recommendationRead?.question).toBe(d.question)
     expect(d.recommendationRead?.why).toBe(d.why)
     expect(d.recommendationRead?.options.map((o) => o.op)).toEqual(d.options.map((o) => o.op))
@@ -39,7 +40,7 @@ describe('a card whose thread and brief carry no recommendation', () => {
   })
 
   it('hands a one-option card to the model read', () => {
-    const d = decisionFor(idleOwner('answer', ASK), pres(ASK, ['answer']), { title: 'L2L channels' })
+    const d = decisionFor(idleOwner('answer', ASK), pres(ASK, ['close']), { title: 'L2L channels' })
     expect(d.options).toHaveLength(1)
     expect(d.recommendationRead?.options).toHaveLength(1)
   })
