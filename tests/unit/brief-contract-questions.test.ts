@@ -20,6 +20,10 @@ describe.each(['parking-brief'])('the %s rule', (name) => {
     expect(text).toContain('on a PR card `mark-reviewed`, `merge` or `close-pr`; on an issue card `close` or `approve`')
     expect(text).toContain('an option with no `op` (or `reply`) sends its label to the thread')
   })
+  // docketship#233: a document the owner is asked to inspect becomes a link on the card only when the brief names it as a URL or a backticked path.
+  it('puts the URL or repo path of an inspected document in Evidence', () => {
+    expect(text).toContain('to inspect a document, file or page, Evidence includes its full `https://` URL or backticked repo path so the card links to it.')
+  })
   it('limits the What sentence to 140 characters and a parked question to 100', () => {
     expect(text).toContain('one plain sentence of 140 characters or fewer')
     expect(text).toContain('one question sentence of 100 characters or fewer, with no URL, SHA, check name or code span')

@@ -35,7 +35,7 @@ describe('private copies in packages/core match src/core', () => {
 
   it('messageSteps: fenced shell blocks, other fences, paths, links, and plain prose', () => {
     const fence = '```'
-    for (const t of [`${fence}bash\nls -la\n${fence}`, `${fence}json\n{}\n${fence}`, 'See /srv/app/a.ts:4, /srv/app/a.ts and and/or. https://x.test/a/b, https://x.test/a/b.', '[n](/srv/app/n.md) (https://x.test/y)', 'Please merge it.', '', `${fence}sh\n${fence}\nWAITING ON OWNER: x`]) {
+    for (const t of [`${fence}bash\nls -la\n${fence}`, `${fence}json\n{}\n${fence}`, 'See /srv/app/a.ts:4, /srv/app/a.ts and and/or. https://x.test/a/b, https://x.test/a/b.', '[n](/srv/app/n.md) (https://x.test/y)', 'Please merge it.', '', `${fence}sh\n${fence}\nWAITING ON OWNER: x`, 'Walk `docs/tutorial.md` once, then `./docs/a.md#top`, `packages/hub/src/app.ts:42:7` and `~/x/a.md`, `../a/b.md`, `docs/dir`, `pnpm build`.', 'Follow [the tutorial](docs/tutorial.md#step-1) and [abs](/srv/app/n.md) and [site](https://x.test/a/b.md).', 'Files:\n- `docs/tutorial.md`\n- [t](docs/other.md)']) {
       expect(copy.messageSteps(t), t).toEqual(messageSteps(t))
     }
   })

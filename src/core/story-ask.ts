@@ -5,7 +5,7 @@ import type { StoryAsk } from './model.js'
 const OUTCOME_MAX = 300
 const BUILD_TAGS = new Set(['test', 'cmd', 'journey'])
 /** `- test: x`, `- `owner:` x` and `- [ ] cmd: x`; the first group is the checkbox's mark. A bullet with no leading `tag:` word is not a recognised check. */
-const DONE_BULLET_RE = /^\s*[-*]\s*(?:\[([ xX])\]\s*)?(?:`([A-Za-z][\w-]*):`|([A-Za-z][\w-]*):)\s*(.*)$/
+const DONE_BULLET_RE = /^\s*[-*]\s*(?:\[([ xX])\]\s*)?(?:`((?:[Tt]he\s+owner|[A-Za-z][\w-]*)):`|((?:[Tt]he\s+owner|[A-Za-z][\w-]*)):)\s*(.*)$/
 
 const plain = (text: string): string => text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/`/g, '').replace(/\s+/g, ' ').trim()
 

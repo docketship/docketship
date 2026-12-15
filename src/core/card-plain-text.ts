@@ -6,6 +6,7 @@ import { CI_WORDS, headlineOf, keyNumber, OP_LABEL, offeredVerbs, rowButtons, sa
 import { secondPersonDecision } from './card-lint.js'
 import { DONE_LABEL, SEND_VIA_T3_LABEL } from './decision.js'
 import { lessonExplainText } from './lesson-explain.js'
+import { repoPathHref } from './message-steps.js'
 import { ACTION_OPS, type ActionOp, type Decision } from './model.js'
 import { bindOption } from './option-binding.js'
 import type { PageRow } from './page-rows-types.js'
@@ -213,7 +214,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   }
   if (d.lastMessage !== undefined) {
     const m = d.lastMessage
-    page.region(['FROM THE THREAD’S LAST MESSAGE', ...m.commands.flatMap((c) => [...codeLines(c, width), '']).slice(0, -1), ...m.paths.map((p) => `  ${p}`), ...m.links.map((l) => `  ${l}`)])
+    page.region(['FROM THE THREAD’S LAST MESSAGE', ...m.commands.flatMap((c) => [...codeLines(c, width), '']).slice(0, -1), ...m.paths.flatMap((p) => { const href = repoPathHref(row.repo, p); return href === null ? [`  ${p}`] : wrap(`${p} (${href})`, width, '    ', '  ') }), ...m.links.map((l) => `  ${l}`)])
   }
 
   // The buttons.

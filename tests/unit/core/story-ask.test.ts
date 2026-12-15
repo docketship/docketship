@@ -17,6 +17,16 @@ describe('storyAskFacts', () => {
     expect(outcome.slice(0, -1).endsWith('word')).toBe(true)
   })
 
+  // docketship#233: migrated stories write the owner tag as "the owner:", in backticks or bare.
+  it('reads `the owner:` and the owner: as an owner item', () => {
+    const body = 'Outcome.\n\n## Done when\n- `the owner:` the tutorial takes a new user to one finished sample story\n- the owner: sign off the page\n- `test:` it renders\n'
+    expect(storyAskFacts(body)?.doneWhen).toEqual([
+      { tag: 'the owner', text: 'the tutorial takes a new user to one finished sample story', kind: 'owner' },
+      { tag: 'the owner', text: 'sign off the page', kind: 'owner' },
+      { tag: 'test', text: 'it renders', kind: 'build' },
+    ])
+  })
+
   it('reads the Done-when bullets: test, cmd and journey are build, anything else is owner', () => {
     const body = 'Outcome.\n\n## Done when\n- `test:` the card names the story\n- cmd: `pnpm typecheck` exits 0\n- `journey:` open the page\n- `Sam:` record the result\n- owner: sign off\n\n## Won\'t\n- cmd: not this\n'
     expect(storyAskFacts(body)?.doneWhen).toEqual([

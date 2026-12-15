@@ -357,10 +357,37 @@ function stepsOf(text: string): { steps?: MessageSteps } {
   return steps === null ? {} : { steps }
 }
 
-/** docketship#55: the first paragraph of a message body that is neither a `Recommendation:` line nor empty, cut to 300 characters; '' when the body holds none. */
+/** docketship#233: the label of a recommendation line (`Recommendation:`, `Claude recommends:`), which the card shows in its own box and the context leaves out. */
+const CONTEXT_REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Claude\s+recommends|Recommendation):\**(.*)$/i
+
+/** docketship#55, #233: every paragraph of a message body that is not a recommendation line, whitespace collapsed inside each and the paragraphs joined by a blank line, cut to 1500 characters; '' when the body holds none. Fenced blocks are left out (the steps carry them). A bare `Claude recommends:` label takes the text that follows it out too. */
 function firstParagraph(body: string): string {
-  const paragraph = body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^\s*(?:[-*]\s+)?\**Recommendation:/i.test(l)).join(' ').replace(/\s+/g, ' ').trim()).find((p) => p !== '') ?? ''
-  return paragraph.length > 300 ? `${paragraph.slice(0, 299).trimEnd()}…` : paragraph
+  let skipNext = false
+  let fence: string | null = null
+  const paragraphs: string[] = []
+  const prose = body.split('\n').filter((line) => {
+    if (fence !== null) { if (line.trim().startsWith(fence)) fence = null; return false }
+    fence = /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? null
+    return fence === null
+  })
+  for (const block of prose.join('\n').split(/\n\s*\n/)) {
+    const lines = block.split('\n')
+    const kept: string[] = []
+    let labelEndsBlock = false
+    for (const [i, line] of lines.entries()) {
+      const label = CONTEXT_REC_LINE.exec(line)
+      if (label === null) { kept.push(line); continue }
+      if (label[1]!.trim() !== '') continue
+      if (i === lines.length - 1) labelEndsBlock = true
+      else break
+    }
+    const text = kept.join(' ').replace(/\s+/g, ' ').trim()
+    if (skipNext && lines.every((l) => !CONTEXT_REC_LINE.test(l))) { skipNext = false; continue }
+    skipNext = labelEndsBlock
+    if (text !== '') paragraphs.push(text)
+  }
+  const context = paragraphs.join('\n\n')
+  return context.length > 1500 ? `${context.slice(0, 1499).trimEnd()}…` : context
 }
 
 function lastParagraph(text: string): string {

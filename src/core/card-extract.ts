@@ -39,6 +39,7 @@ const SYSTEM_PROMPT = [
   'recommendedChoice is the 0-based index of the choice that a fact in the message backs, or -1 when no fact backs a pick. reason is one or two sentences that name that fact.',
   'For a task, set choices to an empty array, recommendedChoice to -1 and reason to an empty string.',
   'question is the headline: for a choice it asks the reader the decision; for a task it names the step. why is one or two sentences on why this is the reader\'s. after is one sentence on what changes once the reader acts.',
+  'In these messages, "item X holds" or "Done-when holds" means that check passed and is satisfied; never read "holds" as "is on hold" or paused. State only facts present in the message.',
   'Reply as JSON with the fields kind, question, why, choices, recommendedChoice, reason and after.',
 ].join('\n')
 
@@ -117,8 +118,10 @@ export function extractTargetOf(row: Pick<Row, 'state' | 'title' | 'presentation
   if (d.approved !== undefined || d.lesson !== undefined || d.deployWait !== undefined || d.run !== undefined || d.ownerRun !== undefined || d.brief !== undefined || d.task !== undefined) return undefined
   if (d.threadAsk === undefined && d.threadQuestion === undefined) return undefined
   if (d.questions !== undefined && d.questions.length > 0) return undefined
-  const rawAsk = d.threadQuestion ?? d.threadAsk ?? ''
   const ending = row.state.kind === 'busy' && row.state.work.kind === 'ended' ? row.state.work.ending : undefined
+  // docketship#233: the card line drops a trailing rationale parenthetical (`(Claude cannot act as a new user)`); the wait's own text keeps it, and Haiku needs it.
+  const waitText = d.threadQuestion === undefined && ending?.kind === 'waiting-on' && ending.text.trim() !== '' ? ending.text.trim() : undefined
+  const rawAsk = d.threadQuestion ?? waitText ?? d.threadAsk ?? ''
   const context = ending?.kind === 'waiting-on' ? (ending.context ?? '') : ''
   return { rawAsk, context, title: row.title, allowedOps: allowedOpsOf(row.presentation.actions) }
 }
@@ -183,10 +186,13 @@ export function readCardExtract(message: unknown, owner?: Owner): CardExtract {
 
 type Questions = NonNullable<Decision['questions']>
 
-/** The decision without the pick, recommendation and the model read: a task card and a card of choices show no earlier pick. */
+/** docketship#233: the button `withDoneOption` made from a recommendation that names no option: a Reply that echoes the recommendation's lead back to the thread. */
+const isSynthesizedEcho = (o: Decision['options'][number]): boolean => o.op === 'reply' && o.outcome === 'send this decision to the thread so it carries on'
+
+/** The decision without the pick, recommendation, the model read and the synthesized echo button: a task card and a card of choices show no earlier pick. */
 function withoutPick(d: Decision): Decision {
   const { pick: _pick, recommendation: _recommendation, recommendationDrafted: _drafted, recommendationRead: _read, ...kept } = d
-  return kept
+  return { ...kept, options: kept.options.filter((o) => !isSynthesizedEcho(o)) }
 }
 
 /** A task card: one step the reader does outside the thread, with a Done button that tells the thread. Undefined when the row has no way to carry Done or the step is too short. */
@@ -197,12 +203,13 @@ function taskCandidate(base: Decision, actions: readonly Action[], extract: Card
   if (step.length < 4) return undefined
   const done = { op, label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: `Done: ${step}` }
   const after = firstSentences(clean(extract.after), 1)
+  const bare = withoutPick(base)
   return {
-    ...withoutPick(base),
+    ...bare,
     question: `${step}?`,
     why: clean(extract.why) || base.why,
     task: { step },
-    options: [done, ...base.options.filter((o) => o.label !== DONE_LABEL)],
+    options: [done, ...bare.options.filter((o) => o.label !== DONE_LABEL)],
     ...(after === '' ? {} : { after }),
   }
 }
@@ -233,13 +240,17 @@ function choiceCandidate(base: Decision, actions: readonly Action[], extract: Ca
     return question === base.question && why === base.why ? undefined : { ...base, question, why }
   }
   const authored = cardRecommendation(base)
-  const kept = authored !== null && authored.drafted === undefined
-  const marked = kept ? valid.find((c) => isPick(c.label, authored.lead)) : valid.find((c) => c.index === extract.recommendedChoice && reason !== '')
+  // docketship#233: the thread's own recommendation stands only when its lead names one of the extracted choices; a lead that names an outside step (`confirm item 6 by walking the tutorial once`) is dropped with the button made from it.
+  const authoredPick = authored !== null && authored.drafted === undefined ? valid.find((c) => isPick(c.label, authored.lead)) : undefined
+  const kept = authoredPick !== undefined
+  const marked = kept ? authoredPick : valid.find((c) => c.index === extract.recommendedChoice && reason !== '')
   const options = valid.map((c) => ({ label: c === marked ? `${c.label} (Recommended)` : c.label, description: c.description, ...(c.op === undefined ? {} : { op: c.op }) }))
   const questions: Questions = [{ question: q, header: 'Decision', multiSelect: false, options }]
   const after = firstSentences(clean(extract.after), 1)
   const drafted = !kept && marked !== undefined ? { recommendation: `${marked.label.replace(/[.\s]+$/, '')}. ${firstSentences(reason, 2)}`, recommendationDrafted: DRAFTED } : {}
-  const { recommendationRead: _read, ...rest } = kept ? base : withoutPick(base)
+  const { recommendationRead: _read, ...held } = base
+  const { pick: heldPick, ...heldRest } = { ...held, options: held.options.filter((o) => !isSynthesizedEcho(o)) }
+  const rest = kept ? { ...heldRest, ...(authoredPick.op !== undefined && authoredPick.op === heldPick ? { pick: heldPick } : {}) } : withoutPick(base)
   return { ...rest, question, why, questions, ...drafted, ...(after === '' ? {} : { after }) }
 }
 

@@ -1,6 +1,6 @@
 // docketship#24: the commands, absolute paths and links a thread's last message carries; prose is never parsed into steps.
 import { describe, expect, it } from 'vitest'
-import { messageSteps } from '../../../src/core/message-steps.js'
+import { messageSteps, repoPathHref } from '../../../src/core/message-steps.js'
 
 const FENCE = '```'
 
@@ -45,5 +45,54 @@ describe('messageSteps drops a line that is only a path, link or code span (dock
 
   it('returns null when every path and link sits on a line of its own', () => {
     expect(messageSteps('/api/admin/invites\nhttps://example.com/a')).toBeNull()
+  })
+})
+
+describe('messageSteps takes repo-relative file paths (docketship#233)', () => {
+  it('takes a repo-relative path from an inline code span, with the leading ./, #fragment and :line dropped', () => {
+    const body = 'Walk `docs/tutorial.md` once. Then read `./docs/guide.md#top` and see `packages/hub/src/app.ts:42` and `packages/hub/src/app.ts:42:7` too.'
+    expect(messageSteps(body)?.paths).toEqual(['docs/tutorial.md', 'docs/guide.md', 'packages/hub/src/app.ts'])
+  })
+
+  it('takes the target of a relative markdown link and drops its #fragment', () => {
+    expect(messageSteps('Follow [the tutorial](docs/tutorial.md#step-1) to finish.')?.paths).toEqual(['docs/tutorial.md'])
+  })
+
+  it('keeps absolute paths and repo-relative paths together, each once, in appearance order', () => {
+    const body = 'Edit /srv/app/a.ts after `docs/tutorial.md`, then `docs/tutorial.md` again and [t](docs/tutorial.md).'
+    expect(messageSteps(body)?.paths).toEqual(['/srv/app/a.ts', 'docs/tutorial.md'])
+  })
+
+  it('takes no path from a code span that is a command, a bare name, a ~ path, a parent path or a URL', () => {
+    const body = 'Run `pnpm build` then open `README.md`, `~/docs/a.md`, `../docs/a.md`, `docs/a.md/..` and `https://x.test/docs/a.md` for context.'
+    expect(messageSteps(body)?.paths ?? []).toEqual([])
+  })
+
+  it('takes no path from a directory with no file extension', () => {
+    expect(messageSteps('Look in `docs/architecture` for it.')).toBeNull()
+  })
+
+  it('drops a line that holds only a repo-relative code span (docketship#186 keeps holding)', () => {
+    expect(messageSteps('Files:\n- `docs/tutorial.md`\n- [t](docs/other.md)')).toBeNull()
+  })
+})
+
+describe('repoPathHref (docketship#233)', () => {
+  it('links a bundled hub doc of the docketship repo to the hub docs page', () => {
+    expect(repoPathHref('docketship/docketship', 'docs/tutorial.md')).toBe('/docs/tutorial')
+    expect(repoPathHref(' Docketship/Docketship ', 'docs/architecture/README.md')).toBe('/docs/architecture/README')
+  })
+
+  it('links an unbundled doc of the docketship repo, and every doc of another repo, to GitHub', () => {
+    expect(repoPathHref('docketship/docketship', 'docs/testing/guide.md')).toBe('https://github.com/docketship/docketship/blob/HEAD/docs/testing/guide.md')
+    expect(repoPathHref('acme/app', 'docs/tutorial.md')).toBe('https://github.com/acme/app/blob/HEAD/docs/tutorial.md')
+    expect(repoPathHref('acme/app', 'src/a.ts')).toBe('https://github.com/acme/app/blob/HEAD/src/a.ts')
+  })
+
+  it('returns null for an absolute or home path, and for a repo that is not owner/name', () => {
+    expect(repoPathHref('acme/app', '/srv/app/a.ts')).toBeNull()
+    expect(repoPathHref('acme/app', '~/a.ts')).toBeNull()
+    expect(repoPathHref('', 'docs/a.md')).toBeNull()
+    expect(repoPathHref('acme', 'docs/a.md')).toBeNull()
   })
 })

@@ -273,6 +273,10 @@ export const SHAPES: CardShape[] = [
       }, { questions: runQuestions('Skip the count (Recommended)', 'Run it anyway', 'The count reads the old table.'), ownerRun: { commands: ['select count(*) from events'], where: 'the production database', when: 'after #77 merges', changes: 'read-only', pasteBack: 'the count' } }),
     },
   },
+  {
+    slug: 'waiting-on-last-message-repo-files',
+    state: ended(ownerWait('Check the tutorial after the deploy.', { steps: { commands: [], paths: ['docs/tutorial.md', '/work/widgets/deploy.md'], links: [] } })),
+  },
 ]
 
 /** The row of a shape: `present()` over its state, then the shape's own overlay. */

@@ -285,6 +285,76 @@ describe('withCardExtract', () => {
   })
 })
 
+// docketship#233: a live epic verify thread ended with a trailing rationale and a recommendation that names a step outside the extracted choices.
+describe('the epic verify card with an outside-step recommendation (docketship#233)', () => {
+  const ASK = 'Does the tutorial take a new user to one finished sample story? (Claude cannot act as a new user)'
+  const REC = 'Confirm item 6 by walking the tutorial once, because no test can settle it.'
+  function liveRow(): PageRow {
+    const state = { kind: 'busy', facts: { kind: 'ready' }, work: { kind: 'ended', thread, draining: false, ending: { kind: 'waiting-on', pr: null, text: ASK, wait: { kind: OWNER_WAIT }, recommendation: REC, claudeLine: false, context: 'Items 1 to 5 hold on develop.\n\nItem 6 is the owner check.' } } } as never
+    const row = buildRow({ slug: 'live', state } as never, 3)
+    return { ...row, presentation: { ...row.presentation, actions: [...row.presentation.actions, { op: 'reply' as const }] } } as unknown as PageRow
+  }
+  const yesNo = (over: Partial<CardExtract> = {}): CardExtract => ({
+    kind: 'choice', question: 'Does the tutorial take a new user to one finished sample story?', why: 'Items 1 to 5 pass. Item 6 needs a person to walk the tutorial.',
+    choices: [{ label: 'Yes, the tutorial works', description: 'the epic can close', op: '' }, { label: 'No, the tutorial falls short', description: 'the thread files the gap', op: '' }],
+    recommendedChoice: -1, reason: '', after: 'The epic closes or the gap is filed.', ...over,
+  })
+
+  it('sends Haiku the whole waiting text, with the rationale the card line dropped', () => {
+    const target = extractTargetOf(liveRow())!
+    expect(target.rawAsk).toContain('Claude cannot act as a new user')
+    expect(target.context).toContain('Item 6 is the owner check.')
+  })
+
+  it('tells Haiku that "holds" means a check passed', () => {
+    const system = extractRequest(extractTargetOf(liveRow())!).system
+    expect(system).toContain('"item X holds" or "Done-when holds" means that check passed and is satisfied')
+    expect(system).toContain('never read "holds" as "is on hold" or paused')
+  })
+
+  it('drops the recommendation and the echo button that name no choice, and marks nothing without a fact', () => {
+    const base = decisionOf(liveRow())
+    expect(base.options.some((o) => o.op === 'reply' && o.outcome === 'send this decision to the thread so it carries on')).toBe(true)
+    const out = withCardExtract(liveRow(), yesNo())
+    const d = decisionOf(out)
+    expect(d.recommendation).toBeUndefined()
+    expect(d.pick).toBeUndefined()
+    expect(d.questions![0]!.options.some((o) => /Recommended/.test(o.label))).toBe(false)
+    expect(d.options.some((o) => o.outcome === 'send this decision to the thread so it carries on')).toBe(false)
+    expect(JSON.stringify(d.options)).not.toContain('walking the tutorial')
+    expect(problems(out)).toEqual([])
+  })
+
+  it("marks the model's pick and drafts the recommendation from its reason when a fact backs one", () => {
+    const out = withCardExtract(liveRow(), yesNo({ recommendedChoice: 1, reason: 'The thread found the sample story step missing. No test covers the walk.' }))
+    const d = decisionOf(out)
+    expect(d.questions![0]!.options.map((o) => o.label)).toEqual(['Yes, the tutorial works', 'No, the tutorial falls short (Recommended)'])
+    expect(d.recommendation).toBe('No, the tutorial falls short. The thread found the sample story step missing. No test covers the walk.')
+    expect(d.recommendationDrafted).toBe('drafted from the thread and PR')
+    expect(d.pick).toBeUndefined()
+    expect(d.options.some((o) => o.outcome === 'send this decision to the thread so it carries on')).toBe(false)
+    expect(problems(out)).toEqual([])
+  })
+
+  it('keeps the thread recommendation and marks the choice it leads with, and still drops the echo button', () => {
+    const row = liveRow()
+    const rec = 'Yes, the tutorial works. The sample story finished in the walk.'
+    const authored = { ...row, presentation: { ...row.presentation, decision: { ...decisionOf(row), recommendation: rec } } } as PageRow
+    const d = decisionOf(withCardExtract(authored, yesNo()))
+    expect(d.recommendation).toBe(rec)
+    expect(d.questions![0]!.options[0]!.label).toBe('Yes, the tutorial works (Recommended)')
+    expect(d.options.some((o) => o.outcome === 'send this decision to the thread so it carries on')).toBe(false)
+  })
+
+  it('drops the echo button from a task card too', () => {
+    const out = withCardExtract(liveRow(), taskExtract({ question: 'Do: walk the tutorial once on a clean machine' }))
+    const d = decisionOf(out)
+    expect(d.task).toBeDefined()
+    expect(d.options.filter((o) => o.outcome === 'send this decision to the thread so it carries on')).toEqual([])
+    expect(d.recommendation).toBeUndefined()
+  })
+})
+
 /** mulberry32: a seeded generator, so a failing trial replays. */
 function seeded(seed: number): () => number {
   let a = seed

@@ -274,9 +274,37 @@ function writtenRecommendation(body: string): string | null {
   return sentence === undefined || sentence === '' ? null : sentence
 }
 
+/** docketship#233: the label of a recommendation line (`Recommendation:`, `Claude recommends:`), which the card shows in its own box and the context leaves out. */
+const CONTEXT_REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Claude\s+recommends|Recommendation):\**(.*)$/i
+
+/** docketship#55, #233: every paragraph of a message body that is not a recommendation line, whitespace collapsed inside each and the paragraphs joined by a blank line, cut to 1500 characters; '' when the body holds none. Fenced blocks are left out (the steps carry them). A bare `Claude recommends:` label takes the text that follows it out too. */
 function firstParagraph(body: string): string {
-  const paragraph = body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^\s*(?:[-*]\s+)?\**Recommendation:/i.test(l)).join(' ').replace(/\s+/g, ' ').trim()).find((p) => p !== '') ?? ''
-  return paragraph.length > 300 ? `${paragraph.slice(0, 299).trimEnd()}…` : paragraph
+  let skipNext = false
+  let fence: string | null = null
+  const paragraphs: string[] = []
+  const prose = body.split('\n').filter((line) => {
+    if (fence !== null) { if (line.trim().startsWith(fence)) fence = null; return false }
+    fence = /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? null
+    return fence === null
+  })
+  for (const block of prose.join('\n').split(/\n\s*\n/)) {
+    const lines = block.split('\n')
+    const kept: string[] = []
+    let labelEndsBlock = false
+    for (const [i, line] of lines.entries()) {
+      const label = CONTEXT_REC_LINE.exec(line)
+      if (label === null) { kept.push(line); continue }
+      if (label[1]!.trim() !== '') continue
+      if (i === lines.length - 1) labelEndsBlock = true
+      else break
+    }
+    const text = kept.join(' ').replace(/\s+/g, ' ').trim()
+    if (skipNext && lines.every((l) => !CONTEXT_REC_LINE.test(l))) { skipNext = false; continue }
+    skipNext = labelEndsBlock
+    if (text !== '') paragraphs.push(text)
+  }
+  const context = paragraphs.join('\n\n')
+  return context.length > 1500 ? `${context.slice(0, 1499).trimEnd()}…` : context
 }
 
 /** The typed wait on the last line that starts with `WAITING ON`; null for a line with no kind, an unknown kind, or no WAITING line. */
@@ -322,6 +350,18 @@ const STEP_PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
 
 const uniqueSteps = (items: readonly string[]): string[] => [...new Set(items)]
 
+// docketship#233: a repo-relative file path is a directory, a `/` and a file name with an extension: `docs/tutorial.md`, `packages/hub/src/app.ts`.
+const STEP_REL_PATH = /^[A-Za-z0-9_.+-][\w.@+-]*(?:\/[\w.@+-]+)+\.[A-Za-z0-9]+$/
+const STEP_REL_CODE_SPAN = /`([^`\n]+)`/g
+const STEP_REL_MD_LINK = /\[[^\]]*\]\(([^()\s]+)\)/g
+
+/** The repo-relative file path a code span or link target names, or null: no leading `./`, `#fragment`, `:line:col` or trailing dots; never `/`, `~`, a URL or a `..` segment. */
+function stepRepoRelativePath(raw: string): string | null {
+  const path = raw.trim().replace(/^\.\//, '').replace(/#.*$/, '').replace(/:\d+(?::\d+)?$/, '').replace(/\.+$/, '')
+  if (path.startsWith('/') || path.startsWith('~') || path.includes('://') || path.split('/').includes('..')) return null
+  return STEP_REL_PATH.test(path) ? path : null
+}
+
 const STEP_LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/
 const STEP_MD_LINK = /!?\[[^\]]*\]\([^)]*\)/g
 const STEP_CODE_SPAN = /`[^`]*`/g
@@ -332,7 +372,7 @@ function isBareStepReference(line: string): boolean {
   return line.trim() !== '' && !/\w/.test(rest)
 }
 
-/** src/core/message-steps.ts messageSteps: the steps of a message, or null when it holds no fenced shell block, absolute path or link. */
+/** src/core/message-steps.ts messageSteps: the steps of a message, or null when it holds no fenced shell block, file path or link. */
 export function messageSteps(body: string): MessageSteps | null {
   const commands: string[] = []
   const prose: string[] = []
@@ -353,6 +393,8 @@ export function messageSteps(body: string): MessageSteps | null {
   const text = prose.filter((line) => !isBareStepReference(line)).join('\n')
   const links = uniqueSteps(text.match(STEP_LINK) ?? [])
   const withoutLinks = text.replace(STEP_LINK, ' ')
-  const paths = uniqueSteps([...withoutLinks.matchAll(STEP_PATH)].map((m) => m[1]!.replace(/\.+$/, '')).filter((p) => p.split('/').length > 2 || /\.\w+$/.test(p)))
+  const absolute = [...withoutLinks.matchAll(STEP_PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => path.split('/').length > 2 || /\.\w+$/.test(path))
+  const relative = [...withoutLinks.matchAll(STEP_REL_CODE_SPAN), ...withoutLinks.matchAll(STEP_REL_MD_LINK)].flatMap((m) => { const path = stepRepoRelativePath(m[1]!); return path === null ? [] : [{ at: m.index, path }] })
+  const paths = uniqueSteps([...absolute, ...relative].sort((a, b) => a.at - b.at).map(({ path }) => path))
   return commands.length === 0 && paths.length === 0 && links.length === 0 ? null : { commands, paths, links }
 }

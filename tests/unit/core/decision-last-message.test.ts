@@ -1,7 +1,7 @@
 // docketship#24: a waiting-on card with no current brief carries the commands, paths and links of the thread's last message; a current brief keeps the card to its own steps.
 import { describe, expect, it } from 'vitest'
 import { decisionFor } from '../../../src/core/decision.js'
-import type { Presentation, RowState, ThreadFacts } from '../../../src/core/model.js'
+import { OWNER_WAIT, type Presentation, type RowState, type ThreadFacts } from '../../../src/core/model.js'
 import { classifyEnding } from '../../../src/core/work.js'
 
 const FENCE = '```'
@@ -28,5 +28,30 @@ describe('decisionFor lastMessage (docketship#24)', () => {
     const d = decisionFor(state(WITH), pres(), { brief })
     expect(d.brief).toBeDefined()
     expect(d).not.toHaveProperty('lastMessage')
+  })
+})
+
+// docketship#233: an epic card that offers Accept links the document its owner item names, even when the thread's closing message cited nothing.
+describe('decisionFor lastMessage on an epic Accept card (docketship#233)', () => {
+  const VERIFIED = 'epic verification passed (accept each remaining owner check to close the epic)'
+  const wait = (steps?: { commands: string[]; paths: string[]; links: string[] }): RowState => ({
+    kind: 'busy',
+    work: { kind: 'ended', thread: { threadId: 't1' }, draining: false, ending: { kind: 'waiting-on', pr: null, text: VERIFIED, wait: { kind: OWNER_WAIT }, ...(steps === undefined ? {} : { steps }) } },
+    facts: { kind: 'needs-owner', need: 'verify', detail: 'held for the owner' },
+  } as unknown as RowState)
+  const accept = { section: 'needs-you', need: 'answer', label: 'Accept', actions: [{ op: 'reply' }, { op: 'settle' }, { op: 'accept-item' }] } as unknown as Presentation
+  const ITEM = 'the tutorial in `docs/tutorial.md` takes a new user from install to one finished sample story; the page is https://docs.example.test/tutorial.'
+
+  it('carries the path and link an owner item cites when the closing message cited none', () => {
+    expect(decisionFor(wait(), accept, { ownerItems: [ITEM] }).lastMessage).toEqual({ commands: [], paths: ['docs/tutorial.md'], links: ['https://docs.example.test/tutorial'] })
+  })
+
+  it('merges the items steps into the closing message steps, each once', () => {
+    const steps = { commands: ['pnpm build'], paths: ['docs/tutorial.md', 'docs/other.md'], links: [] }
+    expect(decisionFor(wait(steps), accept, { ownerItems: [ITEM] }).lastMessage).toEqual({ commands: ['pnpm build'], paths: ['docs/tutorial.md', 'docs/other.md'], links: ['https://docs.example.test/tutorial'] })
+  })
+
+  it('carries nothing when no owner item cites a path or link', () => {
+    expect(decisionFor(wait(), accept, { ownerItems: ['the sample story finishes'] })).not.toHaveProperty('lastMessage')
   })
 })
