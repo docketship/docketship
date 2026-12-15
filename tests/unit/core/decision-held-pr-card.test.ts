@@ -39,8 +39,20 @@ describe('a held PR card (docketship#54)', () => {
     const d = card(['needs-review label', 'touches infra/**'])
     expect(d.facts?.holds).toEqual([
       { rule: 'needs-review label', reason: 'The PR carries the needs-review label, which asks for a human look before it merges.' },
-      { rule: 'touches infra/**', reason: 'The repo policy lists infra/** under merge_hold.hold_paths, and this PR changes a file that matches it.' },
+      { rule: 'touches infra/**', reason: 'The repo policy holds pull requests that change files matching infra/**, and this PR changes one.' },
     ])
+  })
+
+  it('(#220) words every hold in plain English: no policy key, no negated glob bracket, no third-person owner', () => {
+    const d = card(['touches [!t]*.ts', 'hold: [!t]*', 'story label infra', 'risk high', 'develop -> main'])
+    expect(d.facts?.holds?.map((h) => h.reason)).toEqual([
+      'The repo policy holds pull requests that change files matching *.ts, and this PR changes one.',
+      "The repo policy's merge-hold pattern * matches the PR's title, body or branch.",
+      "The PR closes a story labelled infra, which is on the repo policy's merge-hold list.",
+      'The repo policy sets risk to high, so no PR in it merges without you.',
+      'The repo policy names main as its promotion branch, and a release to it always waits for you.',
+    ])
+    expect(JSON.stringify(d.facts?.holds?.map((h) => h.reason))).not.toMatch(/merge_hold|\[!/)
   })
 
   it('recommends Merge, with the check count as its reason, when the hold is the only blocker and every check passes', () => {

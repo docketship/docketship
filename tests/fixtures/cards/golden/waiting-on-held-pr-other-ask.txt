@@ -14,8 +14,8 @@ WHY IT’S YOURS
   A merge hold on infra/** makes this step yours, and the thread stopped
   until it is done.
   No brief for 1a2b3c4: Start review writes one
-  - touches infra/**: The repo policy lists infra/** under
-    merge_hold.hold_paths, and this PR changes a file that matches it.
+  - touches infra/**: The repo policy holds pull requests that change files
+    matching infra/**, and this PR changes one.
 
 ▸ HELD PATHS · 1 FILE
 

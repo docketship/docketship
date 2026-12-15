@@ -85,7 +85,7 @@ function doneClaimedFrame(claim: DoneClaimInput | undefined): Frame {
   const held = claim === undefined || claim.hold === null ? '' : ` The hub did not close the story itself: ${claim.hold}.`
   if (unticked.length === 0) return { question: 'Close the story now that its last build thread ended as finished?', why: `A thread's finished ending does not show that the Done-when holds.${held}` }
   return {
-    question: `Close the story with ${unticked.length === lines.length && lines.length === 1 ? 'its 1 Done-when line' : `${unticked.length} of its ${lines.length} Done-when lines`} still unticked?`,
+    question: `Close the story with ${unticked.length < lines.length ? `${unticked.length} of its ${lines.length} Done-when lines` : lines.length === 1 ? 'its 1 Done-when line' : `all ${lines.length} of its Done-when lines`} still unticked?`,
     why: `Its last build thread ended as finished, and that ending ticks no Done-when line. The lines still unticked are listed under Done when.${held}`,
     story: { outcome: '', doneWhen: unticked },
   }
@@ -326,8 +326,8 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
         case 'waiting-on':
           // The owner, 2026-11-12: a thread that ended asking the owner to merge a red PR asks for a step that cannot happen yet; the card names what blocks the merge and offers to send it back.
           // docketship#3466: the hub's rebase replies are spent, so the question says the conflict is still open and what the cap was.
-          if (state.facts.kind === 'red' && nudgeCapSpent !== undefined && state.facts.why.includes('conflict')) return { question: `The PR still conflicts with its base after the thread used its ${nudgeCapSpent} nudges. Send it back to rebase?`, why: `It ended with: ${clean(ending.text ?? p.label)}. The hub sends no more rebase replies after ${nudgeCapSpent} nudges, so the step is yours.`, pick: 'reply', reason: `The PR conflicts with its base and the hub spent its ${nudgeCapSpent} rebase nudges.` }
-          if (state.facts.kind === 'red') return { question: `The thread asks you to merge, but the PR ${redWords(state.facts.why)}. Send the thread back to unblock the merge?`, why: `It ended with: ${clean(ending.text ?? p.label)}. The PR ${redWords(state.facts.why)}, so a merge cannot happen and the step is not yours yet.`, pick: 'reply', reason: `The PR ${redWords(state.facts.why, state.facts.failing)}, so a merge cannot happen yet.` }
+          if (state.facts.kind === 'red' && nudgeCapSpent !== undefined && state.facts.why.includes('conflict')) return { question: `The PR still conflicts with its base after the thread used its ${nudgeCapSpent} nudges. Send it back to rebase?`, why: `It ended with: ${endedWith(clean(ending.text ?? p.label))} The hub sends no more rebase replies after ${nudgeCapSpent} nudges, so the step is yours.`, pick: 'reply', reason: `The PR conflicts with its base and the hub spent its ${nudgeCapSpent} rebase nudges.` }
+          if (state.facts.kind === 'red') return { question: `The thread asks you to merge, but the PR ${redWords(state.facts.why)}. Send the thread back to unblock the merge?`, why: `It ended with: ${endedWith(clean(ending.text ?? p.label))} The PR ${redWords(state.facts.why)}, so a merge cannot happen and the step is not yours yet.`, pick: 'reply', reason: `The PR ${redWords(state.facts.why, state.facts.failing)}, so a merge cannot happen yet.` }
           // acme/widgets#1577: a held PR waits on the owner's review, which only Mark reviewed records. The card offers it without a pick: whether to mark it is the owner's call.
           // An epic whose verify thread passed and that still has an unaccepted `owner:` item: the owner accepts each item from the card, and docketship closes the epic.
           if (reportsPassedVerification(ending.text ?? '') && ownerItems !== undefined && ownerItems.length > 0) return acceptItemsFrame(ownerItems)
@@ -591,21 +591,27 @@ function summaryOf(body: string | undefined): string | null {
   return flat.length <= SUMMARY_MAX ? flat : `${flat.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, '')}\u2026`
 }
 
-/** docketship#54: why a merge hold is a hold, from the repo policy key behind it. A rule the hub has no words for reads as the rule itself. */
+/** docketship#220: a glob as prose: a negated bracket (`[!t]*`) stands for any name, so the card shows `*`. */
+const plainGlob = (g: string): string => g.replace(/\[![^\]]+\]\*?/g, '*')
+
+/** docketship#220: a quoted ending closed with its own `.`, `?` or `!`; a bare one gets a full stop, so `Merge this PR?` never reads `Merge this PR?.`. */
+const endedWith = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`)
+
+/** docketship#54: why a merge hold is a hold, from the repo policy key behind it, in words a reader knows (no config key, no glob bracket). A rule the hub has no words for reads as the rule itself. */
 function holdReason(rule: string): string {
   if (rule === 'needs-review label') return 'The PR carries the needs-review label, which asks for a human look before it merges.'
   const path = /^touches (.+)$/.exec(rule)
-  if (path !== null) return `The repo policy lists ${path[1]} under merge_hold.hold_paths, and this PR changes a file that matches it.`
+  if (path !== null) return `The repo policy holds pull requests that change files matching ${plainGlob(path[1]!)}, and this PR changes one.`
   const pattern = /^hold: (.+)$/.exec(rule)
-  if (pattern !== null) return `The repo policy's merge_hold.hold pattern ${pattern[1]} matches the PR's title, body or branch.`
+  if (pattern !== null) return `The repo policy's merge-hold pattern ${plainGlob(pattern[1]!)} matches the PR's title, body or branch.`
   const label = /^story label (.+)$/.exec(rule)
-  if (label !== null) return `The PR closes a story labelled ${label[1]}, which the repo policy lists under merge_hold.labels.`
+  if (label !== null) return `The PR closes a story labelled ${label[1]}, which is on the repo policy's merge-hold list.`
   const gate = /^awaiting (.+) approval$/.exec(rule)
   if (gate !== null) return `An approvals gate in the repo policy waits for ${gate[1]} to approve.`
   const risk = /^risk (some|high)$/.exec(rule)
-  if (risk !== null) return `The repo policy sets risk to ${risk[1]}, so no PR in it merges without ${ownerName()}.`
+  if (risk !== null) return `The repo policy sets risk to ${risk[1]}, so no PR in it merges without you.`
   const promotion = /^develop -> (.+)$/.exec(rule)
-  if (promotion !== null) return `The repo policy names ${promotion[1]} as its promotion branch, and a release to it always waits for ${ownerName()}.`
+  if (promotion !== null) return `The repo policy names ${promotion[1]} as its promotion branch, and a release to it always waits for you.`
   if (rule === 'no CI') return 'The repo policy expects checks after a PR opens, and this PR has none.'
   if (rule === 'file list truncated') return 'GitHub listed only part of the changed files, so the hub cannot show that no held path is touched.'
   return rule

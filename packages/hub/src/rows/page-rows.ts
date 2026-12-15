@@ -13,6 +13,7 @@ import { withApprovedCards, type ApprovedCard } from '../../../../src/core/appro
 import { withAskRewrite, type AskRewrite } from '../../../../src/core/ask-rewrite.js'
 import { withRecommendationPick } from '../../../../src/core/recommendation-pick.js'
 import { withCardReason, type CardReason } from '../../../../src/core/card-reason.js'
+import { secondPersonDecision } from '../../../../src/core/card-lint.js'
 import { withInsight, type CardInsight } from '../../../../src/core/card-insight.js'
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
 import { fixWaitsOnStory, namingPersonStep, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStory } from '../../../../src/core/red-card.js'
@@ -459,7 +460,8 @@ function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPi
     // docketship#184: the insight the same call answered lays over the card; the diff stat a PR card already carries stays when the read kept no `changes`.
     // docketship#200: Claude's reason and After this sentence lay over the picked card last, so they win over TypeSafe's wording and its After this candidate.
     const op = pickOf?.(read)
-    return { ...row, presentation: { ...row.presentation, decision: withCardReason(withInsight(withRecommendationPick(decision, op), afterOfPick(insightOf?.(read), read, op)), read, op, reasonOf?.(read)) } }
+    // docketship#220: the insight and the reason lay over the card after `decisionFor` wrote it as you, and TypeSafe's wording can name the owner in the third person, so the whole card is written as you again.
+    return { ...row, presentation: { ...row.presentation, decision: secondPersonDecision(withCardReason(withInsight(withRecommendationPick(decision, op), afterOfPick(insightOf?.(read), read, op)), read, op, reasonOf?.(read))) } }
   })
 }
 

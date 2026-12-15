@@ -153,7 +153,7 @@ describe('decisionFor on a merge hold (#3189)', () => {
       size: { files: 2, added: 16, removed: 3, truncated: false },
       createdAt: '2026-11-10T00:00:00Z',
       closes: ['story:o/r#9'],
-      holds: [{ rule: 'touches infra/**', reason: 'The repo policy lists infra/** under merge_hold.hold_paths, and this PR changes a file that matches it.' }],
+      holds: [{ rule: 'touches infra/**', reason: 'The repo policy holds pull requests that change files matching infra/**, and this PR changes one.' }],
     })
     expect(d.options.map((o) => o.op)).toEqual(['merge', 'review', 'close-pr'])
     expect(d.options.find((o) => o.op === 'merge')?.disabled).toBeUndefined()

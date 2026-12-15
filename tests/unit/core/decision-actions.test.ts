@@ -118,6 +118,19 @@ describe('a pick the card names is a button it offers', () => {
   })
 })
 
+// docketship#220: a quoted ending that already ends in terminal punctuation takes no second full stop (`Merge this PR?.`).
+describe('a waiting-on ending quoted in the why of a red PR', () => {
+  const red = (text: string): RowState => busy(ended({ kind: 'waiting-on', pr: null, text, wait: { kind: OWNER_WAIT } }), { kind: 'red', why: ['checks'], base: 'develop', failing: [{ name: 'test', line: null }] })
+  it('adds no full stop after a question mark', () => {
+    const why = run(red('Merge this PR?'), 'pr').decision!.why
+    expect(why).toContain('It ended with: Merge this PR? The PR')
+    expect(why).not.toMatch(/[?!.]\./)
+  })
+  it('adds the full stop after text that has none', () => {
+    expect(run(red('Merge this PR'), 'pr').decision!.why).toContain('It ended with: Merge this PR. The PR')
+  })
+})
+
 describe('a secret ask that ends in a question mark', () => {
   const ask = 'Can you paste a Fly access token into this thread?'
   const waiting = (text: string): RowState => busy(ended({ kind: 'waiting-on', pr: null, text, wait: { kind: OWNER_WAIT } }))
