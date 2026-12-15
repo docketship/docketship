@@ -175,6 +175,22 @@ describe('NeedsV2 (docketship#5082)', () => {
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: expect.stringContaining('make deploy') }))
   })
 
+  it('a Run step whose gate is closed shows the gate line and disables Copy', async () => {
+    const row = prRow()
+    row.presentation.decision!.ownerRun = { commands: ['select 1'], where: 'the production database', when: 'after #77 merges', changes: 'read-only', pasteBack: null, gate: { open: false, text: '#77 closed without merging; this step cannot run' } }
+    show([row])
+    expect(await screen.findByText('#77 closed without merging; this step cannot run')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Copy' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('a Run step whose gate is open shows the merged line and keeps Copy on', async () => {
+    const row = prRow()
+    row.presentation.decision!.ownerRun = { commands: ['select 1'], where: 'the production database', when: 'after #77 merges', changes: 'read-only', pasteBack: null, gate: { open: true, text: 'After #77 merged: open' } }
+    show([row])
+    expect(await screen.findByText('After #77 merged: open')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Copy' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   // docketship#5555: a browser step has no block to copy.
   it('a Run step with numbered steps lists them, and a secret paste-back goes through the secret card', async () => {
     const row = prRow()

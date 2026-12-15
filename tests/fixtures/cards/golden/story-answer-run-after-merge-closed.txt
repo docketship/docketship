@@ -1,0 +1,31 @@
+STORY #160 · acme/widgets
+
+Count the rows the migration left in the production events table.
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Skip it. PR 77 closed without merging.
+
+WHY IT’S YOURS
+  The thread stopped to ask you this and waits until you reply.
+  - Only you can reach the production database.
+
+▸ EVIDENCE · 1 POINT
+
+RUN THIS  CLAUDE'S PICK
+  #77 closed without merging; this step cannot run
+  Where: the production database
+    select count(*) from events
+  Changes: read-only
+  Paste back: the count
+  [ Send output ]
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  OR, INSTEAD
+  [ Run it anyway ]
+    The count reads the old table.
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

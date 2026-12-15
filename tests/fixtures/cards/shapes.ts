@@ -245,6 +245,34 @@ export const SHAPES: CardShape[] = [
     slug: 'waiting-on-last-message-steps',
     state: ended(ownerWait('Check the staging dashboard after the deploy.', { steps: { commands: ['pnpm deploy --env staging'], paths: ['/work/widgets/deploy.md'], links: ['https://staging.example-host/dashboard'] } })),
   },
+  {
+    slug: 'story-answer-run-after-merge',
+    state: ended({ kind: 'question', text: 'Run the production count after PR 77 merges?' }),
+    context: {
+      afterMerge: { open: [], merged: [77], closed: [] },
+      brief: brief({
+        what: 'Count the rows the migration left in the production events table.',
+        why: 'Only Alex Rivera can reach the production database.',
+        evidence: 'The thread has no production credentials.',
+        recommendation: 'Run it now. It is read-only.',
+        options: '',
+      }, { questions: runQuestions('Run it now (Recommended)', 'Skip the count', 'The thread carries on without the row count.'), ownerRun: { commands: ['select count(*) from events'], where: 'the production database', when: 'after #77 merges', changes: 'read-only', pasteBack: 'the count' } }),
+    },
+  },
+  {
+    slug: 'story-answer-run-after-merge-closed',
+    state: ended({ kind: 'question', text: 'Run the production count after PR 77 merges?' }),
+    context: {
+      afterMerge: { open: [], merged: [], closed: [77] },
+      brief: brief({
+        what: 'Count the rows the migration left in the production events table.',
+        why: 'Only Alex Rivera can reach the production database.',
+        evidence: 'The thread has no production credentials.',
+        recommendation: 'Skip it. PR 77 closed without merging.',
+        options: '',
+      }, { questions: runQuestions('Skip the count (Recommended)', 'Run it anyway', 'The count reads the old table.'), ownerRun: { commands: ['select count(*) from events'], where: 'the production database', when: 'after #77 merges', changes: 'read-only', pasteBack: 'the count' } }),
+    },
+  },
 ]
 
 /** The row of a shape: `present()` over its state, then the shape's own overlay. */

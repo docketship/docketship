@@ -15,6 +15,8 @@ export interface OwnerRun {
   changes: string | null
   /** The output the thread needs pasted back; null when the brief names none. */
   pasteBack: string | null
+  /** The hub's reading of a `When: after #N merges` line once PR N merged or closed; absent for `now`, for a PR no list names, and on a freshly parsed step. */
+  gate?: { open: boolean; text: string }
 }
 
 /** Part labels that start the Run part; the five brief labels end it. */

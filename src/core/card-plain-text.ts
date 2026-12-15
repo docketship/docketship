@@ -108,7 +108,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const runIsPick = hasRun && instead !== questions
   const offered = offeredVerbs(rowOps, d.options)
   const { hasChoices, rest } = d.task !== undefined ? { hasChoices: false, rest: d.options.filter((o) => o.label !== DONE_LABEL && (o.op !== 'reply' || o.label === SEND_VIA_T3_LABEL)) } : rowButtons(d, questions, textOp)
-  const rawHeadline = d.task !== undefined ? `Do: ${headlineOf(d.task.step)}` : approved !== undefined || lesson !== undefined ? d.question : headlineOf(d.question, d.brief?.what)
+  const rawHeadline = d.task !== undefined ? `Do: ${headlineOf(d.task.step)}` : approved !== undefined || lesson !== undefined || d.ownerRun?.gate?.open === true ? d.question : headlineOf(d.question, d.brief?.what)
   const headline = withSubject(rawHeadline, row)
   const brief = d.brief
   const whatLead = brief === undefined ? '' : capital(firstSentence(stripLinks(brief.what)))
@@ -200,7 +200,8 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
     const secret = run.pasteBack !== null && isSecretOwnerInput(run.pasteBack)
     const head = run.steps !== undefined ? `STEPS${runIsPick ? `  ${PICK}` : ''}` : `RUN THIS${runIsPick ? `  ${PICK}` : ''}`
     const lines: string[] = [head]
-    if (run.when !== null) lines.push(...wrap(`When: ${run.when}`, width, '  '))
+    if (run.gate !== undefined) lines.push(...wrap(run.gate.text, width, '  '))
+    else if (run.when !== null) lines.push(...wrap(`When: ${run.when}`, width, '  '))
     if (run.where !== null) lines.push(...wrap(`Where: ${run.where}`, width, '  '))
     if (run.steps !== undefined) run.steps.forEach((s, i) => lines.push(...wrap(s, width, '     ', `  ${i + 1}. `)))
     else lines.push(...codeLines(run.commands.join('\n'), width))

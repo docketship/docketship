@@ -13,6 +13,7 @@ import type {
 import { ownerName } from './owner.js'
 import { VERIFY_NOT_RUN_HOLD, VERIFY_UNPASSED_HOLD } from './verify-gate.js'
 import { heldSince, triesAt } from './hold-stamp.js'
+import { heldLabel, runWaitOf } from './run-wait.js'
 import { groupAsking, groupPresentation, type AttemptGroupInput } from './attempt-group.js'
 
 export interface PresentRule {
@@ -761,7 +762,24 @@ export function present(
   }
   // The owner, 2026-11-11: every needs-you row carries a decision, not only a state name.
   if (p.section === 'needs-you') p = { ...p, decision: decisionFor(state, p, annotations.nudgeCapSpent === undefined ? subject.decision : { ...subject.decision, nudgeCapSpent: annotations.nudgeCapSpent }) }
-  return p
+  return holdForRunWait(p, subject.decision, subject.kind)
+}
+
+const HELD_OPEN_OPS = ['open-pr', 'open', 'open-issue'] as const
+
+/**
+ * A story card whose Run step waits on a PR that is still open moves to `waiting`: the PR's own card asks for the merge, and the step's card comes once it merged.
+ * The row drops its need and card and keeps its other actions. Any other row is returned as it came.
+ */
+function holdForRunWait(p: Presentation, context: DecisionContext | undefined, kind: SubjectKind): Presentation {
+  const d = p.decision
+  // A PR row is the card that asks for the merge, so it is never held on its own PR.
+  if (kind === 'pr' || p.section !== 'needs-you' || d === undefined) return p
+  const wait = runWaitOf({ ...(d.run === undefined || context?.run == null ? {} : { run: context.run }), ...(d.ownerRun === undefined ? {} : { ownerRun: d.ownerRun }) }, context?.afterMerge)
+  if (wait === null || wait.state !== 'open') return p
+  const { need: _need, decision: _decision, primary: _primary, ...rest } = p
+  const primary = HELD_OPEN_OPS.find((op) => p.actions.some((a) => a.op === op && a.disabled === undefined))
+  return { ...rest, ...(primary === undefined ? {} : { primary }), section: 'waiting', label: heldLabel(wait.pr) }
 }
 
 /**

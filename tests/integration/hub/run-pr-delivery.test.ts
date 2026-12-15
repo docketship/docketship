@@ -122,6 +122,10 @@ interface GateRow {
   key: string
   presentation?: { decision?: { run?: { gate: { open: boolean; label: string } } } }
 }
+const sectionOf = async (hub: RunningHub, key: string): Promise<string | undefined> => {
+  const res = await fetch(`${hub.url}/api/rows?$limit=100`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+  return ((await res.json()) as { data: Array<{ key: string; presentation?: { section?: string } }> }).data.find((row) => row.key === key)?.presentation?.section
+}
 const gateOf = async (hub: RunningHub, key: string): Promise<{ open: boolean; label: string } | undefined> => {
   const res = await fetch(`${hub.url}/api/rows?$limit=100`, { headers: { Authorization: `Bearer ${TOKEN}` } })
   return ((await res.json()) as { data: GateRow[] }).data.find((row) => row.key === key)?.presentation?.decision?.run?.gate
@@ -136,9 +140,10 @@ const parkedWithRun = (number: number, pr: number): MirrorIssue => {
 }
 
 describe('a parked story whose Run step names a PR the story does not close (#3274)', () => {
-  it('shows the gate closed while the PR is open, and open on the delivery that merges it', async () => {
+  it('holds the card while the PR is open, and shows it with the gate open on the delivery that merges it', async () => {
     const h = await startHub({ issues: [epic(), parkedWithRun(8, 40)], runPrs: { 'acme/app#40': { state: 'open', base: 'develop' } } })
-    expect(await gateOf(h.hub, 'story:Acme/App#8')).toMatchObject({ open: false, label: 'Waits on #40 merging into develop' })
+    // The story card waits while the PR is open; the PR's own card asks for the merge.
+    expect(await sectionOf(h.hub, 'story:Acme/App#8')).toBe('waiting')
     h.deliver(prClosed(REPO, 40, true))
     expect(await until(async () => (await gateOf(h.hub, 'story:Acme/App#8'))?.open === true)).toBe(true)
   })
