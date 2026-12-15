@@ -18,6 +18,7 @@ import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } fr
 import { draftQuestion, questionProblems } from './question-lint.js'
 import { secondPersonText } from './card-lint.js'
 import { messageSteps } from './message-steps.js'
+import { mergedQuestion, runWaitOf, waitGate, type PrNumbers } from './run-wait.js'
 
 /** What each button does, in the owner's words. Ops not listed here are links or row housekeeping and are not offered as choices. */
 const OUTCOME: Partial<Record<ActionOp, { label: string; outcome: string }>> = {
@@ -528,6 +529,8 @@ export interface DecisionContext {
   answeredEntries?: readonly string[]
   /** docketship#3257: the thread's Run step and the state of the PR it waits on. */
   run?: RunRead | null
+  /** The numbers of the story's closing-list PRs by state; a brief Run step that waits on one of them is held, opened or closed by it (`run-wait.ts`). */
+  afterMerge?: PrNumbers
   pr?: PrDecisionInput
   /** docketship#3214: a red PR row's Fix note, which says why its Fix is not running. */
   fixNote?: string | null
@@ -928,17 +931,20 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended'
     ? (state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : questionSteps)
     : undefined
+  // A brief Run step that waits on a PR merging: once PR N merged the card opens as `#N merged. Run this step now?`; closed unmerged, its gate line says the step cannot run.
+  const wait = current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? null : runWaitOf({ ownerRun: current.ownerRun }, context.afterMerge)
+  const gate = wait === null ? null : waitGate(wait)
   const parkedTwice = context.parkedAnswered === true && state.kind === 'idle' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer'
   const drafted = draftedAsk(frame, pr !== undefined ? `PR #${pr.number}` : context.title === undefined ? 'this story' : `"${context.title}"`)
   const decision = finishDecision({
-    question: drafted?.question ?? frame.question,
+    question: wait?.state === 'merged' ? mergedQuestion(wait.pr) : drafted?.question ?? frame.question,
     why: parkedTwice ? `${frame.why} The thread parked this question twice: the hub sent it back once, and it came back.` : frame.why,
     options,
     ...(pick === undefined ? {} : { pick }),
     ...(brief === null ? {} : { brief }),
     ...(lastMessage === undefined ? {} : { lastMessage }),
     ...(context.run === undefined || context.run === null ? {} : { run: runCard(context.run) }),
-    ...(current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? {} : { ownerRun: current.ownerRun }),
+    ...(current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? {} : { ownerRun: gate === null ? current.ownerRun : { ...current.ownerRun, gate } }),
     ...(questions === undefined ? {} : { questions }),
     ...(frame.inputs === undefined ? {} : { inputs: frame.inputs }),
     ...(frame.story === undefined ? {} : { story: frame.story }),

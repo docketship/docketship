@@ -30,4 +30,15 @@ describe.each(['parking-brief'])('the %s rule', (name) => {
     expect(text).toContain('A read-only step never reaches Ada\'s card')
     expect(text).toContain('this thread never runs it')
   })
+
+  it('writes an after-merge step as a Run part with a When line, never folded into one question with the merge', () => {
+    expect(text).toContain('`When: after #<PR> merges`')
+    expect(text).toContain('The question never folds the merge and the step into one ask')
+    expect(text).toContain('The hub holds the card until the PR merges')
+  })
+
+  it('sends a read-only step the thread cannot run to the card with Changes: read-only', () => {
+    expect(text).toContain('production data or access the story reserves for Ada')
+    expect(text).toContain('`Changes: read-only`')
+  })
 })

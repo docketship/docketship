@@ -1,0 +1,34 @@
+STORY #159 · acme/widgets
+
+#77 merged. Run this step now?
+
+TITLE
+  Retry failed webhooks with backoff
+
+WHAT IT CHANGES
+  Count the rows the migration left in the production events table.
+
+Claude recommends: Run it now. It is read-only.
+
+WHY IT’S YOURS
+  The thread stopped to ask you this and waits until you reply.
+  - Only you can reach the production database.
+
+▸ EVIDENCE · 1 POINT
+
+RUN THIS  CLAUDE'S PICK
+  After #77 merged: open
+  Where: the production database
+    select count(*) from events
+  Changes: read-only
+  Paste back: the count
+  [ Send output ]
+
+DO THIS · PICKING ONE SENDS IT TO THE THREAD
+  OR, INSTEAD
+  [ Skip the count ]
+    The thread carries on without the row count.
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

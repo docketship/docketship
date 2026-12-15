@@ -722,7 +722,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const choose: Choose | undefined = textOp === null ? undefined : (text) => send(textOp, { text })
     const pressVerb: PressVerb = (bound) => send(bound.op)
     const { hasChoices, rest } = d === null ? { hasChoices: false, rest: [] } : d.task !== undefined ? { hasChoices: false, rest: d.options.filter((o) => o.label !== DONE_LABEL && (o.op !== 'reply' || o.label === SEND_VIA_T3_LABEL)) } : rowButtons(d, questions, textOp)
-    const rawHeadline = d === null ? cleanAsk(row) : d.task !== undefined ? `Do: ${headlineOf(d.task.step)}` : approved !== undefined || lesson !== undefined ? d.question : headlineOf(d.question, d.brief?.what)
+    const rawHeadline = d === null ? cleanAsk(row) : d.task !== undefined ? `Do: ${headlineOf(d.task.step)}` : approved !== undefined || lesson !== undefined || d.ownerRun?.gate?.open === true ? d.question : headlineOf(d.question, d.brief?.what)
     const headline = withSubject(rawHeadline, row)
     const brief = d?.brief
     const whatLead = brief === undefined ? '' : capital(firstSentence(stripLinks(brief.what)))
@@ -863,7 +863,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   if (run.steps !== undefined) return <StepsBlock key={`${row.key}:owner-run`} run={run} steps={run.steps} pick={runPick} send={textOp === null ? null : (text) => send(textOp, { text })} />
                   const text = run.commands.join('\n')
                   const fence = '```'
-                  return <RunBlock key={`${row.key}:owner-run`} heading="Run this" pick={runPick} gate={run.when === null ? null : { text: `When: ${run.when}`, open: true }} where={run.where === null ? null : `Where: ${run.where}`} text={text} changes={run.changes} placeholder={run.pasteBack === null ? 'Paste the output here' : `Paste back: ${run.pasteBack}`} outputLabel="Output of the commands" sendLabel="Send output" owner
+                  return <RunBlock key={`${row.key}:owner-run`} heading="Run this" pick={runPick} gate={run.gate ?? (run.when === null ? null : { text: `When: ${run.when}`, open: true })} where={run.where === null ? null : `Where: ${run.where}`} text={text} changes={run.changes} placeholder={run.pasteBack === null ? 'Paste the output here' : `Paste back: ${run.pasteBack}`} outputLabel="Output of the commands" sendLabel="Send output" owner copyOpen={run.gate?.open ?? true} {...(run.gate === undefined ? {} : { copyTitle: run.gate.text })}
                     send={textOp === null ? null : (output) => send(textOp, { text: `Ran:\n\n${fence}\n${text}\n${fence}\n\nOutput:\n\n${fence}\n${output.trim()}\n${fence}` })} />
                 })()}
                 {d?.lastMessage === undefined ? null : <LastMessageBlock key={`${row.key}:last-message`} steps={d.lastMessage} />}
