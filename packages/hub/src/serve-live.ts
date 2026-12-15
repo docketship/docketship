@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { openHubStore } from '../../../src/adapters/hub-store.js'
 import { createCommandAnswerer } from '../../../src/adapters/answer-model.ts'
 import { createCardReasonCall } from '../../../src/adapters/card-reason-model.ts'
+import type { CardExtractRequest } from '../../../src/core/card-extract.ts'
 import { ownRepoOutboundGuard } from '../../../src/adapters/leak-denylist-live.ts'
 import { curatorHealthLine, curatorOptionsOf } from './curator-live.ts'
 import { DEFAULT_CONFIG_DIR, loadConfig } from '../../../src/config/config.js'
@@ -339,6 +340,11 @@ function cardReasonCallOf(config: ReturnType<typeof loadConfig>): ReturnType<typ
   return createCardReasonCall(() => envFromFile(process.env, join(dirname(config.prefsPath), 'env')).ANTHROPIC_API_KEY)
 }
 
+/** docketship#225: the Claude Haiku call that reads a card's unstructured ask. It shares the `cardReason` key and Messages API client, parameterized on `CardExtractRequest`. */
+function cardExtractCallOf(config: ReturnType<typeof loadConfig>): (body: CardExtractRequest) => Promise<unknown> {
+  return createCardReasonCall<CardExtractRequest>(() => envFromFile(process.env, join(dirname(config.prefsPath), 'env')).ANTHROPIC_API_KEY)
+}
+
 /** #851, #3316: the OpenRouter key's reads. A key with no weekly budget of its own reads `openrouter.weeklyAllowanceUsd` against a baseline kept beside the prefs file. */
 function openRouterDepsOf(config: ReturnType<typeof loadConfig>): ReturnType<typeof openRouterDeps> {
   return openRouterDeps({
@@ -616,7 +622,7 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     // docketship#2231: the launch verbs. The hub's own machine runs a press with no environment id unless `--default-machine` names another; the selector is the bridge's, over this machine's env file.
     launch: launched.launch,
     // A live hub recomputes its rows at most once a second while rows are held; reads in between get the held rows (hub saturation, 2026-11-09).
-    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), recommendationPick: typesafeCallOf(config), cardReason: cardReasonCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
+    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), recommendationPick: typesafeCallOf(config), cardReason: cardReasonCallOf(config), cardExtract: cardExtractCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
     policyFor: (repoFile) => {
       launched.bindRepoFile(repoFile)
       return policyOf(projects, log, repoFile, ceilingOf(config, log))
