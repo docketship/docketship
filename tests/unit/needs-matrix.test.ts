@@ -172,6 +172,32 @@ describe('needs matrix rules', () => {
     expect(verdictOf('story:docketship/docketship#3340')).toMatchObject({ bucket: 'quick', rule: 'recommended-answer' })
   })
 
+  // docketship#230: the card flagged on #229 had `decision.recommendation` and no `decision.brief`, and landed in Deep by rule no-brief.
+  const recommendedNoBrief = (): AttentionRow => {
+    const row = rowOf('story:docketship/docketship#3340')
+    const d = row.presentation.decision as unknown as { brief?: unknown; recommendation?: string }
+    delete d.brief
+    d.recommendation = 'Yes, snapshot: only a live diff can name the holders.'
+    return row
+  }
+
+  it('recommended-answer: one question with decision.recommendation and no brief is Quick (#230)', () => {
+    expect(needsVerdict(recommendedNoBrief(), {})).toMatchObject({ bucket: 'quick', rule: 'recommended-answer', bucketReason: 'one question with a recommendation to accept or change' })
+  })
+
+  it('recommended-answer: a blank decision.recommendation with no brief stays Deep by no-brief (#230)', () => {
+    const row = recommendedNoBrief()
+    ;(row.presentation.decision as unknown as { recommendation: string }).recommendation = '  '
+    expect(needsVerdict(row, {})).toMatchObject({ bucket: 'deep', rule: 'no-brief' })
+  })
+
+  it('recommended-answer: decision.recommendation with 3 questions is Deep by many-questions (#230)', () => {
+    const row = recommendedNoBrief()
+    const q = { question: 'q', header: 'h', multiSelect: false, options: [] }
+    ;(row.presentation.decision as unknown as { questions: unknown[] }).questions = [q, q, q]
+    expect(needsVerdict(row, {})).toMatchObject({ bucket: 'deep', rule: 'many-questions' })
+  })
+
   it('no-brief: a card with no brief and no recommendation is Deep', () => {
     expect(verdictOf('story:docketship/docketship#3361')).toMatchObject({ bucket: 'deep', rule: 'no-brief' })
   })
