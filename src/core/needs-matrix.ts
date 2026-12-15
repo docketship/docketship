@@ -91,7 +91,7 @@ function signalsOf(row: AttentionRow, blocks: Readonly<Record<string, number>>):
     hasRun: d?.run !== undefined || d?.ownerRun !== undefined,
     hasTask: d?.task !== undefined,
     tag: d?.tag ?? null,
-    hasRecommendation: (d?.brief?.recommendation ?? '').trim() !== '',
+    hasRecommendation: (d?.brief?.recommendation ?? '').trim() !== '' || (d?.recommendation ?? '').trim() !== '',
     isPr: row.kind === 'pr',
   }
 }
