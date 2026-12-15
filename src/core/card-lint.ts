@@ -34,8 +34,8 @@ export function secondPersonDecision(d: Decision, ownerNames?: readonly string[]
   return {
     ...d,
     question: you(d.question),
-    why: you(d.why),
-    options: d.options.map((o) => ({ ...o, label: you(o.label), outcome: you(o.outcome) })),
+    why: you(d.why ?? ''),
+    options: (d.options ?? []).map((o) => ({ ...o, label: you(o.label), outcome: you(o.outcome) })),
     ...(d.recommendation === undefined ? {} : { recommendation: you(d.recommendation) }),
     ...(d.threadAsk === undefined ? {} : { threadAsk: you(d.threadAsk) }),
     ...(d.after === undefined ? {} : { after: you(d.after) }),
@@ -53,7 +53,12 @@ const ARTIFACT = [/^\s*🤖\s*docketship/, /^\s*---\s*\n/, /^\s*yaml\s+id:/, /\b
 
 /** The card's text a reader sees first: the question, why, recommendation, what it changes, After this and each option's label and outcome. */
 function readerText(d: Decision): string[] {
-  const parts = [d.question, d.why, d.recommendation, d.changes, d.after, ...d.options.flatMap((o) => [o.label, o.outcome])]
+  const parts = [
+    d.question, d.why, d.recommendation, d.changes, d.after, ...(d.options ?? []).flatMap((o) => [o.label, o.outcome]),
+    // docketship#220: a held PR's hold reasons and an approved card's own fields reach the reader too.
+    ...(d.facts?.holds ?? []).map((h) => h.reason),
+    ...(d.approved === undefined ? [] : [d.approved.head, ...d.approved.steps, d.approved.recommendation, ...d.approved.options.map((o) => o.label)]),
+  ]
   return parts.filter((t): t is string => t !== undefined)
 }
 

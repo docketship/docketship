@@ -47,6 +47,11 @@ describe('the card of a story whose last build thread ended as finished', () => 
     expect(card.why).not.toContain('did not close')
   })
 
+  it('(#220) says all N when every Done-when line is unticked, and never "2 of its 2"', () => {
+    const card = cardOf(doneClaimedRow('## Done when\n\n- [ ] test: the card renders\n- [ ] cmd: `pnpm lint` exits 0\n', 0))
+    expect(card.question).toBe('Close the story with all 2 of its Done-when lines still unticked?')
+  })
+
   it('writes the singular for a story with one Done-when line', () => {
     const card = cardOf(doneClaimedRow('## Done when\n\n- [ ] test: the card renders\n', 0))
     expect(card.question).toBe('Close the story with its 1 Done-when line still unticked?')

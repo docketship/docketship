@@ -71,6 +71,9 @@ function youFor(text: string, names: readonly string[], login: string | undefine
   out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
   out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
     OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK}${space}${agree(word)}`)
+  // docketship#220: a verb coordinated with the first by "and" in the same clause agrees too ("you open the card and confirms that" becomes "and confirm that"). It needs an object-side word after it, so a noun ("and tests") stays.
+  out = out.replace(new RegExp(`(${MARK}you${MARK}\\s+[a-z]+(?:n't)?[^.!?;:]*?\\band\\s+)([a-z]+s)(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)`, 'g'), (whole, pre: string, verb2: string, at: number) =>
+    OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${pre}${agree(verb2)}`)
   out = out.replace(new RegExp(`(^|[.!?]\\s+)(Does|Is|Has|Was)(\\s+${MARK}you${MARK})`, 'g'), (_w, lead: string, verb: string, rest: string) => `${lead}${QUESTION_VERB[verb]!}${rest}`)
   // A text that opens in lowercase ("the owner's PR merges", an option's outcome) stays lowercase at its start; after a full stop the word always opens a sentence.
   const opensUpper = /^\s*\p{Lu}/u.test(text)

@@ -2,6 +2,7 @@
 // recommendation and options. Where a card of that sheet names a row (`refs`), the sheet's words are the card's words, and the rules of `decision.ts` and the TypeSafe rewrite do not apply. A card names
 // one or more rows: the first row it matches carries the card, and every other row it matches leaves needs-you with a pointer to it. A `gone` card names rows whose cause cleared: they leave. Pure.
 import type { Decision, Presentation, Row, RowState } from './model.js'
+import { secondPersonDecision } from './card-lint.js'
 import { refOf } from './needs-served.js'
 
 export interface ApprovedCard {
@@ -64,17 +65,25 @@ interface ApprovedView {
   options: Array<{ label: string; op?: string }>
 }
 
+/** docketship#220: a tracker section name in a card's text, written as the plain words a reader knows. */
+const plainTracker = (text: string): string => text
+  .replace(/`?## Parked`?/g, 'open questions')
+  .replace(/`?## Won['\u2019]t`?/g, 'scope rules')
+  .replace(/(?:(?<=story['\u2019]s\s)|(?<=epic['\u2019]s\s))Won['\u2019]t\b/g, 'scope rules')
+
 function viewOf(card: ApprovedCard, offered: ReadonlySet<string>): ApprovedView {
   return {
     head: card.head,
     meta: card.meta,
     tone: card.tone,
     chips: card.chips ?? [],
-    steps: card.steps ?? [],
-    ...(card.recommendation === undefined ? {} : { recommendation: card.recommendation }),
+    steps: (card.steps ?? []).map(plainTracker),
+    ...(card.recommendation === undefined ? {} : { recommendation: plainTracker(card.recommendation) }),
+    // The row action keys on the label the sheet wrote; only the label shown is cleaned.
     options: card.options.map((label) => {
       const op = LABEL_OPS[label.toLowerCase()]
-      return op !== undefined && offered.has(op) ? { label, op } : { label }
+      const shown = plainTracker(label)
+      return op !== undefined && offered.has(op) ? { label: shown, op } : { label: shown }
     }),
   }
 }
@@ -136,7 +145,7 @@ export function withApprovedCards<T extends CardRow>(rows: readonly T[], cards: 
     const d = row.presentation.decision
     if (d === undefined) return row
     const offered = new Set(row.presentation.actions.filter((a) => a.disabled === undefined).map((a) => a.op))
-    const next: Decision = { ...d, question: card.question, why: card.why ?? '', approved: viewOf(card, offered) }
+    const next: Decision = secondPersonDecision({ ...d, question: plainTracker(card.question), why: plainTracker(card.why ?? ''), approved: viewOf(card, offered) })
     return { ...row, presentation: { ...row.presentation, decision: next } }
   })
 }

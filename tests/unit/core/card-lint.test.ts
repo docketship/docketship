@@ -127,6 +127,21 @@ describe('cardLintProblems', () => {
     expect(cardLintProblems(with_({ options: [{ op: 'merge', label: 'Merge', outcome: 'merge_hold' }] })).join()).toMatch(/jargon/)
   })
 
+  it('(#220) lints the hold reasons and the approved-card fields a card shows', () => {
+    const holds = [{ rule: 'x', reason: 'The repo lists it under merge_hold.hold_paths and waits for the owner.' }]
+    const problems = cardLintProblems(with_({ facts: { holds } as Decision['facts'] })).join()
+    expect(problems).toMatch(/jargon/)
+    expect(problems).toMatch(/third person/)
+    const approved = { head: 'DECIDE', meta: 'm', tone: 'ask', chips: [], steps: ['Read ## Parked first.'], recommendation: "Merge. The owner's call.", options: [{ label: 'Hold for the owner' }] } as Decision['approved']
+    const approvedProblems = cardLintProblems(with_({ approved })).join()
+    expect(approvedProblems).toMatch(/jargon in the card text: ## Parked/)
+    expect(approvedProblems).toMatch(/third person/)
+  })
+
+  it('(#220) agrees a coordinated verb after "you"', () => {
+    expect(secondPersonText('The owner opens the inbox on a phone and confirms that five cards read well.', [])).toBe('You open the inbox on a phone and confirm that five cards read well.')
+  })
+
   it('flags "the owner" and "owner\'s" in any case (R6)', () => {
     expect(cardLintProblems(with_({ question: 'Can the owner merge?' })).join()).toMatch(/third person/)
     expect(cardLintProblems(with_({ why: "It is The Owner's call." })).join()).toMatch(/third person/)

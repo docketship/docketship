@@ -1,6 +1,6 @@
 STORY #138 · acme/widgets
 
-Close the story with 2 of its 2 Done-when lines still unticked?
+Close the story with all 2 of its Done-when lines still unticked?
 
 TITLE
   Retry failed webhooks with backoff

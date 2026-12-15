@@ -550,7 +550,7 @@ describe('hub-resource: the message filter and the approved cards read each list
   it('reads each row key at most three times over 2,000 needs-you rows and 40 cards', () => {
     const ROWS = 2000
     let keyReads = 0
-    const presentation = { section: 'needs-you', label: 'Decide', actions: [], decision: { question: 'q', why: '' } } as unknown as Presentation
+    const presentation = { section: 'needs-you', label: 'Decide', actions: [], decision: { question: 'q', why: '', options: [] } } as unknown as Presentation
     const rows = Array.from({ length: ROWS }, (_, i) => {
       const row = { key: `${i % 2 === 0 ? 'story' : 'pr'}:acme/app#${i + 1}`, repo: 'acme/app', presentation }
       return new Proxy(row, { get(target, prop, receiver) { if (prop === 'key') keyReads += 1; return Reflect.get(target, prop, receiver) as unknown } })

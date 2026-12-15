@@ -16,8 +16,8 @@ THE THREAD’S QUESTION
   Send it back to rebase?
 
 WHY IT’S YOURS
-  It ended with: Merge this PR?. The hub sends no more rebase replies after
-  3 nudges, so the step is yours.
+  It ended with: Merge this PR? The hub sends no more rebase replies after 3
+  nudges, so the step is yours.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
   [ Rebase, then ask again ] CLAUDE'S PICK

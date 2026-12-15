@@ -16,7 +16,7 @@ THE THREAD’S QUESTION
   back to unblock the merge?
 
 WHY IT’S YOURS
-  It ended with: Merge this PR?. The PR has red checks, so a merge cannot
+  It ended with: Merge this PR? The PR has red checks, so a merge cannot
   happen and the step is not yours yet.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD

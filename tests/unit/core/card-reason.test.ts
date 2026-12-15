@@ -102,6 +102,12 @@ describe('secondPerson', () => {
     expect(secondPerson("The merge waits for Dana's approval.", owner)).toBe('The merge waits for your approval.')
   })
 
+  it('(#220) agrees the verb after "and" with the subject "you"', () => {
+    expect(secondPerson('Alex Rivera opens the live inbox on a phone and confirms that five cards read well.', { login: 'alexr', name: 'Alex Rivera' })).toBe('You open the live inbox on a phone and confirm that five cards read well.')
+    expect(secondPerson('Alex opens one real card and accepts the epic.', { login: 'alexr', name: 'Alex Rivera' })).toBe('You open one real card and accept the epic.')
+    expect(secondPerson('Alex reads the card and confirms it.', { login: 'alexr', name: 'Alex Rivera' })).toBe('You read the card and confirm it.')
+  })
+
   it('leaves a name that is part of a longer word, and text with no owner, as it was', () => {
     expect(secondPerson('Danaher wrote the test.', owner)).toBe('Danaher wrote the test.')
     expect(secondPerson('All 20 checks pass.', owner)).toBe('All 20 checks pass.')

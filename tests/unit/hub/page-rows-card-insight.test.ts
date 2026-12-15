@@ -47,4 +47,11 @@ describe('buildPageRows with a card insight', () => {
   it('serves no card with the texts the read used', () => {
     expect(prCard(() => ({})).recommendationRead).toBeUndefined()
   })
+  // docketship#220: the insight lays over the card after the second-person pass, so the served card writes the owner as you.
+  it('writes the owner as you in the insight a read laid over the card', () => {
+    const d = prCard(() => ({ changes: "The owner's step changes the channels to 6 mm.", after: 'The owner merges the PR.' }))
+    expect(d.changes).toBe('Your step changes the channels to 6 mm.')
+    expect(d.after).toBe('You merge the PR.')
+    expect(JSON.stringify(d)).not.toMatch(/\bthe owner\b/i)
+  })
 })
