@@ -193,7 +193,7 @@ pnpm check         # typecheck + lint (I/O, module boundaries, knip) + affected 
 ```
 
 - **Start with [ARCHITECTURE.md](ARCHITECTURE.md)** for the 1-page module map (`packages/contracts` → `core` → `hub` / `agent` / `src/page` → `cli`).
-- **Enforced boundaries:** `pnpm lint` runs `scripts/lint-io.ts` (direct I/O stays in `src/adapters/`) and `scripts/lint-boundaries.ts` (strict module DAG, zero cross-unit cycles, clean `src/` root).
+- **Enforced boundaries:** `pnpm lint` runs `scripts/lint-io.ts` (direct I/O stays in `src/adapters/`), `scripts/lint-regex.ts` (no new complex or Markdown-parsing regex outside `scripts/lint-regex-baseline.json`) and `scripts/lint-boundaries.ts` (strict module DAG, zero cross-unit cycles, clean `src/` root).
 - **Zero-network tests:** Every test runs locally on Node 24 + `pnpm` with injected port fakes and boundary harnesses (`tests/helpers/hub-rig.ts`, `tests/helpers/browser-harness.ts`).
 - **Good places to jump in:**
   - Additional coding-agent harnesses behind `src/harness/` (hardening `claude-code`, adding Codex / OpenCode / ACP adapters)

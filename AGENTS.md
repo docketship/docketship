@@ -9,7 +9,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the live module map and [CONTRIBUTING
 Node 24 (`.nvmrc`); `pnpm exec` runs it. Never `npm` or `yarn`.
 
 - `pnpm typecheck`: `tsc` on the root workspace (`src/`, `packages/`, `tests/`, `scripts/`) and on `relay/`.
-- `pnpm lint`: `scripts/lint-io.ts` (ports-and-adapters I/O guard + floating `.finally()` guard), `scripts/lint-boundaries.ts` (module DAG, core purity, cross-unit cycle, and `SRC_ROOT_CAP=5` guard), and `knip` (default + production config).
+- `pnpm lint`: `scripts/lint-io.ts` (ports-and-adapters I/O guard + floating `.finally()` guard), `scripts/lint-regex.ts` (fails a regex pattern over 60 characters, with 4 or more alternations, any lookaround, 3 or more capture groups, or Markdown syntax, unless `scripts/lint-regex-baseline.json` lists it by file and pattern hash; `--list` prints the baselined sites, `--update-baseline` rewrites the file), `scripts/lint-boundaries.ts` (module DAG, core purity, cross-unit cycle, and `SRC_ROOT_CAP=5` guard), and `knip` (default + production config).
 - `pnpm check`: runs `typecheck`, `lint`, and `test:affected` in one command.
 - `pnpm test:unit`: runs ~580 side-effect-free unit specs in ~14s (`--project unit-fast`, `isolate: false`).
 - `pnpm test:affected`: runs only the test files whose recorded inputs your diff touched (`reqts/test-result-cache.md`). Use while editing.

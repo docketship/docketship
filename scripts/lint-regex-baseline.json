@@ -1,0 +1,2561 @@
+{
+  "allowlist": [],
+  "entries": [
+    {
+      "file": "packages/agent/src/commands.ts",
+      "hash": "d8d5e7416e0a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/agent/src/stamp-stderr.ts",
+      "hash": "3f2ef244a761",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/contracts/src/index.ts",
+      "hash": "c02fdfbbdfe8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/epic-rows.ts",
+      "hash": "0dff96d9937f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/story-rows.ts",
+      "hash": "0dff96d9937f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "0c0896c7bcc5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "1d3e129968a2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "2908bfa63bd8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "39188ed2b295",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "3a19fbae9a9c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "4a5e6f155e88",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "6383846a7a23",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "67545142b590",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "7103b84d432a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "713ecccd03f9",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "71a694ec16c4",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "74912370cecc",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "7c348c3db8f2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "87a0022196bb",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "8f59818c6524",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "9ffefda3c169",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "a6edfa0f700c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "b7dc4364e420",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "c445ed19ac0a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "cb4ec717ec03",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "d0d7213b88ae",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "e38027dbe231",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "eb784be66b0d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "f1a2ab9382ae",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/core/src/thread-copies.ts",
+      "hash": "f1bab8836b65",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/automation-delivery.ts",
+      "hash": "c9d007ae38b6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/card-refresh.ts",
+      "hash": "733664231171",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/flag-card.ts",
+      "hash": "6a5c972d1996",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/github-read/github-source.ts",
+      "hash": "266e395e3e7b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/github-read/github-source.ts",
+      "hash": "4e54fbd400de",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/github-read/github-source.ts",
+      "hash": "67a364a2a792",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/github-read/github-source.ts",
+      "hash": "7e543ee80d3c",
+      "bucket": "markdown",
+      "count": 2
+    },
+    {
+      "file": "packages/hub/src/github-read/github-source.ts",
+      "hash": "cfefae45a7b7",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/github-read/github-source.ts",
+      "hash": "d90e73ab5ddb",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/github.ts",
+      "hash": "61a3ec6d1719",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/issue-stale.ts",
+      "hash": "6e2f9044e05e",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/marker-comment.ts",
+      "hash": "85efcc1f9364",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/row-github-verbs.ts",
+      "hash": "c0c6266a5f85",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/rows/issue-body-summary.ts",
+      "hash": "24115cf06aa4",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/rows/issue-body-summary.ts",
+      "hash": "44c68227a9e4",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/rows/issue-body-summary.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/rows/issue-body-summary.ts",
+      "hash": "84402bc2abfa",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/schemas.ts",
+      "hash": "f12151e690e5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "packages/hub/src/schemas.ts",
+      "hash": "f57ae74aa720",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/adapters/github-app-register.ts",
+      "hash": "fba85a381adb",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/audit/t3-source.ts",
+      "hash": "56d79431b481",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "029e3f0bed28",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "1efd382eff54",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "296280e8f491",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "35658d2212c8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "375d57d30c6e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "81dad0f235f5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "8230bde2fc2b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "8dba685548e8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "967475c70bb4",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "b153d91c2e5b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "b3c834bb5871",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "debac122f6fd",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/audit/threads.ts",
+      "hash": "e29f2198ab57",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/budget/story-budget.ts",
+      "hash": "c29c4c70c705",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/blocked-claims-audit-cli.ts",
+      "hash": "e0895980716f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/epic-verify-cli.ts",
+      "hash": "38c3bd1ddedb",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/epic-verify-cli.ts",
+      "hash": "918da76ff2c5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/metrics-paths-cli.ts",
+      "hash": "9e7430c62b54",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/story-move-cli.ts",
+      "hash": "1a1d6e53669c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/story-move-cli.ts",
+      "hash": "397cab87ad1c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/story-move-cli.ts",
+      "hash": "4096bd369990",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/story-move-cli.ts",
+      "hash": "d98dc4950084",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/cli/commands/worktree-cleanup-cli.ts",
+      "hash": "0333a879a056",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "10d4520a79d6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "27ab56a89dad",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "426fa3ee992b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "4895a7d1c007",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "4f21d2ea0b78",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "6aa9b49c1439",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "6bd956c756bc",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "6feada328d44",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "7442524466b6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "80a3a023f895",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "b169cf27c517",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "dadb346bed03",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "daff35cb70f2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "eb788ca4bc76",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/answer-pass.ts",
+      "hash": "eb7fc06be7c6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/approved-cards.ts",
+      "hash": "240768563f36",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/approved-cards.ts",
+      "hash": "a71e6cbe452a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/approved-cards.ts",
+      "hash": "aa386858676d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "06a23a73d5e1",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "07a2251d6826",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "0d8ce374e5ff",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "3ad16e65879f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "3eca689758e6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "781e6648a323",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-gate.ts",
+      "hash": "e65fa255234f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-rewrite.ts",
+      "hash": "38debbf533cc",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask-rewrite.ts",
+      "hash": "75c73fb8329c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/ask.ts",
+      "hash": "2248c357cb68",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief-options.ts",
+      "hash": "750899180a31",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief-options.ts",
+      "hash": "78cb7b5c77e3",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief-options.ts",
+      "hash": "f724cb425de0",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief-options.ts",
+      "hash": "fa92b23a0bb5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief.ts",
+      "hash": "0c0896c7bcc5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief.ts",
+      "hash": "62a7d40b73b7",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief.ts",
+      "hash": "68724f8bfb5f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief.ts",
+      "hash": "b05a55a23302",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/brief.ts",
+      "hash": "f532218c9e53",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-extract.ts",
+      "hash": "b480273775d3",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-headline.ts",
+      "hash": "3226be8ff780",
+      "bucket": "markdown",
+      "count": 2
+    },
+    {
+      "file": "src/core/card-headline.ts",
+      "hash": "4055f8955c3d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-headline.ts",
+      "hash": "f5b194d74e1b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-headline.ts",
+      "hash": "feb66024ddd0",
+      "bucket": "markdown",
+      "count": 2
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "059c82cadb40",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "1937569831a2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "23316db34f6c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "5e61819ada96",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "6d43774ce4da",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "722f12b2abe2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "7c7efbb53581",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "8443b337bc95",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "84c044c0bfba",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "922815ea6232",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "a2cf3447e39f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "c212e62315e8",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "c29796ca3742",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "daa6771cfd25",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-insight.ts",
+      "hash": "fddec65989d2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-lint.ts",
+      "hash": "254fa9c9376e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-lint.ts",
+      "hash": "7cd173002f48",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-reason.ts",
+      "hash": "8a09f8271649",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-reason.ts",
+      "hash": "9028c14ca53a",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-reason.ts",
+      "hash": "9c7418732e77",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-reason.ts",
+      "hash": "b480273775d3",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-refs.ts",
+      "hash": "52836c2f7622",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/card-text.ts",
+      "hash": "99dbf6d71a30",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/closed-sweep.ts",
+      "hash": "a7f065a1e025",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/curator-prompt.ts",
+      "hash": "6feada328d44",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "07b0ff740f00",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "0c9e508ce129",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "1eb7659508e3",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "23316db34f6c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "33495c9e21ed",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "4734e77cbbdc",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "4d661e60c721",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "51f65b24616d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "6d43774ce4da",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "7394147ecff7",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "7cf66c7f8b57",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "8443b337bc95",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "84c044c0bfba",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "8a09f8271649",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "9fd121c2a610",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "a6dc592d0574",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "c212e62315e8",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "c29796ca3742",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "c7fa23534dfc",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "d03619740c3f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "d3ffac7444f3",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "ea1775277d65",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/decision.ts",
+      "hash": "ee8f3fcdfa0e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/design-judge.ts",
+      "hash": "6feada328d44",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "045ea1f263e8",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "05da64fd8896",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "114e1d6103cd",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "200614b3cb8e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "2a2244f0327a",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "2c896be9ca86",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "3565dfad5d8e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "389eaa19eb26",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "3be7fdfb217d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "3d31313f2ad1",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 2
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "563b40cd1348",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "68c6929145c5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "6db71d747951",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "7042dbb6a0fe",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "737484a0db7d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "74916ff41570",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "763c7d29304d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "7828aa961869",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "78be61beb203",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "7bcbcada4ac3",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "7ef6e3afdbdc",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "8474c916b24e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "8f59818c6524",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "96757d66c97e",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "b7ed547dfe4f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "bd059b591a21",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "c15c5eee4e68",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "c3ba4872f322",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "eb784ad8eb88",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "f232f1d067a0",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-items.ts",
+      "hash": "f79921b5711f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-line.ts",
+      "hash": "505e228979cb",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-line.ts",
+      "hash": "65a60161937e",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-line.ts",
+      "hash": "741be6a9011f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-line.ts",
+      "hash": "bd0f3c0614e7",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/done-when-line.ts",
+      "hash": "f4e68707ce5d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/epic-verified.ts",
+      "hash": "f69a31c1d60b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/facts.ts",
+      "hash": "0dff96d9937f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/fix-skip-note.ts",
+      "hash": "81645d30c53e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/fix-skip-note.ts",
+      "hash": "97deadebe2b8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/frame-layout-mockup.ts",
+      "hash": "5e8b973b888a",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/goal.ts",
+      "hash": "017b178c465d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/goal.ts",
+      "hash": "aaa4cb95eaf3",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/goal.ts",
+      "hash": "ad7b88b8aa8c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/hand-actions.ts",
+      "hash": "db82305c1828",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/hold-stamp.ts",
+      "hash": "793e54df7c22",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/hold-text.ts",
+      "hash": "850e356ffd64",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/issue-body.ts",
+      "hash": "2c896be9ca86",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/issue-body.ts",
+      "hash": "537a88a999b5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/issue-body.ts",
+      "hash": "8f59818c6524",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/looks-done.ts",
+      "hash": "0a1b29c41d59",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/looks-done.ts",
+      "hash": "8f59818c6524",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/looks-done.ts",
+      "hash": "a79bd047eb1e",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/looks-done.ts",
+      "hash": "e44554aa7a59",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "39188ed2b295",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "3a19fbae9a9c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "7103b84d432a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "713ecccd03f9",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "8f59818c6524",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "c445ed19ac0a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-steps.ts",
+      "hash": "e38027dbe231",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/message-text.ts",
+      "hash": "cf593d5e56e2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/mistakes-import.ts",
+      "hash": "3c1c6dfd3e3c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/mistakes-import.ts",
+      "hash": "fc6145b09dbf",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-dedupe.ts",
+      "hash": "4e05f3fd008b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "438f61109f08",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "732a009dfa4d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "93bf9cb96f34",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "a2e441b83846",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "bccd7f23cb39",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "f92924a37dcb",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/needs-matrix.ts",
+      "hash": "fb6dc8247d02",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/option-binding.ts",
+      "hash": "0434c20d003d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/outage-retry.ts",
+      "hash": "a347f29d93a5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/outbound-leak.ts",
+      "hash": "90e97176232c",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/overlap.ts",
+      "hash": "24d87019c93c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/overlap.ts",
+      "hash": "331b7e65ff4b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/overlap.ts",
+      "hash": "d3701e448956",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-inputs.ts",
+      "hash": "093782978f9d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-inputs.ts",
+      "hash": "2eb024493df0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-inputs.ts",
+      "hash": "697e0950a416",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-inputs.ts",
+      "hash": "7c348c3db8f2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-inputs.ts",
+      "hash": "8cb8065050e7",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-inputs.ts",
+      "hash": "ed51c6f4453c",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "201b4fe0e15a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "3a19fbae9a9c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 2
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "7724720124f0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "9adae6c6dcf0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "b5f9f824bd0a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "c110c59f4df4",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "d0d7213b88ae",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/owner-run.ts",
+      "hash": "feb66024ddd0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/park-question.ts",
+      "hash": "27b246bf2d57",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/park-question.ts",
+      "hash": "2eb024493df0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/park-question.ts",
+      "hash": "7c348c3db8f2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-bullets.ts",
+      "hash": "014fc76d10f7",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-bullets.ts",
+      "hash": "2eb024493df0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-bullets.ts",
+      "hash": "7c348c3db8f2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-bullets.ts",
+      "hash": "937ef51e5ef7",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-bullets.ts",
+      "hash": "e2a3c42a1e80",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "1991e0dbc87e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "5168a1286988",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "714395354fbf",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "7e4f8a061532",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "86ba9536ee89",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "a6edfa0f700c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "af892af52120",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "b9f030d87ae6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "c24da74479a9",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "cf593d5e56e2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "d7562f963121",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/parked-options.ts",
+      "hash": "fe516ec6915b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/present.ts",
+      "hash": "0e148c7cfc89",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/present.ts",
+      "hash": "2351ddda160e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/present.ts",
+      "hash": "62e2b925b6a2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/present.ts",
+      "hash": "811f170f8d9f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/printed-claim.ts",
+      "hash": "b443e0a4937b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "4e4a2b22aa20",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "6383846a7a23",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "71a694ec16c4",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "7c348c3db8f2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "9ffefda3c169",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "a6edfa0f700c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "cb4ec717ec03",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/prose-normalize.ts",
+      "hash": "d0d7213b88ae",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-limits.ts",
+      "hash": "289a3c249148",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-limits.ts",
+      "hash": "730ddf911bb0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-limits.ts",
+      "hash": "77c3aa9a3fe2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-limits.ts",
+      "hash": "c8abd48f6228",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-lint.ts",
+      "hash": "09646ebd6afb",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-lint.ts",
+      "hash": "2008ef023f20",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/question-lint.ts",
+      "hash": "38debbf533cc",
+      "bucket": "other",
+      "count": 2
+    },
+    {
+      "file": "src/core/quota-error.ts",
+      "hash": "4a5e6f155e88",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/quota-error.ts",
+      "hash": "b7dc4364e420",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/quota-error.ts",
+      "hash": "f1a2ab9382ae",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/recommendation-line.ts",
+      "hash": "87a0022196bb",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/recommendation-line.ts",
+      "hash": "f1bab8836b65",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/red-card.ts",
+      "hash": "005486a4f3fd",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/red-card.ts",
+      "hash": "2b2788a3e206",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/red-card.ts",
+      "hash": "3e64b2973ece",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/red-card.ts",
+      "hash": "4ca1bfbeec62",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/red-card.ts",
+      "hash": "583cb74d4b62",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/red-card.ts",
+      "hash": "d60b5e7f0867",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/request-timing.ts",
+      "hash": "94a52c00f84c",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/review-items.ts",
+      "hash": "42415245ecf2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/review-items.ts",
+      "hash": "8f59818c6524",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/review-items.ts",
+      "hash": "c5ed55c23a2d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/run-step.ts",
+      "hash": "2166f9af3a25",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/run-wait.ts",
+      "hash": "f92487d0acb0",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/script-imports.ts",
+      "hash": "37d7dd8e4de4",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/script-imports.ts",
+      "hash": "4a245d96f316",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/script-imports.ts",
+      "hash": "82d28679c269",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/script-imports.ts",
+      "hash": "e017b438e768",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-ask.ts",
+      "hash": "397cab87ad1c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-ask.ts",
+      "hash": "b5b6c61a0056",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-ask.ts",
+      "hash": "c663f1cce400",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-ask.ts",
+      "hash": "e593b46f996f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-ask.ts",
+      "hash": "e7f3eb25536f",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-ask.ts",
+      "hash": "feb66024ddd0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "1d00ea0d7f28",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "24738e3c15ba",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "325f41a04c1e",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "44c68227a9e4",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "4734e77cbbdc",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "9c4dca32476c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "d8a1ce9ef38d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/story-outcome.ts",
+      "hash": "f580afd17a57",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/trust.ts",
+      "hash": "6a5c972d1996",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/unset-variables.ts",
+      "hash": "0c35f300b4d0",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/unset-variables.ts",
+      "hash": "14f0a288aa32",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/unset-variables.ts",
+      "hash": "52a29ad30530",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/unset-variables.ts",
+      "hash": "b24067828ae2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "0c0896c7bcc5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "1d3e129968a2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "2908bfa63bd8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "67545142b590",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "74912370cecc",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "d22ffa4a7640",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "e969c0eb8c53",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/core/work.ts",
+      "hash": "eb784be66b0d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/docs/build-docs.ts",
+      "hash": "5ecec85afe5d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check-flux-sweep.ts",
+      "hash": "5d67dea7ab8e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check-flux-sweep.ts",
+      "hash": "a9ccacf52e3e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check-flux-sweep.ts",
+      "hash": "d5f8278858de",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check-lint.ts",
+      "hash": "a4f1b0b434c6",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "045ea1f263e8",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "4dfe1c53d4a8",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "6c9a2c03a07b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "6ec21ec4bdaa",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "7ef280653481",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/done-check/done-check.ts",
+      "hash": "b389718c7773",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/github-mirror/closing-keywords.ts",
+      "hash": "624b4cb942d2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-mirror/closing-keywords.ts",
+      "hash": "94dac33e15fe",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-mirror/closing-keywords.ts",
+      "hash": "db15b5425e4c",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/carried-press.ts",
+      "hash": "65ac9846d181",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/carried-press.ts",
+      "hash": "bf925b85cc59",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/issue-ref.ts",
+      "hash": "60015a7b9b8c",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/issue-ref.ts",
+      "hash": "822912cb7a39",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/issue-ref.ts",
+      "hash": "aaf07cfb72c5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/issue-ref.ts",
+      "hash": "acdd87884e1a",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/issue-ref.ts",
+      "hash": "b50d377af7ac",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/merge-pr.ts",
+      "hash": "2f57d4d8d4da",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/story-file.ts",
+      "hash": "266e395e3e7b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/story-file.ts",
+      "hash": "89c3d7dbb8bb",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/story-file.ts",
+      "hash": "b4fc116dfe9b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/github-writes/story-file.ts",
+      "hash": "ea8c7de439cb",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/harness/claude-code/index.ts",
+      "hash": "c7e84e8f61ca",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/hooks/gh-app-write.ts",
+      "hash": "5e2a8ef0a6b5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/hooks/gh-app-write.ts",
+      "hash": "84bf6da5f6c4",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/hooks/goal-stop-cap.ts",
+      "hash": "06c63863f1a6",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/launch/follow-up-model.ts",
+      "hash": "219916ffd59b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/launch/model-pick.ts",
+      "hash": "dd7d02f77dfd",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/launch/moscow-review.ts",
+      "hash": "63dbec94cc03",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/launch/runners.ts",
+      "hash": "50e394ec6e2a",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/launch/runners.ts",
+      "hash": "f084a6c16da7",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/model-select/lane.ts",
+      "hash": "20d25f66b862",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/model-select/openrouter-key.ts",
+      "hash": "c741e5e3de1e",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/model-select/select.ts",
+      "hash": "5ccf00bdbf57",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/model-select/tier.ts",
+      "hash": "e1fc80e82784",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/onboard/agent-service.ts",
+      "hash": "62515f5968c1",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/onboard/fixed-install.ts",
+      "hash": "a2d2bd4bf72d",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/onboard/github.ts",
+      "hash": "5538d013837c",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/onboard/hub-service.ts",
+      "hash": "4094947883da",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/onboard/hub-service.ts",
+      "hash": "bba93bafb869",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/onboard/setup.ts",
+      "hash": "d7dd725bbf88",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/page/needs-helpers.tsx",
+      "hash": "49c088c9e7ab",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/page/needs-helpers.tsx",
+      "hash": "b98ed8c4a88b",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/page/needs-helpers.tsx",
+      "hash": "feb66024ddd0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/page/picker-log.ts",
+      "hash": "9b681515a04a",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/page/v2/home-v2.tsx",
+      "hash": "acdd3b23033b",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/page/v2/model.ts",
+      "hash": "fa4288dd23d2",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/page/v2/needs-v2.tsx",
+      "hash": "70c854f5bf45",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/graph-limits.ts",
+      "hash": "3a80d5813271",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/graph-limits.ts",
+      "hash": "db63db2fd028",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/issue-marker.ts",
+      "hash": "49ad79281c39",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/issue-marker.ts",
+      "hash": "4dd547845314",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/issue-marker.ts",
+      "hash": "a882a6dc52b5",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/issue-marker.ts",
+      "hash": "b11db592bda0",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/common/status-comment.ts",
+      "hash": "8db9e253cc17",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/issue-graph/classify.ts",
+      "hash": "78359c118e17",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/issue-graph/classify.ts",
+      "hash": "81c827ce360d",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/issue-graph/classify.ts",
+      "hash": "85caaf906259",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/issue-graph/comment-facts.ts",
+      "hash": "526f39caaa99",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/issue-graph/comment-facts.ts",
+      "hash": "b5acb23493d2",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/producer/issue-graph/marker-refs.ts",
+      "hash": "c6160eea07e5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/producer/picker/action.ts",
+      "hash": "7c348c3db8f2",
+      "bucket": "markdown",
+      "count": 2
+    },
+    {
+      "file": "src/raptor/exports.ts",
+      "hash": "1405327ffba4",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/t3/rpc.ts",
+      "hash": "dd365b40f1e5",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/t3/supported.ts",
+      "hash": "29f45729e902",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/templates/briefs.ts",
+      "hash": "22154caa6c2f",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/templates/template-source.ts",
+      "hash": "085b7a79cb99",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/tokens/cswap-parse.ts",
+      "hash": "20d25f66b862",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/tokens/cswap-parse.ts",
+      "hash": "b5ebb2f64ddd",
+      "bucket": "other",
+      "count": 1
+    },
+    {
+      "file": "src/verify/journeys.ts",
+      "hash": "4bf7669a2b67",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/verify/journeys.ts",
+      "hash": "b41e447ba644",
+      "bucket": "markdown",
+      "count": 1
+    },
+    {
+      "file": "src/verify/journeys.ts",
+      "hash": "eb02f2957eff",
+      "bucket": "markdown",
+      "count": 1
+    }
+  ]
+}

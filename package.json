@@ -64,7 +64,7 @@
     "test:contract": "vitest run --config vitest.contract.config.ts",
     "test:sweep-tmp": "node --experimental-strip-types --no-warnings scripts/sweep-test-tmp.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p relay/tsconfig.json",
-    "lint": "node --experimental-strip-types --no-warnings scripts/lint-io.ts && node --experimental-strip-types --no-warnings scripts/lint-boundaries.ts && knip && knip -c knip.production.ts --include exports,types,files --max-issues 0",
+    "lint": "node --experimental-strip-types --no-warnings scripts/lint-io.ts && node --experimental-strip-types --no-warnings scripts/lint-regex.ts && node --experimental-strip-types --no-warnings scripts/lint-boundaries.ts && knip && knip -c knip.production.ts --include exports,types,files --max-issues 0",
     "relay:deploy": "node scripts/check-relay-config.ts && wrangler deploy --config relay/wrangler.jsonc",
     "relay:infra:test": "pnpm --dir relay/pulumi test",
     "relay:dev": "wrangler dev --config relay/wrangler.jsonc",
