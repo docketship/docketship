@@ -249,8 +249,9 @@ function choiceCandidate(base: Decision, actions: readonly Action[], extract: Ca
   const after = firstSentences(clean(extract.after), 1)
   const drafted = !kept && marked !== undefined ? { recommendation: `${marked.label.replace(/[.\s]+$/, '')}. ${firstSentences(reason, 2)}`, recommendationDrafted: DRAFTED } : {}
   const { recommendationRead: _read, ...held } = base
-  const { pick: heldPick, ...heldRest } = { ...held, options: held.options.filter((o) => !isSynthesizedEcho(o)) }
-  const rest = kept ? { ...heldRest, ...(authoredPick.op !== undefined && authoredPick.op === heldPick ? { pick: heldPick } : {}) } : withoutPick(base)
+  // docketship#235: the Done button of a secret-step question would sit under the 2 to 4 choices; a card of choices keeps no Done.
+  const { pick: heldPick, ...heldRest } = { ...held, options: held.options.filter((o) => !isSynthesizedEcho(o) && o.label !== DONE_LABEL) }
+  const rest = kept ? { ...heldRest, ...(authoredPick.op !== undefined && authoredPick.op === heldPick ? { pick: heldPick } : {}) } : (({ options, ...r }) => ({ ...r, options: options.filter((o) => o.label !== DONE_LABEL) }))(withoutPick(base))
   return { ...rest, question, why, questions, ...drafted, ...(after === '' ? {} : { after }) }
 }
 

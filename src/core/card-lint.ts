@@ -30,7 +30,8 @@ export const secondPersonText = (text: string, ownerNames?: readonly string[]): 
  */
 export function secondPersonDecision(d: Decision, ownerNames?: readonly string[]): Decision {
   const you = (text: string): string => secondPersonText(text, ownerNames)
-  const { approved, brief, questions } = d
+  const { approved, brief, questions, ownerRun } = d
+  const youOrNull = (text: string | null): string | null => (text === null ? null : you(text))
   return {
     ...d,
     question: you(d.question),
@@ -42,12 +43,14 @@ export function secondPersonDecision(d: Decision, ownerNames?: readonly string[]
     ...(d.changes === undefined ? {} : { changes: you(d.changes) }),
     ...(questions === undefined ? {} : { questions: questions.map((q) => ({ ...q, question: you(q.question), options: q.options.map((o) => ({ ...o, label: you(o.label), description: you(o.description) })) })) }),
     ...(brief === undefined ? {} : { brief: { what: you(brief.what), why: you(brief.why), evidence: you(brief.evidence), recommendation: you(brief.recommendation), options: you(brief.options) } }),
+    // docketship#235: a Run step's prose fields reach the reader as card text; its commands are code and stay.
+    ...(ownerRun === undefined ? {} : { ownerRun: { ...ownerRun, where: youOrNull(ownerRun.where), when: youOrNull(ownerRun.when), changes: youOrNull(ownerRun.changes), pasteBack: youOrNull(ownerRun.pasteBack), ...(ownerRun.steps === undefined ? {} : { steps: ownerRun.steps.map(you) }) } }),
     ...(approved === undefined ? {} : { approved: { ...approved, head: you(approved.head), steps: approved.steps.map(you), ...(approved.recommendation === undefined ? {} : { recommendation: you(approved.recommendation) }), options: approved.options.map((o) => ({ ...o, label: you(o.label) })) } }),
   }
 }
 
 /** R3: tracker and bridge words a reader never needs. */
-const JARGON = /(?<![\w-])owner:(?=\s|$)|needs-decision|## Parked|## Won['’]t|## For the owner|merge_hold|\[!t\]|not-listed|the bridge hit a bug|no rule routes that pair to a thread/gi
+const JARGON = /(?<![\w-])owner:(?=\s|$)|`(?:cmd|test|journey):`|needs-decision|## Parked|## Won['’]t|## For the owner|merge_hold|\[!t\]|not-listed|the bridge hit a bug|no rule routes that pair to a thread/gi
 /** R10: text a machine wrote for itself. */
 const ARTIFACT = [/^\s*🤖\s*docketship/, /^\s*---\s*\n/, /^\s*yaml\s+id:/, /\b[0-9a-f]{40}\b/, /Its need is ".*" and its facts read ".*"/]
 

@@ -71,6 +71,27 @@ describe('After this on a card whose recommended choice is known', () => {
   })
 })
 
+describe('After this on a parked card whose pick is the hidden Answer button (docketship#235)', () => {
+  const idle = (detail: string): RowState => ({ kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail }, t3: 'ok' }) as unknown as RowState
+  const presentation = pres('answer', ['answer', 'answer-with-text', 'open', 'settle'], 'answer')
+  const ASK = 'Is the story done? Options: (a) Leave the story open; (b) Close the story as done by the merged PR.'
+
+  it('names the marked choice, never the Answer in T3 button, when the thread recommended one', () => {
+    const d = decisionFor(idle(`${ASK} Claude recommends (b): the merged PR passes every Done-when line.`), presentation, { title: 'Story', draft: DRAFT })
+    const after = d.recommendationRead?.insight?.after ?? []
+    expect(after.join(' ')).not.toMatch(/Answer in T3/)
+    expect(after).toHaveLength(1)
+    expect(after[0]).toMatch(/^After Close the story as done by the merged PR/)
+  })
+
+  it('lists the choices of the question, never the Answer in T3 button, when the thread recommended none', () => {
+    const d = decisionFor(idle(ASK), presentation, { title: 'Story', draft: DRAFT })
+    const after = d.recommendationRead?.insight?.after ?? []
+    expect(after.join(' ')).not.toMatch(/Answer in T3/)
+    expect(after.map((a) => a.replace(/:.*$/, ''))).toEqual(['After Leave the story open', 'After Close the story as done by the merged PR'])
+  })
+})
+
 describe('the model read of a card withDoneOption changes', () => {
   const taskState = { kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail: 'run `blacksmith auth login` on this Mac and finish the browser OAuth (the Blacksmith login is a credential only the owner holds)' } } as unknown as RowState
   const taskPres = pres('answer', ['answer', 'answer-with-text'], 'answer')

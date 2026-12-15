@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardContractProblems, choicesPicked } from '../../../src/core/card-contract.js'
+import { cardContractProblems, cardRecommendation, choicesPicked } from '../../../src/core/card-contract.js'
 import type { Decision } from '../../../src/core/model.js'
 
 const base: Decision = {
@@ -10,6 +10,17 @@ const base: Decision = {
   questions: [{ question: 'Merge?', header: 'Decision', multiSelect: false, options: [{ label: 'Merge (Recommended)', description: 'CI is green.' }, { label: 'Hold', description: 'Wait.' }] }],
 }
 const with_ = (over: Partial<Decision>): Decision => ({ ...base, ...over })
+
+describe('cardRecommendation: a written (Recommended) mark (docketship#235)', () => {
+  it.each([
+    ['Keep the current pairing (Recommended) until the audit ends. The pairing passes.', 'Keep the current pairing until the audit ends', 'The pairing passes.'],
+    ['Yes, run the dev infra apply (Recommended). The pipeline is green.', 'Yes, run the dev infra apply', 'The pipeline is green.'],
+    ['Merge the PR (RECOMMENDED). CI is green.', 'Merge the PR', 'CI is green.'],
+    ['Merge   (recommended)  now. CI is green.', 'Merge now', 'CI is green.'],
+  ])('drops the mark from %s', (recommendation, lead, rest) => {
+    expect(cardRecommendation({ ...base, recommendation })).toEqual({ lead, rest })
+  })
+})
 
 describe('cardContractProblems', () => {
   it('passes a clean card', () => expect(cardContractProblems(base)).toEqual([]))

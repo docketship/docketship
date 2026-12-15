@@ -5,6 +5,9 @@ import { ASK_ESCALATIONS, askCandidates, readAskRewrite, rewriteRequest, withAsk
 import type { Decision } from '../../../src/core/model.js'
 
 const SWAP = 'run `scripts/swap-worktree-venvs.sh --apply` on a real machine, confirm `df -k` free space rose, and decide whether the swap becomes the default for new worktrees.'
+// docketship#235: live asks whose first clause is a status line, not the question.
+const REBASED = 'PR #3762 is rebased onto develop (head 6abe530422f7a1b2c3d4e5f60718293a4b5c6d7e). CI is green on the new head. Should Claude push 6abe530422f7 now to refresh the PR?'
+const STATUS = 'The picker sent no answer text for this question, and applying to prod is yours alone (the deploy has no undo).'
 const RESTART = "May Claude restart the live hub and agent on this Mac onto the latest code with the new memory settings?\n\nWhy: the hub's memory flags only load on a restart."
 
 describe('askCandidates', () => {
@@ -30,6 +33,20 @@ describe('askCandidates', () => {
   })
   it('puts no candidate through the flaws a card question never has', () => {
     for (const c of askCandidates('May Claude run Command failed: gh pr merge 1?\\n\\nWhy: WAITING ON james ..')) expect(c.text).not.toMatch(/Command failed|WAITING ON|\.\.|\\n/)
+  })
+})
+
+describe('askCandidates: a real question outranks the clause before it (docketship#235)', () => {
+  it('offers the sentence that ends in a question mark, never the first clause of a status sentence', () => {
+    const texts = askCandidates(REBASED).map((c) => c.text)
+    expect(texts[0]).toMatch(/^Should Claude push 6abe530422f7 now to refresh the PR\?$/)
+    for (const t of texts) expect(t).not.toMatch(/rebased onto develop\?$/)
+  })
+  it('offers one candidate for a status lead with no ask, so the Choice still has an option', () => {
+    expect(askCandidates(STATUS)).toHaveLength(1)
+  })
+  it('keeps a clause that opens as an ask', () => {
+    expect(askCandidates('run the migration on staging, then check the row counts.').map((c) => c.text)[0]).toBe('Run the migration on staging?')
   })
 })
 
@@ -85,5 +102,31 @@ describe('withAskRewrite', () => {
   })
   it('reads a pending probability under one half as not pending', () => {
     expect(withAskRewrite(base, { ...rewrite, pending: 0.2 }).askRewrite?.pending).toBe(false)
+  })
+})
+
+describe('withAskRewrite: a declarative statement never becomes the question (docketship#235)', () => {
+  const cardOf = (over: Partial<Decision>): Decision => ({ question: REBASED, threadAsk: REBASED, why: 'w', options: [], ...over }) as unknown as Decision
+  const rewrite = (question: string | null) => ({ question, escalation: 'none' as const, pending: 0.9, threadWords: REBASED })
+  it('rejects a picked status clause and keeps the multi-sentence question that holds the real ask', () => {
+    const d = withAskRewrite(cardOf({}), rewrite('PR #3762 is rebased onto develop?'))
+    expect(d.question).toBe(REBASED)
+  })
+  it('takes a picked candidate that opens as an ask', () => {
+    expect(withAskRewrite(cardOf({}), rewrite('Should Claude push 6abe530422f7 now to refresh the PR?')).question).toBe('Should Claude push 6abe530422f7 now to refresh the PR?')
+  })
+  it('takes a picked candidate the source asked with a question mark, though it opens as a statement', () => {
+    const ask = 'The release PR is ready to merge now?'
+    expect(withAskRewrite(cardOf({ question: ask, threadAsk: ask }), rewrite('The release PR is ready to merge now?')).question).toBe(ask)
+  })
+  it('drafts a real question when the card has only a status statement', () => {
+    const d = withAskRewrite(cardOf({ question: STATUS, threadAsk: STATUS }), rewrite('The picker sent no answer text for this question?'))
+    expect(d.question).not.toBe(STATUS)
+    expect(d.question).toMatch(/^Answer what this card asks/)
+    expect(d.question.endsWith('?')).toBe(true)
+  })
+  it('asks to run the step when the card carries a run and only a status statement', () => {
+    const run = { command: 'pnpm sync' } as unknown as Decision['run']
+    expect(withAskRewrite(cardOf({ question: STATUS, threadAsk: STATUS, run }), rewrite(null)).question).toBe('Run this step now?')
   })
 })

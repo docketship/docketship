@@ -4,7 +4,8 @@
 import { unwrapMarkerLine } from './prose-normalize.js'
 
 const LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
-const SENTENCE = /(?:https?:\/\/\S+|[^.?!\n])*\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/i
+// docketship#235: the sentence must open with it (after a line start or a sentence end, an optional bullet and emphasis), so a quoted report (`now reads "Claude recommends A"`) is no recommendation.
+const SENTENCE = /(?<=(?:^|[.?!][ \t]+)[ \t]*(?:[-*][ \t]+)?[*_]*)\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/im
 
 const CLAUDE_LINE = /^Claude recommends:[ \t]*(.*?)[ \t]*$/i
 // docketship#210: the line under a bare `Claude recommends:` heading is a section label (`Done when:`, `## Risk`) when it ends in a colon or opens with `#`.

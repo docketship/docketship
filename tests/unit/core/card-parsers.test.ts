@@ -76,6 +76,25 @@ describe('writtenRecommendation: a heading with its paragraph on the next line',
   })
 })
 
+describe('writtenRecommendation: a quoted report of an edit is no recommendation (docketship#235)', () => {
+  it.each([
+    'The open questions bullet now reads "Claude recommends option A, because it is cheaper."',
+    'The sentence reads: "Claude recommends you run both commands first."',
+    '- **What changed:** the open questions bullet now reads \u201cClaude recommends A, because it is cheaper.\u201d',
+    "It says 'Claude recommends A.'",
+  ])('returns null for %s', (text) => {
+    expect(writtenRecommendation(text)).toBeNull()
+  })
+  it.each([
+    ['Claude recommends waiting a week. The window is closed.', 'Claude recommends waiting a week.'],
+    ['Done. Claude recommends the second option.', 'Claude recommends the second option.'],
+    ['- Claude recommends merging now.', 'Claude recommends merging now.'],
+    ['The build is red.\nClaude recommends a rerun.', 'Claude recommends a rerun.'],
+  ])('still reads a sentence that opens with it: %s', (text, want) => {
+    expect(writtenRecommendation(text)).toBe(want)
+  })
+})
+
 describe('parseParkedQuestion: a trailing recommendation line ends the last option', () => {
   const ask = (tail: string): string => `Which flag stays? Options: (a) keep the old flag; (b) switch to the new flag. ${tail}`
   it.each([

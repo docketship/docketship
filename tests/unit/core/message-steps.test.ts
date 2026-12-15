@@ -19,6 +19,12 @@ describe('messageSteps (docketship#24)', () => {
     expect(messageSteps(body)?.paths).toEqual(['/srv/app/src/a.ts', '/srv/app/b.md'])
   })
 
+  it('leaves machine-ephemeral scratch paths off the card (docketship#235)', () => {
+    const body = 'Evidence: /private/tmp/claude-501/proj/7822/scratchpad/evidence.md, /tmp/out.log, /tmp and /home/ci/.claude/scratchpad/n.md. Edit /srv/app/tmpfile.ts and /srv/app/src/a.ts.'
+    expect(messageSteps(body)?.paths).toEqual(['/srv/app/tmpfile.ts', '/srv/app/src/a.ts'])
+    expect(messageSteps('Only /private/tmp/a/b/c.md here')).toBeNull()
+  })
+
   it('takes each link once and leaves the trailing punctuation out', () => {
     const body = 'See https://github.com/o/r/pull/9, and (https://example.com/x). Again https://github.com/o/r/pull/9.'
     expect(messageSteps(body)?.links).toEqual(['https://github.com/o/r/pull/9', 'https://example.com/x'])

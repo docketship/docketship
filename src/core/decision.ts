@@ -271,6 +271,21 @@ function heldFrame(holds: readonly string[], pr: PrDecisionInput | undefined): F
 /** The failure a failed start's label names, for its card. */
 const failureOf = (p: Presentation): string => oneSentence(plainFailure(p.label.replace(/^Start failed:\s*/, '')))
 
+/** docketship#235: the question of a failed start. A start that failed twice carries the nested label `Retried once, stuck again (Start failed: a; b): retry or drop`; its causes read once, in plain words. */
+function failedStartQuestion(p: Presentation): string {
+  const twice = /^Retried once, stuck again \((.+)\): retry or drop$/i.exec(p.label)
+  if (twice === null) return `The start failed (${failureOf(p)}): try again?`
+  const parts = twice[1]!.replace(/^Start failed:\s*/i, '').split(/;\s*/).map((t) => plainFailure(t).trim()).filter((t) => t !== '')
+  const seen = new Set<string>()
+  const reasons = parts.filter((t) => {
+    const key = t.replace(/\bnew /g, '').toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return `The start failed twice (${reasons.length === 0 ? failureOf(p) : reasons.join('; ')}): try again?`
+}
+
 /** The launch codes a failed start's label can carry, written for a reader: the raw `not-listed` code and the bridge's own words for an internal fault (including nested `Retried once, stuck again (Start failed: ...)` strings). */
 function plainFailure(text: string): string {
   return text
@@ -316,7 +331,7 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
       const ask = clean(work.question)
       return { question: ask, threadAsk: ask, why: state.facts.kind === 'needs-review' ? heldFrame(state.facts.holds, pr).why : 'The thread asked this and waits until you answer it.' }
     }
-    if (work.kind === 'failed') return { question: `The start failed (${failureOf(p)}). Try again?`, why: 'Automation could not launch the thread, so the story sits still until someone retries or clears it.', pick: 'retry', reason: 'Automation could not launch the thread, so the story has not started; Try again repeats the launch.' }
+    if (work.kind === 'failed') return { question: failedStartQuestion(p), why: 'Automation could not launch the thread, so the story sits still until someone retries or clears it.', pick: 'retry', reason: 'Automation could not launch the thread, so the story has not started; Try again repeats the launch.' }
     // docketship#110: a stalled thread's label (`Stalled: quiet`) is a state name, so the card asks what the owner can do about it.
     if (work.kind === 'stalled') return { question: work.why === 'no-first-reply' ? 'The thread never replied after it started. Check on it?' : 'The thread has gone quiet. Check on it?', why: 'The hub marked the thread stalled: its run shows no recent activity.' }
     if (work.kind === 'ended') {
@@ -773,10 +788,15 @@ function readerProse(text: string, cleanFlags = true): string {
     .replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/g, '$1')
     .replace(/`?##\s+Won['’]t`?\s+reserves\b/gi, 'scope rules reserve')
     .replace(/`?##\s+Won['’]t`?/gi, 'scope rules')
+    .replace(/\bscope rules (reserves|bars|forbids|keeps|requires)\b/gi, (_m, verb: string) => `scope rules ${verb.slice(0, -1)}`)
     .replace(/`?##\s+Parked`?/gi, 'open questions')
     .replace(/`?##\s+For (?:the owner|you)`?/gi, 'owner brief')
-    .replace(/`owner:`\s*items?/gi, 'owner sign-off items')
+    .replace(/`owner:`\s*items\b/gi, 'owner sign-off items')
+    .replace(/`owner:`\s*item\b/gi, 'owner sign-off item')
     .replace(/`owner:`/gi, 'owner-only')
+    .replace(/`(?:cmd|test|journey):`\s*items\b/gi, 'automated check items')
+    .replace(/`(?:cmd|test|journey):`\s*item\b/gi, 'automated check item')
+    .replace(/`(?:cmd|test|journey):`/gi, 'automated check')
     .replace(/\bowner:\s+Done-when\b/gi, 'owner sign-off Done-when')
     .replace(/\/\[!([^\]]+)\]\*/g, '/* (except $1*)')
     .replace(/\.{2}(?!\.)/g, '.')
@@ -1047,12 +1067,23 @@ function isBareFreeText(o: Decision['options'][number]): boolean {
  */
 function knownChoice(d: Decision, choices: readonly ReadChoice[]): ReadChoice | undefined {
   const button = (o: Decision['options'][number]): ReadChoice => ({ op: o.op, label: o.label, outcome: o.outcome, action: o.op })
-  const picked = d.pick === undefined ? undefined : d.options.find((o) => o.op === d.pick)
-  if (picked !== undefined) return choices.find((c) => c.action === d.pick) ?? button(picked)
-  const marked = choices.find((c) => c.recommended === true)
-  if (marked !== undefined) return marked
   const text = d.brief !== undefined && d.brief.recommendation !== '' ? d.brief.recommendation : d.recommendation ?? ''
   const lead = text.search(/\.\s/) < 0 ? text.replace(/\.$/, '') : text.slice(0, text.search(/\.\s/))
+  const marked = choices.find((c) => c.recommended === true)
+  // docketship#235: when one question's choices replace the buttons, the mark and the written lead name the choice before the pick does, and a hidden free-text button is no choice at all.
+  const fromQuestion = choices.some((c) => c.fromQuestion === true)
+  if (fromQuestion) {
+    if (marked !== undefined) return marked
+    const led = lead.trim() === '' ? undefined : choices.find((c) => isPick(c.label, lead))
+    if (led !== undefined) return led
+  }
+  const picked = d.pick === undefined ? undefined : d.options.find((o) => o.op === d.pick)
+  if (picked !== undefined) {
+    const bound = choices.find((c) => c.action === d.pick)
+    if (bound !== undefined) return bound
+    if (!(fromQuestion && FREE_TEXT_TRANSPORT.has(picked.op))) return button(picked)
+  }
+  if (marked !== undefined) return marked
   if (lead.trim() === '') return undefined
   return choices.find((c) => isPick(c.label, lead)) ?? d.options.filter((o) => isPick(o.label, lead)).map(button)[0]
 }

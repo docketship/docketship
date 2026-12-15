@@ -736,7 +736,9 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const facts = d?.facts
     // docketship#183: a question that repeats the card's title word for word is not printed again under it.
     // docketship#207: a lowercase question whose headline has the same words is the same sentence, and a row with no thread (idle, no thread link, no thread ask) has no thread's question to print.
-    const noThread = row.threadUrl == null && row.state?.kind === 'idle' && d?.threadAsk === undefined
+    // docketship#235: a start that failed has no thread to ask anything, so its card prints no THE THREAD’S QUESTION.
+    const failedStart = row.state?.kind === 'busy' && row.state.work.kind === 'failed' && /^The start failed\b/.test(d?.question ?? '')
+    const noThread = failedStart || (row.threadUrl == null && row.state?.kind === 'idle' && d?.threadAsk === undefined)
     const askShown = d !== null && !noThread && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : !sameSentence(stripLinks(d.question), headlineOf(d.question))) && !(row.title !== undefined && sameSentence(d.question, row.title))
     // docketship#5555: a pick under TypeSafe's thresholds leaves the thread's words as the question, so the card neither credits TypeSafe nor prints those words twice.
     // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.

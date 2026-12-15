@@ -72,7 +72,7 @@ export function questionProblems(text: string): string[] {
 }
 
 /** Whether a sentence opens on a verb or a question word, as an ask does (`Delete the copy`, `Should it merge`), so a statement about the past is never taken for the ask. */
-function opensAsAsk(sentence: string): boolean {
+export function opensAsAsk(sentence: string): boolean {
   const first = wordsOf(sentence)[0]
   return first !== undefined && (QUESTION_WORDS.has(first) || isVerb(first) || isImperativeClause(sentence))
 }

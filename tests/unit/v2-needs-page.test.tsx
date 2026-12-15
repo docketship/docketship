@@ -1093,6 +1093,16 @@ describe('a Needs You card follows the approved mockup order (docketship#183)', 
       await screen.findByText('THE THREAD’S QUESTION')
     })
 
+    it('a failed start prints no THE THREAD’S QUESTION, though its row links a thread (docketship#235)', async () => {
+      const failed = { kind: 'busy', facts: { kind: 'ready' }, work: { kind: 'failed', why: 'not-listed' } } as unknown as RowState
+      const LONG = ['The start failed (T3 did not list the new thread in time). Try again?', 'Automation could not launch the thread, so the story sits still until someone retries or clears it.'].join('\n')
+      const row = withDecision({ question: LONG, threadAsk: LONG }, { state: failed })
+      delete row.presentation.decision!.brief
+      show([row])
+      await screen.findByText('DO THIS')
+      expect(document.querySelector('[data-thread-question]')).toBeNull()
+    })
+
     it('a drafted recommendation whose lead names an option marks that option as Claude’s pick and keeps the drafted label', async () => {
       const brief = { ...prRow().presentation.decision!.brief!, recommendation: '' }
       show([withDecision({ brief, recommendation: 'Needs a fix. The rail is out of date after a chat turn.', recommendationDrafted: 'drafted from the thread and PR' })])
