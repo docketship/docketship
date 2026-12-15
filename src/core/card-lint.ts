@@ -77,8 +77,8 @@ export function cardLintProblems(d: Decision, opts?: { ownerNames?: readonly str
   if (jargon.length > 0) out.push(`jargon in the card text: ${jargon.join(', ')}`)
   const names = namesToRewrite(opts?.ownerNames ?? []).filter((n) => n !== 'the owner')
   const generic = /\bthe owner(?!-\w)\b|\bowner['’]s\b/gi
-  const byName = names.length === 0 ? undefined : new RegExp(names.map((n) => `(?<![\\w@])${escape(n)}(?!\\w)`).join('|'), 'g')
-  const named = [...new Set(text.flatMap((t) => [...(t.match(generic) ?? []), ...(byName === undefined ? [] : t.match(byName) ?? [])]))]
+  const byName = names.length === 0 ? undefined : new RegExp(names.map((n) => `(?<![\\w@])${escape(n)}(?!\\w)`).join('|'), 'gi')
+  const named = [...new Set(text.flatMap((t) => [...(t.match(generic) ?? []), ...(byName === undefined ? [] : (t.match(byName) ?? []).filter((found) => found !== found.toLowerCase() || names.includes(found)))]))]
   if (named.length > 0) out.push(`third person in the card text: ${named.join(', ')}`)
   const capQuestion = `${d.question.charAt(0).toUpperCase()}${d.question.slice(1)}`
   if (d.threadAsk !== undefined) {

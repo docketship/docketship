@@ -55,7 +55,12 @@ function agree(word: string): string {
 }
 
 /** The word after a sentence-opening "you" that a question flips: "Does you" becomes "Do you". */
-const QUESTION_VERB: Record<string, string> = { Does: 'Do', Is: 'Are', Has: 'Have', Was: 'Were' }
+const QUESTION_VERB: Record<string, string> = { does: 'do', is: 'are', has: 'have', was: 'were' }
+/** `Does` becomes `Do`, `DOES` becomes `DO`, `does` becomes `do`. */
+const flipped = (verb: string): string => {
+  const to = QUESTION_VERB[verb.toLowerCase()]!
+  return verb === verb.toUpperCase() ? to.toUpperCase() : verb[0] === verb[0]!.toUpperCase() ? `${to[0]!.toUpperCase()}${to.slice(1)}` : to
+}
 
 /**
  * The text with each of `names` (and the GitHub `login`, when given) written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
@@ -66,7 +71,8 @@ function youFor(text: string, names: readonly string[], login: string | undefine
   if (sorted.length === 0 && login === undefined) return text
   let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?)\b)/gi, `${MARK}your${MARK}`)
   if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
-  for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, name.toLowerCase() === 'the owner' ? 'gi' : 'g'), `${MARK}you${MARK}`)
+  // docketship#224: a name in capitals (`ALEX RIVERA`) is the same person. A match in all lowercase stays when the name has capitals, so a first name that is also a verb (`Grant`) does not turn `grant` into "you".
+  for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, 'gi'), (found) => (name.toLowerCase() !== 'the owner' && found === found.toLowerCase() && name !== name.toLowerCase() ? found : `${MARK}you${MARK}`))
   if (!out.includes(MARK)) return text
   out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
   out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
@@ -74,7 +80,7 @@ function youFor(text: string, names: readonly string[], login: string | undefine
   // docketship#220: a verb coordinated with the first by "and" in the same clause agrees too ("you open the card and confirms that" becomes "and confirm that"). It needs an object-side word after it, so a noun ("and tests") stays.
   out = out.replace(new RegExp(`(${MARK}you${MARK}\\s+[a-z]+(?:n't)?[^.!?;:]*?\\band\\s+)([a-z]+s)(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)`, 'g'), (whole, pre: string, verb2: string, at: number) =>
     OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${pre}${agree(verb2)}`)
-  out = out.replace(new RegExp(`(^|[.!?]\\s+)(Does|Is|Has|Was)(\\s+${MARK}you${MARK})`, 'g'), (_w, lead: string, verb: string, rest: string) => `${lead}${QUESTION_VERB[verb]!}${rest}`)
+  out = out.replace(new RegExp(`(^|[.!?]\\s+)(Does|Is|Has|Was)(\\s+${MARK}you${MARK})`, 'gi'), (_w, lead: string, verb: string, rest: string) => `${lead}${flipped(verb)}${rest}`)
   // A text that opens in lowercase ("the owner's PR merges", an option's outcome) stays lowercase at its start; after a full stop the word always opens a sentence.
   const opensUpper = /^\s*\p{Lu}/u.test(text)
   out = out.replace(new RegExp(`(^|[.!?]\\s+)${MARK}(you|your)${MARK}`, 'g'), (_w, lead: string, word: string) => (lead === '' && !opensUpper ? word : `${lead}${word[0]!.toUpperCase()}${word.slice(1)}`))

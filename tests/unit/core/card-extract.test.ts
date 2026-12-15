@@ -21,7 +21,7 @@ afterAll(() => {
 })
 
 const FORK = "We can either pin the Docker base image to 3.19 or upgrade cryptography to 43; pinning is safer before Friday's demo"
-const TASK = 'provision the staging S3 bucket and enable versioning because this sandbox has no AWS credentials'
+const TASK = 'The staging S3 bucket still needs provisioning and versioning enabled in AWS, since this sandbox has no AWS credentials'
 const thread = { threadId: 'dk.abc.1' }
 
 /** A needs-you card whose thread ended waiting on the owner with `text`; `extra` actions join the row's own. */

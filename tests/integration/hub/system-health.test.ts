@@ -138,8 +138,9 @@ const until = async (base: string, done: (health: Record<string, unknown>) => bo
 
 describe('hub system/health (PageHealth)', () => {
   // reqts/card-contract.md: a needs-you card that breaks the card contract is counted in `cards.failing` and logged once.
-  it('counts a needs-you card whose headline starts with a class tag, and logs it once', async () => {
-    const marker = `<!-- conductor: ${JSON.stringify({ status: 'needs-input', reason: 'spend. mech-eng. which table? Claude recommends A, because it is the live one.' })} -->\n## Done when\n- [ ] it works\n`
+  // docketship#224: the card builder strips every stacked class tag, so the broken card carries the boilerplate answer line instead.
+  it('counts a needs-you card that breaks the card contract, and logs it once', async () => {
+    const marker = `<!-- conductor: ${JSON.stringify({ status: 'needs-input', reason: 'which table? Answer: a thread takes your answer. Claude recommends A, because it is the live one.' })} -->\n## Done when\n- [ ] it works\n`
     const bad: MirrorIssue = { ...issue, number: 8, title: 'Pick a table', body: marker, parent: { number: 9, state: 'open', labels: ['epic'] }, url: `https://github.com/${APP}/issues/8` }
     const epic: MirrorIssue = { ...issue, number: 9, title: 'EPIC: tables', body: '## Done when\n- [ ] tables\n', url: `https://github.com/${APP}/issues/9`, labels: [{ name: 'epic', color: '5319e7' }] }
     const logs: string[] = []
@@ -150,7 +151,7 @@ describe('hub system/health (PageHealth)', () => {
     expect(cards.checked).toBeGreaterThanOrEqual(1)
     expect(cards.examples).toHaveLength(1)
     expect(cards.examples[0]!.key).toBe(`story:${APP}#8`)
-    expect(cards.examples[0]!.problems.join()).toMatch(/class tag/)
+    expect(cards.examples[0]!.problems.join()).toMatch(/boilerplate/)
     expect(logs.filter((line) => line.startsWith('card contract: '))).toHaveLength(1)
   })
   it('reports no failing card when every needs-you card holds the contract', async () => {

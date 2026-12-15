@@ -205,36 +205,70 @@ export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 // docketship#55, #210: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
 const REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
 const REC_SENTENCE = /(?:https?:\/\/\S+|[^.?!\n])*\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/i
-const CLAUDE_REC_LINE = /^[ \t]*Claude recommends:[ \t]*(.*?)[ \t]*$/m
+const CLAUDE_REC_LINE = /^Claude recommends:[ \t]*(.*?)[ \t]*$/i
 const REC_SECTION_LABEL = /^(?:#+\s|[^\n]*:$)/
 const WRITE_FAILURE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
 const reportsWriteFailure = (body: string): boolean => WRITE_FAILURE.test(body)
 
-function claudeRecommendsLine(text: string): string | null {
-  const m = CLAUDE_REC_LINE.exec(text)
-  if (m === null) return null
-  if (m[1] !== '') return m[1]!
-  const under = text.slice(m.index + m[0].length).replace(/^\s*\n/, '').split('\n')
-  const paragraph: string[] = []
-  for (const line of under) {
-    const t = line.trim()
-    if (t === '') {
-      if (paragraph.length > 0) break
-      continue
-    }
-    if (REC_SECTION_LABEL.test(t)) {
-      if (paragraph.length === 0) return null
-      break
-    }
-    paragraph.push(t)
+// docketship#224: a private copy of src/core/prose-normalize.ts `unwrapMarkerLine`, so a marker wrapped in markdown reads the same here as in src/core/recommendation-line.ts.
+const REC_MARKER = /^(?:#{1,6}\s+Parked\b|WAITING ON\b|Options?\s*:|Claude(?:'|’)s (?:default|recommendation|pick)\s*:|Claude recommends\b|Recommend(?:ation|ed)\s*:|Default\s*:|[A-Za-z]+-only\s*:)/i
+const REC_WHOLE_LINE: readonly RegExp[] = [/^`([^`]+)`$/, /^\*\*([^*]+)\*\*$/, /^__([^_]+)__$/, /^\*([^*\s][^*]*)\*$/, /^_([^_\s][^_]*)_$/]
+function unwrapRecWhole(text: string): string {
+  for (const re of REC_WHOLE_LINE) {
+    const m = re.exec(text)
+    if (m !== null) return m[1]!
   }
-  return paragraph.length === 0 ? null : paragraph.join(' ')
+  return text
+}
+function unwrapRecLabel(text: string): string {
+  const m = /^(?:`([^`]{1,48})`|\*\*([^*]{1,48})\*\*|__([^_]{1,48})__)(\s*:)?(\s|$)/.exec(text)
+  if (m === null) return text
+  const inner = (m[1] ?? m[2] ?? m[3])!.trim()
+  const colon = m[4] === undefined ? '' : ':'
+  if (!inner.endsWith(':') && colon === '') return text
+  return `${inner.replace(/:$/, '')}:${m[5] === '' ? '' : ' '}${text.slice(m[0].length)}`.trimEnd()
+}
+function unwrapRecLine(line: string): string {
+  if (/^\s*(?:`{3,}|~{3,})/.test(line)) return line
+  let t = line.trim().replace(/^(?:>\s*)+/, '').replace(/\\([^\w\s])/g, '$1').replace(/^\\(?=[A-Za-z])/, '')
+  for (let i = 0; i < 3; i++) {
+    const next = unwrapRecWhole(t).trim()
+    if (next === t) break
+    t = next
+  }
+  t = unwrapRecLabel(t)
+  const bare = t.replace(/^[-*]\s+/, '')
+  return bare !== t && REC_MARKER.test(unwrapRecLabel(bare)) ? unwrapRecLabel(bare) : t
+}
+
+function claudeRecommendsLine(text: string): string | null {
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const m = CLAUDE_REC_LINE.exec(unwrapRecLine(lines[i]!))
+    if (m === null) continue
+    if (m[1] !== '') return m[1]!
+    const paragraph: string[] = []
+    for (const line of lines.slice(i + 1)) {
+      const t = line.trim().replace(/^(?:>\s*)+/, '')
+      if (t === '') {
+        if (paragraph.length > 0) break
+        continue
+      }
+      if (REC_SECTION_LABEL.test(t)) {
+        if (paragraph.length === 0) return null
+        break
+      }
+      paragraph.push(t)
+    }
+    return paragraph.length === 0 ? null : paragraph.join(' ')
+  }
+  return null
 }
 
 function writtenRecommendation(body: string): string | null {
   const claude = claudeRecommendsLine(body)
   if (claude !== null) return claude
-  const line = REC_LINE.exec(body)?.[1]?.trim()
+  const line = REC_LINE.exec(body.split('\n').map(unwrapRecLine).join('\n'))?.[1]?.trim()
   if (line !== undefined && line !== '') return line
   const sentence = REC_SENTENCE.exec(body)?.[0]?.trim()
   return sentence === undefined || sentence === '' ? null : sentence
