@@ -28,6 +28,9 @@ function repoRelativePath(raw: string): string | null {
   return REL_PATH.test(path) ? path : null
 }
 
+// docketship#235: a machine-ephemeral scratch path (`/tmp/...`, `/private/tmp/...`, a `scratchpad` directory) opens on no other machine and is gone after a reboot.
+const EPHEMERAL_PATH = /^\/(?:private\/)?tmp(?:\/|$)|\/scratchpad\//
+
 const unique = (items: readonly string[]): string[] => [...new Set(items)]
 
 const LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/
@@ -61,7 +64,7 @@ export function messageSteps(body: string): MessageSteps | null {
   const text = prose.filter((line) => !isBareReference(line)).join('\n')
   const links = unique(text.match(LINK) ?? [])
   const withoutLinks = text.replace(LINK, ' ')
-  const absolute = [...withoutLinks.matchAll(PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => path.split('/').length > 2 || /\.\w+$/.test(path))
+  const absolute = [...withoutLinks.matchAll(PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => (path.split('/').length > 2 || /\.\w+$/.test(path)) && !EPHEMERAL_PATH.test(path))
   const relative = [...withoutLinks.matchAll(REL_CODE_SPAN), ...withoutLinks.matchAll(REL_MD_LINK)].flatMap((m) => { const path = repoRelativePath(m[1]!); return path === null ? [] : [{ at: m.index, path }] })
   const paths = unique([...absolute, ...relative].sort((a, b) => a.at - b.at).map(({ path }) => path))
   return commands.length === 0 && paths.length === 0 && links.length === 0 ? null : { commands, paths, links }

@@ -74,9 +74,18 @@ const ITEM = /^(?:[-*]\s+|\(?[A-Za-z]\)\s+|\(?\d{1,2}[.)]\s+)(.+)$/
 const LABELLED = /^(?:Options?|Claude(?:'|’)s (?:default|recommendation|pick)|Claude recommends|Recommend(?:ation|ed)|Default(?:\s+Claude\s+takes)?)\b/i
 const FENCE_LINE = /^\s*(?:`{3,}|~{3,})/
 
+/** docketship#235: a list line whose marker is a letter (`(a)`, `A)`), as against a number (`1.`) or a bullet. */
+const LETTER_MARKER = /^\(?[A-Za-z]\)\s+/
+/** docketship#235: a line that labels the list under it as choices. */
+const CHOICE_HEADER = /\b(?:options?|choices?):\s*$/i
+/** docketship#235: a line that labels the list under it as procedure or evidence, which no choice button stands for. */
+const PROCEDURE_HEADER = /\b(?:steps?|instructions?|commands?|evidence|notes?)\b[^?\n]*:\s*$/i
+
 /**
- * docketship#224: the bullet text in the one-line form the parser reads. A run of two or more option lines (markdown bullets, `(a)` lines, `1.` lines) under a question becomes
+ * docketship#224, #235: the bullet text in the one-line form the parser reads. A run of two or more option lines (markdown bullets, `(a)` lines, `1.` lines) under a question becomes
  * `<question> Options: (a) x; (b) y. <the lines after the list>`; the wrapper around `Options:`, `Claude recommends:` and the option tokens comes off. Text with no such run (a fenced query, a one-line bullet) keeps its lines.
+ * A run is a set of choices when the line before it says `Options:` or `Choices:`; when every line carries a letter marker and the line before it does not label steps or evidence; or when
+ * the line before it is a question. A numbered or bulleted run under `Steps once you have both:` or a plain sentence is procedure, and the text keeps its lines.
  */
 function canonical(raw: string): string {
   const text = unwrapInlineMarkers(raw)
@@ -86,19 +95,28 @@ function canonical(raw: string): string {
   const items = lines.map((line) => {
     if (FENCE_LINE.test(line)) { fenced = !fenced; return null }
     if (fenced) return null
-    const m = ITEM.exec(unwrapChoiceToken(unwrapMarkerLine(line.replace(/^\s*(?:>\s*)+/, '')).trim()))
-    return m === null || LABELLED.test(m[1]!) ? null : m[1]!.trim()
+    const unwrapped = unwrapChoiceToken(unwrapMarkerLine(line.replace(/^\s*(?:>\s*)+/, '')).trim())
+    const m = ITEM.exec(unwrapped)
+    return m === null || LABELLED.test(m[1]!) ? null : { text: m[1]!.trim(), lettered: LETTER_MARKER.test(unwrapped) }
   })
-  const start = items.findIndex((item, i) => item !== null && items[i + 1] !== null && items[i + 1] !== undefined)
-  if (start === -1) return text
-  let end = start
-  while (items[end] !== null && items[end] !== undefined) end++
-  const listed = items.slice(start, end).map((item) => trimEnd(item!.replace(/^(?:\(?[A-Za-z]\)|\d{1,2}[.)])\s+/, '')))
   const joinLines = (part: string[]): string => part.map((l) => unwrapMarkerLine(l.replace(/^\s*(?:>\s*)+/, ''))).filter((l) => l !== '').join(' ')
-  const lead = joinLines(lines.slice(0, start))
-  const trailer = joinLines(lines.slice(end))
-  const header = /\bOptions?:\s*$/i.test(lead) ? lead : `${lead} Options:`
-  return `${header} ${listed.map((o, i) => `(${String.fromCharCode(97 + i)}) ${o}`).join('; ')}.${trailer === '' ? '' : ` ${trailer}`}`
+  for (let from = 0; from < items.length; ) {
+    const start = items.findIndex((item, i) => i >= from && item !== null && items[i + 1] !== null && items[i + 1] !== undefined)
+    if (start === -1) break
+    let end = start
+    while (items[end] !== null && items[end] !== undefined) end++
+    const before = lines.slice(0, start).map((l) => unwrapMarkerLine(l.replace(/^\s*(?:>\s*)+/, ''))).filter((l) => l !== '')
+    const prev = before.at(-1) ?? ''
+    const run = items.slice(start, end) as Array<{ text: string; lettered: boolean }>
+    const choices = CHOICE_HEADER.test(prev) || (run.every((item) => item.lettered) && !PROCEDURE_HEADER.test(prev)) || (prev.endsWith('?') && !prev.endsWith(':'))
+    if (!choices) { from = end; continue }
+    const listed = run.map((item) => trimEnd(item.text.replace(/^(?:\(?[A-Za-z]\)|\d{1,2}[.)])\s+/, '')))
+    const lead = joinLines(lines.slice(0, start))
+    const trailer = joinLines(lines.slice(end))
+    const header = /\bOptions?:\s*$/i.test(lead) ? lead : `${lead} Options:`
+    return `${header} ${listed.map((o, i) => `(${String.fromCharCode(97 + i)}) ${o}`).join('; ')}.${trailer === '' ? '' : ` ${trailer}`}`
+  }
+  return text
 }
 
 /** An unlettered option is its own label: a clause such as `set up key pair, security group, ...` has no shorter name to cut it to. */

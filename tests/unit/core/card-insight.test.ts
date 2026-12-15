@@ -97,6 +97,30 @@ describe('insightReadOf', () => {
     expect(insightReadOf({ ...inputs, ci: 'failure', heldFiles: 2 })!.reason).toBe('2 files on a hold path; CI failure.')
     expect(insightReadOf(inputs)!.reason).toContain('No PR yet')
   })
+  // docketship#235: What it changes reads as plain English: no markdown link, tracker section name or build tag, and no first-person chatter or bare closing line.
+  it('unwraps a markdown link to its label', () => {
+    const r = insightReadOf({ ...inputs, storyOutcome: undefined, prBody: 'Read [issue #3686](https://github.com/acme/widgets/issues/3686) before the merge. Adds a test for the guard.' })!
+    expect(r.changes).toEqual(['Read issue #3686 before the merge.', 'Adds a test for the guard.'])
+  })
+  it('says open questions, scope rules, owner sign-off and automated check for the tracker words', () => {
+    const r = insightReadOf({ ...inputs, storyOutcome: undefined, prBody: 'The `## Parked` bullet and the story’s `## Won’t` list keep `owner:` items apart from `cmd:` items. Each `test:` item and each `owner:` item runs on its own.' })!
+    expect(r.changes).toEqual([
+      'The open questions bullet and the scope rules list keep owner sign-off items apart from automated check items.',
+      'Each automated check item and each owner sign-off item runs on its own.',
+    ])
+  })
+  it.each([
+    'I added a recommendation to the `## Parked` bullet on issue 1924.',
+    'I checked epic #20 against develop and found no drift.',
+    'The line below was cut to one plain request.',
+    'Here they are as body text, with the line shortened.',
+    'Here it is as one sentence.',
+    'Part of #2405.',
+    'Fixes #2405.',
+  ])('drops the meta sentence %s', (line) => {
+    const r = insightReadOf({ ...inputs, storyOutcome: undefined, prBody: `${line} Adds a test for the guard.` })!
+    expect(r.changes).toEqual(['Adds a test for the guard.'])
+  })
   it('returns null for a card with no text, story or diff', () => {
     expect(insightReadOf({ options: [{ label: 'Merge', outcome: 'merge the PR' }] })).toBeNull()
   })

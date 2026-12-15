@@ -3,7 +3,7 @@
 // thread's words as the question: the failure is logged by the caller and never counts as an answer. Pure.
 import { plainQuestion, splitParagraphs } from './card-text.js'
 import type { Decision } from './model.js'
-import { draftQuestion, questionProblems } from './question-lint.js'
+import { draftQuestion, opensAsAsk, questionProblems } from './question-lint.js'
 
 /** The System One model every question goes to. */
 const ASK_MODEL = 'jev-latest'
@@ -47,7 +47,7 @@ const capital = (text: string): string => text.charAt(0).toUpperCase() + text.sl
 function asQuestion(text: string): string {
   const flat = plainQuestion(text).replace(/[.:;,\s]+$/, '')
   const cut = flat.length > CANDIDATE_MAX ? flat.slice(0, flat.lastIndexOf(' ', CANDIDATE_MAX)).replace(/[.:;,\s]+$/, '') : flat
-  return `${capital(cut.replace(/\?+$/, ''))}?`
+  return `${capital(cut.replace(/[.:;,\s]*\?+$/, ''))}?`
 }
 
 /**
@@ -57,10 +57,18 @@ function asQuestion(text: string): string {
 export function askCandidates(ask: string): AskCandidate[] {
   const head = withoutCode(splitParagraphs(ask).head)
   const first = head.split(/,\s|;\s|\s\(/)[0] ?? head
+  // docketship#235: a multi-sentence ask puts its real question last (`PR #3762 is rebased onto develop (...). Should Claude push it now?`); a clause that is a status statement is no candidate.
+  const realAsk = head.split(/(?<=[.?!])\s+/).map((s) => s.trim()).filter((s) => s.endsWith('?')).at(-1)
   const decision = /\bdecide whether\s+(.+?)[.?\s]*$/i.exec(head)
-  const texts = [first === head ? null : asQuestion(first), asQuestion(head), decision === null ? null : asQuestion(`decide whether ${decision[1] ?? ''}`)]
+  const texts = [
+    realAsk === undefined ? null : asQuestion(realAsk),
+    first !== head && (first.trim().endsWith('?') || opensAsAsk(first)) ? asQuestion(first) : null,
+    head.trim().endsWith('?') || opensAsAsk(head) ? asQuestion(head) : null,
+    decision === null ? null : asQuestion(`decide whether ${decision[1] ?? ''}`),
+  ]
   const unique = [...new Set(texts.filter((t): t is string => t !== null && t !== '?'))]
-  return unique.slice(0, 3).map((text, i) => ({ id: String.fromCharCode(97 + i), text }))
+  const kept = unique.length > 0 ? unique : [asQuestion(head)].filter((t) => t !== '?')
+  return kept.slice(0, 3).map((text, i) => ({ id: String.fromCharCode(97 + i), text }))
 }
 
 /** What the call knows about the ask beyond its words. */
@@ -122,13 +130,23 @@ export function readAskRewrite(json: unknown, candidates: readonly AskCandidate[
   return { question: confident ? picked.text : null, escalation, pending: p.noul, threadWords: splitParagraphs(ask).head }
 }
 
+const lowerPlain = (text: string): string => plainQuestion(withoutCode(text)).toLowerCase()
+
+/** Whether the source text itself ended `candidate` with a question mark: the candidate, without its closing `?`, followed by a `?` in the source (code spans, SHAs, spacing and case normalized). */
+function hasQuestionInSource(candidate: string, source: string): boolean {
+  const clause = lowerPlain(candidate).replace(/[.:;,\s]*\?+$/, '')
+  return clause !== '' && lowerPlain(source).replace(/[.\s]+\?/g, '?').includes(`${clause}?`)
+}
+
 /**
- * The question the card shows once the rewrite is laid over it (docketship#110). A picked rewrite that fails the question lint (`PR #<N>?`, a clause cut from the ask) never shows:
- * the card keeps the thread's question when that passes, else the hub drafts one from the thread's words.
+ * The question the card shows once the rewrite is laid over it (docketship#110, #235). A picked rewrite shows only when it passes the question lint and opens as an ask or is a question the thread itself wrote:
+ * a status clause (`PR #3762 is rebased onto develop?`) is neither. Else the card keeps its own question when that passes and is an ask or holds a `?` for the headline to pick, else the hub drafts one.
  */
 function linted(d: Decision, picked: string | null): string {
-  if (picked !== null && questionProblems(picked).length === 0) return picked
-  return questionProblems(d.question).length === 0 ? d.question : draftQuestion(d.threadAsk ?? d.question, 'this card')
+  const source = d.threadAsk ?? d.question
+  if (picked !== null && questionProblems(picked).length === 0 && (opensAsAsk(picked) || hasQuestionInSource(picked, source))) return picked
+  if (questionProblems(d.question).length === 0 && (opensAsAsk(d.question) || d.question.includes('?'))) return d.question
+  return d.run !== undefined ? 'Run this step now?' : draftQuestion(source, 'this card')
 }
 
 /** The decision with the rewrite laid over it: the picked question, the thread's own words, the escalation risk and whether the ask is still pending. */

@@ -42,6 +42,10 @@ const AGREE: Record<string, string> = { has: 'have', is: 'are', was: 'were', doe
 /** Words before the owner's name that make the name an object, so the word after it is no verb of the owner's. */
 const OBJECT_BEFORE = /(?:^|\s)(?:on|to|for|from|with|by|at|of|about|than|ask|asks|tell|tells|let|lets|ping|pings)\s*$/i
 const MARK = '\u0000'
+/** docketship#235: the tracker's `## Won't` section reads as the plural noun `scope rules`, so its verb is plural. */
+const SCOPE_RULES_VERB = /\bscope rules (reserves|bars|forbids|keeps|requires)\b/gi
+/** An object-side word after a verb: the verb in front of it is a verb (`and confirms that`), not a noun (`and tests`). */
+const OBJECT_SIDE = '(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)'
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The verb form after "you": `has` becomes `have`, `needs` becomes `need`, `applies` becomes `apply`. Other words stay. */
@@ -66,7 +70,9 @@ const flipped = (verb: string): string => {
  * The text with each of `names` (and the GitHub `login`, when given) written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
  * and a sentence-opening "You" capitalized. "the owner" matches in any case; every other name matches as written.
  */
-function youFor(text: string, names: readonly string[], login: string | undefined): string {
+function youFor(raw: string, names: readonly string[], login: string | undefined): string {
+  // docketship#235: the verb after `scope rules` is plural (`scope rules reserve`), whoever the owner is.
+  const text = raw.replace(SCOPE_RULES_VERB, (_m, verb: string) => `scope rules ${verb.slice(0, -1)}`)
   const sorted = [...names].sort((a, b) => b.length - a.length)
   if (sorted.length === 0 && login === undefined) return text
   let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?)\b)/gi, `${MARK}your${MARK}`)
@@ -75,11 +81,16 @@ function youFor(text: string, names: readonly string[], login: string | undefine
   for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, 'gi'), (found) => (name.toLowerCase() !== 'the owner' && found === found.toLowerCase() && name !== name.toLowerCase() ? found : `${MARK}you${MARK}`))
   if (!out.includes(MARK)) return text
   out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
+  // docketship#235: `<Name>: confirms the total` is a subject and its verb with a colon between them.
+  out = out.replace(new RegExp(`${MARK}you${MARK}:\\s+([a-z]+s)\\b`, 'g'), (whole, word: string, at: number) => (OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK} ${agree(word)}`))
   out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
     OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK}${space}${agree(word)}`)
-  // docketship#220: a verb coordinated with the first by "and" in the same clause agrees too ("you open the card and confirms that" becomes "and confirm that"). It needs an object-side word after it, so a noun ("and tests") stays.
-  out = out.replace(new RegExp(`(${MARK}you${MARK}\\s+[a-z]+(?:n't)?[^.!?;:]*?\\band\\s+)([a-z]+s)(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)`, 'g'), (whole, pre: string, verb2: string, at: number) =>
-    OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${pre}${agree(verb2)}`)
+  // docketship#235: the verb after an adverb that follows you agrees too (`you then merges` becomes `you then merge`).
+  out = out.replace(new RegExp(`(${MARK}you${MARK}\\s+(?:then|also|still|now|just|only))\\s+([a-z]+s)\\b`, 'g'), (whole, pre: string, verb: string, at: number) => (OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${pre} ${agree(verb)}`))
+  // docketship#220, #235: a verb coordinated with the first by "and", "or" or ", then" in the same clause agrees too ("you open the card and confirms that" becomes "and confirm that"). It needs an object-side word after it, so a noun ("and tests") stays.
+  const coordinated = new RegExp(`(\\b(?:and|or)\\s+|,\\s*then\\s+)([a-z]+s)${OBJECT_SIDE}`, 'g')
+  out = out.replace(new RegExp(`${MARK}you${MARK}\\s+[a-z]+(?:n't)?(?:[^.!?;:]|\\.(?=[\\w\`]))*`, 'g'), (clause, at: number) =>
+    OBJECT_BEFORE.test(out.slice(0, at)) ? clause : clause.replace(coordinated, (_w, join: string, verb: string) => `${join}${agree(verb)}`))
   out = out.replace(new RegExp(`(^|[.!?]\\s+)(Does|Is|Has|Was)(\\s+${MARK}you${MARK})`, 'gi'), (_w, lead: string, verb: string, rest: string) => `${lead}${flipped(verb)}${rest}`)
   // A text that opens in lowercase ("the owner's PR merges", an option's outcome) stays lowercase at its start; after a full stop the word always opens a sentence.
   const opensUpper = /^\s*\p{Lu}/u.test(text)

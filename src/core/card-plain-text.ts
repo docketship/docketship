@@ -116,7 +116,9 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const whatRest = brief === undefined ? '' : rawHeadline === whatLead ? brief.what.trim().slice(firstSentence(brief.what).length).trim() : brief.what.trim()
   const why = brief === undefined ? [] : sentencesOf(brief.why.replace(/^Owner-only:\s*[\w-]+\.\s+/i, ''))
   const facts = d.facts
-  const noThread = row.threadUrl == null && row.state.kind === 'idle' && d.threadAsk === undefined
+  // docketship#235: a start that failed has no thread to ask anything, so its card prints no THE THREAD’S QUESTION.
+  const failedStart = row.state.kind === 'busy' && row.state.work.kind === 'failed' && /^The start failed\b/.test(d.question)
+  const noThread = failedStart || (row.threadUrl == null && row.state.kind === 'idle' && d.threadAsk === undefined)
   const askShown = !noThread && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : !sameSentence(stripLinks(d.question), headlineOf(d.question))) && !sameSentence(d.question, row.title)
   const pickOp = rec === null || choicesPicked(questions, rec) ? null : (rest.find((o) => o.op === d.pick) ?? rest.find((o) => isPick(o.label, rec.lead)))?.op ?? null
   const recShown = d.task === undefined && approved === undefined && lesson === undefined && rec !== null

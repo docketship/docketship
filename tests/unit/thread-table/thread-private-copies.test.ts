@@ -35,7 +35,7 @@ describe('private copies in packages/core match src/core', () => {
 
   it('messageSteps: fenced shell blocks, other fences, paths, links, and plain prose', () => {
     const fence = '```'
-    for (const t of [`${fence}bash\nls -la\n${fence}`, `${fence}json\n{}\n${fence}`, 'See /srv/app/a.ts:4, /srv/app/a.ts and and/or. https://x.test/a/b, https://x.test/a/b.', '[n](/srv/app/n.md) (https://x.test/y)', 'Please merge it.', '', `${fence}sh\n${fence}\nWAITING ON OWNER: x`, 'Walk `docs/tutorial.md` once, then `./docs/a.md#top`, `packages/hub/src/app.ts:42:7` and `~/x/a.md`, `../a/b.md`, `docs/dir`, `pnpm build`.', 'Follow [the tutorial](docs/tutorial.md#step-1) and [abs](/srv/app/n.md) and [site](https://x.test/a/b.md).', 'Files:\n- `docs/tutorial.md`\n- [t](docs/other.md)']) {
+    for (const t of ['See /private/tmp/claude-1/x/scratchpad/evidence.md and /tmp/out.log and /home/ci/a.md.', 'Read /var/tmp/a.txt, /scratchpad/b.md and /srv/app/tmpfile.ts', `${fence}bash\nls -la\n${fence}`, `${fence}json\n{}\n${fence}`, 'See /srv/app/a.ts:4, /srv/app/a.ts and and/or. https://x.test/a/b, https://x.test/a/b.', '[n](/srv/app/n.md) (https://x.test/y)', 'Please merge it.', '', `${fence}sh\n${fence}\nWAITING ON OWNER: x`, 'Walk `docs/tutorial.md` once, then `./docs/a.md#top`, `packages/hub/src/app.ts:42:7` and `~/x/a.md`, `../a/b.md`, `docs/dir`, `pnpm build`.', 'Follow [the tutorial](docs/tutorial.md#step-1) and [abs](/srv/app/n.md) and [site](https://x.test/a/b.md).', 'Files:\n- `docs/tutorial.md`\n- [t](docs/other.md)']) {
       expect(copy.messageSteps(t), t).toEqual(messageSteps(t))
     }
   })
@@ -111,6 +111,11 @@ describe('private copies in packages/core match src/core', () => {
     'YOU CAN SETTLE THIS ISSUE NOW', 'text\n  you can settle this issue now', 'EXIT: done', 'EXIT:done', 'exit: DONE', 'EXIT: done-ish', 'EXIT: donefoo', 'x EXIT: done',
     'Shall it go on?', 'first paragraph\n\nsecond paragraph?', 'one\n\n\n  \n\ntwo ?\n', 'ok', '',
     'Claude recommends:\nApprove the spec. It passes checks.\n\nWAITING ON JAMES: approve',
+    'The open questions bullet now reads "Claude recommends option A, because it is cheaper."\nWAITING ON JAMES: approve',
+    'The sentence reads: "Claude recommends you run both commands first."\n\nWAITING ON JAMES: run them',
+    'Claude recommends waiting a week. The window is closed.\nWAITING ON JAMES: wait?',
+    'Done. Claude recommends the second option.\nWAITING ON JAMES: pick',
+    'See https://example.test/a. Claude recommends merging.\nWAITING ON JAMES: merge',
   ]
   const checkRepoVariants: Array<[string, Partial<ReturnType<typeof facts>>, Partial<Parameters<typeof thread>[0]>]> = [
     ['no snapshots', {}, {}],

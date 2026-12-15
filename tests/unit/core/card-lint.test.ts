@@ -11,6 +11,35 @@ const base: Decision = {
 }
 const with_ = (over: Partial<Decision>): Decision => ({ ...base, ...over })
 
+// docketship#235: a Run step's where, when, changes, paste-back and numbered steps are card text too; its commands are code and stay.
+describe('secondPersonDecision: an owner run (docketship#235)', () => {
+  it('writes the owner as you in each prose field of the run, and leaves the commands alone', () => {
+    const ownerRun = { commands: ['export PROFILE=live && pnpm sync', '# the owner pastes the totals'], steps: ['The owner opens the billing page.', 'Alex Rivera copies the total.'], where: "the owner's machine", when: 'after #3 merges, the owner runs it', changes: "the owner's live profile", pasteBack: 'the totals, which Alex Rivera pastes here' }
+    const d = secondPersonDecision(with_({ ownerRun }), NAMES)
+    expect(d.ownerRun).toEqual({
+      commands: ownerRun.commands,
+      steps: ['You open the billing page.', 'You copy the total.'],
+      where: 'your machine',
+      when: 'after #3 merges, you run it',
+      changes: 'your live profile',
+      pasteBack: 'the totals, which you paste here',
+    })
+  })
+  it('keeps a null field null and leaves an absent steps list absent', () => {
+    const d = secondPersonDecision(with_({ ownerRun: { commands: ['pnpm sync'], where: null, when: null, changes: null, pasteBack: null } }), NAMES)
+    expect(d.ownerRun).toEqual({ commands: ['pnpm sync'], where: null, when: null, changes: null, pasteBack: null })
+  })
+})
+
+describe('cardLintProblems: a backticked Done-when tag is jargon (docketship#235)', () => {
+  it.each(['`cmd:`', '`test:`', '`journey:`'])('flags %s in the why', (tag) => {
+    expect(cardLintProblems(with_({ why: `Each ${tag} item runs on its own.` })).join()).toMatch(/jargon/)
+  })
+  it('does not flag an unbackticked cmd: in a command summary', () => {
+    expect(cardLintProblems(with_({ why: 'Done-when has 3 checks automation can run (cmd: pnpm test) and no owner step.' }))).toEqual([])
+  })
+})
+
 describe('secondPersonText', () => {
   it.each([
     ["Waiting on the owner's answer.", 'Waiting on your answer.'],

@@ -2,7 +2,7 @@
 // splits a `WAITING ON OWNER: <step> (<why>)` ending into a step and a reason, and writes the whole frame in the second person.
 import { describe, expect, it } from 'vitest'
 import { cardLintProblems } from '../../../src/core/card-lint.js'
-import { DONE_LABEL, decisionFor } from '../../../src/core/decision.js'
+import { DONE_LABEL, decisionFor, finishDecision } from '../../../src/core/decision.js'
 import { DEFAULT_REPO_POLICY, OWNER_WAIT, type Decision, type PresentAnnotations, type Presentation, type RowState } from '../../../src/core/model.js'
 import { present } from '../../../src/core/present.js'
 import { parkedQuestions } from '../../../src/producer/issue-graph/classify.js'
@@ -115,11 +115,29 @@ describe('every needs-you state a card can reach has a plain frame', () => {
 
   it('a failed start reads without raw launch codes', () => {
     const notListed = decisionFor({ kind: 'busy', work: { kind: 'failed', why: 'not-listed' }, facts: { kind: 'ready' } } as unknown as RowState, pres('Start failed: not-listed', ['retry', 'dismiss']))
-    expect(notListed.question).toBe('The start failed (T3 did not list the new thread in time). Try again?')
+    expect(notListed.question).toBe('The start failed (T3 did not list the new thread in time): try again?')
     plain(notListed)
     const bug = decisionFor({ kind: 'busy', work: { kind: 'failed', why: 'internal' }, facts: { kind: 'ready' } } as unknown as RowState, pres('Start failed: the bridge hit a bug', ['retry', 'dismiss']))
-    expect(bug.question).toBe('The start failed (an internal launch step failed). Try again?')
+    expect(bug.question).toBe('The start failed (an internal launch step failed): try again?')
     plain(bug)
+  })
+
+  // docketship#235: a start that failed twice names its cause once, in plain words, not as the nested `Retried once, stuck again (Start failed: ...)` label.
+  it('a start that failed twice reads as one plain sentence with its cause once', () => {
+    const failed = (why: string): RowState => ({ kind: 'busy', work: { kind: 'failed', why }, facts: { kind: 'ready' } }) as unknown as RowState
+    const same = decisionFor(failed('not-listed'), pres('Retried once, stuck again (Start failed: not-listed; T3 did not list the thread in time): retry or drop', ['retry', 'close']))
+    expect(same.question).toBe('The start failed twice (T3 did not list the new thread in time): try again?')
+    const two = decisionFor(failed('internal'), pres('Retried once, stuck again (Start failed: the bridge hit a bug; T3 did not answer): retry or drop', ['retry', 'close']))
+    expect(two.question).toBe('The start failed twice (an internal launch step failed; T3 did not answer): try again?')
+    plain(same)
+    plain(two)
+    expect(`${same.question} ${two.question}`).not.toMatch(/Retried once|Start failed:|not-listed/)
+  })
+
+  it('a `owner:` or `cmd:` tag in a question reads in plain words, singular and plural', () => {
+    const d = finishDecision({ question: 'Does each `owner:` item pass, and do `owner:` items and `cmd:` items hold?', why: 'The `test:` item runs. The `## Won’t` bars it and the `## Won’t` keeps the rest.', options: [] } as unknown as Decision, '')
+    expect(d.question).toBe('Does each owner sign-off item pass, and do owner sign-off items and automated check items hold?')
+    expect(d.why).toBe('The automated check item runs. The scope rules bar it and the scope rules keep the rest.')
   })
 })
 

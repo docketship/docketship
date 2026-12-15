@@ -1,16 +1,12 @@
 STORY #121 · acme/widgets
 
-Retry failed webhooks with backoff: Try again?
+The start failed (an internal launch step (worktree-add) failed): try again?
 
 TITLE
   Retry failed webhooks with backoff
 
 Claude recommends: Retry. Automation could not launch the thread, so the
 story has not started; Try again repeats the launch.
-
-THE THREAD’S QUESTION
-  The start failed (an internal launch step (worktree-add) failed). Try
-  again?
 
 WHY IT’S YOURS
   Automation could not launch the thread, so the story sits still until

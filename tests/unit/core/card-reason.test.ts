@@ -108,6 +108,31 @@ describe('secondPerson', () => {
     expect(secondPerson('Alex reads the card and confirms it.', { login: 'alexr', name: 'Alex Rivera' })).toBe('You read the card and confirm it.')
   })
 
+  it('(#235) writes a possessive as your and a colon-led verb as a subject verb', () => {
+    expect(secondPerson("Where: Dana's machine. Dana Okafor's laptop is the other.", owner)).toBe('Where: your machine. Your laptop is the other.')
+    expect(secondPerson('Dana: confirms the total. Dana: approves it. Dana: records the sha.', owner)).toBe('You confirm the total. You approve it. You record the sha.')
+  })
+
+  it('(#235) agrees the verb after an adverb that follows you', () => {
+    expect(secondPerson('Dana then merges the PR. Dana also records the sha. Dana still has the token. Dana just pastes it.', owner)).toBe('You then merge the PR. You also record the sha. You still have the token. You just paste it.')
+  })
+
+  it('(#235) agrees a verb coordinated by or, or by a comma and then', () => {
+    expect(secondPerson('Dana compares the totals or lists the rows.', owner)).toBe('You compare the totals or list the rows.')
+    expect(secondPerson('Dana compares `/page` to `docs/ref-1440.png` and approves each section or lists the differences.', owner)).toBe('You compare `/page` to `docs/ref-1440.png` and approve each section or list the differences.')
+    expect(secondPerson('Dana runs the sync, then pastes the output.', owner)).toBe('You run the sync, then paste the output.')
+    expect(secondPerson('Dana runs the sync, then opens the page and copies the total.', owner)).toBe('You run the sync, then open the page and copy the total.')
+  })
+
+  it('(#235) leaves a noun after or alone', () => {
+    expect(secondPerson('Dana runs one or two checks.', owner)).toBe('You run one or two checks.')
+  })
+
+  it('(#235) conjugates the verb after scope rules', () => {
+    expect(secondPerson('The scope rules reserves it, the scope rules bars it, and the scope rules requires a note.', owner)).toBe('The scope rules reserve it, the scope rules bar it, and the scope rules require a note.')
+    expect(secondPerson('The scope rules forbids it. The scope rules keeps it.', owner)).toBe('The scope rules forbid it. The scope rules keep it.')
+  })
+
   it('leaves a name that is part of a longer word, and text with no owner, as it was', () => {
     expect(secondPerson('Danaher wrote the test.', owner)).toBe('Danaher wrote the test.')
     expect(secondPerson('All 20 checks pass.', owner)).toBe('All 20 checks pass.')

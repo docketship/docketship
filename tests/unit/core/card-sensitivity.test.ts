@@ -5,6 +5,7 @@ import { renderNeedsCardText } from '../../../src/core/card-plain-text.js'
 import { OWNER_WAIT, type Ending, type Facts, type RowState, type Wait } from '../../../src/core/model.js'
 import { setOwner, type Owner } from '../../../src/core/owner.js'
 import { parkedBullets } from '../../../src/core/parked-bullets.js'
+import { parseParkedQuestion } from '../../../src/core/parked-options.js'
 import { claudeRecommendsLine, writtenRecommendation } from '../../../src/core/recommendation-line.js'
 import { buildRow, OWNER_NAME, type CardShape } from '../../fixtures/cards/shapes.js'
 
@@ -204,4 +205,81 @@ describe('docketship#224: one card, many encodings', () => {
     expect([...seen.keys()].sort()).toEqual([0, 1, 2, 3, 4])
     for (const count of seen.values()) expect(count).toBeGreaterThanOrEqual(60)
   })
+})
+
+// docketship#235: the same walk, on text that only looks like a choice. A parked bullet whose list is a run of procedure (`Steps once you have both:`, `Commands:`) or a message that reports an edit
+// with a quoted `Claude recommends ...` must not turn into choice buttons or a recommendation.
+describe('docketship#235: negative look-alikes of a choice', () => {
+  const NEGATIVE_TRIALS = 56
+  const HEADERS = ['Steps once you have both:', 'Steps:', 'To run it:', 'Commands:'] as const
+  type ListShape = 'dot' | 'paren' | 'bullet'
+  const LISTS: readonly ListShape[] = ['dot', 'paren', 'bullet']
+  const STEPS = ['Add TOKEN=... to the env file', 'export PROFILE=live && pnpm sync', 'Compare the totals']
+  const QUESTIONS = ['Can OWNER paste the live token and profile name?', 'Will OWNER supply the live token and the profile name?'] as const
+
+  const stepLine = (shape: ListShape, step: string, i: number): string => `  ${shape === 'dot' ? `${i + 1}.` : shape === 'paren' ? `${i + 1})` : '-'} ${step}`
+
+  /** A parked bullet: the question and context, a procedure header under one wrapper and casing, the steps as a list, and the thread's recommendation. */
+  function stepsBullet(rand: Rand, p: Perturbation, header: string, shape: ListShape, question: string): string[] {
+    const wrap: Wrap = p.wrap === 'quote' ? 'plain' : p.wrap
+    const tags = tagLead(rand, p.tags)
+    const q = question.replace('OWNER', p.casing === 'upper' ? OWNER_NAME.toUpperCase() : OWNER_NAME)
+    const rec = `${marker('Claude recommends:', wrap, p.casing)} do it now. The three steps take ten minutes.`
+    const lines = [`${tags}${q} The staging sync needs both before it runs.`, `  ${marker(header, wrap, p.casing)}`, ...STEPS.map((step, i) => stepLine(shape, step, i)), `  ${rec}`]
+    return p.wrap === 'quote' ? lines.map((l, i) => (i === 0 ? l : l.replace(/^(\s*)/, '$1> '))) : lines
+  }
+
+  const rand = mulberry32(0x5eed235)
+  const seen = new Set<string>()
+  for (let n = 0; n < NEGATIVE_TRIALS; n++) {
+    const p: Perturbation = { wrap: pick(rand, WRAPS), casing: pick(rand, CASINGS), encoding: 'letters', order: 'recLast', tags: Math.floor(rand() * 4) }
+    const header = HEADERS[n % HEADERS.length]!
+    const shape = LISTS[Math.floor(n / HEADERS.length) % LISTS.length]!
+    const question = pick(rand, QUESTIONS)
+    const lines = stepsBullet(rand, p, header, shape, question)
+    seen.add(`${header}|${shape}`)
+    it(`steps trial ${n} ${header} ${shape} ${JSON.stringify(p)}`, () => {
+      const ask = parkedAsk(lines)
+      const state: RowState = rand() < 0.5 ? ended({ kind: 'question', text: ask, parked: true }, needsOwner(ask)) : { kind: 'idle', facts: needsOwner(ask), t3: 'ok' }
+      const row = buildRow({ slug: `steps-${n}`, state, hasThread: true }, n)
+      const d = row.presentation.decision!
+      expect(d, 'a needs-you card with a decision').toBeDefined()
+      expect(d.questions, 'a procedure list is no set of choices').toBeUndefined()
+      expect(cardContractProblems(d, row.presentation.actions)).toEqual([])
+      expect(cardLintProblems(d, { ownerNames: [OWNER_NAME], hasThread: true })).toEqual([])
+      expect(renderNeedsCardText(row, { ownerNames: [OWNER_NAME] })).not.toMatch(/alex|rivera/i)
+    })
+  }
+
+  it('walks every header with every list shape', () => {
+    expect(seen.size).toBe(HEADERS.length * LISTS.length)
+    expect(NEGATIVE_TRIALS).toBeGreaterThanOrEqual(48)
+  })
+
+  it('still reads a lettered or Options-labelled list as choices', () => {
+    for (const text of [
+      'Which retry limit should the sender use?\n  Options:\n  1. keep three retries\n  2. raise the limit to five with backoff',
+      'Which retry limit should the sender use?\n  Options:\n  - keep three retries\n  - raise the limit to five with backoff',
+      'Which retry limit should the sender use?\n  (a) keep three retries\n  (b) raise the limit to five with backoff',
+      'Which retry limit should the sender use?\n  1. keep three retries\n  2. raise the limit to five with backoff',
+    ]) expect(parseParkedQuestion(text)?.options.map((o) => o.label), text).toEqual(['keep three retries', 'raise the limit to five with backoff'])
+    for (const text of [
+      'Run this once you have both:\n  1. Add the token\n  2. Run the sync',
+      'Which retry limit should the sender use? Evidence:\n  1. keep three retries\n  2. raise the limit to five with backoff',
+      'Use the retry limit that the sender holds today.\n  1. keep three retries\n  2. raise the limit to five with backoff',
+    ]) expect(parseParkedQuestion(text), text).toBeNull()
+  })
+
+  const REPORTS = ['The open questions bullet now reads', 'The sentence reads:', 'The bullet says', 'The edit now reads:', 'The note reads'] as const
+  const QUOTES: ReadonlyArray<readonly [string, string]> = [['"', '"'], ['\u201c', '\u201d'], ["'", "'"]]
+  const QUOTED = ['Claude recommends option A, because it is cheaper.', 'Claude recommends you run both commands first.', "Claude's default: option A, because it is cheaper."]
+  for (let n = 0; n < 48; n++) {
+    const report = REPORTS[n % REPORTS.length]!
+    const [open, close] = QUOTES[Math.floor(n / REPORTS.length) % QUOTES.length]!
+    const quoted = QUOTED[n % QUOTED.length]!
+    const message = `- **What changed:** ${report} ${open}${quoted}${close}\n- **Why:** the first draft named no option.`
+    it(`report trial ${n}: ${report} ${open}${quoted.slice(0, 24)}`, () => {
+      expect(writtenRecommendation(message)).toBeNull()
+    })
+  }
 })

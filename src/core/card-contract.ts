@@ -10,7 +10,11 @@ const STAND_IN = /gave no recommendation|settle no pick|card['’]s default is/i
 /** The page's old "why" boilerplate for a story marked as needing input. */
 const BOILERPLATE = /Answer: a thread takes your answer/i
 
-const recommendationOf = (text: string): { lead: string; rest: string } => {
+/** docketship#235: a thread writes `(Recommended)` after the option it names; the card's own box already says it is the recommendation. */
+const WRITTEN_MARK = /\s*\(Recommended\)/gi
+
+const recommendationOf = (written: string): { lead: string; rest: string } => {
+  const text = written.replace(WRITTEN_MARK, '').replace(/ {2,}/g, ' ').trim()
   const at = text.search(/\.\s/)
   return at < 0 ? { lead: capital(text.replace(/\.$/, '')), rest: '' } : { lead: capital(text.slice(0, at)), rest: text.slice(at + 1).trim() }
 }

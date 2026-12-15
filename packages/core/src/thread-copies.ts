@@ -204,7 +204,7 @@ export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 
 // docketship#55, #210: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
 const REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
-const REC_SENTENCE = /(?:https?:\/\/\S+|[^.?!\n])*\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/i
+const REC_SENTENCE = /(?<=(?:^|[.?!][ \t]+)[ \t]*(?:[-*][ \t]+)?[*_]*)\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/im
 const CLAUDE_REC_LINE = /^Claude recommends:[ \t]*(.*?)[ \t]*$/i
 const REC_SECTION_LABEL = /^(?:#+\s|[^\n]*:$)/
 const WRITE_FAILURE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
@@ -348,6 +348,8 @@ const STEP_LINK = /https?:\/\/[^\s`<>()[\]]*[^\s`<>()[\].,;:!?]/g
 // A path starts at a `/` that follows no word character, colon, dot or slash, so `and/or` and the path of a URL never match.
 const STEP_PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
 
+// docketship#235: private copy of src/core/message-steps.ts EPHEMERAL_PATH.
+const EPHEMERAL_PATH = /^\/(?:private\/)?tmp(?:\/|$)|\/scratchpad\//
 const uniqueSteps = (items: readonly string[]): string[] => [...new Set(items)]
 
 // docketship#233: a repo-relative file path is a directory, a `/` and a file name with an extension: `docs/tutorial.md`, `packages/hub/src/app.ts`.
@@ -393,7 +395,7 @@ export function messageSteps(body: string): MessageSteps | null {
   const text = prose.filter((line) => !isBareStepReference(line)).join('\n')
   const links = uniqueSteps(text.match(STEP_LINK) ?? [])
   const withoutLinks = text.replace(STEP_LINK, ' ')
-  const absolute = [...withoutLinks.matchAll(STEP_PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => path.split('/').length > 2 || /\.\w+$/.test(path))
+  const absolute = [...withoutLinks.matchAll(STEP_PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => (path.split('/').length > 2 || /\.\w+$/.test(path)) && !EPHEMERAL_PATH.test(path))
   const relative = [...withoutLinks.matchAll(STEP_REL_CODE_SPAN), ...withoutLinks.matchAll(STEP_REL_MD_LINK)].flatMap((m) => { const path = stepRepoRelativePath(m[1]!); return path === null ? [] : [{ at: m.index, path }] })
   const paths = uniqueSteps([...absolute, ...relative].sort((a, b) => a.at - b.at).map(({ path }) => path))
   return commands.length === 0 && paths.length === 0 && links.length === 0 ? null : { commands, paths, links }

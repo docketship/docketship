@@ -120,11 +120,34 @@ const PER_SOURCE = 3
 /** docketship#222: a short sentence that leans on one before it (`This fixes them.`) says nothing alone. */
 const ANAPHORIC = /^(?:this|that|it|these|those)\s+\w+(?:\s+(?:it|them|that|this|these|those|both|all))?[.!?]?$/i
 
-/** The first sentences of a text, each cut at SENTENCE_MAX; fragments under 12 characters and bare anaphoric sentences are dropped. */
+// docketship#235: a sentence a thread wrote about its own work (`I added ...`), a reply that nudges a headline (`The line below was cut ...`) and a bare closing line (`Closes #2405`) say nothing the card's owner reads as a change.
+const CHATTER: readonly RegExp[] = [
+  /^I\s+(?:added|checked|posted|updated|filed|ran|verified|wrote|shortened|moved|left|recorded)\b/i,
+  /\bline(?:\s+below)?\s+(?:was\s+cut|shortened)\b/i,
+  /^Here\s+(?:they|it)\s+(?:are|is)\b/i,
+  /^(?:Closes|Fixes|Resolves|Refs|Part of)\s+#\d+[.!]?$/i,
+]
+
+/** The tracker's own words as plain English: a markdown link keeps its label, `## Parked` is "open questions", a `owner:` or `cmd:` tag names the kind of check. */
+function plainWords(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)\s]+\)/g, '$1')
+    .replace(/`?(?:story['’]s|epic['’]s)\s+`?##\s*Won['’]t`?/gi, 'scope rules')
+    .replace(/`?##\s*Won['’]t`?/gi, 'scope rules')
+    .replace(/`?##\s*Parked`?/gi, 'open questions')
+    .replace(/`owner:`\s*items\b/gi, 'owner sign-off items')
+    .replace(/`owner:`\s*item\b/gi, 'owner sign-off item')
+    .replace(/`owner:`/gi, 'owner-only')
+    .replace(/`(?:cmd|test|journey):`\s*items\b/gi, 'automated check items')
+    .replace(/`(?:cmd|test|journey):`\s*item\b/gi, 'automated check item')
+    .replace(/`(?:cmd|test|journey):`/gi, 'automated check')
+}
+
+/** The first sentences of a text, each cut at SENTENCE_MAX; fragments under 12 characters, bare anaphoric sentences and meta chatter are dropped. */
 function sentencesOf(text: string | undefined): string[] {
   if (text === undefined) return []
   const paragraph = text.replace(/^#+\s.*$/gm, '').trim().split(/\n\s*\n/)[0] ?? ''
-  return paragraph.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((t) => t.trim()).filter((t) => t.length >= 12 && !ANAPHORIC.test(t)).slice(0, PER_SOURCE).map((t) => (t.length > SENTENCE_MAX ? `${t.slice(0, SENTENCE_MAX - 1).trimEnd()}…` : t))
+  return plainWords(paragraph).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((t) => t.trim()).filter((t) => t.length >= 12 && !ANAPHORIC.test(t) && !CHATTER.some((re) => re.test(t))).slice(0, PER_SOURCE).map((t) => (t.length > SENTENCE_MAX ? `${t.slice(0, SENTENCE_MAX - 1).trimEnd()}…` : t))
 }
 
 // docketship#210: text a bot wrote about itself is not what a change does. A leading attribution line (`🤖 docketship · Sonnet 5.5`) and a leading YAML block (`---` fences, or a one-line `yaml id: "x"`) drop off before any sentence is read.

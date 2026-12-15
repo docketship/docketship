@@ -224,6 +224,16 @@ describe('withCardExtract', () => {
     expect(problems(out)).toEqual([])
   })
 
+  it('leaves the Done button off the options when the card gets 2 to 4 choices (docketship#235)', () => {
+    const row = rowOf(FORK)
+    const d = decisionOf(row)
+    const done = { op: 'reply', label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: 'Done: step' }
+    const withDone = { ...row, presentation: { ...row.presentation, decision: { ...d, options: [done, ...d.options] } } } as PageRow
+    const out = decisionOf(withCardExtract(withDone, forkExtract()))
+    expect(out.questions).toHaveLength(1)
+    expect(out.options.map((o) => o.label)).not.toContain(DONE_LABEL)
+  })
+
   it('maps the recommended index to the surviving choice when an earlier choice is dropped', () => {
     const out = withCardExtract(rowOf(FORK), forkExtract({
       choices: [{ label: 'Open thread', description: 'opens it', op: '' }, { label: 'Pin the image', description: 'pins the base image', op: '' }, { label: 'Upgrade the client', description: 'moves to the new release', op: '' }],
