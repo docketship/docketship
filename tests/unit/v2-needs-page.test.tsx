@@ -945,6 +945,33 @@ describe('NeedsV2 last-message steps (docketship#24)', () => {
   })
 })
 
+// docketship#233: a repo-relative file a thread's closing message names is a link on the card, not plain text.
+describe('NeedsV2 last-message repo links (docketship#233)', () => {
+  const BODY = 'Items 1 to 5 hold. Walking `docs/tutorial.md` once settles item 6, and `packages/hub/src/app.ts:42` shows the route. The machine file is /srv/app/notes.md.\n\nWAITING ON OWNER: does the tutorial take a new user to one finished sample story?'
+  const thread = { threadId: 't1', createdAt: '', updatedAt: '', settledAt: null, archivedAt: null, deletedAt: null, lastVisitedAt: '', branch: null, relationshipToParent: null, parentThreadId: null, pullRequests: [], runs: [], openUserInput: null, subagents: [], messages: [{ id: 'm1', role: 'assistant', createdAt: '2026-12-10T10:00:00Z', text: BODY, streaming: false, createdBy: null }] } as unknown as ThreadFacts
+  const rowOf = (repo: string): AttentionRow => {
+    const ending = classifyEnding(thread, null, { nudgeCapReached: false })
+    const state = { kind: 'busy', work: { kind: 'ended', thread: { threadId: 't1' }, ending, draining: false }, facts: { kind: 'ready' } } as unknown as RowState
+    const p = { section: 'needs-you', need: 'answer', label: 'Waiting on you: tutorial', actions: [{ op: 'reply' }, { op: 'settle' }] } as unknown as Presentation
+    const decision = decisionFor(state, p, {})
+    return { key: `story:${repo}#24`, kind: 'story', repo, title: 'Tutorial', url: `https://github.com/${repo}/issues/24`, updatedAt: '2026-12-10T10:00:00Z', checkedAt: '2026-12-10T10:01:00Z', threadUrl: null, presentation: { need: 'answer', label: p.label, primary: 'reply', actions: p.actions, decision } } as unknown as AttentionRow
+  }
+
+  it('links a repo-relative file to GitHub for another repo and leaves a machine path as text', async () => {
+    show([rowOf('acme/app')])
+    const link = await screen.findByRole('link', { name: 'docs/tutorial.md' })
+    expect(link.getAttribute('href')).toBe('https://github.com/acme/app/blob/HEAD/docs/tutorial.md')
+    expect(screen.getByRole('link', { name: 'packages/hub/src/app.ts' }).getAttribute('href')).toBe('https://github.com/acme/app/blob/HEAD/packages/hub/src/app.ts')
+    expect(screen.getByText('/srv/app/notes.md').closest('a')).toBeNull()
+  })
+
+  it('links a bundled doc of the docketship repo to the hub docs page', async () => {
+    show([rowOf('docketship/docketship')])
+    const link = await screen.findByRole('link', { name: 'docs/tutorial.md' })
+    expect(link.getAttribute('href')).toBe('/docs/tutorial')
+  })
+})
+
 // docketship#183: the card lays out in the order of the approved mockup (2026-12-13, needs-you-review.html): the question, a green "Claude recommends" box, Why it's yours, then the buttons with the recommended action first.
 describe('a Needs You card follows the approved mockup order (docketship#183)', () => {
   const before = (a: Element, b: Element): boolean => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0

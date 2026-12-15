@@ -18,7 +18,7 @@ import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } fr
 import { draftQuestion, isImperativeClause, questionProblems } from './question-lint.js'
 import { unwrapMarkerLine } from './prose-normalize.js'
 import { secondPersonText } from './card-lint.js'
-import { messageSteps } from './message-steps.js'
+import { messageSteps, type MessageSteps } from './message-steps.js'
 import { mergedQuestion, runWaitOf, waitGate, type PrNumbers } from './run-wait.js'
 
 /** What each button does, in the owner's words. Ops not listed here are links or row housekeeping and are not offered as choices. */
@@ -872,6 +872,14 @@ function diffOf(pr: PrDecisionInput): { files: number; added: number; removed: n
 /** docketship#208: ops that require typed parameters (`bind`: threadId; `file-follow-up`: itemText + text; `accept-item`: expanded per item below) or drive the card's free-text box (`thread-on-this`, except where a card adds a prompted option such as `rebaseOption`). */
 const PARAMETERIZED_OPTIONS: ReadonlySet<ActionOp> = new Set<ActionOp>(['bind', 'accept-item', 'file-follow-up', 'thread-on-this'])
 
+/** docketship#233: the steps of two messages as one, each command, path and link once, the first message's first. Undefined when both hold none. */
+function mergedSteps(first: MessageSteps | undefined, second: MessageSteps | null): MessageSteps | undefined {
+  if (second === null) return first
+  if (first === undefined) return second
+  const once = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])]
+  return { commands: once(first.commands, second.commands), paths: once(first.paths, second.paths), links: once(first.links, second.links) }
+}
+
 export function decisionFor(state: RowState, p: Presentation, context: DecisionContext = {}): Decision {
   const red = state.facts.kind === 'red' && state.kind !== 'busy'
   const raw = context.heldRelaunch !== undefined && state.kind === 'busy' && state.work.kind === 'failed'
@@ -948,9 +956,11 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24, #211: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON or parked question names.
   const questionSteps = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'question' ? (messageSteps(state.work.ending.text) ?? undefined) : undefined
-  const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended'
+  const closingSteps = current === null && state.kind === 'busy' && state.work.kind === 'ended'
     ? (state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : questionSteps)
     : undefined
+  // docketship#233: an Accept card links the document or page its owner items cite, even when the closing message cited none.
+  const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && frame.acceptItems !== undefined ? mergedSteps(closingSteps, messageSteps(frame.acceptItems.join('\n'))) : closingSteps
   // A brief Run step that waits on a PR merging: once PR N merged the card opens as `#N merged. Run this step now?`; closed unmerged, its gate line says the step cannot run.
   const wait = current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? null : runWaitOf({ ownerRun: current.ownerRun }, context.afterMerge)
   const gate = wait === null ? null : waitGate(wait)

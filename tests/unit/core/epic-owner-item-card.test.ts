@@ -42,6 +42,16 @@ describe('the hub reads the unaccepted owner items of an open epic', () => {
     expect(epicFacts([ITEM_A, ITEM_B], [acceptedItemComment(texts[0]!)]).openOwnerItemTexts).toEqual([ITEM_B])
   })
 
+  // docketship#233: an epic whose Done-when item is tagged `the owner:` is read as an owner item, so its verify card offers Accept.
+  it('reads a `the owner:` Done-when tag as an owner item', () => {
+    const body = '## Done when\n\n- `the owner:` the tutorial and first-run walkthrough take a new user from install to one finished sample story.\n- `test:` it works\n\n## Won\'t\n\n- no more\n'
+    const graph: Graph = { repo: REPO, defaultBranch: 'develop', issues: [graphIssue(165, { labels: ['epic'], body })] }
+    const found = issueFactsFromGraph(graph, { now: NOW }).find((f) => f.number === 165)
+    expect(found?.openOwnerItems).toBe(1)
+    expect(found?.openOwnerItemTexts).toHaveLength(1)
+    expect(found?.openOwnerItemTexts?.[0]).toContain('the tutorial and first-run walkthrough take a new user from install to one finished sample story.')
+  })
+
   it('carries no texts for an epic with no owner item', () => {
     expect(epicFacts([]).openOwnerItemTexts ?? []).toEqual([])
   })

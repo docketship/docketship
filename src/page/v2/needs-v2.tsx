@@ -10,6 +10,7 @@ import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
 import { bindOption, verbNote, type OfferedVerb, type OptionBinding } from '../../core/option-binding.js'
 import { lessonExplainText } from '../../core/lesson-explain.js'
+import { repoPathHref } from '../../core/message-steps.js'
 import { DONE_LABEL, SEND_VIA_T3_LABEL } from '../../core/decision.js'
 import { isSecretOwnerInput, ownerInputName } from '../../core/owner-inputs.js'
 import { runOutputText } from '../../core/run-step.js'
@@ -284,13 +285,13 @@ function RunBlock({ heading, pick, gate, where, text, changes, placeholder, outp
   )
 }
 
-/** docketship#24: a card with no brief shows what the thread's last message carried: each fenced command in a copyable block, then the absolute paths and links. */
-function LastMessageBlock({ steps }: { steps: NonNullable<Decision['lastMessage']> }): JSX.Element {
+/** docketship#24, #233: a card with no brief shows what the thread's last message carried: each fenced command in a copyable block, then the file paths (a repo-relative one links to its doc) and links. */
+function LastMessageBlock({ steps, repo }: { steps: NonNullable<Decision['lastMessage']>; repo: string }): JSX.Element {
   return (
     <section data-last-message style={st('display: flex; flex-direction: column; gap: 8px')}>
       <div style={st('font-weight: 600; font-size: 14px')}>From the thread&apos;s last message</div>
       {steps.commands.map((text, i) => <RunBlock key={`${i}:${text}`} heading={null} gate={null} where={null} text={text} changes={null} placeholder="" outputLabel="" sendLabel="" owner={false} send={null} />)}
-      {steps.paths.length === 0 ? null : <ul data-last-message-paths style={st(`${mono12}; margin: 0; padding-left: 18px; overflow-wrap: anywhere`)}>{steps.paths.map((path) => <li key={path}>{path}</li>)}</ul>}
+      {steps.paths.length === 0 ? null : <ul data-last-message-paths style={st(`${mono12}; margin: 0; padding-left: 18px; overflow-wrap: anywhere`)}>{steps.paths.map((path) => { const href = repoPathHref(repo, path); return <li key={path}>{href === null ? path : <a href={href} target="_blank" rel="noreferrer" style={st('color: inherit; text-decoration: underline')}>{path}</a>}</li> })}</ul>}
       {steps.links.length === 0 ? null : <ul data-last-message-links style={st('margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere')}>{steps.links.map((href) => <li key={href}><a href={href} target="_blank" rel="noreferrer" style={st('color: inherit; text-decoration: underline')}>{href}</a></li>)}</ul>}
     </section>
   )
@@ -866,7 +867,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   return <RunBlock key={`${row.key}:owner-run`} heading="Run this" pick={runPick} gate={run.gate ?? (run.when === null ? null : { text: `When: ${run.when}`, open: true })} where={run.where === null ? null : `Where: ${run.where}`} text={text} changes={run.changes} placeholder={run.pasteBack === null ? 'Paste the output here' : `Paste back: ${run.pasteBack}`} outputLabel="Output of the commands" sendLabel="Send output" owner copyOpen={run.gate?.open ?? true} {...(run.gate === undefined ? {} : { copyTitle: run.gate.text })}
                     send={textOp === null ? null : (output) => send(textOp, { text: `Ran:\n\n${fence}\n${text}\n${fence}\n\nOutput:\n\n${fence}\n${output.trim()}\n${fence}` })} />
                 })()}
-                {d?.lastMessage === undefined ? null : <LastMessageBlock key={`${row.key}:last-message`} steps={d.lastMessage} />}
+                {d?.lastMessage === undefined ? null : <LastMessageBlock key={`${row.key}:last-message`} steps={d.lastMessage} repo={row.repo} />}
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasRun || questions.length === 0 ? null : (
                   <section data-part="options"><Options questions={questions} rec={rec} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} /></section>
                 )}

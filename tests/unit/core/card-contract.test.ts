@@ -36,6 +36,14 @@ describe('cardContractProblems', () => {
   it('flags the Answer boilerplate', () => {
     expect(cardContractProblems(with_({ why: 'It needs input. Answer: a thread takes your answer and carries on; Close: close the issue.' })).join()).toMatch(/boilerplate/)
   })
+  // docketship#233: one single-select question whose recommendation names none of its choices leaves no choice highlighted as Claude's pick.
+  it('flags a one-question card whose recommendation names none of the choices', () => {
+    const d: Decision = { question: 'Does the tutorial work?', why: 'Only you can walk it.', options: [], recommendation: 'Confirm item 6 by walking the tutorial once, because no test can settle it.', questions: [{ question: 'Does the tutorial work?', header: 'Decision', multiSelect: false, options: [{ label: 'Yes, the tutorial works', description: 'the epic closes' }, { label: 'No, the tutorial falls short', description: 'the thread fixes it' }] }] }
+    expect(cardContractProblems(d).join()).toMatch(/recommendation names none of the choices/)
+    expect(cardContractProblems({ ...d, recommendation: 'Yes, the tutorial works. The walk found nothing wrong.' })).toEqual([])
+    expect(cardContractProblems({ ...d, recommendation: undefined })).toEqual([])
+    expect(cardContractProblems({ ...d, questions: [{ ...d.questions![0]!, multiSelect: true }] })).toEqual([])
+  })
   it('flags an empty question', () => expect(cardContractProblems(with_({ question: '  ' })).join()).toMatch(/empty question/))
   it('skips the pick rules for a task card', () => {
     expect(cardContractProblems({ question: 'Run the script', why: 'Only you can.', options: [], task: { step: 'Run the script' } })).toEqual([])

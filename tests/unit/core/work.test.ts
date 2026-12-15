@@ -470,7 +470,7 @@ describe('classifyEnding', () => {
     const fence = '```'
     const body = `Run this:\n\n${fence}bash\ngh issue edit 24 --add-label needs-decision\n${fence}\n\nSee /srv/app/notes.md and https://github.com/o/r/issues/24.\n\nWAITING ON OWNER: run the command`
     expect(classify(say(body))).toEqual({
-      kind: 'waiting-on', pr: null, text: 'run the command', wait: { kind: 'james' }, source: 'prose', unrecommended: true, context: 'Run this:',
+      kind: 'waiting-on', pr: null, text: 'run the command', wait: { kind: 'james' }, source: 'prose', unrecommended: true, context: 'Run this:\n\nSee /srv/app/notes.md and https://github.com/o/r/issues/24.',
       steps: { commands: ['gh issue edit 24 --add-label needs-decision'], paths: ['/srv/app/notes.md'], links: ['https://github.com/o/r/issues/24'] },
     })
     expect(classify(say('WAITING ON OWNER: run the command'))).not.toHaveProperty('steps')
@@ -490,6 +490,22 @@ describe('classifyEnding', () => {
   })
 
   // docketship#55: the owner wait carries the thread's own recommendation, or `unrecommended` when its message wrote none.
+  // docketship#233: the context keeps every paragraph of the message body (the second one holds the reason), without the recommendation lines, cut to 1500 characters.
+  it('keeps every paragraph of the body as the context, minus the recommendation lines', () => {
+    const body = 'Items 1 to 5 hold on develop.\n\nItem 6 is tagged `owner:` in the epic.\nNo test took a new user from install to a finished story.\n\nRecommendation: confirm item 6 by walking the tutorial once.\n\n- Claude recommends: walk it\n\nWAITING ON OWNER: does the tutorial work?'
+    expect(classify(say(body))).toMatchObject({ context: 'Items 1 to 5 hold on develop.\n\nItem 6 is tagged `owner:` in the epic. No test took a new user from install to a finished story.' })
+  })
+
+  it('cuts a long context at 1500 characters with an ellipsis', () => {
+    const paragraph = `${'word '.repeat(100).trim()}.`
+    const body = `${Array.from({ length: 6 }, () => paragraph).join('\n\n')}\n\nWAITING ON OWNER: pick`
+    const context = (classify(say(body)) as { context?: string }).context ?? ''
+    expect(context.length).toBeLessThanOrEqual(1500)
+    expect(context.length).toBeGreaterThan(1400)
+    expect(context.endsWith('…')).toBe(true)
+    expect(context.startsWith(paragraph)).toBe(true)
+  })
+
   it('reads the Recommendation line of an owner wait, and marks one with no recommendation', () => {
     const wrote = classify(say('Parked it.\nRecommendation: Move it, because the shared client owns backoff.\nWAITING ON OWNER: pick the home of the retry loop'))
     expect(wrote).toMatchObject({ recommendation: 'Move it, because the shared client owns backoff.', context: 'Parked it.' })

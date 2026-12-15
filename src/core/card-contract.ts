@@ -68,6 +68,8 @@ export function cardContractProblems(d: Decision, actions?: ReadonlyArray<{ op: 
     const [one] = marked[0] ?? []
     if (one !== undefined && lead.length > 0 && !lead.includes(one)) out.push('the recommendation leads with a different option than the marked one')
   }
+  // docketship#233: a single-select question with a recommendation that names none of its choices highlights no pick, so the card shows an unbound recommendation.
+  if (d.run === undefined && d.ownerRun === undefined && questions.length === 1 && questions[0]!.multi !== true && rec !== null && !choicesPicked(questions, rec)) out.push('the recommendation names none of the choices')
   if (d.pick !== undefined && marked.some((m) => m.some((c) => c.op !== undefined && c.op !== d.pick))) out.push('the card pick and the (Recommended) option name different actions')
   return out
 }

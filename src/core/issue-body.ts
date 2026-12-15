@@ -17,7 +17,7 @@ const DONE_WHEN_LABEL_RE = /^Done when:/;
 const ISSUE_WONT_HEADING_RE = /^#{1,6}\s*Won['’]t\s*:?\s*$/i;
 const ISSUE_TAG_BULLET_RE = new RegExp(`^\\s*[-*]\\s*(${DONE_WHEN_TAG_WORDS}):\\s*`);
 /** #4630: an unticked checkbox line with a bare owner tag, `- [ ] owner: x`; group 1 is the list marker and the box. */
-const OPEN_CHECKBOX_OWNER_RE = /^(\s*[-*]\s*\[ \]\s*)(owner|James):\s*/;
+const OPEN_CHECKBOX_OWNER_RE = /^(\s*[-*]\s*\[ \]\s*)(owner|the owner|James):\s*/;
 
 /**
  * Rewrites a story issue's heading form into the inline form `ownerDoneWhenItems` (review-items.ts) reads.

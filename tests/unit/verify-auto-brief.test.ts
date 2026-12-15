@@ -39,6 +39,13 @@ describe('autostart verify brief (docketship#2854)', () => {
     expect(reportsPassedVerification(ending.text)).toBe(true)
   })
 
+  // docketship#233: a verify thread cannot check an `owner:` item itself, so the pass line counts it as holding and the card offers Accept; the thread links the document the item names.
+  it('counts an unaccepted owner item as holding for the pass line, and links the document it names', () => {
+    expect(text).toContain('can confirm and that no one has accepted yet counts as holding for that line, because the card offers Accept for it.')
+    expect(text).toContain('When an `owner:` item or your question asks')
+    expect(text).toContain('to read, walk or inspect a document, file or page, write its repo path in backticks (for example `docs/tutorial.md`) or its full `https://` URL in the final message, so the card links to it.')
+  })
+
   it('keeps the card for an item no story can fix, which ends on another owner line', () => {
     expect(text).toContain('no story can fix')
     expect(reportsPassedVerification('record the sign-off on #10')).toBe(false)
