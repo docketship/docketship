@@ -13,6 +13,7 @@ import { withApprovedCards, type ApprovedCard } from '../../../../src/core/appro
 import { withAskRewrite, type AskRewrite } from '../../../../src/core/ask-rewrite.js'
 import { withRecommendationPick } from '../../../../src/core/recommendation-pick.js'
 import { withCardReason, type CardReason } from '../../../../src/core/card-reason.js'
+import { extractTargetOf, withCardExtract, type CardExtract, type ExtractTarget } from '../../../../src/core/card-extract.js'
 import { secondPersonDecision } from '../../../../src/core/card-lint.js'
 import { withInsight, type CardInsight } from '../../../../src/core/card-insight.js'
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
@@ -109,6 +110,8 @@ interface BuildPageRowsInput {
   cardInsightOf?: (read: RecommendationRead) => CardInsight | undefined
   /** docketship#200: Claude Haiku's reason and After this sentence for a read TypeSafe picked an option for (`createCardReason`). Absent or undefined: the card keeps TypeSafe's wording. */
   cardReasonOf?: (read: RecommendationRead) => CardReason | undefined
+  /** docketship#225: Claude Haiku's typed card (a task, or 2 to 4 choices) for a card built from unstructured thread prose (`createCardExtract`). Absent or undefined: the card stays as it was. */
+  cardExtractOf?: (target: ExtractTarget) => CardExtract | undefined
   /** docketship#182: called once per build with every card that carries a `recommendationRead`, before `withPicks` drops the read, so the pick service sees the cards to send. */
   onRecommendationReads?: (cards: PageRow[]) => void
   /** docketship#4067: the cards the owner approved (`needs-approved.json` beside the prefs file). A row a card names shows the card's words. */
@@ -407,7 +410,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   const reuse = input.only === undefined ? input.reuse : undefined
   // docketship#3795: a card needs its sibling rows (a PR it names reads Red, an issue it names is closed), so the served check runs after the rows are built; a held row object is never changed.
   const siblings = input.rows.filter((r) => !r.hidden)
-  if (reuse === undefined) return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf)
+  if (reuse === undefined) return withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf)
   const viewerKey = JSON.stringify(input.viewer ?? null)
   const next = new Map<SubjectKey, HeldPageRow>()
   let built = 0
@@ -429,7 +432,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   })
   reuse.held = next
   reuse.built = built
-  return withPicks(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf)
+  return withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf)
 }
 
 /** docketship#4067: a row an approved card names shows the card's words; a row it folds or clears leaves needs-you. */
@@ -444,6 +447,19 @@ function withAsks(rows: PageRow[], answer: BuildPageRowsInput['askRewriteOf']): 
     const decision = row.presentation.decision
     const rewrite = decision?.threadAsk === undefined || row.presentation.section !== 'needs-you' ? undefined : answer(decision.threadAsk)
     return decision === undefined || rewrite === undefined ? row : { ...row, presentation: { ...row.presentation, decision: withAskRewrite(decision, rewrite) } }
+  })
+}
+
+/**
+ * docketship#225: a card built from unstructured thread prose shows the typed card Claude Haiku read from it: a task with a Done button, or 2 to 4 choices with a drafted recommendation.
+ * `withCardExtract` drops the model read of a card it laid choices or a task over, so `withPicks` asks TypeSafe nothing for it. A row with no kept card, or whose card broke the contract or lint, stays the object it was.
+ */
+function withExtracts(rows: PageRow[], extractOf: BuildPageRowsInput['cardExtractOf']): PageRow[] {
+  if (extractOf === undefined) return rows
+  return rows.map((row) => {
+    const target = extractTargetOf(row)
+    const extract = target === undefined ? undefined : extractOf(target)
+    return extract === undefined ? row : withCardExtract(row, extract)
   })
 }
 

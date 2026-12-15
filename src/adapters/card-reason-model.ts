@@ -3,15 +3,15 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { CardReasonRequest } from '../core/card-reason.ts'
 
 /** The slice of the SDK client the call uses, so a test passes a fake. */
-export interface MessagesClient {
-  messages: { create: (body: CardReasonRequest) => Promise<unknown> }
+export interface MessagesClient<Body = CardReasonRequest> {
+  messages: { create: (body: Body) => Promise<unknown> }
 }
 
 /**
- * The call the hub injects as `cardReason`. The key is read on every call (`apiKeyOf`), so a key added to the env file takes effect with no restart; a missing key throws `ANTHROPIC_API_KEY is unset`.
+ * The call the hub injects as `cardReason` and `cardExtract`. The key is read on every call (`apiKeyOf`), so a key added to the env file takes effect with no restart; a missing key throws `ANTHROPIC_API_KEY is unset`.
  * The reply is a non-streaming message; a typed API error (a status, a connection failure, a timeout) rejects with a message naming its class and status.
  */
-export function createCardReasonCall(apiKeyOf: () => string | undefined, makeClient: (apiKey: string) => MessagesClient = (apiKey) => new Anthropic({ apiKey }) as unknown as MessagesClient): (body: CardReasonRequest) => Promise<unknown> {
+export function createCardReasonCall<Body = CardReasonRequest>(apiKeyOf: () => string | undefined, makeClient: (apiKey: string) => MessagesClient<Body> = (apiKey) => new Anthropic({ apiKey }) as unknown as MessagesClient<Body>): (body: Body) => Promise<unknown> {
   return async (body) => {
     const apiKey = apiKeyOf()
     if (apiKey === undefined || apiKey === '') throw new Error('ANTHROPIC_API_KEY is unset')

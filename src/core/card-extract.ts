@@ -1,0 +1,268 @@
+// docketship#225: a needs-you card built from unstructured thread prose (no `(a)/(b)` choices, no brief) goes to Claude Haiku once. Haiku reads the message and returns a typed card:
+// a task (one step the owner does outside the thread) or a choice (2 to 4 options, one marked when a fact backs it). This module builds the Messages API request, reads the reply and lays
+// the card over the row behind the card contract and the card lint. It makes no call. Pure.
+// A reply that breaks the contract or the lint changes nothing: `withCardExtract` returns the row it was given.
+import { z } from 'zod'
+import { isPick } from './brief-options.js'
+import { cardContractProblems, cardRecommendation } from './card-contract.js'
+import { cardLintProblems, secondPersonDecision, secondPersonText } from './card-lint.js'
+import { REASON_MODEL, secondPerson } from './card-reason.js'
+import { DONE_LABEL } from './decision.js'
+import type { Action, Decision, Row } from './model.js'
+import { OPTION_OPS } from './option-binding.js'
+import { currentOwner, type Owner } from './owner.js'
+import type { PageRow } from './page-rows-types.js'
+import { questionProblems } from './question-lint.js'
+
+/** The longest a thread message runs in the request, cut at the end. */
+const TEXT_MAX = 4000
+
+/** Row ops that carry free text or a parameter, so a choice never binds to them. */
+const FREE_TEXT_OPS: ReadonlySet<string> = new Set(['reply', 'answer', 'answer-with-text', 'thread-on-this', 'bind', 'accept-item', 'file-follow-up', 'open', 'open-pr', 'open-issue', 'discuss'])
+/** The ops that carry the text of a press to the thread; a task card's Done button needs one. */
+const TEXT_OPS = ['reply', 'answer-with-text'] as const
+/** The verbs a choice may bind to (`OPTION_OPS` without the transport ops). */
+const BINDABLE: ReadonlySet<string> = new Set(OPTION_OPS)
+/** A choice label that names the blank text box, not an answer. */
+const BARE_LABEL = /^(?:reply|answer(?: in t3)?|open thread|send)$/i
+const MAX_CHOICES = 4
+const DRAFTED = 'drafted from the thread and PR'
+
+const SYSTEM_PROMPT = [
+  'You turn an automation message into a card a person reads on a phone.',
+  'Write plain English. Put a concrete subject first and give one fact per sentence. Use no em-dashes.',
+  'Address the reader as "you". Never write the reader\'s name or "the owner".',
+  'Use none of these tracker words: owner:, Done-when, ## Parked, ## Won\'t, settle, needs-decision, merge_hold, or a raw 40-character commit hash.',
+  'Set kind to "task" when the message asks the reader to do one step outside the thread (a console, command line, dashboard or approval step). Set kind to "choice" when the reader picks between two or more paths or answers a question.',
+  'For a choice, give 2 to 4 choices. Each choice has a short label, a one-sentence description of what happens when the reader picks it, and an op.',
+  'Set op to one of the allowed ops only when pressing that exact row action carries out the choice. Otherwise set op to an empty string, and the choice text goes to the thread. Never output a bare "Reply", "Answer", "Open thread" or "Send" choice.',
+  'recommendedChoice is the 0-based index of the choice that a fact in the message backs, or -1 when no fact backs a pick. reason is one or two sentences that name that fact.',
+  'For a task, set choices to an empty array, recommendedChoice to -1 and reason to an empty string.',
+  'question is the headline: for a choice it asks the reader the decision; for a task it names the step. why is one or two sentences on why this is the reader\'s. after is one sentence on what changes once the reader acts.',
+  'Reply as JSON with the fields kind, question, why, choices, recommendedChoice, reason and after.',
+].join('\n')
+
+const CHOICE_SCHEMA = {
+  type: 'object',
+  properties: { label: { type: 'string' }, description: { type: 'string' }, op: { type: 'string' } },
+  required: ['label', 'description', 'op'],
+  additionalProperties: false,
+} as const
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: ['choice', 'task'] },
+    question: { type: 'string' },
+    why: { type: 'string' },
+    choices: { type: 'array', items: CHOICE_SCHEMA },
+    recommendedChoice: { type: 'integer' },
+    reason: { type: 'string' },
+    after: { type: 'string' },
+  },
+  required: ['kind', 'question', 'why', 'choices', 'recommendedChoice', 'reason', 'after'],
+  additionalProperties: false,
+} as const
+
+/** The Messages API request for one extraction. Its wire shape matches `CardReasonRequest` except for the schema, so the same `createCardReasonCall` sends it. */
+export interface CardExtractRequest {
+  model: typeof REASON_MODEL
+  max_tokens: 1024
+  system: string
+  messages: [{ role: 'user'; content: string }]
+  output_config: { effort: 'low'; format: { type: 'json_schema'; schema: typeof SCHEMA } }
+}
+
+/** What Haiku read from one unstructured ask. `op` is `''` for a choice whose text goes to the thread; `recommendedChoice` is `-1` when no fact backs a pick. */
+export interface CardExtract {
+  kind: 'choice' | 'task'
+  question: string
+  why: string
+  choices: Array<{ label: string; description: string; op: string }>
+  recommendedChoice: number
+  reason: string
+  after: string
+}
+
+/** The unstructured ask of a card, with the row ops a choice may bind to. Two cards with the same target share one extraction. */
+export interface ExtractTarget {
+  rawAsk: string
+  context: string
+  title: string
+  allowedOps: string[]
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+const plain = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase()
+const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
+
+/** The text without em-dashes or en-dashes: a range such as `3\u20135` keeps a hyphen, any other dash becomes a comma. */
+const noDash = (text: string): string => text.replace(/(\d)\u2013(\d)/g, '$1-$2').replace(/\s*[\u2014\u2013]\s*/g, ', ')
+const clean = (text: string): string => noDash(text).trim()
+/** The first `n` sentences of a model's text; the prompt asks for the limit and this holds it. */
+const firstSentences = (text: string, n: number): string => text.split(/(?<=[.!?])\s+(?=[A-Z"(])/).slice(0, n).join(' ').trim()
+
+/** The row ops that a press can carry out for a choice: the row's enabled actions without the free-text and parameterized ops. Sorted, so a target keys the same way each build. */
+function allowedOpsOf(actions: readonly Action[]): string[] {
+  return [...new Set(actions.filter((a) => a.disabled === undefined && !FREE_TEXT_OPS.has(a.op)).map((a) => a.op as string))].sort()
+}
+
+/**
+ * The target of a card that needs extraction, or undefined. That is a needs-you card whose decision came from a thread ask or a parked question in prose
+ * (`threadAsk` or `threadQuestion`) and has no structured choices, task, brief, run, lesson, deploy wait or approved form to read instead.
+ */
+export function extractTargetOf(row: Pick<Row, 'state' | 'title' | 'presentation'>): ExtractTarget | undefined {
+  const d = row.presentation.decision
+  if (row.presentation.section !== 'needs-you' || d === undefined) return undefined
+  if (d.approved !== undefined || d.lesson !== undefined || d.deployWait !== undefined || d.run !== undefined || d.ownerRun !== undefined || d.brief !== undefined || d.task !== undefined) return undefined
+  if (d.threadAsk === undefined && d.threadQuestion === undefined) return undefined
+  if (d.questions !== undefined && d.questions.length > 0) return undefined
+  const rawAsk = d.threadQuestion ?? d.threadAsk ?? ''
+  const ending = row.state.kind === 'busy' && row.state.work.kind === 'ended' ? row.state.work.ending : undefined
+  const context = ending?.kind === 'waiting-on' ? (ending.context ?? '') : ''
+  return { rawAsk, context, title: row.title, allowedOps: allowedOpsOf(row.presentation.actions) }
+}
+
+/** The cache key of a target. */
+export const extractKey = (target: ExtractTarget): string => JSON.stringify({ rawAsk: target.rawAsk, context: target.context, title: target.title, allowedOps: target.allowedOps })
+
+/** The Messages API request for one target: the ask, the rest of the message, the card's title and the ops a choice may bind to. */
+export function extractRequest(target: ExtractTarget, owner?: Owner): CardExtractRequest {
+  const you = (text: string): string => cut(secondPerson(text, owner))
+  const parts = [
+    `The message:\n${you(target.rawAsk)}`,
+    target.context.trim() === '' ? '' : `More of the message:\n${you(target.context)}`,
+    target.title.trim() === '' ? '' : `The card is titled:\n${you(target.title)}`,
+    target.allowedOps.length === 0 ? 'Allowed ops: none. Set every op to an empty string.' : `Allowed ops: ${target.allowedOps.join(', ')}`,
+  ].filter((p) => p !== '')
+  return {
+    model: REASON_MODEL,
+    max_tokens: 1024,
+    system: SYSTEM_PROMPT,
+    messages: [{ role: 'user', content: parts.join('\n\n') }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+  }
+}
+
+const ReplySchema = z.object({
+  kind: z.enum(['choice', 'task']),
+  question: z.string(),
+  why: z.string(),
+  choices: z.array(z.object({ label: z.string(), description: z.string(), op: z.string() })),
+  recommendedChoice: z.number().int(),
+  reason: z.string(),
+  after: z.string(),
+})
+
+/**
+ * The typed card of a Messages API reply, with the owner's name written as "you" and every dash written as a comma. Throws (naming the cause) on a refusal, a cut-off reply,
+ * a reply with no text block, text that is not JSON, a field of the wrong type, or an empty question.
+ */
+export function readCardExtract(message: unknown, owner?: Owner): CardExtract {
+  const m = message as { stop_reason?: unknown; content?: unknown } | null
+  if (m?.stop_reason === 'refusal') throw new Error('Claude refused the card extract (stop_reason refusal)')
+  if (m?.stop_reason === 'max_tokens') throw new Error('Claude cut the card extract off (stop_reason max_tokens)')
+  if (m?.stop_reason !== 'end_turn') throw new Error(`Claude ended the card extract with stop_reason ${String(m?.stop_reason)}`)
+  const block = Array.isArray(m.content) ? (m.content as Array<{ type?: unknown; text?: unknown }>).find((b) => b.type === 'text') : undefined
+  if (block === undefined || typeof block.text !== 'string') throw new Error('Claude answered with no text block')
+  const parsed = ReplySchema.safeParse(JSON.parse(block.text))
+  if (!parsed.success) throw new Error(`Claude answered with an invalid card: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
+  const tidy = (text: string): string => secondPerson(clean(text), owner).trim()
+  const got = parsed.data
+  if (tidy(got.question) === '') throw new Error('Claude answered with no question')
+  return {
+    kind: got.kind,
+    question: tidy(got.question),
+    why: tidy(got.why),
+    choices: got.choices.map((c) => ({ label: tidy(c.label), description: tidy(c.description), op: c.op.trim() })),
+    recommendedChoice: got.recommendedChoice,
+    reason: tidy(got.reason),
+    after: tidy(got.after),
+  }
+}
+
+type Questions = NonNullable<Decision['questions']>
+
+/** The decision without the pick, recommendation and the model read: a task card and a card of choices show no earlier pick. */
+function withoutPick(d: Decision): Decision {
+  const { pick: _pick, recommendation: _recommendation, recommendationDrafted: _drafted, recommendationRead: _read, ...kept } = d
+  return kept
+}
+
+/** A task card: one step the reader does outside the thread, with a Done button that tells the thread. Undefined when the row has no way to carry Done or the step is too short. */
+function taskCandidate(base: Decision, actions: readonly Action[], extract: CardExtract): Decision | undefined {
+  const op = TEXT_OPS.find((o) => actions.some((a) => a.op === o && a.disabled === undefined))
+  if (op === undefined) return undefined
+  const step = capital(secondPersonText(clean(extract.question)).replace(/^Do:\s*/i, '').replace(/\?+$/, '').trim())
+  if (step.length < 4) return undefined
+  const done = { op, label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: `Done: ${step}` }
+  const after = firstSentences(clean(extract.after), 1)
+  return {
+    ...withoutPick(base),
+    question: `${step}?`,
+    why: clean(extract.why) || base.why,
+    task: { step },
+    options: base.options.some((o) => o.label === DONE_LABEL) ? base.options : [done, ...base.options],
+    ...(after === '' ? {} : { after }),
+  }
+}
+
+/** The headline the model wrote when it asks the reader something the lint accepts and the thread's own ask has not already said; else the card's own. */
+function headlineOf(base: Decision, q: string): string {
+  const asks = q.endsWith('?') && questionProblems(q).length === 0 && plain(q) !== plain(base.threadAsk ?? '') && plain(q) !== plain(base.question)
+  return asks ? q : base.question
+}
+
+/** A card of 2 to 4 choices, one marked (Recommended) when a fact backs it. With fewer than two usable choices the card keeps its options and takes only the better headline and why. */
+function choiceCandidate(base: Decision, actions: readonly Action[], extract: CardExtract): Decision | undefined {
+  const q = clean(extract.question)
+  const question = headlineOf(base, q)
+  const offered = new Set(allowedOpsOf(actions))
+  const seen = new Set<string>()
+  const valid = extract.choices.flatMap((c, index) => {
+    const label = clean(c.label)
+    if (label === '' || BARE_LABEL.test(label) || seen.has(label.toLowerCase())) return []
+    seen.add(label.toLowerCase())
+    const op = c.op.trim()
+    return [{ index, label, description: clean(c.description), ...(offered.has(op) && BINDABLE.has(op) ? { op } : {}) }]
+  }).slice(0, MAX_CHOICES)
+  const acceptsText = actions.some((a) => (a.op === 'reply' || a.op === 'answer-with-text') && a.disabled === undefined)
+  const why = clean(extract.why) || base.why
+  const reason = clean(extract.reason)
+  if (valid.length < 2 || !(acceptsText || valid.every((c) => c.op !== undefined))) {
+    return question === base.question && why === base.why ? undefined : { ...base, question, why }
+  }
+  const authored = cardRecommendation(base)
+  const kept = authored !== null && authored.drafted === undefined
+  const marked = kept ? valid.find((c) => isPick(c.label, authored.lead)) : valid.find((c) => c.index === extract.recommendedChoice && reason !== '')
+  const options = valid.map((c) => ({ label: c === marked ? `${c.label} (Recommended)` : c.label, description: c.description, ...(c.op === undefined ? {} : { op: c.op }) }))
+  const questions: Questions = [{ question: q, header: 'Decision', multiSelect: false, options }]
+  const after = firstSentences(clean(extract.after), 1)
+  const drafted = !kept && marked !== undefined ? { recommendation: `${marked.label.replace(/[.\s]+$/, '')}. ${firstSentences(reason, 2)}`, recommendationDrafted: DRAFTED } : {}
+  const { recommendationRead: _read, ...rest } = kept ? base : withoutPick(base)
+  return { ...rest, question, why, questions, ...drafted, ...(after === '' ? {} : { after }) }
+}
+
+/** The ways a candidate breaks the card contract or the card lint. The lint reads the structured choices too, since it reads only `options` by itself. */
+function problemsOf(d: Decision, actions: readonly Action[], hasThread: boolean): string[] {
+  const choiceText = (d.questions ?? []).flatMap((q) => [{ label: q.question, outcome: '' }, ...q.options.map((o) => ({ label: o.label, outcome: o.description }))])
+  const shadow: Decision = { ...d, options: [...d.options, ...choiceText.map((t) => ({ op: 'reply' as const, ...t }))] }
+  return [...cardContractProblems(d, actions), ...cardLintProblems(shadow, { ownerNames: [currentOwner().name], hasThread })]
+}
+
+/**
+ * The row with Haiku's typed card laid over its decision: a task card, or a card of 2 to 4 choices with a drafted recommendation. A choice binds to a row op only when the row offers it;
+ * any other op is dropped and the choice sends its text to the thread. The card is written as "you" and checked against the card contract and lint:
+ * a card that breaks either one is not shown, and the row comes back as it was.
+ */
+export function withCardExtract(row: PageRow, extract: CardExtract): PageRow {
+  const base = row.presentation.decision
+  if (base === undefined || row.presentation.section !== 'needs-you') return row
+  const actions = row.presentation.actions
+  const candidate = extract.kind === 'task' ? taskCandidate(base, actions, extract) : choiceCandidate(base, actions, extract)
+  if (candidate === undefined) return row
+  const decision = secondPersonDecision(candidate)
+  const hasThread = row.threadUrl != null || row.state.kind === 'busy' || row.presentation.need === 'answer'
+  if (problemsOf(decision, actions, hasThread).length > 0) return row
+  return { ...row, presentation: { ...row.presentation, decision } }
+}
