@@ -77,6 +77,28 @@ describe('scripts/lint-boundaries.ts', () => {
     })
   })
 
+  describe('markdown-isolated', () => {
+    it('fails a markdown file that imports an internal file outside packages/markdown', async () => {
+      const root = project({
+        'packages/markdown/src/index.ts': "import { SELECTED } from '../../../src/model-select/types.js'\nexport const A = SELECTED\n",
+        'src/model-select/types.ts': 'export const SELECTED = 1\n',
+      })
+      const result = await lint(root, ['--no-baseline'])
+      expect(result.code).toBe(1)
+      expect(lines(result.stdout)).toEqual([expect.stringMatching(/^packages\/markdown\/src\/index\.ts:1:1 \[markdown-isolated\] .*src\/model-select\/types\.ts/)])
+    })
+
+    it('passes a markdown file that imports its own files and an external package', async () => {
+      const root = project({
+        'packages/markdown/src/index.ts': "import { Marked } from 'marked'\nimport { B } from './b.ts'\nexport const A = [Marked, B]\n",
+        'packages/markdown/src/b.ts': 'export const B = 1\n',
+      })
+      const result = await lint(root, ['--no-baseline'])
+      expect(result.stdout).toBe('')
+      expect(result.code).toBe(0)
+    })
+  })
+
   describe('core-purity', () => {
     it('fails src/core and packages/core imports of the hub, the agent, the page, the adapters and the rest of the forbidden set', async () => {
       const forbidden: Record<string, string> = {

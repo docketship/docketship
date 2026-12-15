@@ -1,7 +1,8 @@
 // Module-boundary lint. `pnpm lint` runs `scripts/lint-io.ts` for direct I/O; this script keeps the import graph layered so a module's
 // blast radius stays predictable. It parses every `.ts`/`.tsx` file under `src/` and `packages/*/src/` with oxc-parser and fails, naming
-// `file:line:column`, on five rules:
+// `file:line:column`, on six rules:
 //   1. contracts-isolated: `packages/contracts/src/` imports no internal file (only external packages such as `zod`).
+//   1b. markdown-isolated: `packages/markdown/src/` imports no file outside itself (only external packages such as `marked`).
 //   2. core-purity: `src/core/` and `packages/core/src/` import nothing from `packages/hub/`, `packages/agent/`, `src/page/`,
 //      `src/adapters/`, `src/cli/`, `src/frame/`, `src/sandbox/`, `src/onboard/`, `src/hooks/`, `src/producer/`, `src/config/` or
 //      `src/provider-profile.ts` (a type-only import counts), and load no Node I/O module (`node:fs`, `node:child_process`,
@@ -244,6 +245,7 @@ function lintProject(cwd: string, options: { srcRootCap: number; useBaseline: bo
     for (const edge of edges.get(file) ?? []) {
       const nodeModule = edge.specifier.startsWith('node:') ? edge.specifier.slice('node:'.length) : edge.specifier
       if (file.startsWith('packages/contracts/src/') && edge.internal && !edge.target.startsWith('packages/contracts/src/')) add('contracts-isolated', file, edge.offset, edge.target, `contracts imports internal file ${edge.target}; contracts depends on external packages only`)
+      if (file.startsWith('packages/markdown/src/') && edge.internal && !edge.target.startsWith('packages/markdown/src/')) add('markdown-isolated', file, edge.offset, edge.target, `markdown imports internal file ${edge.target}; markdown depends on external packages only`)
       const inCore = file.startsWith('src/core/') || file.startsWith('packages/core/src/')
       if (inCore) {
         const forbidden = edge.internal ? startsWithAny(edge.target, CORE_FORBIDDEN) : undefined

@@ -1,4 +1,5 @@
 // #238: `scripts/lint-regex.ts --list` prints one `file:line bucket` row per baselined site; the checked-in baseline keeps `pnpm lint` green.
+// REGEX-239: packages/markdown is a leaf. `scripts/lint-boundaries.ts` (rule markdown-isolated, run by `pnpm lint`) fails a file under packages/markdown/src that imports an internal file outside it.
 import { execFile } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -9,6 +10,7 @@ import { tmpDir } from '../helpers/tmp.js'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const script = join(repoRoot, 'scripts', 'lint-regex.ts')
+const boundariesScript = join(repoRoot, 'scripts', 'lint-boundaries.ts')
 const run = promisify(execFile)
 const lint = async (cwd: string, args: string[]): Promise<string> => (await run(process.execPath, ['--experimental-strip-types', '--no-warnings', script, ...args], { cwd })).stdout
 
@@ -28,5 +30,29 @@ describe('scripts/lint-regex.ts --list', () => {
     const rows = (await lint(repoRoot, ['--list'])).trim().split('\n')
     expect(rows).toHaveLength(expected)
     expect(rows.every((row) => /^\S+:\d+ \S+$/.test(row))).toBe(true)
+  })
+})
+
+async function boundaryFindings(cwd: string): Promise<string[]> {
+  try {
+    const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', boundariesScript, '--no-baseline'], { cwd })
+    return stdout.split('\n').filter((line) => line !== '')
+  } catch (error) {
+    return ((error as { stdout?: string }).stdout ?? '').split('\n').filter((line) => line !== '')
+  }
+}
+
+describe('packages/markdown', () => {
+  it('has no import of an internal file outside packages/markdown/src', async () => {
+    expect((await boundaryFindings(repoRoot)).filter((line) => line.includes('markdown'))).toEqual([])
+  })
+
+  it('is reported by the lint when a markdown file imports an internal file', async () => {
+    const root = tmpDir('lint-markdown-')
+    mkdirSync(join(root, 'packages/markdown/src'), { recursive: true })
+    mkdirSync(join(root, 'src/core'), { recursive: true })
+    writeFileSync(join(root, 'packages/markdown/src/index.ts'), "import { x } from '../../../src/core/x.js'\nexport const y = x\n")
+    writeFileSync(join(root, 'src/core/x.ts'), 'export const x = 1\n')
+    expect(await boundaryFindings(root)).toEqual([expect.stringMatching(/^packages\/markdown\/src\/index\.ts:1:1 \[markdown-isolated\]/)])
   })
 })

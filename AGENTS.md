@@ -25,6 +25,7 @@ Node 24 (`.nvmrc`); `pnpm exec` runs it. Never `npm` or `yarn`.
 ## Module & Folder Map
 
 - `packages/contracts/`: Zod + AsyncAPI wire schemas shared across Hub and Agent. Zero internal dependencies.
+- `packages/markdown/`: Leaf package (depends on `marked` only) that parses an issue body into section, list, checkbox, options, fence, code-span and link nodes (`parseMarkdown`, `walk`, `plainText`).
 - `packages/core/`: Table-driven state machines (`story-rows`, `epic-rows`, `pr-rows`, `thread-rows`), lifecycle metrics, and lease primitives.
 - `packages/hub/`: Always-on Hub server (Feathers 5 + Express + Socket.IO + `/agent-link` WebSocket + OpenAPI + auth + row derivation + automation). Makes zero calls to T3 Code.
 - `packages/agent/`: Per-machine daemon connected over `/agent-link` that observes local threads and runs hub commands.
