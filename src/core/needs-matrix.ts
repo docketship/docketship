@@ -21,6 +21,8 @@ const DESIGN = /architecture|architectural|design (choice|decision|question|loop
 const RUN_ASK = /^(?:[A-Z][a-z]+ [A-Z][a-z]+|the owner):\s*(?:[Rr]un|[Aa]pply|[Pp]aste|[Ee]xecute)\b/
 /** A card whose text says who runs a command and then lists it ("To post it, Alex runs:" before a `gh` line). Claude's own runs are not an ask to the owner (docketship#41). */
 const OWNER_RUNS = /\b(?:[Tt]he owner|(?!Claude\b)[A-Z][a-z]+) (?:runs|must run|should run|needs to run):\s*(?:cd|gh|git|pnpm|npm|node|aws|pulumi|curl|docker|sudo|brew|launchctl|\$|\/)/
+/** docketship#229: a card whose text says Claude cannot take the steps it lists ("Claude cannot take these two steps: a live token and ..."). The owner takes them away from the page. */
+const OWNER_STEPS = /\bClaude (?:cannot|can't|can not) (?:take|run|do|make) (?:these|this|the|those)\b[^\n.:]{0,40}\bsteps?\b/i
 /** The owner, 2026-11-25: classes whose step the owner takes away from the page (paste a secret, plug something in, restart a service, fix the network) and then reports back. */
 const HANDS_ON_TAGS = new Set(['secret', 'physical-action', 'service-restart', 'network-outage'])
 /** A PR is small when it touches at most 8 files and 300 changed lines. */
@@ -113,7 +115,7 @@ export const NEEDS_RULES: readonly Rule[] = [
   {
     id: 'hands-on',
     bucket: 'hands-on',
-    match: (_r, s) => (s.hasTask ? 'a step only the owner can do, then report back' : s.hasRun || RUN_ASK.test(s.label) || OWNER_RUNS.test(s.text) ? 'asks the owner to run a command by hand' : s.tag !== null && HANDS_ON_TAGS.has(s.tag) ? `${s.tag} is a step the owner takes outside the page` : null),
+    match: (_r, s) => (s.hasTask ? 'a step only the owner can do, then report back' : s.hasRun || RUN_ASK.test(s.label) || OWNER_RUNS.test(s.text) ? 'asks the owner to run a command by hand' : OWNER_STEPS.test(s.text) ? 'names steps Claude cannot take, so the owner takes them and reports back' : s.tag !== null && HANDS_ON_TAGS.has(s.tag) ? `${s.tag} is a step the owner takes outside the page` : null),
   },
   { id: 'tagged-high', bucket: 'now', match: (_r, s) => (/^HIGH:/i.test(s.label) ? 'the thread tagged it HIGH' : null) },
   { id: 'holds-up-stories', bucket: 'now', match: (_r, s) => (s.held >= 2 ? `holds up ${s.held} open stories` : null) },

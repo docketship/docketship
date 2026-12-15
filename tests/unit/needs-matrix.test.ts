@@ -102,6 +102,44 @@ describe('needs matrix rules', () => {
     expect(needsVerdict(row, {})).toMatchObject({ bucket: 'deep', rule: 'infra-work' })
   })
 
+  // docketship#229: the card flagged on a spend-master story ("this should've been labeled needs you and not deep") has no run, ownerRun, task or tag, no brief, and no `<Name> runs:` line.
+  // Its label says "Claude cannot take these two steps" and lists the steps (a token to add, a command to run).
+  const flagged229 = (): AttentionRow => {
+    const row = rowOf('story:docketship/docketship#3340')
+    const why = 'Claude cannot take these two steps: a live Read Only token (Ledgerly, Settings, API Tokens) and the closed month to compare with the Ledgerly export. The sandbox run in PR #21 already matched a separate jq total. Steps once you have both:'
+    row.presentation.label = [
+      'Which Read Only Ledgerly token and closed month should the first real import use?',
+      'Claude cannot take these two steps: a live Read Only token (Ledgerly, Settings, API Tokens) and the closed month to compare with the Ledgerly export. The sandbox run in PR #21 already matched a separate jq total. Steps once Alex has both:',
+      '1. Add `LEDGERLY_TOKEN=<token>` to `~/.config/spend-master/env` (mode 600). The file currently holds only `LEDGERLY_SANDBOX_TOKEN`.',
+      '2. `export SPEND_PROFILE=live && pnpm migrate && pnpm sync ledgerly`',
+      'Recommendation: use the most recent complete calendar month (November 2026), because it is closed and the sync has all of it',
+    ].join('\n')
+    row.presentation.need = 'answer'
+    row.presentation.primary = 'answer'
+    const d = row.presentation.decision as unknown as Record<string, unknown>
+    d.question = 'Which Read Only Ledgerly token and closed month should the first real import use?'
+    d.why = why
+    d.questions = [{ question: d.question, header: 'Decision', multiSelect: false, options: [{ label: 'Add `LEDGERLY_TOKEN=<token>` to `~/.config/spend-master/env`', description: '(mode 600)' }, { label: '`export SPEND_PROFILE=live && pnpm migrate && pnpm sync ledgerly`', description: '' }] }]
+    d.recommendation = 'Recommendation: use the most recent complete calendar month (November 2026), because it is closed and the sync has all of it'
+    delete d.brief
+    delete d.tag
+    delete d.task
+    delete d.run
+    delete d.ownerRun
+    return row
+  }
+
+  it('hands-on: a card that says Claude cannot take the steps and lists them is Hands-on, not Deep (#229)', () => {
+    expect(needsVerdict(flagged229(), {})).toMatchObject({ bucket: 'hands-on', rule: 'hands-on', bucketReason: 'names steps Claude cannot take, so the owner takes them and reports back' })
+  })
+
+  it('hands-on: "Claude cannot" about something other than steps stays out of Hands-on (#229)', () => {
+    const row = flagged229()
+    row.presentation.label = 'Which retry limit should the sync use?\nClaude cannot tell which limit the vendor allows.'
+    ;(row.presentation.decision as unknown as { why: string }).why = 'Claude cannot tell which limit the vendor allows.'
+    expect(needsVerdict(row, {}).bucket).not.toBe('hands-on')
+  })
+
   it('hands-on: a card tagged spend stays out of Hands-on', () => {
     const row = rowOf('story:docketship/docketship#3340')
     ;(row.presentation.decision as unknown as { tag: string }).tag = 'spend'
