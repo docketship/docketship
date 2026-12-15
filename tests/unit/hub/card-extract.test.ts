@@ -14,7 +14,7 @@ const ask = (text: string): Row => {
   return buildRow({ slug: 'prose', state } as never, 3) as unknown as Row
 }
 const FORK = 'We can either pin the base image or upgrade the client; pinning is safer before the demo'
-const OTHER = 'provision the staging S3 bucket because this sandbox has no AWS credentials'
+const OTHER = 'The staging S3 bucket still needs provisioning in AWS because this sandbox has no AWS credentials'
 const extract: CardExtract = {
   kind: 'choice', question: 'Should the build pin the base image or upgrade the client?', why: 'The demo is Friday.',
   choices: [{ label: 'Pin the base image', description: 'keeps the tested image', op: '' }, { label: 'Upgrade the client', description: 'moves to the new release', op: '' }],

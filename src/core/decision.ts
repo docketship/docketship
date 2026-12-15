@@ -15,7 +15,8 @@ import { claudeRecommendsLine } from './recommendation-line.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
 import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
-import { draftQuestion, questionProblems } from './question-lint.js'
+import { draftQuestion, isImperativeClause, questionProblems } from './question-lint.js'
+import { unwrapMarkerLine } from './prose-normalize.js'
 import { secondPersonText } from './card-lint.js'
 import { messageSteps } from './message-steps.js'
 import { mergedQuestion, runWaitOf, waitGate, type PrNumbers } from './run-wait.js'
@@ -60,8 +61,14 @@ function clean(text: string): string {
   const name = ownerName()
   const owner = [name, name.split(/\s+/)[0] ?? name].filter((n, i, all) => n !== '' && all.indexOf(n) === i).map(escapeRe).join('|')
   const label = new RegExp(`^(?:[A-Za-z]+-only|Asking|Asked|WAITING ON [A-Za-z]+|${owner}|James|You)\\s*:\\s*`, 'i')
+  // docketship#224: a label a thread wrapped in markdown (`**WAITING ON OWNER:** x`, a whole-line backtick) is read bare, and only when a label follows, so `**Parked:**` keeps its form.
+  const bare = (t: string): string => {
+    const nl = t.indexOf('\n')
+    const unwrapped = unwrapMarkerLine(nl < 0 ? t : t.slice(0, nl))
+    return label.test(unwrapped) ? `${unwrapped}${nl < 0 ? '' : t.slice(nl)}` : t
+  }
   let out = text.trim()
-  for (let next = out.replace(label, '').trim(); next !== out; next = out.replace(label, '').trim()) out = next
+  for (let next = bare(out).replace(label, '').trim(); next !== out; next = bare(out).replace(label, '').trim()) out = next
   return out
 }
 
@@ -132,7 +139,7 @@ function parkedFrame(parked: ParkedQuestion, whenNoContext: (summary: string) =>
   const summary = `${parked.options.length} options and ${first === undefined ? 'named no default' : `named ${first.label} as its default`}`
   const why = [parked.context === '' ? whenNoContext(summary) : parked.context, ...(parked.fallback === null ? [] : [`If nobody answers: ${parked.fallback}${/[.!?]$/.test(parked.fallback) ? '' : '.'}`])].join(' ')
   const recommendation = first === undefined ? parked.stated : `${first.label}. ${parked.reason === null ? 'The thread named this option as its default.' : sentence(parked.reason)}`
-  return { question: parked.question, why, pick: 'answer', parked: { questions: [{ question: parked.question, header: 'Decision', multiSelect: false, options: choices }], recommendation } }
+  return { question: parked.question, why, pick: 'answer', parked: { questions: [{ question: splitTag(parked.question).question, header: 'Decision', multiSelect: false, options: choices }], recommendation } }
 }
 
 /** The card's question for a story marked as needing the owner's answer. A vague ask (no question, a bare approval, a class tag) becomes a sentence built from the story's facts. */
@@ -722,12 +729,19 @@ const TAGGED = new RegExp(`^(?:HIGH:\\s*)?(?:(${[...Object.keys(CLASS_WORDS), 'p
 /** docketship#3792: an ISO date and colon (`2026-11-14: `) that a thread put in front of its ask. */
 const DATE_LEAD = /^\d{4}-\d{2}-\d{2}\s*:\s*/
 function splitTag(question: string): { question: string; tag?: string } {
-  const m = TAGGED.exec(question)
-  const tagged = m !== null && m[0] !== '' && question.length > m[0].length
-  // The owner's name after a class tag (`Owner-only: irreversible. James: copy ...`) reaches here because `clean` ran before the tag was split off.
-  const rest = (tagged ? clean(question.slice(m[0].length)) : question).replace(DATE_LEAD, '')
+  // docketship#224: a thread stacks class tags (`spend. architecture. Which database ...`); every leading tag comes off and the first one names the card's class.
+  let rest = question
+  let tag: string | undefined
+  let tagged = false
+  for (let m = TAGGED.exec(rest); m !== null && m[0] !== '' && rest.length > m[0].length; m = TAGGED.exec(rest)) {
+    tagged = true
+    tag ??= m[1]?.toLowerCase()
+    // The owner's name after a class tag (`Owner-only: irreversible. James: copy ...`) reaches here because `clean` ran before the tag was split off.
+    rest = clean(rest.slice(m[0].length))
+  }
+  rest = rest.replace(DATE_LEAD, '')
   if (rest === question) return { question }
-  return { question: capital(rest), ...(tagged && m[1] !== undefined ? { tag: m[1].toLowerCase() } : {}) }
+  return { question: capital(rest), ...(tagged && tag !== undefined ? { tag } : {}) }
 }
 
 /** Steps that start with an imperative addressed to the owner. */
@@ -741,7 +755,7 @@ const WAITING_STEP = /^(?:restart|issue|grant|send|ask|open|check|confirm|post|p
 // A `Answer needed on "<story>"` frame wraps a story title, which may say "token" without asking the owner to do anything.
 // A question that only mentions a token or a secret is not a step: the `secret` class matches design questions too (a fixture card about key formats did).
 // `tagged` is the question before `splitTag` took its class tag off (reqts/answer-pass-reads-tag.md): a `physical-action.` tag makes the question a step though the text names none.
-const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || ((IMPERATIVE_STATEMENT.test(question) || (WAITING_STEP.test(question) && !SECRET_STEP.test(question))) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
+const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || ((IMPERATIVE_STATEMENT.test(question) || ((WAITING_STEP.test(question) || isImperativeClause(question)) && !SECRET_STEP.test(question))) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
 
 /** docketship#57: a thread's own question that fails the question lint (no verb, or three words or fewer) gets a question the hub drafts from the ending; the thread's words ride along for the Story fold. docketship#110: an owner step (`Press "Mark reviewed"`) is linted too, so a step of three words or fewer gets the step and the PR or story. */
 function draftedAsk(frame: Frame, subject: string): { question: string; words: string; tag?: string } | null {

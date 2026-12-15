@@ -202,7 +202,7 @@ function taskCandidate(base: Decision, actions: readonly Action[], extract: Card
     question: `${step}?`,
     why: clean(extract.why) || base.why,
     task: { step },
-    options: base.options.some((o) => o.label === DONE_LABEL) ? base.options : [done, ...base.options],
+    options: [done, ...base.options.filter((o) => o.label !== DONE_LABEL)],
     ...(after === '' ? {} : { after }),
   }
 }

@@ -20,6 +20,28 @@ function stems(word: string): string[] {
   return out
 }
 
+/** Words that open an un-questioned clause without being its verb: determiners, prepositions, pronouns, conjunctions and adverbs. */
+const NON_VERB_OPENERS = new Set(
+  'the and but for not its our your their his her they them then than also onto upon about above below with from into over under after before between through during without within against among because while since until although though whether when where which what that this these those there here only still just both each every some none'.split(' '),
+)
+/** One of the article-like words an imperative's object opens with. */
+const OBJECT_OPENER = /^(?:the|a|an|your|this|these|that|those|our|all|each|every|one|two|three)\s+\w/i
+
+/**
+ * docketship#224: an un-questioned clause that opens `<base verb> <determiner> <noun>` (`provision the staging bucket`, `whitelist the egress IP`) is a step addressed to the reader.
+ * The opening word is any 3 to 18 letter word that is no determiner, preposition, pronoun or conjunction, and no `-ed`, `-ing` or third-person `-s` form (a statement about the past or about someone).
+ * This replaces a list of every verb a thread might use for a step.
+ */
+export function isImperativeClause(text: string): boolean {
+  const t = text.trim().replace(/^[*`_"'(\s]+/, '')
+  if (t.includes('?')) return false
+  const m = /^([A-Za-z]{3,18})\s+(.+)$/.exec(t)
+  if (m === null) return false
+  const word = m[1]!.toLowerCase()
+  if (NON_VERB_OPENERS.has(word) || /(?:ed|ing)$/.test(word) || /[^s]s$/.test(word)) return false
+  return OBJECT_OPENER.test(m[2]!)
+}
+
 const isVerb = (word: string): boolean => IRREGULAR.has(word) || stems(word).some((s) => VERBS.has(s))
 const wordsOf = (text: string): string[] => (text.match(/[A-Za-z][A-Za-z'-]*/g) ?? []).map((w) => w.toLowerCase())
 const countWords = (text: string): number => text.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length
@@ -45,14 +67,14 @@ export function questionProblems(text: string): string[] {
   const problems: string[] = []
   const count = countWords(plain)
   if (count < MIN_WORDS) problems.push(`it has ${count} word${count === 1 ? '' : 's'}, and a question needs at least ${MIN_WORDS}`)
-  if (!wordsOf(plain).some(isVerb)) problems.push('it names no action')
+  if (!wordsOf(plain).some(isVerb) && !isImperativeClause(plain)) problems.push('it names no action')
   return problems
 }
 
 /** Whether a sentence opens on a verb or a question word, as an ask does (`Delete the copy`, `Should it merge`), so a statement about the past is never taken for the ask. */
 function opensAsAsk(sentence: string): boolean {
   const first = wordsOf(sentence)[0]
-  return first !== undefined && (QUESTION_WORDS.has(first) || isVerb(first))
+  return first !== undefined && (QUESTION_WORDS.has(first) || isVerb(first) || isImperativeClause(sentence))
 }
 
 /**

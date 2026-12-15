@@ -19,8 +19,9 @@ describe('claudeRecommendsLine', () => {
   it('takes the rest of the line, trimmed, from any line of the text', () => {
     expect(claudeRecommendsLine(`Some context.\n  ${LINE}  \nWAITING ON OWNER: ${ASK}`)).toBe(REC)
   })
-  it('is case-sensitive', () => {
-    expect(claudeRecommendsLine('claude recommends: Do it. Because.')).toBeNull()
+  it('reads the marker in any case (docketship#224)', () => {
+    expect(claudeRecommendsLine('claude recommends: Do it. Because.')).toBe('Do it. Because.')
+    expect(claudeRecommendsLine('CLAUDE RECOMMENDS: Do it. Because.')).toBe('Do it. Because.')
   })
   it('ignores an empty line', () => {
     expect(claudeRecommendsLine('Claude recommends:   ')).toBeNull()
