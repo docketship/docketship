@@ -86,6 +86,11 @@ export function cardLintProblems(d: Decision, opts?: { ownerNames?: readonly str
     else if (d.threadAsk !== d.question && d.threadAsk !== capQuestion && plain(d.threadAsk) === plain(d.question)) out.push('threadAsk repeats the question')
   }
   if (plain(d.why) === plain(d.question)) out.push('why repeats the question')
+  // docketship#222: a recommendation that leads with the blank text box ("Reply.") names no answer to send.
+  // `rowButtons` drops a bare Reply always, and a bare Answer or Open thread when structured questions replace the buttons; with no questions those stay real buttons.
+  const lead = d.recommendation?.split('.')[0]?.trim() ?? ''
+  const droppedBox = /^Reply$/i.test(lead) || (/^(?:Answer(?: in T3)?|Open thread)$/i.test(lead) && (d.questions?.length ?? 0) > 0)
+  if (d.recommendation !== undefined && droppedBox && !d.options.some((o) => o.text !== undefined && o.label.toLowerCase() === lead.toLowerCase())) out.push('recommendation names a bare reply box without saying what to send')
   if (d.recommendation !== undefined && plain(d.recommendation) === plain(d.question)) out.push('recommendation repeats the question')
   const raw = [...text, ...(d.threadAsk === undefined ? [] : [d.threadAsk]), ...(d.brief === undefined ? [] : [d.brief.what, d.brief.why, d.brief.evidence, d.brief.recommendation, d.brief.options])]
   if (raw.some((t) => ARTIFACT.some((re) => re.test(t)))) out.push('a raw machine artifact reaches the card text')

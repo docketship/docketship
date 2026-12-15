@@ -12,8 +12,9 @@ const waitingOwner = (ending: Record<string, unknown>): RowState =>
   ({ kind: 'busy', work: { kind: 'ended', ending: { kind: 'waiting-on', pr: null, wait: { kind: OWNER_WAIT }, text: ASK, ...ending } }, facts: { kind: 'ready' } }) as unknown as RowState
 const idleOwner = (detail: string): RowState => ({ kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail } }) as unknown as RowState
 const draft = { storyTitle: 'L2L channels', prBody: 'Widens the L2L channels to 6 mm.' }
-const card = () => decisionFor(waitingOwner({ context: 'The diameters in the PR changed from 4 mm to 6 mm.' }), pres(ASK, ['reply', 'settle']), { title: 'L2L channels', draft })
-const oneOption = () => decisionFor(idleOwner(ASK), pres(ASK, ['answer']), { title: 'L2L channels' })
+// docketship#222: the model read offers real buttons only; a bare Reply or Answer is the card's blank text box, so these cards use Settle and Resume.
+const card = () => decisionFor(waitingOwner({ context: 'The diameters in the PR changed from 4 mm to 6 mm.' }), pres(ASK, ['settle', 'resume']), { title: 'L2L channels', draft })
+const oneOption = () => decisionFor(idleOwner(ASK), pres(ASK, ['settle']), { title: 'L2L channels' })
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+/).filter((s) => s !== '')
 
 describe('a card with no written recommendation carries what the model reads', () => {

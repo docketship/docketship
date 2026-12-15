@@ -117,11 +117,14 @@ export interface InsightInputs {
 const SENTENCE_MAX = 240
 const PER_SOURCE = 3
 
-/** The first sentences of a text, each cut at SENTENCE_MAX; fragments under 12 characters are dropped. */
+/** docketship#222: a short sentence that leans on one before it (`This fixes them.`) says nothing alone. */
+const ANAPHORIC = /^(?:this|that|it|these|those)\s+\w+(?:\s+(?:it|them|that|this|these|those|both|all))?[.!?]?$/i
+
+/** The first sentences of a text, each cut at SENTENCE_MAX; fragments under 12 characters and bare anaphoric sentences are dropped. */
 function sentencesOf(text: string | undefined): string[] {
   if (text === undefined) return []
   const paragraph = text.replace(/^#+\s.*$/gm, '').trim().split(/\n\s*\n/)[0] ?? ''
-  return paragraph.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((t) => t.trim()).filter((t) => t.length >= 12).slice(0, PER_SOURCE).map((t) => (t.length > SENTENCE_MAX ? `${t.slice(0, SENTENCE_MAX - 1).trimEnd()}…` : t))
+  return paragraph.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map((t) => t.trim()).filter((t) => t.length >= 12 && !ANAPHORIC.test(t)).slice(0, PER_SOURCE).map((t) => (t.length > SENTENCE_MAX ? `${t.slice(0, SENTENCE_MAX - 1).trimEnd()}…` : t))
 }
 
 // docketship#210: text a bot wrote about itself is not what a change does. A leading attribution line (`🤖 docketship · Sonnet 5.5`) and a leading YAML block (`---` fences, or a one-line `yaml id: "x"`) drop off before any sentence is read.

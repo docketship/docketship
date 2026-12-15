@@ -195,7 +195,19 @@ function restoreBlock(ending: Extract<Ending, { kind: 'worktree-missing' }>): Pi
 }
 
 /** The hub's 403 for a credential that does not reach a route (`app.ts`: "A <kind> credential does not reach <route>"). */
-const HUB_CREDENTIAL_403 = /\bcredential does not reach\b/i
+const HUB_CREDENTIAL_403 = /\bcredential does not reach\b|(?:gh-token|app(?:lication)?\s+(?:installation\s+)?token|docketship\s+app)[^\n]{0,100}\b403\b|\btoken\s+(?:lookup\s+)?(?:gets|returns|returned)\s+(?:a\s+)?403\b/i
+
+/**
+ * docketship#222: a thread quotes the hub's credential 403 in its ending text, in the context a headline-length nudge moved the quote into,
+ * in a question ending, or in a live ask.
+ */
+function isHubCredential403(work: BusyWork): boolean {
+  if (work.kind === 'asking') return HUB_CREDENTIAL_403.test(work.question)
+  if (work.kind !== 'ended') return false
+  const { ending } = work
+  if (ending.kind === 'waiting-on') return ending.wait.kind === 'james' && (HUB_CREDENTIAL_403.test(ending.text) || HUB_CREDENTIAL_403.test(ending.context ?? ''))
+  return ending.kind === 'question' && HUB_CREDENTIAL_403.test(ending.text)
+}
 
 /**
  * docketship#58: hub faults whose fix has deployed. A thread that ended on the fault before `fixedAt` has nothing left to restore.
@@ -205,8 +217,9 @@ const HUB_403_FIX ={ id: 'hub-403', fixedAt: '2026-12-12T23:31:31Z' } as const
 
 /** The fault a stopped thread's ending reports, when the fix of that fault deployed after the thread ended. */
 function staleFaultOf(work: BusyWork): Presentation['staleFault'] {
-  if (work.kind !== 'ended' || work.ending.kind !== 'waiting-on' || work.ending.wait.kind !== 'james' || work.endedAt === undefined) return undefined
-  if (!HUB_CREDENTIAL_403.test(work.ending.text)) return undefined
+  // An `asking` work carries no timestamp, so only an ended thread can be marked stale.
+  if (work.kind !== 'ended' || work.ending.kind === 'waiting-on' && work.ending.wait.kind !== 'james' || work.endedAt === undefined) return undefined
+  if (!isHubCredential403(work)) return undefined
   return Date.parse(work.endedAt) < Date.parse(HUB_403_FIX.fixedAt) ? { ...HUB_403_FIX } : undefined
 }
 
@@ -226,8 +239,9 @@ function workPresentation(work: BusyWork): Presentation {
   // reqts/thread-endings.md: a JAMES wait leaves the Waiting section for needs-you; a MERGE wait stays in it (its marker wakes the row).
   const wait = work.kind === 'ended' && work.ending.kind === 'waiting-on' ? work.ending.wait : null
   // docketship#23: an owner wait that quotes the hub's own credential 403 is a fault in the hub, one the owner cannot clear from the card, so it sorts into the `fix` lane.
-  const needsYou = wait?.kind === 'james' ? (work.kind === 'ended' && work.ending.kind === 'waiting-on' && HUB_CREDENTIAL_403.test(work.ending.text) ? 'fix' : 'answer') : null
-  const need = needsYou ?? rule.need
+  const hub403 = isHubCredential403(work)
+  const needsYou = wait?.kind === 'james' ? (hub403 ? 'fix' : 'answer') : null
+  const need = needsYou ?? (hub403 ? 'fix' : rule.need)
   const parkedQuestion = work.kind === 'ended' && work.ending.kind === 'question' && work.ending.parked === true
   const primary = gone !== null && own.some((a) => a.op === 'restore' && a.disabled !== undefined) ? 'retire' : waitingPr ? 'open-pr' : needsYou !== null ? 'reply' : parkedQuestion ? 'open-issue' : rule.primary
   const staleFault = staleFaultOf(work)

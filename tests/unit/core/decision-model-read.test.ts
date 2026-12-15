@@ -87,7 +87,8 @@ describe('the model read of a card withDoneOption changes', () => {
     const d = decisionFor(state, pres('answer', ['answer', 'answer-with-text'], 'answer'), { title: 'A story', draft: DRAFT })
     expect(d.options.some((o) => o.label === DONE_LABEL)).toBe(true)
     expect(d.task).toBeUndefined()
-    expect(d.recommendationRead?.options.map((o) => o.label)).toEqual(d.options.map((o) => o.label))
+    // docketship#222: the bare Answer in T3 is the card's blank text box, so the read offers every button but that one.
+    expect(d.recommendationRead?.options.map((o) => o.label)).toEqual(d.options.filter((o) => o.label !== 'Answer in T3').map((o) => o.label))
     expect(d.recommendationRead?.options.map((o) => o.label)).toContain(DONE_LABEL)
   })
 })

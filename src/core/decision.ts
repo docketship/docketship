@@ -735,7 +735,7 @@ const IMPERATIVE = /^(?:run|press|click|create|record|sign in|log in|finish)\b/i
 /** docketship#3792: verbs that also open a question (`Merge the PR now, or wait?`), so they mark a step only when the text is not a question. */
 const IMPERATIVE_STATEMENT = /^(?:apply|copy|merge|add)\b/i
 /** docketship#211: more steps a thread waits on (`Restart the hub`, `Grant a launch window`, `Answer the question in #3428`). A step that names a secret keeps its Send-through-T3 card (`withDoneOption`), so it is no task. */
-const WAITING_STEP = /^(?:restart|issue|grant|send|ask|open|check|confirm|answer(?!\s+needed\s+on\b))\b/i
+const WAITING_STEP = /^(?:restart|issue|grant|send|ask|open|check|confirm|post|publish|upload|delete|remove|update|set|enable|disable|rotate|revoke|answer(?!\s+needed\s+on\b))\b/i
 
 /** The owner, 2026-11-18: a step only the owner can do is a task (a card with its own run, owner run or structured questions keeps that view). */
 // A `Answer needed on "<story>"` frame wraps a story title, which may say "token" without asking the owner to do anything.
@@ -984,7 +984,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   })
   // The read carries the question and why the card shows. A task card has no choice to recommend, a card that already recommends a choice needs no model pick, and a card of several questions has no one choice to name.
   // With no option to name, the insight questions still ride on a read with no options.
-  const noPick = written || final.task !== undefined || known !== undefined || ((final.questions?.length ?? 0) > 0 && choices.every((c) => !c.fromQuestion))
+  const noPick = written || final.task !== undefined || frame.acceptItems !== undefined || known !== undefined || ((final.questions?.length ?? 0) > 0 && choices.every((c) => !c.fromQuestion))
   const optionRead = noPick ? null : recommendationReadOf(choices, final.question, final.why, endingWait?.context, context.draft)
   const read: RecommendationRead | null = insight === null ? optionRead : { ...(optionRead ?? { question: final.question, why: final.why, options: [], ...(endingWait?.context === undefined || endingWait.context.trim() === '' ? {} : { thread: endingWait.context.trim() }), ...(context.draft?.prBody === undefined || context.draft.prBody.trim() === '' ? {} : { prBody: context.draft.prBody.trim() }) }), insight }
   return read === null ? final : { ...final, recommendationRead: pr?.base === undefined ? read : { ...read, base: pr.base } }
@@ -1006,7 +1006,15 @@ function finalChoices(d: Decision): ReadChoice[] {
     // The synthetic op is not an ActionOp; `RecommendationRead` keys its options by one and the pick only compares the keys.
     return only.options.map((o, i) => ({ op: `choice:${i}` as ActionOp, label: o.label.replace(RECOMMENDED, ' ').trim(), outcome: o.description.replace(/[.\s]+$/, ''), fromQuestion: true, recommended: RECOMMENDED.test(o.label), ...(o.op === undefined ? {} : { action: o.op }) }))
   }
-  return d.options.map((o) => ({ op: o.op, label: o.label, outcome: o.outcome, action: o.op }))
+  return d.options.filter((o) => !isBareFreeText(o)).map((o) => ({ op: o.op, label: o.label, outcome: o.outcome, action: o.op }))
+}
+
+/** docketship#222: ops whose bare button is the card's blank text box (`rowButtons` drops it), not a choice with something to send. */
+const FREE_TEXT_TRANSPORT: ReadonlySet<ActionOp> = new Set<ActionOp>(['reply', 'answer', 'answer-with-text', 'thread-on-this'])
+
+/** A button with no text and its stock label: the blank box, which no model read can recommend. A prompted button (`text` set) or a custom label (`Send it through T3`) is a choice. */
+function isBareFreeText(o: Decision['options'][number]): boolean {
+  return o.text === undefined && FREE_TEXT_TRANSPORT.has(o.op) && o.label === OUTCOME[o.op]?.label
 }
 
 /**
