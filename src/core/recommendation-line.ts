@@ -1,7 +1,7 @@
 // docketship#55: the recommendation a thread wrote into its own message. A `Claude recommends: <action>. <one fact>.` line is the contract's form (#199); the older `Recommendation:` line still reads; a sentence
 // that says "Claude recommends ..." counts as well, since threads wrote that form before the contract named a line. Pure.
 
-import { unwrapMarkerLine } from './prose-normalize.js'
+import { unwrapMarkerLine } from './prose-normalize.ts'
 
 const LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
 // docketship#235: the sentence must open with it (after a line start or a sentence end, an optional bullet and emphasis), so a quoted report (`now reads "Claude recommends A"`) is no recommendation.

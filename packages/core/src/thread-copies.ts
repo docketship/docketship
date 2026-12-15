@@ -1,7 +1,12 @@
-// Private copies of the src/core helpers the thread machine reads (docketship#2053). packages/core imports no value from src/, so each helper is copied here and
-// tests/unit/thread-table/thread-private-copies.test.ts pins every copy to its original. Pure: no I/O, no clock read.
+// Private copies of the src/core helpers the thread machine reads (docketship#2053). A helper whose file imports other src/core files through a `.js` specifier cannot load under plain
+// Node (`scripts/gen-diagrams.ts`), so it is copied here and tests/unit/thread-table/thread-private-copies.test.ts pins every copy to its original. A Markdown reader is not copied:
+// `messageSteps`, `writtenRecommendation`, `claudeRecommendsLine`, `firstParagraph` and `reportsWriteFailure` come from import-free src/core leaves. Pure: no I/O, no clock read.
 import type { AutomationRecord, Budgets, CancelledUserInput, Ending, IssueFacts, LaunchRecord, MessageFacts, PrSnapshot, RunFacts, ThreadFacts } from '../../../src/core/model.ts'
-import type { MessageSteps } from '../../../src/core/message-steps.ts'
+import { claudeRecommendsLine, writtenRecommendation } from '../../../src/core/recommendation-line.ts'
+import { firstParagraph, reportsWriteFailure } from '../../../src/core/context-paragraph.ts'
+
+// REGEX-242: the Markdown readers are the src/core functions, not copies, so a step, a recommendation or a context paragraph reads the same on a card and in the thread machine.
+export { messageSteps } from '../../../src/core/message-steps.ts'
 
 // --- src/core/model.ts ---
 
@@ -202,111 +207,6 @@ export function lastParagraph(text: string): string {
 
 export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 
-// docketship#55, #210: src/core/recommendation-line.ts writtenRecommendation, src/core/work.ts firstParagraph and reportsWriteFailure.
-const REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
-const REC_SENTENCE = /(?<=(?:^|[.?!][ \t]+)[ \t]*(?:[-*][ \t]+)?[*_]*)\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/im
-const CLAUDE_REC_LINE = /^Claude recommends:[ \t]*(.*?)[ \t]*$/i
-const REC_SECTION_LABEL = /^(?:#+\s|[^\n]*:$)/
-const WRITE_FAILURE = /\b(?:docketship|hub)\b[^\n]{0,120}\b(?:403|forbidden)\b|\b(?:403|forbidden)\b[^\n]{0,120}\b(?:docketship|hub)\b|\bdocketship\b[^\n]{0,60}\bwrites?\b[^\n]{0,40}\bfail/i
-const reportsWriteFailure = (body: string): boolean => WRITE_FAILURE.test(body)
-
-// docketship#224: a private copy of src/core/prose-normalize.ts `unwrapMarkerLine`, so a marker wrapped in markdown reads the same here as in src/core/recommendation-line.ts.
-const REC_MARKER = /^(?:#{1,6}\s+Parked\b|WAITING ON\b|Options?\s*:|Claude(?:'|’)s (?:default|recommendation|pick)\s*:|Claude recommends\b|Recommend(?:ation|ed)\s*:|Default\s*:|[A-Za-z]+-only\s*:)/i
-const REC_WHOLE_LINE: readonly RegExp[] = [/^`([^`]+)`$/, /^\*\*([^*]+)\*\*$/, /^__([^_]+)__$/, /^\*([^*\s][^*]*)\*$/, /^_([^_\s][^_]*)_$/]
-function unwrapRecWhole(text: string): string {
-  for (const re of REC_WHOLE_LINE) {
-    const m = re.exec(text)
-    if (m !== null) return m[1]!
-  }
-  return text
-}
-function unwrapRecLabel(text: string): string {
-  const m = /^(?:`([^`]{1,48})`|\*\*([^*]{1,48})\*\*|__([^_]{1,48})__)(\s*:)?(\s|$)/.exec(text)
-  if (m === null) return text
-  const inner = (m[1] ?? m[2] ?? m[3])!.trim()
-  const colon = m[4] === undefined ? '' : ':'
-  if (!inner.endsWith(':') && colon === '') return text
-  return `${inner.replace(/:$/, '')}:${m[5] === '' ? '' : ' '}${text.slice(m[0].length)}`.trimEnd()
-}
-function unwrapRecLine(line: string): string {
-  if (/^\s*(?:`{3,}|~{3,})/.test(line)) return line
-  let t = line.trim().replace(/^(?:>\s*)+/, '').replace(/\\([^\w\s])/g, '$1').replace(/^\\(?=[A-Za-z])/, '')
-  for (let i = 0; i < 3; i++) {
-    const next = unwrapRecWhole(t).trim()
-    if (next === t) break
-    t = next
-  }
-  t = unwrapRecLabel(t)
-  const bare = t.replace(/^[-*]\s+/, '')
-  return bare !== t && REC_MARKER.test(unwrapRecLabel(bare)) ? unwrapRecLabel(bare) : t
-}
-
-function claudeRecommendsLine(text: string): string | null {
-  const lines = text.split('\n')
-  for (let i = 0; i < lines.length; i++) {
-    const m = CLAUDE_REC_LINE.exec(unwrapRecLine(lines[i]!))
-    if (m === null) continue
-    if (m[1] !== '') return m[1]!
-    const paragraph: string[] = []
-    for (const line of lines.slice(i + 1)) {
-      const t = line.trim().replace(/^(?:>\s*)+/, '')
-      if (t === '') {
-        if (paragraph.length > 0) break
-        continue
-      }
-      if (REC_SECTION_LABEL.test(t)) {
-        if (paragraph.length === 0) return null
-        break
-      }
-      paragraph.push(t)
-    }
-    return paragraph.length === 0 ? null : paragraph.join(' ')
-  }
-  return null
-}
-
-function writtenRecommendation(body: string): string | null {
-  const claude = claudeRecommendsLine(body)
-  if (claude !== null) return claude
-  const line = REC_LINE.exec(body.split('\n').map(unwrapRecLine).join('\n'))?.[1]?.trim()
-  if (line !== undefined && line !== '') return line
-  const sentence = REC_SENTENCE.exec(body)?.[0]?.trim()
-  return sentence === undefined || sentence === '' ? null : sentence
-}
-
-/** docketship#233: the label of a recommendation line (`Recommendation:`, `Claude recommends:`), which the card shows in its own box and the context leaves out. */
-const CONTEXT_REC_LINE = /^\s*(?:[-*]\s+)?\**(?:Claude\s+recommends|Recommendation):\**(.*)$/i
-
-/** docketship#55, #233: every paragraph of a message body that is not a recommendation line, whitespace collapsed inside each and the paragraphs joined by a blank line, cut to 1500 characters; '' when the body holds none. Fenced blocks are left out (the steps carry them). A bare `Claude recommends:` label takes the text that follows it out too. */
-function firstParagraph(body: string): string {
-  let skipNext = false
-  let fence: string | null = null
-  const paragraphs: string[] = []
-  const prose = body.split('\n').filter((line) => {
-    if (fence !== null) { if (line.trim().startsWith(fence)) fence = null; return false }
-    fence = /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? null
-    return fence === null
-  })
-  for (const block of prose.join('\n').split(/\n\s*\n/)) {
-    const lines = block.split('\n')
-    const kept: string[] = []
-    let labelEndsBlock = false
-    for (const [i, line] of lines.entries()) {
-      const label = CONTEXT_REC_LINE.exec(line)
-      if (label === null) { kept.push(line); continue }
-      if (label[1]!.trim() !== '') continue
-      if (i === lines.length - 1) labelEndsBlock = true
-      else break
-    }
-    const text = kept.join(' ').replace(/\s+/g, ' ').trim()
-    if (skipNext && lines.every((l) => !CONTEXT_REC_LINE.test(l))) { skipNext = false; continue }
-    skipNext = labelEndsBlock
-    if (text !== '') paragraphs.push(text)
-  }
-  const context = paragraphs.join('\n\n')
-  return context.length > 1500 ? `${context.slice(0, 1499).trimEnd()}…` : context
-}
-
 /** The typed wait on the last line that starts with `WAITING ON`; null for a line with no kind, an unknown kind, or no WAITING line. */
 export function parseWait(text: string, thread: ThreadFacts, input: { repo?: string; prs?: readonly Pick<PrSnapshot, 'repo' | 'number' | 'headRef'>[] }): WaitingOn | null {
   const line = lastWaitingLine(text)
@@ -338,65 +238,4 @@ export function parseWait(text: string, thread: ThreadFacts, input: { repo?: str
   const until = WAIT_UNTIL.exec(line)
   if (until?.[1] !== undefined && until[2] !== undefined) return { kind: 'waiting-on', pr: null, text: until[2].trim(), wait: { kind: 'until', date: until[1] } }
   return null
-}
-
-// --- src/core/message-steps.ts (docketship#24) ---
-
-const STEP_FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
-const STEP_SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal', 'sql', 'psql'])
-const STEP_LINK = /https?:\/\/[^\s`<>()[\]]*[^\s`<>()[\].,;:!?]/g
-// A path starts at a `/` that follows no word character, colon, dot or slash, so `and/or` and the path of a URL never match.
-const STEP_PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
-
-// docketship#235: private copy of src/core/message-steps.ts EPHEMERAL_PATH.
-const EPHEMERAL_PATH = /^\/(?:private\/)?tmp(?:\/|$)|\/scratchpad\//
-const uniqueSteps = (items: readonly string[]): string[] => [...new Set(items)]
-
-// docketship#233: a repo-relative file path is a directory, a `/` and a file name with an extension: `docs/tutorial.md`, `packages/hub/src/app.ts`.
-const STEP_REL_PATH = /^[A-Za-z0-9_.+-][\w.@+-]*(?:\/[\w.@+-]+)+\.[A-Za-z0-9]+$/
-const STEP_REL_CODE_SPAN = /`([^`\n]+)`/g
-const STEP_REL_MD_LINK = /\[[^\]]*\]\(([^()\s]+)\)/g
-
-/** The repo-relative file path a code span or link target names, or null: no leading `./`, `#fragment`, `:line:col` or trailing dots; never `/`, `~`, a URL or a `..` segment. */
-function stepRepoRelativePath(raw: string): string | null {
-  const path = raw.trim().replace(/^\.\//, '').replace(/#.*$/, '').replace(/:\d+(?::\d+)?$/, '').replace(/\.+$/, '')
-  if (path.startsWith('/') || path.startsWith('~') || path.includes('://') || path.split('/').includes('..')) return null
-  return STEP_REL_PATH.test(path) ? path : null
-}
-
-const STEP_LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/
-const STEP_MD_LINK = /!?\[[^\]]*\]\([^)]*\)/g
-const STEP_CODE_SPAN = /`[^`]*`/g
-
-/** docketship#186: a line that holds only a path, link or code span names no step, so it adds none. */
-function isBareStepReference(line: string): boolean {
-  const rest = line.replace(STEP_LIST_MARK, '').replace(STEP_MD_LINK, ' ').replace(STEP_CODE_SPAN, ' ').replace(STEP_LINK, ' ').replace(STEP_PATH, ' ')
-  return line.trim() !== '' && !/\w/.test(rest)
-}
-
-/** src/core/message-steps.ts messageSteps: the steps of a message, or null when it holds no fenced shell block, file path or link. */
-export function messageSteps(body: string): MessageSteps | null {
-  const commands: string[] = []
-  const prose: string[] = []
-  let fence: { close: string; take: boolean; lines: string[] } | null = null
-  for (const line of body.split('\n')) {
-    if (fence !== null) {
-      if (line.trim().startsWith(fence.close)) {
-        const block = fence.lines.join('\n').trim()
-        if (fence.take && block !== '') commands.push(block)
-        fence = null
-      } else fence.lines.push(line.trimEnd())
-      continue
-    }
-    const open = STEP_FENCE.exec(line)
-    if (open !== null) { fence = { close: open[1]!, take: STEP_SHELL_LANGS.has((open[2] ?? '').toLowerCase()), lines: [] }; continue }
-    prose.push(line)
-  }
-  const text = prose.filter((line) => !isBareStepReference(line)).join('\n')
-  const links = uniqueSteps(text.match(STEP_LINK) ?? [])
-  const withoutLinks = text.replace(STEP_LINK, ' ')
-  const absolute = [...withoutLinks.matchAll(STEP_PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => (path.split('/').length > 2 || /\.\w+$/.test(path)) && !EPHEMERAL_PATH.test(path))
-  const relative = [...withoutLinks.matchAll(STEP_REL_CODE_SPAN), ...withoutLinks.matchAll(STEP_REL_MD_LINK)].flatMap((m) => { const path = stepRepoRelativePath(m[1]!); return path === null ? [] : [{ at: m.index, path }] })
-  const paths = uniqueSteps([...absolute, ...relative].sort((a, b) => a.at - b.at).map(({ path }) => path))
-  return commands.length === 0 && paths.length === 0 && links.length === 0 ? null : { commands, paths, links }
 }

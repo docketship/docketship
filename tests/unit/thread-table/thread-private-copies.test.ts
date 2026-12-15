@@ -1,5 +1,6 @@
 // docketship#2053: packages/core keeps private copies of src/core helpers (thread-copies.ts). Each exported original is pinned here on a table of inputs.
 // Six helpers have no export in src/core/work.ts (ms, iso, unseenSinceReply, resumedSince, nudgeDropped, newestLaunch); thread-equivalence.test.ts pins them through `work`.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { threadCopies as copy } from '../../../packages/core/src/index.ts'
 import { configBlockOf, isConfigFault } from '../../../src/core/config-block.js'
@@ -31,6 +32,11 @@ describe('private copies in packages/core match src/core', () => {
       expect(copy.configBlockOf(t), String(t)).toEqual(configBlockOf(t))
     }
     for (const c of ['t3-rejected', 't3-unreachable', 'no-project', 'config-blocked', 'internal', 'worktree', 'not-listed', '', null, undefined]) expect(copy.isConfigFault(c), String(c)).toBe(isConfigFault(c))
+  })
+
+  it('messageSteps is the src/core function itself, not a copy', () => {
+    expect(copy.messageSteps).toBe(messageSteps)
+    expect(readFileSync(new URL('../../../packages/core/src/thread-copies.ts', import.meta.url), 'utf8')).not.toMatch(/STEP_FENCE|function messageSteps/)
   })
 
   it('messageSteps: fenced shell blocks, other fences, paths, links, and plain prose', () => {
