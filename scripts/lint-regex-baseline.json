@@ -1,6 +1,9 @@
 {
   "allowlist": [
+    "src/core/legacy-ask-gate-patterns.ts",
     "src/core/legacy-claims.ts",
+    "src/core/legacy-fix-note.ts",
+    "src/core/legacy-owner-only.ts",
     "src/core/legacy-waiting-on.ts"
   ],
   "entries": [
@@ -317,96 +320,6 @@
       "count": 1
     },
     {
-      "file": "src/core/answer-pass.ts",
-      "hash": "10d4520a79d6",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "27ab56a89dad",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "426fa3ee992b",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "4895a7d1c007",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "4f21d2ea0b78",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "6aa9b49c1439",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "6bd956c756bc",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "6feada328d44",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "7442524466b6",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "80a3a023f895",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "b169cf27c517",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "dadb346bed03",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "daff35cb70f2",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "eb788ca4bc76",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/answer-pass.ts",
-      "hash": "eb7fc06be7c6",
-      "bucket": "other",
-      "count": 1
-    },
-    {
       "file": "src/core/approved-cards.ts",
       "hash": "240768563f36",
       "bucket": "markdown",
@@ -422,48 +335,6 @@
       "file": "src/core/approved-cards.ts",
       "hash": "aa386858676d",
       "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "06a23a73d5e1",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "07a2251d6826",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "0d8ce374e5ff",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "3ad16e65879f",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "3eca689758e6",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "781e6648a323",
-      "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/ask-gate.ts",
-      "hash": "e65fa255234f",
-      "bucket": "markdown",
       "count": 1
     },
     {
@@ -1627,42 +1498,6 @@
     {
       "file": "src/core/recommendation-line.ts",
       "hash": "f1bab8836b65",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/red-card.ts",
-      "hash": "005486a4f3fd",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/red-card.ts",
-      "hash": "2b2788a3e206",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/red-card.ts",
-      "hash": "3e64b2973ece",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/red-card.ts",
-      "hash": "4ca1bfbeec62",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/red-card.ts",
-      "hash": "583cb74d4b62",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/red-card.ts",
-      "hash": "d60b5e7f0867",
       "bucket": "other",
       "count": 1
     },

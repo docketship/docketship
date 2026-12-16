@@ -2,7 +2,8 @@
 // Pure: strings in, plain values out. `fixNote` is the note `fixSkipNotes` (src/launch/autostart.ts) and `fixEndingNotes` (src/launch/fix-ending.ts) write.
 import type { ActionOp, Decision, Presentation, RowState } from './model.js'
 import { readFixEndedNote } from './fix-ended-note.js'
-import { AUTH_END_NOTE, MERGE_HELD, QUOTA_END, RELAUNCH_LOST_NOTE, RETRY_CLAUSE, REVIEW_RELAUNCH_LOST_NOTE } from './fix-skip-note.js'
+import { ATTEMPTS_SPENT, BRIDGE_WAIT, BUDGET_PARK, DONE_WHEN_REWRITE, LAUNCH_FAULT, NO_PUSH, PR_LABEL, PROCESS_WAIT, SPENT, STACKED, STORY_WAIT } from './legacy-fix-note.js'
+import { AUTH_END_NOTE, MERGE_HELD, QUOTA_END, RELAUNCH_LOST_NOTE, REVIEW_RELAUNCH_LOST_NOTE } from './fix-skip-note.js'
 import { HYGIENE_FIX_NOTE, processSteps } from './process-checks.js'
 import { BLOCKING_LABELS } from './retry.js'
 import { withoutRefs } from './card-refs.js'
@@ -47,16 +48,6 @@ export type FixNoteClass =
   | { kind: 'other'; note: string | null }
 
 // `needs <owner>` is `stateNotes` in src/launch/autostart.ts: the story reads needs-owner.
-const STORY_WAIT = /^story (\S+) (needs-decision|held|blocked|needs [^:]+|deferred)(?:: (.+))?$/
-const NO_PUSH = /^(?:Fix settled with no push|Fix retried on new base, no push|checks rerun once, still red)$/
-const SPENT = new RegExp(`^(\\d+) (?:conflict-only )?Fix launches?(?: spent| in a row)${RETRY_CLAUSE}$`)
-const ATTEMPTS_SPENT = /^Fix attempts: .+/
-const LAUNCH_FAULT = /^(?:Fix thread failed\b|Fix thread is not listed in T3$|checks rerun failed to start$)/
-const STACKED = /^stacked on an open PR$/
-const PR_LABEL = /^PR (#\d+) (\S+)$/
-const PROCESS_WAIT = /^process checks wait on (a reviewer|\S+): (.+)$/
-const DONE_WHEN_REWRITE = /^(story [^\s']+|PR #\d+)'s Done-when has only unrunnable items: it needs the rewrite$/
-const BRIDGE_WAIT = /^(?:bridge full \d+ of \d+|autostart hourly budget spent|Starts wait: .+|waiting on an overlapping auto-merge|cancelled run awaits a rerun: .+)$/
 
 /** docketship#3865: whether the Fix note says automation has no Fix left for the PR (`spent`, `attempts-spent`, `no-push`); a note of any other class, or no note, leaves a Fix that never ran or still can. */
 export function fixCapSpent(note: string | null | undefined): boolean {
@@ -99,7 +90,7 @@ export function classifyFixNote(note: string | null | undefined): FixNoteClass {
 
 /** The `its hour budget ran out (196.5 of 72 hours)` clause of a story's `**Parked:**` comment (`parkComment` in src/budget/story-budget.ts); null when the parked text is not a budget park. */
 export function budgetParkReason(parked: string): string | null {
-  return /stopped spending on this story: (its \w+ budget ran out \([^)]*\))/.exec(parked)?.[1] ?? null
+  return BUDGET_PARK.exec(parked)?.[1] ?? null
 }
 
 /** The merge hold the Fix asked the owner to press while the PR is red (`WAITING ON james: press Merge on PR #40 (merge hold: ...)`). */
