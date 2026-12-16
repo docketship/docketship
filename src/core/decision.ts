@@ -11,8 +11,10 @@ import { classifyFixNote, redDecision } from './red-card.js'
 import type { ActionOp, CheckTiers, Checks, Decision, DecisionFacts, Presentation, PrSnapshot, RecommendationRead, RowState, StoryAsk, StoryProgress } from './model.js'
 import { ownerName } from './owner.js'
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
+import { legacyStatedRecommendation } from './legacy-recommendation.js'
 import { claudeRecommendsLine } from './recommendation-line.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
+import { payloadRecommendationText } from './recommendation-payload.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
 import { breaksOf, oneSentence, plainQuestion, recommendationFromRest, splitParagraphs, whyFromRest } from './card-text.js'
 import { draftQuestion, isImperativeClause, questionProblems } from './question-lint.js'
@@ -196,13 +198,6 @@ function answerFrame(detail: string, p: Presentation, title: string | undefined)
   }
 }
 
-/** The sentence of a thread's question that states Claude's recommendation (`Claude recommends ...`, `Recommended: ...`), or null when it states none. */
-function statedRecommendation(text: string): string | null {
-  const sentences = text.match(/[^.?!]+[.?!]?/g) ?? []
-  const hit = sentences.map((s) => s.trim()).find((s) => /\brecommend(?:s|ed|ation)?\b/i.test(s))
-  return hit === undefined || hit === '' ? null : hit
-}
-
 /**
  * The owner, 2026-11-18: the hub never invents a pick. A recommendation the thread wrote wins; else the hub's pick with the fact behind it (the frame's reason);
  * else null, and the card shows no recommendation.
@@ -210,7 +205,7 @@ function statedRecommendation(text: string): string | null {
 function cardRecommendation(frame: Frame, options: Decision['options'], pick: ActionOp | undefined): string | null {
   if (frame.parked?.recommendation != null) return frame.parked.recommendation
   if (frame.recommendation !== undefined) return frame.recommendation
-  const stated = statedRecommendation(frame.question)
+  const stated = legacyStatedRecommendation(frame.question)
   if (stated !== null) return stated
   const chosen = options.find((o) => o.op === pick)
   return chosen !== undefined && frame.reason !== undefined ? `${chosen.label}. ${frame.reason}` : null
@@ -956,9 +951,11 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   // docketship#199: a `Claude recommends:` line in the thread's ending text (a wait, a question, a parked bullet or an open ask) is its written recommendation, read by no model.
   const ending = state.kind === 'busy' && state.work.kind === 'ended' ? state.work.ending : undefined
   const lineSources = [endingWait?.text, endingWait?.context, ending?.kind === 'question' ? ending.text : undefined, state.kind === 'busy' && state.work.kind === 'asking' ? state.work.question : undefined, state.kind === 'idle' && state.facts.kind === 'needs-owner' ? state.facts.detail : undefined, frame.threadAsk]
-  const lineRec = (endingWait?.claudeLine === true ? endingWait.recommendation?.trim() || null : null) ?? lineSources.reduce<string | null>((found, text) => found ?? (text === undefined ? null : claudeRecommendsLine(text)), null)
+  // REGEX-244: a `docketship:questions` payload in the same text states the pick as a typed option, and wins over any prose line.
+  const payloadRec = lineSources.reduce<string | null>((found, text) => found ?? (text === undefined ? null : payloadRecommendationText(text)), null)
+  const lineRec = payloadRec ?? (endingWait?.claudeLine === true ? endingWait.recommendation?.trim() || null : null) ?? lineSources.reduce<string | null>((found, text) => found ?? (text === undefined ? null : claudeRecommendsLine(text)), null)
   const threadRec = lineRec ?? endingWait?.recommendation?.trim() ?? ''
-  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || statedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
+  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || legacyStatedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
   const framePick = backed ? [frame.pick, frame.fallback].find((op) => op !== undefined && options.some((o) => o.op === op)) : undefined
   // docketship#3625: with no brief questions, the options of the thread's own open AskUserQuestion are the card's buttons.
   const asked = state.kind === 'busy' && state.work.kind === 'asking' ? state.work.questions : undefined

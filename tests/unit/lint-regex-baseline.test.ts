@@ -79,6 +79,23 @@ describe('the checked-in baseline for the parked and owner readers', () => {
   })
 })
 
+// REGEX-244: the `Claude recommends` and `Options:` prose patterns live in one allowlisted legacy file; the card readers read a typed `docketship:questions` payload first.
+describe('the checked-in baseline for Claude recommends and Options:', () => {
+  const READERS = ['src/core/decision.ts', 'src/core/parked-options.ts', 'src/core/recommendation-line.ts', 'src/core/recommendation-payload.ts']
+
+  it('allowlists src/core/legacy-recommendation.ts', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { allowlist: string[] }
+    expect(baseline.allowlist).toContain('src/core/legacy-recommendation.ts')
+  })
+
+  it('has no regex site that names Claude recommends or Options: in the files that read a recommendation', () => {
+    for (const file of READERS) {
+      const sites = readFileSync(join(repoRoot, file), 'utf8').split('\n').filter((line) => line.includes('/') && /(?:Claude recommends|Claude\(\?:|Options?\??:|\bOptions?\b.*\\s)/.test(line) && /(?:=|\()\s*\//.test(line))
+      expect(sites, file).toEqual([])
+    }
+  })
+})
+
 // REGEX-243: the WAITING ON patterns live in one allowlisted legacy file; the readers of a thread's ending read a typed payload.
 describe('the checked-in baseline for WAITING ON', () => {
   const READERS = ['src/core/work.ts', 'packages/core/src/thread-copies.ts', 'src/core/red-card.ts', 'src/core/hand-actions.ts', 'src/core/message-text.ts', 'src/core/model.ts']

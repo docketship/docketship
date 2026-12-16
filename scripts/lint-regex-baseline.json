@@ -4,6 +4,7 @@
     "src/core/legacy-claims.ts",
     "src/core/legacy-fix-note.ts",
     "src/core/legacy-owner-only.ts",
+    "src/core/legacy-recommendation.ts",
     "src/core/legacy-second-person.ts",
     "src/core/legacy-waiting-on.ts"
   ],
@@ -1095,60 +1096,6 @@
       "count": 1
     },
     {
-      "file": "src/core/parked-options.ts",
-      "hash": "1991e0dbc87e",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "5168a1286988",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "714395354fbf",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "7e4f8a061532",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "af892af52120",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "b9f030d87ae6",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "c24da74479a9",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "d7562f963121",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/parked-options.ts",
-      "hash": "fe516ec6915b",
-      "bucket": "other",
-      "count": 1
-    },
-    {
       "file": "src/core/present.ts",
       "hash": "0e148c7cfc89",
       "bucket": "other",
@@ -1277,18 +1224,6 @@
     {
       "file": "src/core/quota-error.ts",
       "hash": "f1a2ab9382ae",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/recommendation-line.ts",
-      "hash": "87a0022196bb",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/recommendation-line.ts",
-      "hash": "f1bab8836b65",
       "bucket": "other",
       "count": 1
     },
