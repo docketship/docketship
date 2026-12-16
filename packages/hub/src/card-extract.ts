@@ -12,7 +12,8 @@ const RETRY_MS = 10 * 60_000
 /** How long one call may run before the card stays as it was. */
 const TIMEOUT_MS = 30_000
 
-type Card = Pick<Row, 'key' | 'state' | 'title' | 'presentation'>
+/** docketship#279: a card also carries the issue's parked questions and why, which the extraction reads as context. */
+type Card = Pick<Row, 'key' | 'state' | 'title' | 'presentation'> & { questions?: readonly string[]; why?: string | null }
 
 export interface CardExtractOptions {
   /** One Messages API call (`messages.create`); it throws when the call fails. */

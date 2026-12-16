@@ -102,9 +102,11 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const approved = d.approved
   const lesson = d.lesson
   const textOp = textOpOf(rowOps)
-  const questions = d.task !== undefined ? [] : cardQuestions(d)
-  const rec: CardRec | null = cardRecommendation(d)
   const hasRun = d.run !== undefined || d.ownerRun !== undefined
+  // docketship#279: a task card with a how-to (an owner run) draws like any card with a Run block; one with no how-to keeps the bare Done button.
+  const taskOnly = d.task !== undefined && !hasRun
+  const questions = taskOnly ? [] : cardQuestions(d)
+  const rec: CardRec | null = cardRecommendation(d)
   const instead = hasRun ? (questions.length === 1 ? withoutRunOption(questions) : questions) : []
   const runIsPick = hasRun && instead !== questions
   const offered = offeredVerbs(rowOps, d.options)
@@ -129,7 +131,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const kind = (approved?.head ?? lesson?.id ?? row.kind).toUpperCase()
   page.region([`${kind}${num === null || kind.includes('#') ? '' : ` #${num}`} · ${row.repo}${d.tag === undefined ? '' : ` · ${d.tag.toUpperCase()}`}`])
   page.region(wrap(headline, width))
-  if (d.task !== undefined) page.region(wrap('Press “Done, continue the thread” after you have done this step yourself. The thread is told it is done and carries on.', width))
+  if (taskOnly) page.region(wrap('Press “Done, continue the thread” after you have done this step yourself. The thread is told it is done and carries on.', width))
   if (row.title.trim() !== '' && !d.question.includes(row.title)) page.prose('TITLE', row.title)
 
   // The PR's own facts.
@@ -207,7 +209,8 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
     else if (run.when !== null) lines.push(...wrap(`When: ${run.when}`, width, '  '))
     if (run.where !== null) lines.push(...wrap(`Where: ${run.where}`, width, '  '))
     if (run.steps !== undefined) run.steps.forEach((s, i) => lines.push(...wrap(s, width, '     ', `  ${i + 1}. `)))
-    else lines.push(...codeLines(run.commands.join('\n'), width))
+    // docketship#279: numbered steps and a command block draw together, the steps first.
+    if (run.steps === undefined || run.commands.length > 0) lines.push(...codeLines(run.commands.join('\n'), width))
     if (run.changes !== null) lines.push(...wrap(`Changes: ${run.changes}`, width, '  '))
     if (secret) lines.push(...wrap(`The thread needs: ${run.pasteBack}. That value is a secret. Press I did this, and the thread asks for it in a secret card.`, width, '  '))
     else if (run.pasteBack !== null) lines.push(...wrap(`Paste back: ${run.pasteBack}`, width, '  '))
@@ -256,9 +259,11 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
       }
     })
   }
-  if (d.task !== undefined) {
+  if (taskOnly) {
     button(d.options.find((o) => o.label === DONE_LABEL)?.label ?? 'I did this', [], undefined)
-    for (const o of rest) button(o.label, [], o.outcome, o.disabled)
+    for (const o of rest.filter((x) => x.op !== 'settle')) button(o.label, [], o.outcome, o.disabled)
+  } else if (d.task !== undefined) {
+    // docketship#279: a task card with a how-to draws its completion button on the STEPS / RUN THIS block above and keeps Settle under OR ACT NOW.
   } else if (approved !== undefined) {
     const outcomeOf = (o: (typeof approved.options)[number]): string | undefined => (o.op === undefined ? undefined : d.options.find((x) => x.op === o.op)?.outcome)
     if (approved.options.length > 1) radioGroup(approved.options.map((o, i) => { const op = o.op !== undefined && isOp(o.op) && rowOps.includes(o.op) ? o.op : null; return { label: o.label, tags: i === 0 ? [PICK] : [], outcome: outcomeOf(o), held: op !== null || textOp !== null ? undefined : 'This card takes no reply', pick: i === 0, confirm: op !== null ? o.label : 'Send answer' } }))
@@ -296,7 +301,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
 
   // Buttons that act on the card as a whole.
   const act: string[] = []
-  if (hasChoices) for (const o of rest) act.push(`[ ${o.label} ]`)
+  if (hasChoices || d.task !== undefined) for (const o of (taskOnly ? rest.filter((x) => x.op === 'settle') : rest)) act.push(`[ ${o.label} ]`)
   if (rowOps.includes('discuss')) act.push('[ Discuss in T3 ]')
   if (row.url !== '') act.push(row.kind === 'pr' ? '[ Open PR ]' : '[ Open issue ]')
   page.caption('OR ACT NOW', act.length === 0 ? [] : wrap(act.join('  '), width, '  '))

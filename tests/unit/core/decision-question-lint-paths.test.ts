@@ -50,7 +50,9 @@ describe('an owner-step ask of three words or fewer (docketship#110)', () => {
   })
 
   it('an owner step of four words or more is left as written', () => {
-    const d = decisionFor(waiting('Press Mark reviewed on the PR'), pres('Press Mark reviewed on the PR'), { title: 'Fix the card' })
+    // docketship#279: a parked note that differs from the question shows as the thread's words, so this card's note says the same words as its ask.
+    const state = { ...waiting('Press Mark reviewed on the PR'), facts: { kind: 'needs-owner', need: 'answer', detail: 'Press Mark reviewed on the PR' } } as unknown as RowState
+    const d = decisionFor(state, pres('Press Mark reviewed on the PR'), { title: 'Fix the card' })
     expect(d.question).toBe('Press Mark reviewed on the PR')
     expect(d.threadQuestion).toBeUndefined()
   })

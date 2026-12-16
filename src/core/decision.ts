@@ -979,7 +979,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ? (state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : questionSteps)
     : undefined
   // docketship#233: an Accept card links the document or page its owner items cite, even when the closing message cited none.
-  const lastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && frame.acceptItems !== undefined ? mergedSteps(closingSteps, messageSteps(frame.acceptItems.join('\n'))) : closingSteps
+  const baseLastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && frame.acceptItems !== undefined ? mergedSteps(closingSteps, messageSteps(frame.acceptItems.join('\n'))) : closingSteps
+  // docketship#279: the issue's `## Parked` note carries the commands, repo paths and links of the step the thread waits on; they show before any model has read the card.
+  const parkedSteps = current === null && state.facts.kind === 'needs-owner' && 'detail' in state.facts ? messageSteps(state.facts.detail) : null
+  const lastMessage = mergedSteps(baseLastMessage, parkedSteps)
   // A brief Run step that waits on a PR merging: once PR N merged the card opens as `#N merged. Run this step now?`; closed unmerged, its gate line says the step cannot run.
   const wait = current?.ownerRun === undefined || (context.run !== undefined && context.run !== null) ? null : runWaitOf({ ownerRun: current.ownerRun }, context.afterMerge)
   const gate = wait === null ? null : waitGate(wait)
@@ -1007,7 +1010,10 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
     ...(drafted !== null || frame.threadAsk === undefined || splitTag(breaksOf(frame.threadAsk)).question.trim() === '' ? {} : { threadAsk: secondPersonText(readerProse(capital(splitTag(breaksOf(frame.threadAsk)).question.trim()), false)) }),
   }, p.need ?? '')
   // docketship#209: the read is built from the card's final choices: the buttons after `withDoneOption` added its own, or the one question's choices the card renders in their place.
-  const final = withDoneOption(drafted === null ? decision : { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words }, p)
+  // docketship#279: a thread that ended waiting on the owner, with a parked note that says more than the card asks, shows the whole note as the thread's words.
+  const parkedWords = drafted === null && ending?.kind === 'waiting-on' && state.facts.kind === 'needs-owner' && state.facts.need === 'answer' && state.facts.detail.trim() !== '' ? secondPersonText(readerProse(clean(state.facts.detail))) : ''
+  const withWords = drafted !== null ? { ...decision, ...(drafted.tag === undefined ? {} : { tag: drafted.tag }), threadQuestion: drafted.words } : parkedWords !== '' && parkedWords.toLowerCase() !== decision.question.toLowerCase() ? { ...decision, threadQuestion: parkedWords } : decision
+  const final = withDoneOption(withWords, p)
   const choices = finalChoices(final)
   const known = knownChoice(final, choices)
   // docketship#199: a card whose thread wrote the `Claude recommends:` line is `written`, so its read carries no options: TypeSafe picks nothing and Haiku writes nothing. The insight read (What it changes, Risk, After this) still runs.
