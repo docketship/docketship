@@ -14,6 +14,10 @@ import { ledgerItem } from '../../../packages/hub/src/hub-records.ts'
 import { createHubLedger, readOnlyView } from '../../../packages/hub/src/ledger-sync.ts'
 import { createHubResource, type HubResource, type HubResourceOptions, type ResourceProbe, type ResourceSample } from '../../../packages/hub/src/hub-resource.ts'
 import { startHubServer } from '../../../packages/hub/src/serve.ts'
+import { createAgentLink, createHubApp, createMemoryThreadStore } from '../../../packages/hub/src/index.ts'
+import { createWakeBus } from '../../../packages/hub/src/live-events.ts'
+import { LIVE_COMPUTE_REST_RATIO, LIVE_MIN_RECOMPUTE_MS } from '../../../packages/hub/src/rows-service.ts'
+import type { RowLogWrites } from '../../../packages/hub/src/row-writes.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
 import { readGithubSnapshot } from '../../../packages/hub/src/mirror-snapshot.ts'
 import { healRig, type HealRig } from '../../helpers/hub-heal-rig.ts'
@@ -1345,5 +1349,103 @@ describe('hub-resource: the rows compute reads each git dir, glob, thread and ca
     pick.sync(cards)
 
     expect(serialized).toBeLessThanOrEqual(CARDS)
+  })
+})
+
+// docketship#265: the 2026-12-15 and 2026-12-16 records (129% CPU over 5 minutes) came from a hub whose main thread was idle 0.6 s of a 600 s profile: its rows compute ran back to back, each one
+// about 5 s with GC, the next one starting about 350 ms after the last ended. The row-log observer derives at most once a second counted from the start of its last derive, and `observe()` forced a
+// compute past `minRecomputeMs`, so while change signals kept coming a compute longer than a second started again as soon as it ended. The hub now rests after each compute for
+// `LIVE_COMPUTE_REST_RATIO` times the length of that compute before an unforced one (the observer's, the live feed's) may start, so the compute holds at most one part in `1 + ratio` of the main thread.
+describe('hub-resource: the rows compute rests in proportion to its own length while change signals never stop (#265)', () => {
+  const COMPUTE_MS = 2_000
+  const WAKE_EVERY_MS = 200
+  const RUN_MS = 6 * MIN
+
+  let observed = 0
+  const countingRowLog: RowLogWrites = {
+    recordAttempt: async () => undefined,
+    observeCore: () => void (observed += 1),
+    recordAutomation: () => undefined,
+    noteCause: () => undefined,
+    recordCheck: () => undefined,
+    notePress: () => undefined,
+    start: async () => undefined,
+    stop: async () => undefined,
+  }
+
+  it('keeps a 2 s compute under a fifth of one core across 6 minutes of wakes every 200 ms, so the hub-resource sampler captures no profile', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'Date', 'performance'] })
+    try {
+      const bus = createWakeBus()
+      let version = 0
+      let busyMs = 0
+      let computes = 0
+      const github = createHubGithub({ store: createMemoryStateStore(), repos: [REPO] })
+      const link = createAgentLink({ store: createMemoryThreadStore(), timeoutMs: 1000, log: () => undefined, newId: () => 'req' })
+      const app = createHubApp({
+        token: 'test-token',
+        version: '1',
+        github,
+        link,
+        liveWake: bus.subscribe,
+        rows: {
+          minRecomputeMs: LIVE_MIN_RECOMPUTE_MS,
+          computeRestRatio: LIVE_COMPUTE_REST_RATIO,
+          rowLog: countingRowLog,
+          incremental: {
+            version: () => version,
+            // The derive the live profile timed: 2 s of the main thread per compute.
+            derived: async () => {
+              computes += 1
+              await new Promise((resolve) => setTimeout(resolve, COMPUTE_MS))
+              busyMs += COMPUTE_MS
+              return { rows: [], nextChangeAt: null }
+            },
+          },
+        },
+      })
+      const heal = await healRig()
+      let profiles = 0
+      const resource = createHubResource({
+        probe: {
+          sample: () => ({ at: performance.now(), cpuMicros: busyMs * 1000, heapUsed: 10 * MB, heapLimit: CAP }),
+          profile: async () => {
+            profiles += 1
+            return { file: '/state/heal/cpu-265.cpuprofile', top: [{ name: 'compute (rows-service.ts:510)', selfMs: 7_000 }] }
+          },
+          heapSnapshot: async () => ({ file: '/state/heal/heap-265.heapsnapshot' }),
+        },
+        heal: heal.heal,
+        random: () => 0.5,
+        schedule: (run, delayMs) => {
+          const timer = setTimeout(run, delayMs)
+          return () => clearTimeout(timer)
+        },
+        exit: () => undefined,
+        log: () => undefined,
+      })
+      // The first read derives; every wake after it moves the incremental version, as a thread message or a delivery does on the live hub.
+      void app.service('api/rows').find({})
+      const wakes = setInterval(() => {
+        version += 1
+        bus.wake()
+      }, WAKE_EVERY_MS)
+      resource.start()
+      try {
+        await vi.advanceTimersByTimeAsync(RUN_MS)
+      } finally {
+        clearInterval(wakes)
+        resource.stop()
+      }
+      // The rows still move with no page read after the first: a compute runs at least every 10 s, and the row log observes each one (STL-12).
+      expect(computes).toBeGreaterThanOrEqual(RUN_MS / 10_000)
+      expect(observed).toBe(computes)
+      expect(busyMs / RUN_MS).toBeLessThan(0.2 + COMPUTE_MS / RUN_MS)
+      expect(profiles).toBe(0)
+      expect(await heal.heals('hub-resource')).toEqual([])
+      await app.teardown()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
