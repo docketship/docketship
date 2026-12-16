@@ -95,4 +95,22 @@ describe('buildPageRows After this against the pick', () => {
   it('keeps the After this the model chose when no option is picked', () => {
     expect(afterOf(undefined, 'After Start review: a thread reviews the PR.').d.after).toBe('After Start review: a thread reviews the PR.')
   })
+
+  // docketship#284: a card with a deterministic `decision.pick` (such as `rerun-checks` on a stale-checker PR) sends `read.options: []` and `op: undefined`; a cached insight naming another option still gives way to `decision.pick`.
+  it('replaces a cached After this naming another option when the card already carries a deterministic decision.pick', () => {
+    const feed = rowFeed({
+      issues: [issueFacts(REPO, 8, { title: 'Ship the app', labels: ['approved'] })],
+      prs: [prSnapshot(REPO, 40, { body: 'Widens the channels to 6 mm.', checks: 'success', closes: [`story:${REPO}#8`], files: ['infra/main.ts'] })],
+      threads: [], policy: { [REPO]: { risk: 'low' as const, mergeHold: { hold: [], holdPaths: ['infra/**'], labels: [] } } },
+    })
+    const sources = feed.pageRows.sources()!
+    const rows = buildPageRows({
+      rows: feed.pageRows.rows(), github: sources.github, project: () => '', threadUrlFor: () => null, laggingRepos: new Set(), now: sources.at,
+      viewer: { login: 'example-owner', role: 'maintainer' },
+      cardInsightOf: (() => ({ after: 'After Fix again: a new Fix thread works on what blocks this PR.' })) as never,
+    })
+    const d = rows.find((r) => r.key === `pr:${REPO}#40`)!.presentation.decision!
+    expect(d.pick).toBe('review')
+    expect(d.after?.startsWith('After Start review:')).toBe(true)
+  })
 })

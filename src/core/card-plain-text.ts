@@ -212,7 +212,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
     // docketship#279: numbered steps and a command block draw together, the steps first.
     if (run.steps === undefined || run.commands.length > 0) lines.push(...codeLines(run.commands.join('\n'), width))
     if (run.changes !== null) lines.push(...wrap(`Changes: ${run.changes}`, width, '  '))
-    if (secret) lines.push(...wrap(`The thread needs: ${run.pasteBack}. That value is a secret. Press I did this, and the thread asks for it in a secret card.`, width, '  '))
+    if (secret) lines.push(...wrap(`The thread needs: ${run.pasteBack!.replace(/\.+$/, '')}. That value is a secret. Press I did this, and the thread asks for it in a secret card.`, width, '  '))
     else if (run.pasteBack !== null) lines.push(...wrap(`Paste back: ${run.pasteBack}`, width, '  '))
     lines.push(run.steps !== undefined ? (run.pasteBack !== null && !secret ? '  [ Send result ]' : '  [ I did this ]') : '  [ Send output ]')
     page.region(lines)
@@ -276,7 +276,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
       buttons.push('  OR, INSTEAD')
       list(instead, runIsPick)
     }
-    if (!hasChoices && rest.length > 0) {
+    if (!hasChoices && !hasRun && rest.length > 0) {
       // docketship#272: each accept-item is a sign-off of its own and keeps its Accept button; the other options are one radio group.
       for (const o of rest.filter((x) => x.op === 'accept-item')) button(o.label, [], o.outcome, o.disabled)
       const others = pickFirst(rest.filter((x) => x.op !== 'accept-item'), (x) => pickOp === x.op)
@@ -301,7 +301,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
 
   // Buttons that act on the card as a whole.
   const act: string[] = []
-  if (hasChoices || d.task !== undefined) for (const o of (taskOnly ? rest.filter((x) => x.op === 'settle') : rest)) act.push(`[ ${o.label} ]`)
+  if (hasChoices || d.task !== undefined || hasRun) for (const o of (taskOnly ? rest.filter((x) => x.op === 'settle') : rest)) act.push(`[ ${o.label} ]`)
   if (rowOps.includes('discuss')) act.push('[ Discuss in T3 ]')
   if (row.url !== '') act.push(row.kind === 'pr' ? '[ Open PR ]' : '[ Open issue ]')
   page.caption('OR ACT NOW', act.length === 0 ? [] : wrap(act.join('  '), width, '  '))

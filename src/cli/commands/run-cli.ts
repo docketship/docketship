@@ -38,7 +38,7 @@ const RUN_ASK = /\b(?:pulumi\s+(?:up|preview)|aws\s+(?:codebuild|ecs)\b)/i
 interface HubRow {
   repo: string
   key?: string
-  presentation?: { label?: string; actions?: Array<{ op: string; disabled?: string }>; decision?: { question?: string; why?: string; run?: unknown; brief?: Record<string, string>; options?: Array<{ label?: string; outcome?: string; text?: string }> } }
+  presentation?: { label?: string; actions?: Array<{ op: string; disabled?: string }>; decision?: { question?: string; why?: string; run?: unknown; ownerRun?: unknown; brief?: Record<string, string>; options?: Array<{ label?: string; outcome?: string; text?: string }> } }
 }
 
 /** The instruction a backfill thread gets on a card: write the Run step, run the read-only part itself. */
@@ -52,7 +52,8 @@ export function backfillInstruction(ref: string, post: string): string {
 
 const isCandidate = (row: HubRow): boolean => {
   const d = row.presentation?.decision
-  if (d === undefined || d.run !== undefined) return false
+  // docketship#284: a card that already carries a run or an owner run tells the owner what to run.
+  if (d === undefined || d.run !== undefined || d.ownerRun !== undefined) return false
   // The whole card text: the label and question, why, every brief part, and each option's label, outcome and instruction.
   const options = (d.options ?? []).flatMap((o) => [o.label ?? '', o.outcome ?? '', o.text ?? ''])
   return RUN_ASK.test([row.presentation?.label ?? '', d.question ?? '', d.why ?? '', ...Object.values(d.brief ?? {}), ...options].join('\n'))
@@ -123,7 +124,7 @@ async function backfill(argv: string[], io: RunIo): Promise<number> {
     io.err(`the docketship hub is not readable at ${hub.url}: ${errorMessage(error)}\n`)
     return 1
   }
-  const already = rows.filter((r) => r.presentation?.decision?.run !== undefined).length
+  const already = rows.filter((r) => r.presentation?.decision?.run !== undefined || r.presentation?.decision?.ownerRun !== undefined).length
   let converted = 0
   let remaining = 0
   for (const row of rows.filter(isCandidate)) {

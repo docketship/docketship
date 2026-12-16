@@ -1,6 +1,6 @@
 // docketship#3189: a thread parks with a `## For James` block, posted as a comment that opens with `<!-- docketship:brief {"head":"<sha>"} -->`.
 import { describe, expect, it } from 'vitest'
-import { briefCommentText, newestBrief, parseBriefComment, parseOwnerBrief, isBriefCurrent, questionsCommentText } from '../../../src/core/brief.js'
+import { briefCommentText, newestBrief, parseBriefComment, parseOwnerBrief, isBriefCurrent, isBriefSuperseded, questionsCommentText, type Brief } from '../../../src/core/brief.js'
 
 const BLOCK = `## For James
 
@@ -116,5 +116,44 @@ describe('docketship:questions comment', () => {
     const tricky = [{ ...QUESTIONS[0]!, options: [{ label: 'A --> B (Recommended)', description: 'd' }, { label: 'C', description: 'd' }] }]
     const text = `<!-- docketship:brief {} -->\n${BLOCK}\n${questionsCommentText(tricky)}`
     expect(parseBriefComment(text)?.questions).toEqual(tricky)
+  })
+})
+
+// docketship#284: an owner answer expires a brief unless a thread ran again after it and still asks for the brief; an ask that names the brief comment, or the words of the brief's owner run, still asks for it.
+describe('isBriefSuperseded: a re-ask after the owner answered (docketship#284)', () => {
+  const WRITTEN = '2026-12-01T10:00:00Z'
+  const ANSWERED = '2026-12-01T12:00:00Z'
+  const RAN = '2026-12-01T14:00:00Z'
+  const brief = (over: Partial<Brief> = {}): Brief => ({ head: null, at: WRITTEN, parts: parseOwnerBrief(BLOCK)!, ...over })
+  const migrate = { commands: [], steps: ['Open the bastion tunnel to widgets-db', 'Run the migrate script against staging'], where: null, when: null, changes: null, pasteBack: null }
+
+  it('expires a brief the owner answered when no thread ran after the answer', () => {
+    expect(isBriefSuperseded(brief(), { ownerAnsweredAt: ANSWERED })).toBe(true)
+  })
+
+  it('keeps a brief the owner answered when a thread ran after the answer and its ask names the brief comment', () => {
+    expect(isBriefSuperseded(brief(), { ownerAnsweredAt: ANSWERED, endingRunAt: RAN }, 'Post the brief comment with the migration plan for review')).toBe(false)
+  })
+
+  it('keeps a brief the owner answered when the later ask repeats the brief, in the brief words', () => {
+    expect(isBriefSuperseded(brief(), { ownerAnsweredAt: ANSWERED, endingRunAt: RAN }, 'Merge migration 0042 which adds the nullable tag column to blobs')).toBe(false)
+  })
+
+  it('expires a brief the owner answered when the later run asks for something else', () => {
+    expect(isBriefSuperseded(brief(), { ownerAnsweredAt: ANSWERED, endingRunAt: RAN }, 'Choose the retention window for the audit export')).toBe(true)
+  })
+
+  it('expires a brief the owner answered when the run ended before the answer', () => {
+    expect(isBriefSuperseded(brief(), { ownerAnsweredAt: ANSWERED, endingRunAt: '2026-12-01T11:00:00Z' }, 'Post the brief comment with the migration plan for review')).toBe(true)
+  })
+
+  it('reads an ask that names the `## For the owner` block as asking for the brief', () => {
+    expect(isBriefSuperseded(brief(), { endingRunAt: RAN }, 'Add a ## For the owner block before you stop')).toBe(false)
+  })
+
+  it('reads the words of the brief owner run as part of the brief', () => {
+    const ask = 'Open the bastion tunnel and run the migrate script against staging'
+    expect(isBriefSuperseded(brief(), { endingRunAt: RAN }, ask)).toBe(true)
+    expect(isBriefSuperseded(brief({ ownerRun: migrate }), { endingRunAt: RAN }, ask)).toBe(false)
   })
 })

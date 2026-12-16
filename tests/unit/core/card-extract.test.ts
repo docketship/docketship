@@ -634,14 +634,118 @@ describe('hands-on how-to (docketship#279)', () => {
       expect(problems(out)).toEqual([])
     })
 
-    it('carries no owner run when no choice is marked recommended', () => {
+    // docketship#284: when recommendedChoice is -1 the first hands-on choice's how-to still rides the card.
+    it('keeps the owner run when no choice is marked recommended', () => {
       const d = decisionOf(withCardExtract(rowOf(FORK), choice({ recommendedChoice: -1 })))
       expect(d.questions).toHaveLength(1)
-      expect(d.ownerRun).toBeUndefined()
+      expect(d.ownerRun?.commands).toEqual(['gh secret set DOCKER_PIN --body 3.19'])
+    })
+
+    it('never carries a task or an approved form on a card of choices', () => {
+      const base = rowOf(FORK)
+      const d0 = decisionOf(base)
+      const withTask = { ...base, presentation: { ...base.presentation, decision: { ...d0, task: { step: 'Pin the image' } } } } as PageRow
+      for (const extract of [choice(), choice({ recommendedChoice: -1 })]) {
+        const d = decisionOf(withCardExtract(withTask, extract))
+        expect(d.questions).toHaveLength(1)
+        expect(d.task).toBeUndefined()
+        expect(d.approved).toBeUndefined()
+      }
     })
 
     it('carries no owner run when the extract has no how-to', () => {
       expect(decisionOf(withCardExtract(rowOf(FORK), forkExtract())).ownerRun).toBeUndefined()
+    })
+  })
+})
+
+describe('old needs-you cards (docketship#284)', () => {
+  const STEP = 'Provide a network path and a read-only login to the private database'
+  const byHand = (over: { head?: string; task?: boolean } = {}): PageRow => {
+    const base = rowOf(TASK)
+    const d = decisionOf(base)
+    const { threadAsk: _ask, ...rest } = d
+    const approved = { head: over.head ?? 'BY HAND \u00b7 #209', meta: 'widgets', tone: 'ask', chips: [], steps: ['Open the tunnel.'], options: [{ label: 'Done' }] }
+    const decision = { ...rest, question: STEP, approved, ...(over.task === true ? { task: { step: STEP } } : {}) }
+    // The by-hand row's thread has no wait of its own to read, so the card's question is the only text.
+    const state = { kind: 'idle', t3: 'ok', facts: { kind: 'needs-owner', need: 'answer' } } as never
+    return { ...base, state, presentation: { ...base.presentation, decision } } as unknown as PageRow
+  }
+
+  describe('extractKey', () => {
+    it('writes a version 2 key, so a reply cached for the older prompt is not reused', () => {
+      const key = JSON.parse(extractKey(extractTargetOf(rowOf(FORK))!)) as { v?: number }
+      expect(key.v).toBe(2)
+    })
+  })
+
+  describe('the system prompt', () => {
+    const system = extractRequest(extractTargetOf(rowOf(FORK))!).system
+    it('asks for a how-to when the recommended choice (or the first hands-on choice) acts outside the card', () => {
+      expect(system).toMatch(/recommendedChoice is -1, the first hands-on choice/)
+      for (const word of ['bastion', 'SSM host', 'security-group', 'database login', 'secret card', 'restart a service', 'browser or device']) expect(system).toContain(word)
+      expect(system).toContain('clicking the choice button alone does not perform that work')
+      expect(system).toContain('never write "do not paste secret values" inside pasteBack')
+      expect(system).not.toMatch(/[\u2014\u2013]/)
+    })
+  })
+
+  describe('a by-hand card from the 2026-11-24 sheet', () => {
+    it('is a target, with the card question as the ask', () => {
+      const target = extractTargetOf(byHand())
+      expect(target).toBeDefined()
+      expect(target!.rawAsk).toBe(STEP)
+    })
+    it('prefers the thread ask when the row has one', () => {
+      const base = byHand()
+      const decision = { ...decisionOf(base), threadAsk: 'Open the tunnel to widgets-db and read the row count' }
+      expect(extractTargetOf({ ...base, presentation: { ...base.presentation, decision } } as PageRow)!.rawAsk).toBe('Open the tunnel to widgets-db and read the row count')
+    })
+    it('is no target when the approved card is not a by-hand card', () => {
+      expect(extractTargetOf(byHand({ head: 'DECIDE \u00b7 #209' }))).toBeUndefined()
+    })
+    it('is no target when the row holds a run, an owner run, a brief or a lesson beside the by-hand card', () => {
+      const base = byHand()
+      const withDecision = (decision: object): PageRow => ({ ...base, presentation: { ...base.presentation, decision: { ...decisionOf(base), ...decision } } }) as PageRow
+      expect(extractTargetOf(withDecision({ ownerRun: { commands: ['make deploy'], where: null, when: null, changes: null, pasteBack: null } }))).toBeUndefined()
+      expect(extractTargetOf(withDecision({ lesson: { text: 'x' } }))).toBeUndefined()
+    })
+    it('is no target when it has no words to read', () => {
+      const base = byHand()
+      const decision = { ...decisionOf(base), question: '' }
+      expect(extractTargetOf({ ...base, presentation: { ...base.presentation, decision } } as PageRow)).toBeUndefined()
+    })
+    it('is replaced by a task card with the how-to, and keeps no approved form', () => {
+      const out = withCardExtract(byHand(), taskExtract({ question: `Do: ${STEP}`, steps: ['Open a shell on a host inside the VPC.'], commands: ['psql -c "select 1"'], pasteBack: 'the output' }))
+      const d = decisionOf(out)
+      expect(d.approved).toBeUndefined()
+      expect(d.task?.step).toBe(STEP)
+      expect(d.ownerRun?.commands).toEqual(['psql -c "select 1"'])
+    })
+    it('is replaced by a card of choices with no approved form and no task', () => {
+      const out = withCardExtract(byHand({ task: true }), forkExtract({ steps: ['Open a shell.'], commands: ['make pin'] }))
+      const d = decisionOf(out)
+      expect(d.approved).toBeUndefined()
+      expect(d.task).toBeUndefined()
+      expect(d.questions).toHaveLength(1)
+      expect(d.ownerRun?.commands).toEqual(['make pin'])
+    })
+  })
+
+  describe('the paste-back line of an owner run', () => {
+    const run = (pasteBack: string) => decisionOf(withCardExtract(rowOf(TASK), taskExtract({ steps: ['Save the files.'], commands: ['make save'], pasteBack }))).ownerRun
+    it('drops a do-not-paste-secrets sentence and keeps what the reader sends back', () => {
+      expect(run('Tell the thread once the files are saved. Do not paste any secret values.')?.pasteBack).toBe('Tell the thread once the files are saved')
+    })
+    it('is null when the caveat was all the line said', () => {
+      expect(run("Don't paste secret values.")?.pasteBack).toBeNull()
+      expect(run('Never paste the secrets here!')?.pasteBack).toBeNull()
+    })
+    it('drops a trailing full stop', () => {
+      expect(run('The last 20 lines of the output.')?.pasteBack).toBe('The last 20 lines of the output')
+    })
+    it('keeps a paste-back with no full stop and one with a question-free ending as it was', () => {
+      expect(run('the last 20 lines of the dry run output')?.pasteBack).toBe('the last 20 lines of the dry run output')
     })
   })
 })

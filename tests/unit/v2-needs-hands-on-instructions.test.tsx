@@ -151,3 +151,51 @@ describe('the plain-text card matches the page (docketship#279)', () => {
     expect(out).toContain('[ Done, continue the thread ]')
   })
 })
+
+// docketship#284: a card with a run or an owner run and no questions keeps its other row buttons (Settle thread) under OR ACT NOW, as a task card with a how-to does, not in a DO THIS radio group.
+describe('a run card with no questions puts Settle thread under OR ACT NOW (docketship#284)', () => {
+  const runCard = (over: Record<string, unknown> = {}): AttentionRow => card({ task: undefined, options: [SETTLE], ownerRun: OWNER_RUN, ...over })
+  const text = (row: AttentionRow): string => renderNeedsCardText({ ...row, state: { kind: 'idle', facts: { kind: 'ready' }, t3: 'ok' } } as never, { width: 76 })
+
+  it('draws no options group in DO THIS and one Settle thread button in OR ACT NOW', async () => {
+    show(runCard())
+    await screen.findByText('Open a shell on a host inside the VPC.')
+    expect(document.querySelector('[data-options]')).toBeNull()
+    expect(within(region('do')).queryByText('Settle thread')).toBeNull()
+    const act = document.querySelector('.v2-nd-act') as HTMLElement
+    expect(within(act).getByText('OR ACT NOW')).toBeTruthy()
+    expect(within(act).getAllByRole('button', { name: 'Settle thread' })).toHaveLength(1)
+  })
+
+  it('prints [ Settle thread ] under OR ACT NOW in the plain text and not under DO THIS', () => {
+    const out = text(runCard())
+    const [before, after] = out.split('OR ACT NOW') as [string, string]
+    expect(before).not.toContain('[ Settle thread ]')
+    expect(after).toContain('[ Settle thread ]')
+  })
+
+  it('does the same for a run card (RUN THIS block)', () => {
+    const run = { step: { where: { machine: 'host-a', repo: 'acme/app', ref: 'main', dir: '.' }, changes: 'nothing' }, gate: { label: 'Run it when the PR merges', open: true }, block: 'make deploy' }
+    const out = text(runCard({ ownerRun: undefined, run }))
+    const [before, after] = out.split('OR ACT NOW') as [string, string]
+    expect(before).not.toContain('[ Settle thread ]')
+    expect(after).toContain('[ Settle thread ]')
+  })
+})
+
+describe('a paste-back that ends in a full stop prints no double stop (docketship#284)', () => {
+  const SECRET_BACK = 'the DATABASE_PASSWORD secret value.'
+  const secretRun = (): AttentionRow => card({ options: [SETTLE], ownerRun: { ...OWNER_RUN, commands: [], pasteBack: SECRET_BACK } })
+
+  it('the page prints The thread needs: without the trailing stop', async () => {
+    show(secretRun())
+    const line = await screen.findByText(/^The thread needs:/)
+    expect(line.textContent).toBe('The thread needs: the DATABASE_PASSWORD secret value')
+  })
+
+  it('the plain text prints the same line, then That value is a secret', () => {
+    const out = renderNeedsCardText({ ...secretRun(), state: { kind: 'idle', facts: { kind: 'ready' }, t3: 'ok' } } as never, { width: 200 })
+    expect(out).toContain('The thread needs: the DATABASE_PASSWORD secret value. That value is a secret.')
+    expect(out).not.toContain('..')
+  })
+})

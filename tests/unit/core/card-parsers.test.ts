@@ -170,6 +170,41 @@ describe('withApprovedCards: a card does not outlive its state', () => {
   it('keeps the live card when the approved card is a "Do:" task and the row is idle with no thread waiting', () => {
     expect(asked({ kind: 'idle', t3: 'ok', facts: { kind: 'needs-owner', need: 'answer' } as never }, card('Do: Copy the projects over.', 'hand'))).toBe('live question')
   })
+  // docketship#284: the 2026-11-24 sheet describes the cards of that day. A row the thread has since asked about, or ended after the sheet, or that carries a brief or run, shows its live card.
+  const thread = { threadId: 'dk.abc.1' }
+  const busy = (work: object): RowState => ({ kind: 'busy', facts: { kind: 'ready' } as never, work: work as never }) as RowState
+  const withDecision = (state: RowState, decision: object) => ({ ...row(state), presentation: { ...row(state).presentation, decision: { question: 'live question', why: 'live why', options: [], ...decision } } as unknown as Presentation })
+  const askedBy = (r: ReturnType<typeof withDecision>, c: ApprovedCard) => withApprovedCards([r], [c])[0]!.presentation.decision
+  const handCard = card('Do: Copy the projects over.', 'hand')
+
+  it('keeps the live card of an idle row for a by-hand card, whatever its words', () => {
+    const idle: RowState = { kind: 'idle', t3: 'ok', facts: { kind: 'needs-owner', need: 'answer' } as never }
+    expect(askedBy(withDecision(idle, {}), card('Copy the projects over?', 'hand'))?.question).toBe('live question')
+    expect(askedBy(withDecision(idle, {}), card('Copy the projects over?', 'decide'))?.question).toBe('Copy the projects over?')
+  })
+  it.each([
+    ['a brief', { brief: { head: null, parts: {} } }],
+    ['a run', { run: { commands: ['make deploy'] } }],
+    ['an owner run', { ownerRun: { commands: ['make deploy'], where: null, when: null, changes: null, pasteBack: null } }],
+  ])('keeps the live card when the carrier holds %s', (_name, decision) => {
+    expect(askedBy(withDecision(facts(['conflict']), decision), card('Rebase #7? It has a merge conflict.'))?.question).toBe('live question')
+  })
+  it('keeps the live card when a thread is asking on the row', () => {
+    expect(askedBy(withDecision(busy({ kind: 'asking', thread, question: 'Which?' }), {}), card('Rebase #7? It has a merge conflict.'))?.question).toBe('live question')
+  })
+  it('keeps the live card when the thread ended after the 2026-11-24 sheet, and lays the card when it ended before', () => {
+    const ended = (endedAt?: string) => busy({ kind: 'ended', thread, draining: false, ending: { kind: 'waiting-on' }, ...(endedAt === undefined ? {} : { endedAt }) })
+    expect(askedBy(withDecision(ended('2026-11-25T00:00:00Z'), {}), card('Rebase #7?'))?.question).toBe('live question')
+    expect(askedBy(withDecision(ended('2026-12-03T09:00:00Z'), {}), card('Rebase #7?'))?.question).toBe('live question')
+    expect(askedBy(withDecision(ended('2026-11-24T23:59:59Z'), {}), card('Rebase #7?'))?.question).toBe('Rebase #7?')
+    expect(askedBy(withDecision(ended(), {}), card('Rebase #7?'))?.question).toBe('Rebase #7?')
+  })
+  it('drops the live task from a card laid over it, so the card shows no second how-to', () => {
+    const idleBusy = busy({ kind: 'ended', thread, draining: false, ending: { kind: 'waiting-on' }, endedAt: '2026-11-20T00:00:00Z' })
+    const d = askedBy(withDecision(idleBusy, { task: { step: 'Copy the projects' } }), handCard)
+    expect(d?.approved).toBeDefined()
+    expect(d?.task).toBeUndefined()
+  })
   it('leaves a row outside needs-you as it was', () => {
     const served = withApprovedCards([row(facts(['conflict']), 'waiting')], [card('Rebase #7? It has a merge conflict.')])
     expect(served[0]!.presentation.section).toBe('waiting')

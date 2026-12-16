@@ -42,7 +42,7 @@ const SYSTEM_PROMPT = [
   'question is the headline: for a choice it asks the reader the decision; for a task it names the step. why is one or two sentences on why this is the reader\'s. after is one sentence on what changes once the reader acts.',
   'In these messages, "item X holds" or "Done-when holds" means that check passed and is satisfied; never read "holds" as "is on hold" or paused. State only facts present in the message.',
   'Every kind "task" card must tell the reader HOW to do the step. Fill steps with 1 to 6 ordered, concrete actions that name the exact endpoints, account IDs, URLs, paths, flags or secret names from the message, and fill commands with the exact shell commands the reader runs. Fill where with the machine, directory, AWS account, profile, region, endpoint or URL where the reader acts, and pasteBack with the command output, URL or secret name the thread needs back (an empty string when saying it is done is enough).',
-  'On a kind "choice" card, when the recommended choice needs the reader to do a hands-on step outside the card (run a command, open a database or network path, create a secret), fill where, steps, commands and pasteBack for that recommended step. When clicking a choice is the whole action, set where to an empty string, steps to an empty array, commands to an empty array and pasteBack to an empty string.',
+  'On a kind "choice" card, whenever the recommended choice (or, when recommendedChoice is -1, the first hands-on choice) asks the reader to act outside this card (open a bastion, SSM host, VPC or security-group path, create a database login or token, deliver a secret through the secret card, run a shell command, restart a service on their machine, or check a browser or device), clicking the choice button alone does not perform that work: fill where, steps (1 to 6 concrete actions naming the exact accounts, endpoints, regions, branches, paths or secret names), commands (any shell commands from the message for the reader, or an empty array when none), and pasteBack. Set where, steps, commands and pasteBack to empty only when every step happens automatically after the reader clicks the choice button. In pasteBack name only what the reader sends back (or an empty string when saying Done is enough); never write "do not paste secret values" inside pasteBack.',
   'Put a secret value in no field: tell the reader to send it through the secret card. List in commands only commands the reader should run, never diagnostic commands the thread already ran as evidence. Never invent a flag, hostname, account or path that is not in the message; use an empty string or an empty array instead.',
   'Reply as JSON with the fields kind, question, why, choices, recommendedChoice, reason, after, where, steps, commands and pasteBack.',
 ].join('\n')
@@ -109,6 +109,8 @@ export interface ExtractTarget {
   allowedOps: string[]
 }
 
+/** A sentence that tells the reader not to paste secrets (`Do not paste any secret values.`). */
+const NO_PASTE_SECRETS = /\b(?:do not|don't|never) paste\b[^.?!]*\bsecret[^.?!]*[.?!]?/gi
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 const plain = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase()
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
@@ -143,21 +145,23 @@ function parkedNoteOf(row: Pick<Row, 'state'> & { questions?: readonly string[] 
 export function extractTargetOf(row: Pick<Row, 'state' | 'title' | 'presentation'> & { questions?: readonly string[]; why?: string | null }): ExtractTarget | undefined {
   const d = row.presentation.decision
   if (row.presentation.section !== 'needs-you' || d === undefined) return undefined
-  if (d.approved !== undefined || d.lesson !== undefined || d.deployWait !== undefined || d.run !== undefined || d.ownerRun !== undefined || d.brief !== undefined) return undefined
-  if (d.threadAsk === undefined && d.threadQuestion === undefined && d.task === undefined) return undefined
+  // docketship#284: a by-hand card of the 2026-11-24 sheet is a target too; `withApprovedCards` cleared its task, and the extract's card replaces the sheet's.
+  const byHand = d.approved?.head.startsWith('BY HAND') === true
+  if ((d.approved !== undefined && !byHand) || d.lesson !== undefined || d.deployWait !== undefined || d.run !== undefined || d.ownerRun !== undefined || d.brief !== undefined) return undefined
+  if (d.threadAsk === undefined && d.threadQuestion === undefined && d.task === undefined && !byHand) return undefined
   if (d.questions !== undefined && d.questions.length > 0) return undefined
   const ending = row.state.kind === 'busy' && row.state.work.kind === 'ended' ? row.state.work.ending : undefined
   // docketship#233: the card line drops a trailing rationale parenthetical (`(Claude cannot act as a new user)`); the wait's own text keeps it, and Haiku needs it.
   const waitText = d.threadQuestion === undefined && ending?.kind === 'waiting-on' && ending.text.trim() !== '' ? ending.text.trim() : undefined
-  const rawAsk = d.threadQuestion ?? waitText ?? d.threadAsk ?? d.task?.step ?? ''
+  const rawAsk = d.threadQuestion ?? waitText ?? d.threadAsk ?? d.task?.step ?? (d.approved !== undefined ? d.question : '')
   if (rawAsk.trim() === '') return undefined
   const blocks = [ending?.kind === 'waiting-on' ? (ending.context ?? '').trim() : '', parkedNoteOf(row), storyChecksOf(d) === '' ? '' : `Story checks:\n${storyChecksOf(d)}`].filter((b) => b !== '')
   const context = [...new Set(blocks)].join('\n\n')
   return { rawAsk, context, title: row.title, allowedOps: allowedOpsOf(row.presentation.actions) }
 }
 
-/** The cache key of a target. */
-export const extractKey = (target: ExtractTarget): string => JSON.stringify({ rawAsk: target.rawAsk, context: target.context, title: target.title, allowedOps: target.allowedOps })
+/** The cache key of a target. docketship#284: `v` names the prompt version, so a reply cached for an older prompt is not reused. */
+export const extractKey = (target: ExtractTarget): string => JSON.stringify({ v: 2, rawAsk: target.rawAsk, context: target.context, title: target.title, allowedOps: target.allowedOps })
 
 /** The Messages API request for one target: the ask, the rest of the message, the card's title and the ops a choice may bind to. */
 export function extractRequest(target: ExtractTarget, owner?: Owner): CardExtractRequest {
@@ -227,9 +231,9 @@ type Questions = NonNullable<Decision['questions']>
 /** docketship#233: the button `withDoneOption` made from a recommendation that names no option: a Reply that echoes the recommendation's lead back to the thread. */
 const isSynthesizedEcho = (o: Decision['options'][number]): boolean => o.op === 'reply' && o.outcome === 'send this decision to the thread so it carries on'
 
-/** The decision without the pick, recommendation, the model read and the synthesized echo button: a task card and a card of choices show no earlier pick. */
+/** The decision without the approved form, the pick, recommendation, the model read and the synthesized echo button: a task card and a card of choices show no earlier pick, and the extract's card replaces a sheet card. */
 function withoutPick(d: Decision): Decision {
-  const { pick: _pick, recommendation: _recommendation, recommendationDrafted: _drafted, recommendationRead: _read, ...kept } = d
+  const { approved: _approved, pick: _pick, recommendation: _recommendation, recommendationDrafted: _drafted, recommendationRead: _read, ...kept } = d
   return { ...kept, options: kept.options.filter((o) => !isSynthesizedEcho(o)) }
 }
 
@@ -242,7 +246,9 @@ function ownerRunOf(extract: CardExtract): Decision['ownerRun'] | undefined {
   const steps = extract.steps.map((s) => secondPersonText(clean(s))).filter((s) => s !== '')
   if (commands.length === 0 && steps.length === 0) return undefined
   const where = clean(extract.where) === '' ? null : secondPersonText(clean(extract.where))
-  const pasteBack = clean(extract.pasteBack) === '' ? null : secondPersonText(clean(extract.pasteBack))
+  // docketship#284: the model sometimes closes the paste-back with `Do not paste any secret values.`; that caveat is no part of what the thread needs back, and its secret word would turn the line into a secret request.
+  const sent = clean(extract.pasteBack.replace(NO_PASTE_SECRETS, ' ')).replace(/\s+/g, ' ').replace(/\.+$/, '').trim()
+  const pasteBack = sent === '' ? null : secondPersonText(sent)
   return { commands, ...(steps.length > 0 ? { steps } : {}), where, when: null, changes: null, pasteBack }
 }
 
@@ -317,9 +323,12 @@ function choiceCandidate(base: Decision, actions: readonly Action[], extract: Ca
   // docketship#235: the Done button of a secret-step question would sit under the 2 to 4 choices; a card of choices keeps no Done.
   const { pick: heldPick, ...heldRest } = { ...held, options: held.options.filter((o) => !isSynthesizedEcho(o) && o.label !== DONE_LABEL) }
   const rest = kept ? { ...heldRest, ...(authoredPick.op !== undefined && authoredPick.op === heldPick ? { pick: heldPick } : {}) } : (({ options, ...r }) => ({ ...r, options: options.filter((o) => o.label !== DONE_LABEL) }))(withoutPick(base))
+  // docketship#284: a card of choices carries no task and no approved form, whichever branch built `rest`.
+  const { task: _task, approved: _approved, ...choiceRest } = rest as typeof rest & Pick<Decision, 'task' | 'approved'>
   // docketship#279: the recommended choice may be a hands-on step; its how-to heads DO THIS and the other choices follow under OR, INSTEAD.
-  const ownerRun = marked === undefined ? undefined : ownerRunOf(extract)
-  return { ...rest, question, why, questions, ...drafted, ...(ownerRun === undefined ? {} : { ownerRun }), ...(after === '' ? {} : { after }) }
+  // docketship#284: with no recommended choice (`recommendedChoice` -1) the how-to of the first hands-on choice stays on the card.
+  const ownerRun = ownerRunOf(extract)
+  return { ...choiceRest, question, why, questions, ...drafted, ...(ownerRun === undefined ? {} : { ownerRun }), ...(after === '' ? {} : { after }) }
 }
 
 /** The ways a candidate breaks the card contract or the card lint. The lint reads the structured choices too, since it reads only `options` by itself. */

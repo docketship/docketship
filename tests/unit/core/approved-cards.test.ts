@@ -19,7 +19,9 @@ const rows = (live as unknown as LiveRow[]).map((r) => {
   const p = pres as Presentation
   return { ...r, presentation: { ...p, decision: decisionFor(r.state, p, { title: r.title, ...(r.fixNote === null ? {} : { fixNote: r.fixNote }) }) } } as unknown as Pick<Row, 'key' | 'repo' | 'presentation'> & LiveRow
 })
-const served = withApprovedCards(rows, cards)
+// docketship#284: a row whose thread is asking, or whose by-hand step sits idle, has moved past the sheet (tests/unit/core/card-parsers.test.ts covers that). This file checks the sheet's words laid over each
+// snapshot row, so the rows are served without their state, as a row with no state is never stale on it.
+const served = withApprovedCards(rows.map(({ state: _state, ...bare }) => bare), cards)
 const byKey = new Map(served.map((r) => [r.key, r]))
 const repoOf = (name: string): string => (name === 'docketship' ? 'docketship/docketship' : 'example/prediction')
 const keysOf = (card: ApprovedCard): string[] => rows.filter((r) => card.refs.some((ref) => r.repo === repoOf(ref.repo) && r.key.endsWith(`#${ref.number}`) && (card.group === 'gone' || r.key.startsWith(ref.pr ? 'pr:' : ref.pr === false ? '' : '')))).map((r) => r.key)

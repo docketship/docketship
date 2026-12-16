@@ -108,6 +108,22 @@ describe('docketship run backfill', () => {
     expect(text).toContain('2 would convert, 1 remaining')
   })
 
+  // docketship#284: a card whose owner run already tells the owner what to run needs no backfill thread, and counts with the cards that carry a Run step.
+  it('leaves a card that carries an owner run alone and counts it as already carrying a how-to', async () => {
+    rows.push(row('story:acme/widgets#7', 'Run `pulumi up`?', { presentation: { actions: [{ op: 'thread-on-this' }], decision: { question: 'Run `pulumi up`?', why: 'x', ownerRun: { commands: ['pulumi up'], where: null, when: null, changes: null, pasteBack: null } } } }))
+    try {
+      const { run, out, posts } = backfillSetup(false)
+      expect(await run()).toBe(0)
+      expect(posts).toEqual([])
+      const text = out.join('')
+      expect(text).not.toContain('#7')
+      expect(text).toContain('2 cards already carry a Run step')
+      expect(text).toContain('2 would convert, 1 remaining')
+    } finally {
+      rows.pop()
+    }
+  })
+
   it('prefers the card\'s answer-with-text over reply over thread-on-this', async () => {
     rows.push(row('story:acme/widgets#6', 'Run `pulumi up`?', { presentation: { actions: [{ op: 'thread-on-this' }, { op: 'reply' }, { op: 'answer-with-text' }], decision: { question: 'Run `pulumi up`?', why: 'x' } } }))
     try {

@@ -478,19 +478,20 @@ function withPicks(rows: PageRow[], pickOf: BuildPageRowsInput['recommendationPi
     // docketship#200: Claude's reason and After this sentence lay over the picked card last, so they win over TypeSafe's wording and its After this candidate.
     const op = pickOf?.(read)
     // docketship#220: the insight and the reason lay over the card after `decisionFor` wrote it as you, and TypeSafe's wording can name the owner in the third person, so the whole card is written as you again.
-    return { ...row, presentation: { ...row.presentation, decision: secondPersonDecision(withCardReason(withInsight(withRecommendationPick(decision, op), afterOfPick(insightOf?.(read), read, op)), read, op, reasonOf?.(read))) } }
+    return { ...row, presentation: { ...row.presentation, decision: secondPersonDecision(withCardReason(withInsight(withRecommendationPick(decision, op), afterOfPick(insightOf?.(read), read, op, decision)), read, op, reasonOf?.(read))) } }
   })
 }
 
 /**
  * docketship#209: TypeSafe answers After this from every option, so a pick on one option can sit beside the After this of another (`After Start review: ...` under `Claude recommends: Merge`).
- * With a pick, an After this that names a different option, or says the PR merges when the pick is not Merge, gives way to the picked option's own outcome. Claude's sentence still lays over it afterwards.
+ * With a pick (or the card's own deterministic `decision.pick`, docketship#284), an After this that names a different option, or says the PR merges when the pick is not Merge, gives way to the picked option's own outcome. Claude's sentence still lays over it afterwards.
  */
-function afterOfPick<T extends { after?: string }>(insight: T | undefined, read: RecommendationRead, op: string | undefined): T | undefined {
-  const picked = op === undefined ? undefined : read.options.find((o) => o.op === op)
+function afterOfPick<T extends { after?: string }>(insight: T | undefined, read: RecommendationRead, op: string | undefined, decision?: NonNullable<PageRow['presentation']['decision']>): T | undefined {
+  const effectiveOp = op ?? decision?.pick
+  const picked = effectiveOp === undefined ? undefined : (read.options.find((o) => o.op === effectiveOp) ?? decision?.options.find((o) => o.op === effectiveOp))
   if (insight?.after === undefined || picked === undefined) return insight
   const names = insight.after.startsWith(`After ${picked.label}:`)
-  const merges = op !== 'merge' && insight.after.startsWith('The PR merges')
+  const merges = effectiveOp !== 'merge' && insight.after.startsWith('The PR merges')
   const another = insight.after.startsWith('After ') && !names
   if (names || !(another || merges)) return insight
   const outcome = picked.outcome.replace(/[.\s]+$/, '')

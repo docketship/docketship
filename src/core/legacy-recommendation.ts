@@ -184,7 +184,22 @@ export function legacyParkedQuestion(raw: string): ParkedQuestion | null {
 
 const LINE = /^\s*(?:[-*]\s+)?\**(?:Recommendation|Claude(?:'|’)s default):\**\s*(.+?)\s*$/im
 // docketship#235: the sentence must open with it (after a line start or a sentence end, an optional bullet and emphasis), so a quoted report (`now reads "Claude recommends A"`) is no recommendation.
-const SENTENCE = /(?<=(?:^|[.?!][ \t]+)[ \t]*(?:[-*][ \t]+)?[*_]*)\b(?:Claude recommends|Claude(?:'|’)s default:)\b[^.?!\n]*[.?!]?/im
+const SENTENCE_OPEN = /(?<=(?:^|[.?!][ \t]+)[ \t]*(?:[-*][ \t]+)?[*_]*)\b(?:Claude recommends|Claude(?:'|’)s default:)\b/im
+
+const isSentenceBreakAfter = (c: string | undefined): boolean => c === undefined || c.trim() === '' || c === '"' || c === '\'' || c === ')' || c === ']' || c === '\u201d' || c === '*' || c === '_'
+
+/**
+ * docketship#284: where the sentence that runs through `from` ends: just after its `.`, `?` or `!` when followed by whitespace, a closing quote or bracket, or the end of the text, or at the end of its line.
+ * A `.` inside a decimal (`0.94`) or a filename (`predictor.py`) ends nothing.
+ */
+function sentenceEnd(text: string, from: number, stopAtNewline: boolean): number {
+  for (let i = from; i < text.length; i++) {
+    const c = text[i]
+    if (stopAtNewline && c === '\n') return i
+    if ((c === '.' || c === '?' || c === '!') && isSentenceBreakAfter(text[i + 1])) return i + 1
+  }
+  return text.length
+}
 
 const CLAUDE_LINE = /^Claude recommends:[ \t]*(.*?)[ \t]*$/i
 // docketship#210: the line under a bare `Claude recommends:` heading is a section label (`Done when:`, `## Risk`) when it ends in a colon or opens with `#`.
@@ -221,8 +236,9 @@ export function legacyWrittenRecommendation(body: string): string | null {
   if (claude !== null) return claude
   const line = LINE.exec(body.split('\n').map(unwrapMarkerLine).join('\n'))?.[1]?.trim()
   if (line !== undefined && line !== '') return line
-  const sentence = SENTENCE.exec(body)?.[0]?.trim()
-  return sentence === undefined || sentence === '' ? null : sentence
+  const open = SENTENCE_OPEN.exec(body)
+  const sentence = open === null ? '' : body.slice(open.index, sentenceEnd(body, open.index + open[0].length, true)).trim()
+  return sentence === '' ? null : sentence
 }
 
 /** docketship#235: true when the words at `at` sit inside a pair of double quotes, so a quoted report (`now reads "Claude recommends A"`) is no recommendation of the thread's own. */
@@ -234,9 +250,12 @@ function inQuotes(text: string, at: number): boolean {
 
 /** The sentence of a thread's question that states Claude's recommendation (`Claude recommends ...`, `Recommended: ...`), or null when it states none or only quotes one. */
 export function legacyStatedRecommendation(text: string): string | null {
-  for (const sentence of text.matchAll(/[^.?!]+[.?!]?/g)) {
-    const found = /\brecommend(?:s|ed|ation)?\b/i.exec(sentence[0])
-    if (found !== null && !inQuotes(text, sentence.index + found.index) && sentence[0].trim() !== '') return sentence[0].trim()
+  for (let start = 0; start < text.length; ) {
+    const end = sentenceEnd(text, start, false)
+    const sentence = text.slice(start, end)
+    const found = /\brecommend(?:s|ed|ation)?\b/i.exec(sentence)
+    if (found !== null && !inQuotes(text, start + found.index) && sentence.trim() !== '') return sentence.trim()
+    start = end
   }
   return null
 }
