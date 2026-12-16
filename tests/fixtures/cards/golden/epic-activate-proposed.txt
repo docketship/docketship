@@ -9,10 +9,11 @@ WHY IT’S YOURS
   A thread proposed it; its stories wait until you make it live.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Activate ]
+  ( ) Activate
     the epic goes live and its stories can start
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Send answer ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

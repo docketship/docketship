@@ -15,10 +15,11 @@ INPUTS WAITING ON YOU
     [ Send the output ]
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Approve ]
+  ( ) Approve
     mark it approved so automation can build it
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Send answer ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

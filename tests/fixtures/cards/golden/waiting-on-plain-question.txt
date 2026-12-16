@@ -12,10 +12,11 @@ WHY IT’S YOURS
   The thread's last run ended waiting on you for the step its message names.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Yes, drop them ] CLAUDE'S PICK
+  (•) Yes, drop them CLAUDE'S PICK
     send this decision to the thread so it carries on
-  [ Settle thread ]
+  ( ) Settle thread
     mark the thread settled; the story and any PR stay as they are
+  [ Yes, drop them ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

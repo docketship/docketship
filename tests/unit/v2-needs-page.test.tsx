@@ -95,8 +95,10 @@ describe('NeedsV2 (docketship#5082)', () => {
     row.presentation.decision!.questions = [{ question: 'What now?', header: 'Next', multiSelect: false, options: [{ label: 'Needs a fix (Recommended)', description: 'fix M1' }, { label: 'Mark reviewed', description: 'merge as is' }] }]
     const { act } = show([row])
     await screen.findByText('DO THIS')
-    const card = within(document.querySelector('[data-brief-options]') as HTMLElement).getByText('Needs a fix').closest('[data-v2-choice]') as HTMLElement
-    fireEvent.click(within(card).getByRole('button', { name: /Send/ }))
+    // docketship#272: the choices are one radio group; Claude's pick is selected and one Send answer button sends it.
+    const group = within(document.querySelector('[data-brief-options]') as HTMLElement).getByRole('radiogroup')
+    expect(within(group).getByRole('radio', { checked: true }).textContent).toContain('Needs a fix')
+    fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: 'Needs a fix' }))
   })
 
@@ -1017,9 +1019,14 @@ describe('a Needs You card follows the approved mockup order (docketship#183)', 
     const choices = [...document.querySelectorAll('[data-brief-options] [data-v2-choice]')]
     expect(choices.map((c) => c.querySelector('[data-pick]') !== null)).toEqual([true, false, false])
     expect(choices[0]!.textContent).toContain('Mark reviewed')
-    const primary = within(choices[0] as HTMLElement).getByRole('button', { name: /Send/ })
-    expect(primary.className).toContain('v2-pill')
-    expect(within(choices[1] as HTMLElement).getByRole('button', { name: /Send/ }).className).toContain('v2-ghost')
+    // docketship#272: this pick (Mark reviewed) is held ("Already reviewed at this head"), so it cannot start selected; the group's one confirm button waits for a pick that can be sent.
+    expect(choices.map((c) => c.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
+    expect(choices[0]!.getAttribute('aria-disabled')).toBe('true')
+    const group = document.querySelector('[data-brief-options]') as HTMLElement
+    expect((within(group).getByRole('button', { name: 'Send answer' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(choices[1]!)
+    expect(within(group).getByRole('button', { name: 'Send answer' }).className).toContain('v2-pill')
+    expect(within(group).queryAllByRole('button', { name: /^Send$/ })).toHaveLength(0)
   })
 
   it('"The thread\'s question" is absent when its text equals the card title after sameSentence normalization', async () => {
@@ -1113,6 +1120,8 @@ describe('a Needs You card follows the approved mockup order (docketship#183)', 
       expect(box.hasAttribute('data-no-pick')).toBe(false)
       const marked = document.querySelector('[data-pick]')!.closest('[data-v2-choice]') as HTMLElement
       expect(marked.textContent).toContain('Needs a fix')
+      // docketship#272: the pick is the pre-selected radio, where docketship#207 marked a button.
+      expect(marked.getAttribute('aria-checked')).toBe('true')
     })
 
     it('a card names the reader as "you" in its why, recommendation and option labels', async () => {

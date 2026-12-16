@@ -20,12 +20,13 @@ WHY IT’S YOURS
 ▸ HELD PATHS · 1 FILE
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Mark reviewed ]
+  ( ) Mark reviewed
     record your review so the PR can merge
-  [ Close PR ]
+  ( ) Close PR
     the PR closes unmerged, and its change does not land
-  [ Settle thread ]
+  ( ) Settle thread
     mark the thread settled; the PR stays open and is not merged
+  [ Send answer ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

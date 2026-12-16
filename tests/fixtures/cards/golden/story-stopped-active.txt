@@ -12,10 +12,11 @@ WHY IT’S YOURS
   Nothing moves on it until a thread runs.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Start ] CLAUDE'S PICK
+  (•) Start CLAUDE'S PICK
     start a new agent run on this story
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Start ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

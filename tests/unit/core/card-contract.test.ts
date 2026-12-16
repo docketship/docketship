@@ -80,3 +80,31 @@ describe('choicesPicked', () => {
   it('marks the option the thread\'s own recommendation names', () => expect(choicesPicked(one, { lead: 'Merge', rest: 'CI is green.' })).toBe(true))
   it('marks nothing when the lead names no option', () => expect(choicesPicked(one, { lead: 'Wait a day', rest: '', drafted: 'drafted from the thread and PR' })).toBe(false))
 })
+
+// docketship#272: a recommendation marked only on an option, on an approved card or in a paragraph after the question is the card's recommendation, with no repeated label.
+describe('cardRecommendation: the other places a thread writes it (docketship#272)', () => {
+  const noRec = (over: Partial<Decision>): Decision => ({ question: 'Which fix?', why: 'w', options: [], ...over })
+  it('reads the one (Recommended) option and its description when nothing else is written', () => {
+    const d = noRec({ questions: [{ question: 'Which fix?', header: 'Fix', multiSelect: false, options: [{ label: 'Patch the parser (Recommended)', description: 'The test passes.' }, { label: 'Rewrite it', description: 'A week.' }] }] })
+    expect(cardRecommendation(d)).toEqual({ lead: 'Patch the parser', rest: 'The test passes.' })
+  })
+  it('reads no recommendation from two questions that each mark an option', () => {
+    const q = { question: 'Q', header: 'H', multiSelect: false, options: [{ label: 'A (Recommended)', description: 'a' }, { label: 'B', description: 'b' }] }
+    expect(cardRecommendation(noRec({ questions: [q, q] }))).toBeNull()
+  })
+  it('reads an approved card’s recommendation and turns its code tags into backticks', () => {
+    const approved = { head: 'MERGE', meta: 'm', tone: 'ask', chips: [], steps: [], options: [], recommendation: 'Merge it. <code>CI</code> is green.' }
+    expect(cardRecommendation(noRec({ approved, recommendation: 'Merge. Other words.' }))).toEqual({ lead: 'Merge it', rest: '`CI` is green.' })
+  })
+  it.each([
+    ['Claude recommends: merge it. CI is green.'],
+    ['**Claude recommends:** merge it. CI is green.'],
+    ['`Claude recommends` merge it. CI is green.'],
+    ['claude recommends - merge it. CI is green.'],
+  ])('drops the leading label from %s', (recommendation) => {
+    expect(cardRecommendation(noRec({ recommendation }))).toEqual({ lead: 'Merge it', rest: 'CI is green.' })
+  })
+  it('reads a stand-in as no recommendation', () => {
+    expect(cardRecommendation(noRec({ recommendation: 'The thread gave no recommendation.' }))).toBeNull()
+  })
+})

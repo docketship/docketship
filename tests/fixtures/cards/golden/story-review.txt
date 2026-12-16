@@ -9,10 +9,11 @@ WHY IT’S YOURS
   Its record asks for your review before it moves.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Start review ]
+  ( ) Start review
     a thread reviews the PR and reports back
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Send answer ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

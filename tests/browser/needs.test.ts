@@ -84,11 +84,11 @@ async function openNeeds(width: number, d: Decision, extraOps: string[] = [], pr
 const openFold = async (page: Page, id: string): Promise<void> => {
   await page.locator(`[data-fold="${id}"] > button`).click()
 }
+/** docketship#272: the options are radio cards; each reads as [label, held, why it is held]. */
 const optionButtons = (page: Page): Promise<Array<[string, boolean, string | null]>> =>
-  page.locator('[data-options] [data-v2-choice]').evaluateAll((els) => els.map((el) => {
-    const button = el.querySelector('.v2-nd-opt-send button') as HTMLButtonElement
-    return [(el.querySelector('.v2-nd-opt-label')?.textContent ?? '').trim(), button.disabled, button.getAttribute('title')]
-  }))
+  page.locator('[data-options] [role="radio"]').evaluateAll((els) => els.map((el) => [
+    (el.querySelector('.v2-nd-opt-label')?.textContent ?? '').trim(), el.getAttribute('aria-disabled') === 'true', el.querySelector('[data-held]')?.textContent ?? null,
+  ] as [string, boolean, string | null]))
 const noSidewaysScroll = (page: Page): Promise<boolean> => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 
 describe.skipIf(!runnable)('the v2 needs card in Chromium (#3189)', () => {
@@ -247,16 +247,12 @@ describe.skipIf(!runnable)('the v2 needs card in Chromium (#3189)', () => {
     }, 60_000)
   })
 
-  it('at 390px renders BusyLabel option buttons at the same height as plain option buttons', async () => {
+  // docketship#272: the options are one radio group and one confirm button, so there are no per-option buttons whose heights could differ; each target is at least 44px high.
+  it('at 390px renders each radio card and the confirm button at least 44px high', async () => {
     const { page, close } = await openNeeds(390, decision())
-    const heights = await page.locator('[data-options] .v2-nd-opt-send button').evaluateAll((els) =>
-      els.map((el) => ({ text: el.getAttribute('aria-label') ?? (el.textContent ?? '').trim(), height: Math.round(el.getBoundingClientRect().height) })),
-    )
-    const startReview = heights.find((h) => h.text === 'Start review')
-    const closePr = heights.find((h) => h.text === 'Close PR')
-    expect(startReview).toBeDefined()
-    expect(closePr).toBeDefined()
-    expect(startReview!.height).toBe(closePr!.height)
+    const heights = await page.locator('[data-options] [role="radio"], [data-options] > div > div > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
+    expect(heights.length).toBe(4)
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
     await close()
   }, 60_000)
 })

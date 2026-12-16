@@ -18,10 +18,11 @@ WHY IT’S YOURS
   start the relaunch.
 
 DO THIS · THIS CARD TAKES NO TEXT
-  [ Retry ]
+  ( ) Retry
     try the start again
-  [ Dismiss ]
+  ( ) Dismiss
     clear the failure without starting anything
+  [ Send answer ]
 
 OR ACT NOW
   [ Discuss in T3 ] [ Open PR ]

@@ -16,12 +16,13 @@ WHY IT’S YOURS
   (12-02), so the failure may not hold now.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Re-run checks ] CLAUDE'S PICK
+  (•) Re-run checks CLAUDE'S PICK
     the hub re-runs the failing checks at the PR head
-  [ Fix again ]
+  ( ) Fix again
     a new Fix thread works on what blocks this PR
-  [ Close PR ]
+  ( ) Close PR
     the PR closes unmerged, and its change does not land
+  [ Re-run checks ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

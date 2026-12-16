@@ -65,8 +65,8 @@ describe('a Needs You card drops regions with no fact (docketship#25)', () => {
 
   it('each option prints its label once', async () => {
     show(storyRow())
-    const text = await cardText()
-    expect(count(text, 'Settle thread')).toBe(1)
+    // docketship#272: a lone action keeps one direct button labelled with its own name, so the label prints once.
+    expect(count(await cardText(), 'Settle thread')).toBe(1)
   })
 
   it('a card reads its regions in the order Ask, Why it’s yours, Do this, Story', async () => {
@@ -131,6 +131,8 @@ describe('an owner-step card offers Done before Settle (docketship#186)', () => 
     const text = await cardText()
     expect(text.indexOf('Done, continue the thread')).toBeGreaterThan(-1)
     expect(text.indexOf('Done, continue the thread')).toBeLessThan(text.indexOf('Settle thread'))
+    // docketship#272: the options are one radio group; Done is selected, then the confirm button sends it.
+    fireEvent.click(screen.getByRole('radio', { name: /Done, continue the thread/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Done, continue the thread' }))
     await vi.waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: 'Done: Issue the dev probe invite and send its token' }))
   })
@@ -142,6 +144,7 @@ describe('an owner-step card offers Done before Settle (docketship#186)', () => 
     expect(text.indexOf('Send it through T3')).toBeGreaterThan(-1)
     expect(text.indexOf('Send it through T3')).toBeLessThan(text.indexOf('Done, continue the thread'))
     expect(document.querySelector('input[type="password"]')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: /Send it through T3/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Send it through T3' }))
     await vi.waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'reply', { text: expect.stringContaining('request_secret') }))
   })

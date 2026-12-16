@@ -14,7 +14,7 @@ import { OWNER_ONLY_DEFAULT, ownerOnlyMatch } from './answer-pass.js'
 import { claudeRecommendsLine } from './recommendation-line.js'
 import { parseParkedQuestion, type ParkedQuestion } from './parked-options.js'
 import { plainRefusal, refusalOfHold } from './merge-refusal.js'
-import { breaksOf, oneSentence, plainQuestion, splitParagraphs, whyFromRest } from './card-text.js'
+import { breaksOf, oneSentence, plainQuestion, recommendationFromRest, splitParagraphs, whyFromRest } from './card-text.js'
 import { draftQuestion, isImperativeClause, questionProblems } from './question-lint.js'
 import { unwrapMarkerLine } from './prose-normalize.js'
 import { secondPersonText } from './card-lint.js'
@@ -813,14 +813,16 @@ export function finishDecision(d: Decision, need: string): Decision {
   const tag = tagged.tag
   const task = need === 'answer' && d.run === undefined && d.ownerRun === undefined && (d.questions?.length ?? 0) === 0 && isOwnerStep(question, d.question)
   const context = whyFromRest(rest)
-  const why = secondPersonText(readerProse(context === '' ? d.why : `${context} ${d.why}`.trim()))
+  // docketship#272: a `Claude recommends:` paragraph the thread wrote after its question is the card's recommendation when the decision has none.
+  const written = d.recommendation ?? recommendationFromRest(rest) ?? undefined
+  const why =secondPersonText(readerProse(context === '' ? d.why : `${context} ${d.why}`.trim()))
   const questions = d.questions?.map((q) => ({ ...q, question: secondPersonText(readerProse(q.question, false)), options: q.options.map((o) => ({ ...o, label: secondPersonText(readerProse(o.label, false)), description: secondPersonText(readerProse(o.description, false)) })) }))
   return {
     ...d,
     question,
     why,
     ...(questions === undefined ? {} : { questions }),
-    ...(d.recommendation === undefined ? {} : { recommendation: secondPersonText(readerProse(d.recommendation)) }),
+    ...(written === undefined ? {} : { recommendation: secondPersonText(readerProse(written)) }),
     ...(tag === undefined ? {} : { tag }),
     ...(task ? { task: { step: capital(question) } } : {}),
   }

@@ -2,6 +2,7 @@
 // quoted labels, `(1)` markers, labels with colons, one "X, or Y" sentence); the needs page reads a brief with no `docketship:questions` comment through it, and the backfill
 // below converts a brief comment's prose Options into AskUserQuestion's `questions` with the same parse. Pure: a brief comment in, the comment's new text out.
 import { parseBriefComment, QuestionsSchema, questionsCommentText, readQuestions, type BriefQuestions } from './brief.js'
+import { claudeRecommendsAt } from './card-text.js'
 import { firstSentence, questionLimitViolation } from './question-limits.js'
 
 const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
@@ -64,7 +65,15 @@ const choicesIn = (text: string): Choice[] => {
  * `- Label: outcome - Label: outcome` (one question); `1. Header. Label: … Label: … 2. Header. …` (one question per number);
  * `"Label": outcome. "Label": outcome` (one question).
  */
-export const questionsOf = (text: string): BriefQuestion[] => withRecommended(rawQuestionsOf(text))
+export const questionsOf = (text: string): BriefQuestion[] => withRecommended(withoutRecommendsClause(rawQuestionsOf(text)))
+
+/** docketship#272: a `Claude recommends: ...` clause a thread wrote after its last option belongs to the recommendation box, so it leaves the last option's text. */
+const withoutRecommendsClause = (qs: BriefQuestion[]): BriefQuestion[] => qs.map((q) => {
+  const last = q.choices.at(-1)
+  if (last === undefined) return q
+  const cut = (t: string): string => { const at = claudeRecommendsAt(t); return at < 0 ? t : t.slice(0, at).trim() }
+  return { ...q, choices: [...q.choices.slice(0, -1), { ...last, label: cut(last.label), outcome: cut(last.outcome) }].filter((c) => c.label !== '') }
+})
 
 const rawQuestionsOf = (text: string): BriefQuestion[] => {
   const numbered = text.split(/(?:^|\s)\d+\.\s+(?=[A-Z])/).map((t) => t.trim()).filter(Boolean)

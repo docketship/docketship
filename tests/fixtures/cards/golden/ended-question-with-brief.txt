@@ -18,10 +18,11 @@ WHY IT’S YOURS
 ▸ EVIDENCE · 1 POINT
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ One value for every account ] CLAUDE'S PICK
+  (•) One value for every account CLAUDE'S PICK
     No schema change; both customers are covered.
-  [ A value per account ]
+  ( ) A value per account
     Adds a settings column and a migration.
+  [ Send answer ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

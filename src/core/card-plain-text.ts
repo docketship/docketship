@@ -103,7 +103,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const lesson = d.lesson
   const textOp = textOpOf(rowOps)
   const questions = d.task !== undefined ? [] : cardQuestions(d)
-  const rec: CardRec | null = d.task !== undefined ? null : cardRecommendation(d)
+  const rec: CardRec | null = cardRecommendation(d)
   const hasRun = d.run !== undefined || d.ownerRun !== undefined
   const instead = hasRun ? (questions.length === 1 ? withoutRunOption(questions) : questions) : []
   const runIsPick = hasRun && instead !== questions
@@ -121,7 +121,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const noThread = failedStart || (row.threadUrl == null && row.state.kind === 'idle' && d.threadAsk === undefined)
   const askShown = !noThread && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : !sameSentence(stripLinks(d.question), headlineOf(d.question))) && !sameSentence(d.question, row.title)
   const pickOp = rec === null || choicesPicked(questions, rec) ? null : (rest.find((o) => o.op === d.pick) ?? rest.find((o) => isPick(o.label, rec.lead)))?.op ?? null
-  const recShown = d.task === undefined && approved === undefined && lesson === undefined && rec !== null
+  const recShown = lesson === undefined && rec !== null
   const recNamed = choicesPicked(questions, rec) || pickOp !== null || runIsPick
 
   // Header and headline.
@@ -157,7 +157,6 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   if (approved !== undefined) {
     if (approved.chips.length > 0) whyLines.push(...wrap(approved.chips.map((c) => c.text).join(' · '), width, '  '))
     approved.steps.forEach((s, i) => whyLines.push(...wrap(s, width, '     ', `  ${i + 1}. `)))
-    if (approved.recommendation !== undefined) whyLines.push(...wrap(`CLAUDE RECOMMENDS: ${approved.recommendation}`, width, '  '))
   }
   if (d.noBrief !== undefined) whyLines.push(...wrap(d.noBrief, width, '  '))
   for (const h of facts?.holds ?? []) whyLines.push(...wrap(`${h.rule}: ${h.reason}`, width, '    ', '  - '))
@@ -226,13 +225,31 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
     if (outcome !== undefined && outcome.trim() !== '') buttons.push(...wrap(outcome, width, '    '))
     if (held !== undefined) buttons.push(...wrap(`Not available: ${held}`, width, '    '))
   }
+  // docketship#272: a group of two or more choices is one radio group and one confirm button naming the selected action, as the page draws it. `( )` is an unselected radio and `(•)` the selected one.
+  const radioGroup = (items: Array<{ label: string; tags: readonly string[]; outcome: string | undefined; held: string | undefined; pick: boolean; confirm: string }>): void => {
+    const selected = items.find((i) => i.pick && i.held === undefined)
+    for (const i of items) {
+      buttons.push(...wrap(`${i === selected ? '(•)' : '( )'} ${[i.label, ...i.tags].join('  ')}`, width, '      ', '  '))
+      if (i.outcome !== undefined && i.outcome.trim() !== '') buttons.push(...wrap(i.outcome, width, '    '))
+      if (i.held !== undefined) buttons.push(...wrap(`Not available: ${i.held}`, width, '    '))
+    }
+    buttons.push(`  [ ${selected?.confirm ?? 'Send answer'} ]`)
+  }
   const list = (qs: typeof questions, afterRun: boolean): void => {
     qs.forEach((q, qi) => {
       const marked = q.choices.some((c) => c.recommended === true)
       const single = qs.length === 1 && q.multi !== true
       const isCardPick = (o: (typeof q.choices)[number]): boolean => (marked ? o.recommended === true : single && !afterRun && rec !== null && isPick(o.label, rec.lead))
       if (!single) buttons.push(...wrap(`${qi + 1}  ${q.question ?? q.header ?? ''}${q.multi === true ? '  (pick any)' : ''}`, width, '     ', '  '))
-      for (const o of single ? pickFirst(q.choices, isCardPick) : q.choices) {
+      const ordered = single ? pickFirst(q.choices, isCardPick) : q.choices
+      if (single && textOp !== null && ordered.length > 1) {
+        radioGroup(ordered.map((o) => {
+          const bound = bindOption(o, offered)
+          return { label: o.label, tags: [...(isCardPick(o) ? [PICK] : []), ...(bound.kind === 'verb' ? [`(${bound.op})`] : [])], outcome: rec !== null && rec.rest !== '' && isCardPick(o) && sameSentence(o.outcome, rec.rest) ? '' : o.outcome, held: bound.kind === 'verb' ? bound.disabled : undefined, pick: isCardPick(o), confirm: bound.kind === 'verb' ? OP_LABEL[bound.op] ?? o.label : 'Send answer' }
+        }))
+        return
+      }
+      for (const o of ordered) {
         const bound = bindOption(o, offered)
         button(o.label, [...(isCardPick(o) ? [PICK] : []), ...(bound.kind === 'verb' ? [`(${bound.op})`] : [])], o.outcome, bound.kind === 'verb' ? bound.disabled : undefined)
       }
@@ -242,7 +259,9 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
     button(d.options.find((o) => o.label === DONE_LABEL)?.label ?? 'I did this', [], undefined)
     for (const o of rest) button(o.label, [], o.outcome, o.disabled)
   } else if (approved !== undefined) {
-    approved.options.forEach((o, i) => button(o.label, i === 0 ? [PICK] : [], o.op === undefined ? undefined : d.options.find((x) => x.op === o.op)?.outcome))
+    const outcomeOf = (o: (typeof approved.options)[number]): string | undefined => (o.op === undefined ? undefined : d.options.find((x) => x.op === o.op)?.outcome)
+    if (approved.options.length > 1) radioGroup(approved.options.map((o, i) => { const op = o.op !== undefined && isOp(o.op) && rowOps.includes(o.op) ? o.op : null; return { label: o.label, tags: i === 0 ? [PICK] : [], outcome: outcomeOf(o), held: op !== null || textOp !== null ? undefined : 'This card takes no reply', pick: i === 0, confirm: op !== null ? o.label : 'Send answer' } }))
+    else approved.options.forEach((o, i) => button(o.label, i === 0 ? [PICK] : [], outcomeOf(o)))
   } else if (lesson !== undefined) {
     for (const a of row.presentation.actions ?? []) button(OP_LABEL[a.op] ?? a.op, [], undefined)
   } else {
@@ -251,7 +270,13 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
       buttons.push('  OR, INSTEAD')
       list(instead, runIsPick)
     }
-    if (!hasChoices && rest.length > 0) for (const o of pickFirst(rest, (x) => pickOp === x.op)) button(o.label, pickOp === o.op ? [PICK] : [], o.outcome, o.disabled)
+    if (!hasChoices && rest.length > 0) {
+      // docketship#272: each accept-item is a sign-off of its own and keeps its Accept button; the other options are one radio group.
+      for (const o of rest.filter((x) => x.op === 'accept-item')) button(o.label, [], o.outcome, o.disabled)
+      const others = pickFirst(rest.filter((x) => x.op !== 'accept-item'), (x) => pickOp === x.op)
+      if (others.length > 1) radioGroup(others.map((o) => ({ label: o.label, tags: pickOp === o.op ? [PICK] : [], outcome: o.outcome, held: o.disabled, pick: pickOp === o.op, confirm: o.label })))
+      else for (const o of others) button(o.label, pickOp === o.op ? [PICK] : [], o.outcome, o.disabled)
+    }
   }
   if (textOp !== null) buttons.push(...wrap(`[ Reply box ]  ${placeholderFor(d, textOp)}`, width, '      ', '  '))
   page.caption(`DO THIS · ${textOp === null ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}`, buttons)

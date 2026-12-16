@@ -20,13 +20,14 @@ WHY IT’S YOURS
   nudges, so the step is yours.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Rebase, then ask again ] CLAUDE'S PICK
+  (•) Rebase, then ask again CLAUDE'S PICK
     the thread rebases the PR on its base, resolves the conflicts, pushes
     and asks for the merge again
-  [ Resolve conflict ]
+  ( ) Resolve conflict
     start an agent run to rebase the branch and resolve merge conflicts
-  [ Settle thread ]
+  ( ) Settle thread
     mark the thread settled; the PR stays open and is not merged
+  [ Rebase, then ask again ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

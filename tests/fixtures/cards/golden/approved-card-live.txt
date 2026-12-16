@@ -10,13 +10,14 @@ CI GREEN 1a2b3c4 · 2 files +52 -12 · CHECKS 6 pass · CLOSES #88
 WHAT IT CHANGES
   2 files, +52 −12
 
+Claude recommends: Merge it. The workflow change is limited to the retry
+interval.
+
 WHY IT’S YOURS
   PR #412 edits infra/deploy.yml, which is on the merge-hold list.
   infra/deploy.yml · CI green
   1. Open the diff of infra/deploy.yml.
   2. Check the new retry interval is 30 seconds.
-  CLAUDE RECOMMENDS: Merge it. The workflow change is limited to the retry
-  interval.
   No brief for 1a2b3c4: Start review writes one
   - touches infra/**: The repo policy holds pull requests that change files
     matching infra/**, and this PR changes one.
@@ -24,10 +25,11 @@ WHY IT’S YOURS
 ▸ HELD PATHS · 1 FILE
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Merge ] CLAUDE'S PICK
+  (•) Merge CLAUDE'S PICK
     merge the PR now
-  [ Close PR ]
+  ( ) Close PR
     the PR closes unmerged, and its change does not land
+  [ Merge ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

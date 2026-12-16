@@ -13,10 +13,11 @@ WHY IT’S YOURS
   checks the epic delivered its outcome before closing it.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Verify ] CLAUDE'S PICK
+  (•) Verify CLAUDE'S PICK
     a thread checks the epic delivered its outcome, then reports
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Verify ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

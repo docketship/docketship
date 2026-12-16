@@ -9,10 +9,11 @@ WHY IT’S YOURS
   The verify command `pnpm test` failed.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Settle thread ]
+  ( ) Settle thread
     mark the thread settled; the story and any PR stay as they are
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Send answer ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW
