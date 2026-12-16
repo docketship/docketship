@@ -1,5 +1,6 @@
 // docketship#4856 (reqts/stuck-automation.md): the hub's picks for a status pending for a day and a used-up red PR on a quiet base, and the comment that closes such a PR. The rules they read are
 // in src/core/stuck-automation.ts, which the derive reads too. The hub's launch class sends them (packages/hub/src/automation-launch-rules.ts).
+import { fixNoteText } from '../../packages/contracts/src/index.ts'
 import { attemptHoldOf } from '../core/attempt-launch.js'
 import { mergeHoldListHolds } from '../core/facts.js'
 import { storyMarkerOf } from '../producer/common/status-comment.js'
@@ -136,7 +137,7 @@ function lastFixLine(candidate: Candidate, input: StuckPickInput): string {
   if (newest === null || newest.key === null) return 'none recorded'
   const ending = fixEndingNotes(input.threads, input.ledger.automation)(candidate.row.key, newest.key)
   const thread = candidate.prThreads.reduce<ThreadFacts | null>((found, t) => (found === null || Date.parse(t.createdAt) > Date.parse(found.createdAt) ? t : found), null)
-  return `${minute(newest.at)} on head ${code(newest.key.slice(0, 12))}${thread === null ? '' : `, thread ${code(thread.threadId)}`}${ending === null ? '' : `: ${ending}`}`
+  return `${minute(newest.at)} on head ${code(newest.key.slice(0, 12))}${thread === null ? '' : `, thread ${code(thread.threadId)}`}${ending === null ? '' : `: ${fixNoteText(ending)}`}`
 }
 
 /** The failing checks, the pending status and the conflict, as the comment names them. */

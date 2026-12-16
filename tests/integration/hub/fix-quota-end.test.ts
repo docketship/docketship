@@ -18,6 +18,7 @@ import { threadIdFor } from '../../../src/launch/ids.js'
 import type { RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -127,7 +128,7 @@ describe('a red PR whose last thread ended errored on a provider quota message',
     const row = await prRow(base)
     expect(row.state).toMatchObject({ kind: 'busy', work: { kind: 'ended', ending: { kind: 'errored' } }, facts: { kind: 'red', why: ['checks'] } })
     expect(row.presentation).toMatchObject({ section: 'needs-you', need: 'fix' })
-    expect(row.fixNote).toBe('Thread stopped on the Antigravity quota (reset time not reported)')
+    expect(fixNoteText(row.fixNote ?? '')).toBe('Thread stopped on the Antigravity quota (reset time not reported)')
     expect(classifyFixNote(row.fixNote).kind).toBe('quota')
     const cleared = await fixClear(base)
     expect(cleared.out).toContain('Fix rows a Fix thread can clear: 0\n')
@@ -138,7 +139,7 @@ describe('a red PR whose last thread ended errored on a provider quota message',
   it('names the reset time when the message carries one', async () => {
     const base = await hub(erroredFix('You have reached your Antigravity quota for this period. Quota resets 2026-11-30T09:00:00Z.'))
     const row = await prRow(base)
-    expect(row.fixNote).toBe('Thread stopped on the Antigravity quota (resets 2026-11-30T09:00:00Z)')
+    expect(fixNoteText(row.fixNote ?? '')).toBe('Thread stopped on the Antigravity quota (resets 2026-11-30T09:00:00Z)')
     expect((await fixClear(base)).code).toBe(0)
   })
 })

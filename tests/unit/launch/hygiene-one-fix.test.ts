@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, Presentation, Row, SubjectKey } from '../../../src/core/model.js'
 import { fixCapSpent, classifyFixNote, redDecision } from '../../../src/core/red-card.js'
 import { HYGIENE_FIX_NOTE, hygieneOnlyHead } from '../../../src/core/process-checks.js'
-import { fixDecisionsOf, fixSkipNotes, PICKED_NOTE, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, PICKED_NOTE, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { prSnapshot } from '../../helpers/row-feed.js'
 
 const REPO = 'acme/app'
@@ -60,7 +62,7 @@ describe('a second red hygiene result on the same head', () => {
 
   it('launches no second Fix, and the note names the one automatic Fix', () => {
     expect(picks(spent())).toEqual([])
-    expect(fixSkipNotes(spent()).get(KEY)).toBe(HYGIENE_FIX_NOTE)
+    expect(fixSkipNotes(spent()).get(KEY)).toBe(fixNoteText(HYGIENE_FIX_NOTE))
   })
 
   it('gets no escalated Fix, no retry and no rerun', () => {
@@ -76,7 +78,7 @@ describe('a red head that fails more than hygiene', () => {
   it('keeps its retry and escalated Fix when a code check fails beside hygiene', () => {
     const i = input(['hygiene', 'test'], { automation: [fixOn('sha-7')] })
     expect(pickFixRetries(i, () => ({ kind: 'escalate' }))).toHaveLength(1)
-    expect(fixSkipNotes(i).get(KEY)).not.toBe(HYGIENE_FIX_NOTE)
+    expect(fixSkipNotes(i).get(KEY)).not.toBe(fixNoteText(HYGIENE_FIX_NOTE))
   })
 
   it('keeps its retry when the head also conflicts', () => {

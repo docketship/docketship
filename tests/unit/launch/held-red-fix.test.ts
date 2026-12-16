@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, Row, SubjectKey } from '../../../src/core/model.js'
 import { fixSkipNeedsPerson } from '../../../src/core/fix-skip-note.js'
-import { fixDecisionsOf, fixSkipNotes, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, PICKED_NOTE, type FixInput, fixSkipNotes as rawFixSkipNotes } from '../../../src/launch/autostart.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { envSnapshot, prSnapshot } from '../../helpers/row-feed.js'
 
 const REPO = 'acme/app'
@@ -94,14 +96,14 @@ describe('a held PR that went red after its merge ask', () => {
 
 // docketship#3208: the hub words a skipped held-red row from the scan's note, and `fixSkipNeedsPerson` reads that note. These cases pin the predicate to the notes `scanFixes` writes.
 describe('which skip notes of a held-red row need a person (docketship#3208)', () => {
-  const noteOf = (i: FixInput): string | undefined => fixSkipNotes(i).get(KEY)
+  const noteOf = (i: FixInput): string | undefined => rawFixSkipNotes(i).get(KEY)
 
   it('reads a blocking label on the PR, a spent launch cap and a conflict-only run as a person\'s', () => {
     const labelled = input(heldBy(ASK, conflict), { prs: [prSnapshot(REPO, 7, { checks: 'success', mergeable: 'CONFLICTING', headSha: SHA, labels: ['needs-decision'] })] })
     expect(fixSkipNeedsPerson(noteOf(labelled) ?? '')).toBe(true)
     const spent = ['a', 'b', 'c'].map((sha) => record('fix', sha))
     const checks = input(heldBy(ASK, { kind: 'red', why: ['checks'] }), { prs: [prSnapshot(REPO, 7, { checks: 'failure', headSha: SHA })] }, spent)
-    expect(noteOf(checks)).toBe('3 Fix launches spent')
+    expect(fixNoteText(noteOf(checks) ?? '')).toBe('3 Fix launches spent')
     expect(fixSkipNeedsPerson(noteOf(checks) ?? '')).toBe(true)
   })
 

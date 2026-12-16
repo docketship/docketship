@@ -25,9 +25,9 @@ describe('classifyFixNote', () => {
     ['story #12 not read yet', { kind: 'other', note: 'story #12 not read yet' }],
     ['3 Fix launches spent', { kind: 'spent', runs: 3 }],
     ['3 conflict-only Fix launches in a row', { kind: 'spent', runs: 3 }],
-    ['Fix thread failed: Claude could not authenticate', { kind: 'launch-fault', note: 'Fix thread failed: Claude could not authenticate' }],
-    ['Fix thread is not listed in T3', { kind: 'launch-fault', note: 'Fix thread is not listed in T3' }],
-    ['checks rerun failed to start', { kind: 'launch-fault', note: 'checks rerun failed to start' }],
+    ['Fix thread failed: Claude could not authenticate', { kind: 'launch-fault', note: 'Fix thread failed: Claude could not authenticate', cause: 'auth' }],
+    ['Fix thread is not listed in T3', { kind: 'launch-fault', note: 'Fix thread is not listed in T3', cause: 'not-listed' }],
+    ['checks rerun failed to start', { kind: 'launch-fault', note: 'checks rerun failed to start', cause: 'rerun-not-started' }],
     ['Fix ended WAITING ON james: press Merge on PR #40', { kind: 'asked-james', text: 'press Merge on PR #40' }],
     // docketship#4983: prediction#2100's note on 2026-11-30.
     ['Fix ended WAITING ON person: answers to Q1 to Q4 on PR 2100, then a human adds `domain-reviewed` to #2086', { kind: 'asked-person', text: 'answers to Q1 to Q4 on PR 2100, then a human adds `domain-reviewed` to #2086' }],

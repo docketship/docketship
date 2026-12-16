@@ -1,6 +1,7 @@
 // docketship#2787: the Fix ending lookups group the threads and the records once per snapshot, however many scans read that snapshot, and read the same notes as before.
 import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, ThreadFacts } from '../../../src/core/model.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 import { AutomationIndex } from '../../../src/core/source-lookup.js'
 import { fixEndings, fixSettledNoPush } from '../../../src/launch/fix-ending.js'
 import { threadIdFor } from '../../../src/core/work.js'
@@ -26,7 +27,7 @@ describe('fixEndings', () => {
     const threads = counted<ThreadFacts>([])
     const automation = counted([fix('sha1', '2026-11-10T01:00:00.000Z')])
     expect(fixEndings(threads.items, automation.items).lost(PR, 'sha1')).toBe(true)
-    expect(fixEndings(threads.items, automation.items).note(PR, 'sha1')).toBe('Fix thread is not listed in T3')
+    expect(fixNoteText(fixEndings(threads.items, automation.items).note(PR, 'sha1'))).toBe('Fix thread is not listed in T3')
     expect(fixSettledNoPush(threads.items, automation.items)(PR, 'sha1')).toBe(false)
     expect(automation.walks()).toBe(1)
     expect(threads.walks()).toBe(1)
@@ -35,15 +36,15 @@ describe('fixEndings', () => {
   it('reads a record appended to the same array', () => {
     const automation = [fix('sha1', '2026-11-10T01:00:00.000Z')]
     const threads: ThreadFacts[] = []
-    expect(fixEndings(threads, automation).note(PR, 'sha1')).toBe('Fix thread is not listed in T3')
+    expect(fixNoteText(fixEndings(threads, automation).note(PR, 'sha1'))).toBe('Fix thread is not listed in T3')
     automation.push({ threadId: PR, rule: 'fix-rerun', key: 'sha1', value: null, at: '2026-11-10T01:30:00.000Z' } as AutomationRecord)
-    expect(fixEndings(threads, automation).note(PR, 'sha1')).toBe('checks rerun once, still red')
+    expect(fixNoteText(fixEndings(threads, automation).note(PR, 'sha1'))).toBe('checks rerun once, still red')
   })
 
   it('builds a separate index for a separate snapshot', () => {
     const threads: ThreadFacts[] = []
     expect(fixEndings(threads, [fix('sha1', '2026-11-10T01:00:00.000Z')]).lost(PR, 'sha2')).toBe(true)
-    expect(fixEndings(threads, [{ ...fix('sha2', '2026-11-10T01:00:00.000Z'), rule: 'fix-rerun', value: 'failed' } as AutomationRecord]).note(PR, 'sha2')).toBe('checks rerun failed to start')
+    expect(fixNoteText(fixEndings(threads, [{ ...fix('sha2', '2026-11-10T01:00:00.000Z'), rule: 'fix-rerun', value: 'failed' } as AutomationRecord]).note(PR, 'sha2'))).toBe('checks rerun failed to start')
   })
 
   it('gives the notes the whole ledger gives when it reads only the Fix scan records of the automation index (docketship#3032)', () => {
@@ -94,7 +95,7 @@ describe('fixEndings.note after a relaunch', () => {
 
   it('words a relaunch that settled with no push as its own note', () => {
     const threads = [thread(1, '2026-11-10T01:00:30.000Z', 'Working on it.', 'cancelled'), thread(2, '2026-11-10T02:00:30.000Z', SETTLE)]
-    expect(fixEndings(threads, [sent('01'), rec('fix-relaunch', '2026-11-10T02:00:00.000Z'), sent('02')]).note(PR, 'sha1')).toBe('Fix relaunched, no push')
+    expect(fixNoteText(fixEndings(threads, [sent('01'), rec('fix-relaunch', '2026-11-10T02:00:00.000Z'), sent('02')]).note(PR, 'sha1'))).toBe('Fix relaunched, no push')
   })
 
   it('reads the newer of a base-move retry and a relaunch', () => {
@@ -153,7 +154,7 @@ describe('fixEndings on a second Fix of one head', () => {
 
   it('drops the earlier retry note once a Fix was sent after the head was exhausted', () => {
     const retried = [records[0]!, { threadId: PR, rule: 'fix-base-retry', key: 'sha1', value: 'base-0', at: '2026-11-10T01:30:00.000Z' } as AutomationRecord, ...records.slice(1)]
-    expect(fixEndings(threads, retried).note(PR, 'sha1')).toBe('Fix asked: Which of the two schemas do you want?')
+    expect(fixNoteText(fixEndings(threads, retried).note(PR, 'sha1'))).toBe('Fix asked: Which of the two schemas do you want?')
   })
 })
 

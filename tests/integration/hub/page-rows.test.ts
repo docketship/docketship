@@ -20,6 +20,7 @@ import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-st
 import type { MirrorIssue, MirrorMeta, MirrorPr } from '../../../src/github-mirror/types.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -181,7 +182,7 @@ describe('hub page rows (#2109)', () => {
 
   it('carries the fix note of a red PR row and none on a row that is not red', async () => {
     const base = await hub({ checks: 'failure', rows: { fixNotes: () => new Map([[PR_40, 'bridge full 3 of 3']]) } })
-    expect((await rowOf(base, PR_40)).fixNote).toBe('bridge full 3 of 3')
+    expect(fixNoteText((await rowOf(base, PR_40)).fixNote ?? '')).toBe('bridge full 3 of 3')
     expect((await rowOf(base, STORY_8)).fixNote).toBeNull()
   })
 
@@ -198,7 +199,7 @@ describe('hub page rows (#2109)', () => {
     const red = await rowOf(await hub({ checks: 'failure', rows: { fixNotes: () => new Map([[PR_40, note]]) } }), PR_40)
     expect(red.presentation).toMatchObject({ section: 'needs-you', primary: 'fix' })
     expect(red.presentation.label).toBe('Red, Fix waits on James: checks failing')
-    expect(red.fixNote).toBe(note)
+    expect(fixNoteText(red.fixNote ?? '')).toBe(note)
   })
 
   // docketship#3214: another PR must merge first, so the row leaves needs-you and says what it waits on.
@@ -289,7 +290,7 @@ describe('hub page rows (#2109)', () => {
     dir = '/work/two'
     expect((await rowOf(base, PR_40)).project).toBe('/work/two')
     notes = new Map([[PR_40, 'second note']])
-    expect((await rowOf(base, PR_40)).fixNote).toBe('second note')
+    expect(fixNoteText((await rowOf(base, PR_40)).fixNote ?? '')).toBe('second note')
     viewer = { login: 'dana-dev', role: 'member' }
     expect((await rowOf(base, PR_40)).presentation.section).toBe('needs-you')
   })
@@ -368,7 +369,7 @@ describe('hub page rows (#2109)', () => {
     expect(served.length).toBe(expected.length)
     // The overlays all bite on this fixture, so equal rows mean the order matches.
     expect(served.find((row) => row.key === STORY_7)?.presentation.label).toBe('Queued (1 running)')
-    expect(served.find((row) => row.key === `pr:${REPO}#41`)?.fixNote).toBe('bridge full 3 of 3')
+    expect(fixNoteText(served.find((row) => row.key === `pr:${REPO}#41`)?.fixNote ?? '')).toBe('bridge full 3 of 3')
     expect(byKey(served)).toEqual(byKey(expected))
   })
 

@@ -1,7 +1,7 @@
 // reqts/fix-skips-process-checks.md: a red PR whose failing checks wait on a person reads as a wait on that reviewer, not as a spent Fix.
 import { describe, expect, it } from 'vitest'
 import { buildPageRows } from '../../../packages/hub/src/rows/page-rows.js'
-import { fixSkipNotes } from '../../../src/launch/autostart.js'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { touchpointCounts } from '../../../src/core/touchpoints.js'
 import { prSnapshot, rowFeed } from '../../helpers/row-feed.js'
 

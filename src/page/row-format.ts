@@ -1,3 +1,4 @@
+import { fixNoteText } from '../../packages/contracts/src/fix-note-text.ts'
 import type { Need, Presentation, Section } from '../core/model.js'
 import type { PageRow } from '../core/page-rows-types.js'
 
@@ -133,7 +134,7 @@ export function noteOf(row: Pick<PageRow, 'repo' | 'presentation' | 'annotations
   const open = row.blockedBy.filter((a) => a.state !== 'closed').map((a) => refLabel(a.ref, row.repo))
   const blocked = open.length === 0 || open.every((ref) => detail.includes(ref)) ? '' : `blocked by ${open.join(', ')}`
   const closes = row.closes == null || row.closes.length === 0 ? '' : `closes ${row.closes.map((ref) => refLabel(ref, row.repo)).join(', ')}`
-  return [detail, row.fixNote ?? '', row.staleNote ?? '', blocked, closes].filter((part) => part !== '').join(' · ')
+  return [detail, fixNoteText(row.fixNote ?? ''), row.staleNote ?? '', blocked, closes].filter((part) => part !== '').join(' · ')
 }
 
 /** A running row's link to the session it runs in, when the note does not already say what the thread is doing: `cloud ↗` for a web session, `thread ↗` (no link) for a T3 thread. */

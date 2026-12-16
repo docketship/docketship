@@ -5,6 +5,7 @@ import { withRowFeed } from '../../helpers/hub-row-feed.js'
 import { createLaunchRunner } from '../../../packages/hub/src/automation-launch.ts'
 import { DEFAULT_REPO_POLICY, type AutomationRecord, type EnvSnapshot, type RepoPolicy, type ThreadFacts } from '../../../src/core/model.js'
 import { threadIdFor } from '../../../src/launch/ids.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 import { fixEndingNotes } from '../../../src/launch/fix-ending.js'
 import { createEffectClaims } from '../../../src/state/effect-claims.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
@@ -156,14 +157,14 @@ describe('hub retry of a Fix that settled with no push, checks only', () => {
     await r.runner.pass()
     expect(ruleRecords(r, 'fix-rerun')).toEqual([[prKey(50), 'sha-1-a', null], [prKey(50), 'sha-1-a', 'failed']])
     expect(r.calls.warnings.filter((w) => w.includes('rerun'))).toHaveLength(1)
-    expect(noteOf(r, 'sha-1-a')).toBe('checks rerun failed to start')
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe('checks rerun failed to start')
   })
 
   it('words the note "checks rerun once, still red" once the head has been rerun', async () => {
     const r = rig({ prs: [red('sha-1-a')], threads: [settledFix(1, SETTLE)], automation: [fixRecord('sha-1-a')] })
-    expect(noteOf(r, 'sha-1-a')).toBe('Fix settled with no push')
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe('Fix settled with no push')
     await r.runner.pass()
-    expect(noteOf(r, 'sha-1-a')).toBe('checks rerun once, still red')
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe('checks rerun once, still red')
   })
 })
 
@@ -231,7 +232,7 @@ describe('hub retry of a Fix that settled with no push, conflict', () => {
     await r.runner.pass()
     // The retry Fix thread, created after the `fix-base-retry` record, settles without a push.
     r.threads.push(settledFix(2, SETTLE, '2026-10-09T12:10:00Z'))
-    expect(noteOf(r, 'sha-1-a')).toBe('Fix retried on new base, no push')
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe('Fix retried on new base, no push')
   })
 
   it('names how the retry Fix ended when it ended any other way', async () => {
@@ -241,7 +242,7 @@ describe('hub retry of a Fix that settled with no push, conflict', () => {
     envs[0] = develop('base-2')
     await r.runner.pass()
     r.threads.push(settledFix(2, 'WAITING ON JAMES: approve the schema change', '2026-10-09T12:10:00Z'))
-    expect(noteOf(r, 'sha-1-a')).toBe('Fix ended WAITING ON james: approve the schema change')
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe('Fix ended WAITING ON james: approve the schema change')
   })
 
   describe('docketship#4542: the base the Fix launched on is the one it saw', () => {

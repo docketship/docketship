@@ -1,4 +1,5 @@
 // docketship#1399: which check conclusions count as failed, and how a rollup of checks reads, are decided here and nowhere else.
+import { fixNote } from '../../packages/contracts/src/index.ts'
 import type { CheckTiers, Checks, PrSnapshot } from './model.js'
 
 /**
@@ -143,7 +144,10 @@ export function collapseContexts<T extends CollapsibleContext>(nodes: readonly T
 }
 
 /** docketship#4330: the note of a head whose only failing runs were cancelled and that waits for the hub's one rerun. `classifyFixNote` (src/core/red-card.ts) reads it back. */
-export const cancelledRerunNote = (names: readonly string[]): string => `cancelled run awaits a rerun: ${names.join(', ')}`
+export const cancelledRerunNote = (names: readonly string[]): string => {
+  const wait = `cancelled run awaits a rerun: ${names.join(', ')}`
+  return fixNote(wait, { kind: 'bridge-wait', wait })
+}
 
 /**
  * docketship#4330: the names of a red head's failing checks when every one of them is a cancelled run, or null when any other check fails, the snapshot read no failing check, or the red facts hold

@@ -14,6 +14,7 @@ import { deriveRows } from '../../../src/core/derive.js'
 import type { PageRow } from '../../../src/core/page-rows-types.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -158,7 +159,7 @@ describe('hub row gaps (docketship#2161)', () => {
   it('words the fix note of a red PR in a repo with no autostart from the hub policy, and none on a row that is not red', async () => {
     const { base, hello } = await hub({ allowCommands: true, rows: { policy: () => ({ repos: {} }) } })
     await hello(ENVIRONMENT)
-    expect((await rowOf(base, PR_40)).fixNote).toBe('autostart off for this repo')
+    expect(fixNoteText((await rowOf(base, PR_40)).fixNote ?? '')).toBe('autostart off for this repo')
     expect((await rowOf(base, STORY_8)).fixNote).toBeNull()
   })
 
@@ -189,7 +190,7 @@ describe('hub row gaps (docketship#2161)', () => {
     const live = await hub({ allowCommands: true, prThread: 'live', rows: { policy: () => ({ repos: {} }) } })
     await live.hello(ENVIRONMENT)
     await live.hello(ENVIRONMENT, 'alpha')
-    expect((await rowOf(live.base, PR_40)).fixNote).toBe('autostart off for this repo')
+    expect(fixNoteText((await rowOf(live.base, PR_40)).fixNote ?? '')).toBe('autostart off for this repo')
     const gone = await hub({ allowCommands: true, prThread: 'stale', rows: { policy: () => ({ repos: {} }) } })
     await gone.hello(ENVIRONMENT)
     expect((await rowOf(gone.base, PR_40)).fixNote).toBeNull()
@@ -205,6 +206,6 @@ describe('hub row gaps (docketship#2161)', () => {
 
   it('lets an injected fixNotes win over the hub-derived note', async () => {
     const { base } = await hub({ rows: { policy: () => ({ repos: {} }), fixNotes: () => new Map([[PR_40, 'bridge full 3 of 3']]) } })
-    expect((await rowOf(base, PR_40)).fixNote).toBe('bridge full 3 of 3')
+    expect(fixNoteText((await rowOf(base, PR_40)).fixNote ?? '')).toBe('bridge full 3 of 3')
   })
 })

@@ -903,18 +903,6 @@
       "count": 1
     },
     {
-      "file": "src/core/fix-skip-note.ts",
-      "hash": "81645d30c53e",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/fix-skip-note.ts",
-      "hash": "97deadebe2b8",
-      "bucket": "other",
-      "count": 1
-    },
-    {
       "file": "src/core/frame-layout-mockup.ts",
       "hash": "5e8b973b888a",
       "bucket": "other",

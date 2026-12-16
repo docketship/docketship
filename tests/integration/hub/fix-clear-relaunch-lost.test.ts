@@ -12,6 +12,7 @@ import type { MirrorPr } from '../../../src/github-mirror/types.js'
 import { threadIdFor } from '../../../src/launch/ids.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -98,8 +99,8 @@ describe('a not-listed Fix whose relaunch is spent', () => {
   ])('reads a gated Fix note and leaves the fix-clear count: %s', async (_name, automation, launch) => {
     const base = await hub(automation, launch)
     const row = await servedRow(base)
-    expect(row.fixNote).toBe('Fix thread is not listed in T3 after its relaunch')
-    expect(classifyFixNote(row.fixNote)).toEqual({ kind: 'relaunch-lost', note: 'Fix thread is not listed in T3 after its relaunch' })
+    expect(fixNoteText(row.fixNote ?? '')).toBe('Fix thread is not listed in T3 after its relaunch')
+    expect(classifyFixNote(row.fixNote)).toEqual({ kind: 'relaunch-lost', note: 'Fix thread is not listed in T3 after its relaunch', cause: 'not-listed' })
     const run = await fixClear(base)
     expect(run.out).toContain('Fix rows a Fix thread can clear: 0')
     expect(run.out).toContain('Fix rows gated on a person or the launch cap, not counted: 1')
