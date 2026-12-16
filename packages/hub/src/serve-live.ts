@@ -77,9 +77,7 @@ import { createViewOps } from '../../../src/templates/view-ops.js'
 import { stampConsole } from './log-stamp.ts'
 import { watchLoopLag } from './loop-lag.ts'
 import { createFreezeProfiler } from './freeze-profile.ts'
-
-/** The fewest ms between two rows computes on a live hub. */
-const LIVE_MIN_RECOMPUTE_MS = 1000
+import { LIVE_COMPUTE_REST_RATIO, LIVE_MIN_RECOMPUTE_MS } from './rows-service.ts'
 
 /** The port `hub serve` binds when `--port` is absent; the launchd job and its `tailscale serve` line use the same one. */
 const DEFAULT_HUB_PORT = 8977
@@ -622,7 +620,7 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     // docketship#2231: the launch verbs. The hub's own machine runs a press with no environment id unless `--default-machine` names another; the selector is the bridge's, over this machine's env file.
     launch: launched.launch,
     // A live hub recomputes its rows at most once a second while rows are held; reads in between get the held rows (hub saturation, 2026-11-09).
-    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), recommendationPick: typesafeCallOf(config), cardReason: cardReasonCallOf(config), cardExtract: cardExtractCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS },
+    rows: { projects: trackedProjectsOf(projects), roleGate, askRewrite: typesafeCallOf(config), recommendationPick: typesafeCallOf(config), cardReason: cardReasonCallOf(config), cardExtract: cardExtractCallOf(config), approvedCards: approvedCardsOf(join(dirname(config.prefsPath), 'needs-approved.json')), epicPrefixes: epicPrefixesOf(projects, log), machineLabel, minRecomputeMs: LIVE_MIN_RECOMPUTE_MS, computeRestRatio: LIVE_COMPUTE_REST_RATIO },
     policyFor: (repoFile) => {
       launched.bindRepoFile(repoFile)
       return policyOf(projects, log, repoFile, ceilingOf(config, log))

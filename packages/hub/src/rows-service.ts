@@ -189,6 +189,11 @@ export interface RowsOptions {
   repoLock?: RepoLock
   /** Hub saturation: the fewest ms between two computes while rows are held; a read inside the window gets the held rows and one recompute follows. Default 0 (every stamp move recomputes); the hub's `serve` sets 1000. */
   minRecomputeMs?: number
+  /**
+   * docketship#265: after a compute that took `d` ms, an unforced compute (the row-log observer's, the live feed's) waits at least `computeRestRatio * d` ms from its end, so the compute holds at most
+   * one part in `1 + computeRestRatio` of the main thread however long it grows. A forced one (a verb's answer, a background answer) does not wait. Default 0 (no rest); the hub's `serve` sets 4.
+   */
+  computeRestRatio?: number
   /** Hub saturation: the longest a verb waits for a recompute that holds its write before it answers with the held row. Default 750. */
   answerWaitMs?: number
   /** docketship#2229: reads the shared store again, after a write, so the row a verb answers with holds the write. Default: nothing. */
@@ -223,6 +228,11 @@ interface RowsDeps extends RowsOptions {
   /** Where a verb's read-back failure and a fall-back to the login are reported. Default: nowhere. */
   log?: (message: string) => void
 }
+
+/** The fewest ms between two rows computes on a live hub. */
+export const LIVE_MIN_RECOMPUTE_MS = 1000
+/** docketship#265: a live hub rests 4 times the length of its last compute before an unforced one, so the compute holds at most a fifth of the main thread. */
+export const LIVE_COMPUTE_REST_RATIO = 4
 
 const EMPTY_LEDGER: LedgerSnapshot = { launches: [], adopted: {}, snoozes: [], automation: [] }
 const EMPTY_POLICY: PolicySnapshot = { repos: {} }
@@ -636,7 +646,13 @@ export const createRowsService = (deps: RowsDeps) => {
   let computedAt = Number.NEGATIVE_INFINITY
   let trailing: ReturnType<typeof setTimeout> | undefined
   const minRecomputeMs = deps.minRecomputeMs ?? 0
+  const computeRestRatio = deps.computeRestRatio ?? 0
+  /** docketship#265: how long the last compute took, from its start to its end, yields included. */
+  let lastComputeMs = 0
+  /** The fewest ms from the end of the last compute to the start of an unforced one: `minRecomputeMs`, or `computeRestRatio` times the last compute's length when that is longer. */
+  const restMs = (): number => Math.max(minRecomputeMs, computeRestRatio * lastComputeMs)
   const startCompute = (stamp: string, at: Date): Promise<PageRow[]> => {
+    const started = performance.now()
     const run = compute(at).then(
       (next) => {
         held = { stamp, ...next }
@@ -655,6 +671,7 @@ export const createRowsService = (deps: RowsDeps) => {
     computing = entry
     void run.then(() => undefined, () => undefined).then(() => {
       computedAt = performance.now()
+      lastComputeMs = computedAt - started
       if (computing === entry) computing = undefined
     })
     return run
@@ -662,7 +679,7 @@ export const createRowsService = (deps: RowsDeps) => {
   /** One recompute for the latest stamp after the compute that is running (or the minimum interval) ends. Many reads in that window arm one timer. */
   const armTrailing = (): void => {
     if (trailing !== undefined) return
-    const wait = computing === undefined ? Math.max(0, minRecomputeMs - (performance.now() - computedAt)) : Math.max(25, minRecomputeMs)
+    const wait = computing === undefined ? Math.max(0, restMs() - (performance.now() - computedAt)) : Math.max(25, restMs())
     trailing = setTimeout(() => {
       trailing = undefined
       if (computing !== undefined) return armTrailing()
@@ -676,7 +693,7 @@ export const createRowsService = (deps: RowsDeps) => {
     if (held !== undefined && held.stamp === stamp && at.getTime() < held.validUntil) return held.rows
     // A failed derive is kept for a few seconds under its stamp, and concurrent requests share one compute, so a failing derive does not rerun on every request.
     if (failed !== undefined && failed.stamp === stamp && at.getTime() < failed.until) throw failed.error
-    if (!force && held !== undefined && (computing !== undefined || performance.now() - computedAt < minRecomputeMs)) {
+    if (!force && held !== undefined && (computing !== undefined || performance.now() - computedAt < restMs())) {
       armTrailing()
       return held.rows
     }
@@ -824,7 +841,9 @@ export const createRowsService = (deps: RowsDeps) => {
      */
     async observe(): Promise<void> {
       if (held === undefined) return
-      await current(true)
+      // docketship#265: with a rest set, the observer's derive waits out the rest like any unforced read, and the trailing recompute it arms logs the transitions; forced, a compute longer than the
+      // observer's 1 s interval started again as soon as it ended, and the hub's main thread never idled.
+      await current(computeRestRatio === 0)
     },
     /** docketship#2873: how many page rows the last compute built, of how many it held; the rest were the same objects as the compute before. */
     lastBuild: (): { built: number; rows: number } => ({ built: pageReuse.built, rows: held?.rows.length ?? 0 }),
