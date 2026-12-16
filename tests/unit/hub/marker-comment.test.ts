@@ -55,7 +55,8 @@ describe('isMarkerComment', () => {
     // `shared-check` opens an issue body (`packages/hub/src/github-read/shared-checks.ts`) and `park` sits under its `## Parked` (`src/core/park-question.ts`); neither is a comment.
     // `start` and `end` fence the docketship block in a user's `~/.claude/CLAUDE.md` (`src/skills/claude-instructions.ts`); a GitHub comment never carries them.
     const names = new Set(MARKER_COMMENT_KINDS.map((kind) => kind.name))
-    const notComments = new Set(['shared-check', 'park', 'start', 'end'])
+    // `waiting-on` ends a thread's final message (`src/templates/_contract.md`, `packages/contracts/src/waiting-on.ts`); the thread never posts it as a GitHub comment.
+    const notComments = new Set(['shared-check', 'park', 'start', 'end', 'waiting-on'])
     expect([...found].filter((name) => !notComments.has(name) && !names.has(name))).toEqual([])
   })
 })
