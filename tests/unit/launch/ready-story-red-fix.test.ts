@@ -1,7 +1,8 @@
 // docketship#4325: a closing story reads `ready` with its PR open only through the `wake undelivered` marker. Start is refused while the PR is open, so the PR's Fix is not held on that story.
 import { describe, expect, it } from 'vitest'
 import type { Row, SubjectKey } from '../../../src/core/model.js'
-import { fixDecisionsOf, fixSkipNotes, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { issueFacts, prSnapshot } from '../../helpers/row-feed.js'
 
 const REPO = 'acme/app'

@@ -60,3 +60,7 @@ src/host/tailnet-access.ts tailnet-host a comment explains the `*.ts.net` name a
 src/state/redis-state-store.ts redis-credentials the placeholder `redis://user:password@host:port` in a type comment
 relay/pulumi/tests/relay-stack.test.ts gitleaks:generic-api-key Pulumi's public secret-marker constant in a mock, not a credential
 src/core/legacy-owner-only.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; moved from answer-pass.ts, REGEX-246)
+packages/contracts/src/fix-note.ts denylist the `asked-james` payload kind, the name of the class red-card.ts already uses (REGEX-262)
+src/core/fix-ended-note.ts denylist the `james` wait kind (`OWNER_WAIT` in src/core/model.ts) and the `asked-james` payload kind (REGEX-262)
+src/core/legacy-fix-note.ts denylist the `james` wait kind an old `Fix ended WAITING ON james` note names (REGEX-262)
+tests/unit/core/fix-note-payload.test.ts denylist the `james` wait kind and the `asked-james` payload kind the payload table covers (REGEX-262)

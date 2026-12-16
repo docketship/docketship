@@ -17,6 +17,7 @@ import { threadIdFor } from '../../../src/launch/ids.js'
 import type { RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -154,7 +155,7 @@ describe('an escalated Fix relaunch a merge hold stops', () => {
     const row = await prRow(base)
     expect(row.state).toMatchObject({ kind: 'busy', work: { kind: 'failed', why: 'not-listed' } })
     expect(row.presentation).toMatchObject({ section: 'needs-you', need: 'fix' })
-    expect(row.fixNote).toBe(NOTE)
+    expect(fixNoteText(row.fixNote ?? '')).toBe(NOTE)
     expect(classifyFixNote(row.fixNote).kind).toBe('merge-held')
     const cleared = await fixClear(base)
     expect(cleared.out).toContain('Fix rows a Fix thread can clear: 0\n')
@@ -181,7 +182,7 @@ describe('an escalated Fix relaunch a merge hold stops', () => {
   it('names the merge hold on the card when the Fix launch cap holds the relaunch too, and does not say a lifted hold is enough', async () => {
     const earlier = ['b', 'c'].map((head, n): AutomationRecord => ({ threadId: PR_40, rule: 'fix', key: head.repeat(40), value: null, at: at(`0${7 + n}:00:00`) }))
     const row = await prRow(await hub({ ...world(HOLD), automation: [...earlier, ...ATTEMPTS, ESCALATED] }))
-    expect(row.fixNote).toBe('3 Fix launches spent')
+    expect(fixNoteText(row.fixNote ?? '')).toBe('3 Fix launches spent')
     expectHeldCard(row)
     expect(row.presentation.decision?.why).toContain('3 Fix launches spent')
     expect(row.presentation.decision?.why).not.toContain('only once the hold lifts')
@@ -189,7 +190,7 @@ describe('an escalated Fix relaunch a merge hold stops', () => {
 
   it('names the merge hold on the card when the closing story holds the relaunch too', async () => {
     const row = await prRow(await hub({ ...world(HOLD), closesStory: true }))
-    expect(row.fixNote).toBe('story #30 held')
+    expect(fixNoteText(row.fixNote ?? '')).toBe('story #30 held')
     expectHeldCard(row)
     expect(row.presentation.decision?.why).toContain('story #30 held')
     expect(row.presentation.decision?.why).not.toContain('only once the hold lifts')
@@ -219,7 +220,7 @@ describe('an escalated Fix a merge hold stops before its first launch', () => {
     const base = await hub(world(HOLD))
     const row = await prRow(base)
     expect(row.presentation).toMatchObject({ section: 'needs-you', need: 'fix' })
-    expect(row.fixNote).toBe(NOTE)
+    expect(fixNoteText(row.fixNote ?? '')).toBe(NOTE)
     expect(classifyFixNote(row.fixNote).kind).toBe('merge-held')
     // The owner can still start a Fix by hand; the card offers it without picking it.
     expect(row.presentation.decision?.question).toContain('A merge hold stops the escalated Fix')

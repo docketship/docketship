@@ -585,3 +585,5 @@ export type HostResourcesSample = z.infer<typeof HostResourcesSampleSchema>
 export * from './frame.ts'
 export * from './done-check-claim.ts'
 export * from './waiting-on.ts'
+export * from './fix-note-text.ts'
+export * from './fix-note.ts'

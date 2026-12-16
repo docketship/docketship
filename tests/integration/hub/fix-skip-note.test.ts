@@ -13,6 +13,7 @@ import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-st
 import type { MirrorMeta, MirrorPr } from '../../../src/github-mirror/types.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 
 const TOKEN = 'test-token'
 const REPO = 'acme/app'
@@ -111,16 +112,16 @@ describe.each(SHAPES)('$name in a repo with autostart and no thread', ({ pr: red
 
   it('names the usage hold that keeps the launch runner from starting its Fix', async () => {
     const row = await prRow(await hub(red, { maxThreads: 6, slotBudget: 0, hold: USAGE_HOLD }))
-    expect(row.fixNote).toBe(USAGE_HOLD)
+    expect(fixNoteText(row.fixNote ?? '')).toBe(USAGE_HOLD)
     expect(classifyFixNote(row.fixNote).kind).toBe('bridge-wait')
   })
 
   it('names a spent hourly budget', async () => {
-    expect((await prRow(await hub(red, { maxThreads: 6, slotBudget: 0, hold: null }))).fixNote).toBe('autostart hourly budget spent')
+    expect(fixNoteText((await prRow(await hub(red, { maxThreads: 6, slotBudget: 0, hold: null }))).fixNote ?? '')).toBe('autostart hourly budget spent')
   })
 
   it('names a full thread cap', async () => {
-    expect((await prRow(await hub(red, { maxThreads: 0, slotBudget: null, hold: null }))).fixNote).toBe('bridge full 0 of 0')
+    expect(fixNoteText((await prRow(await hub(red, { maxThreads: 0, slotBudget: null, hold: null }))).fixNote ?? '')).toBe('bridge full 0 of 0')
   })
 })
 

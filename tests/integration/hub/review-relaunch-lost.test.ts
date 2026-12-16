@@ -8,6 +8,7 @@ import { createAgentLink, createHubApp, createHubGithub, createMemoryThreadStore
 import { createLaunchRunner } from '../../../packages/hub/src/automation-launch.ts'
 import type { PageRow } from '../../../src/core/page-rows-types.js'
 import { DEFAULT_REPO_POLICY, type AutomationRecord, type LaunchRecord, type RepoPolicy, type SubjectKey } from '../../../src/core/model.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 import { classifyFixNote } from '../../../src/core/red-card.js'
 import { runFixClear } from '../../../src/cli/commands/fix-clear-cli.js'
 import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-store-mirror.js'
@@ -257,8 +258,8 @@ describe('a not-listed Review launch whose relaunch is spent', () => {
   it('reads a gated note and leaves the fix-clear count', async () => {
     const base = await hub([relaunchRecord('10:00')], lostReview('10:00', 2))
     const row = await servedRow(base)
-    expect(row.fixNote).toBe('Review thread is not listed in T3 after its relaunch')
-    expect(classifyFixNote(row.fixNote)).toEqual({ kind: 'relaunch-lost', note: 'Review thread is not listed in T3 after its relaunch' })
+    expect(fixNoteText(row.fixNote ?? '')).toBe('Review thread is not listed in T3 after its relaunch')
+    expect(classifyFixNote(row.fixNote)).toEqual({ kind: 'relaunch-lost', note: 'Review thread is not listed in T3 after its relaunch', cause: 'unknown' })
     const run = await fixClear(base)
     expect(run.out).toContain('Fix rows a Fix thread can clear: 0')
     expect(run.out).toContain('Fix rows gated on a person or the launch cap, not counted: 1')
@@ -284,8 +285,8 @@ describe('an internal Review launch whose relaunch is spent', () => {
   it('reads the same gated note a spent not-listed relaunch reads, and leaves the fix-clear count', async () => {
     const base = await hub([internalRelaunchRecord('10:00')], internalReviewLaunch('10:20', REVIEW_THREAD_2))
     const row = await servedRow(base, 'internal')
-    expect(row.fixNote).toBe('Review thread is not listed in T3 after its relaunch')
-    expect(classifyFixNote(row.fixNote)).toEqual({ kind: 'relaunch-lost', note: 'Review thread is not listed in T3 after its relaunch' })
+    expect(fixNoteText(row.fixNote ?? '')).toBe('Review thread is not listed in T3 after its relaunch')
+    expect(classifyFixNote(row.fixNote)).toEqual({ kind: 'relaunch-lost', note: 'Review thread is not listed in T3 after its relaunch', cause: 'unknown' })
     const run = await fixClear(base)
     expect(run.out).toContain('Fix rows a Fix thread can clear: 0')
     expect(run.out).toContain('Fix rows gated on a person or the launch cap, not counted: 1')

@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, Row, SubjectKey } from '../../../src/core/model.js'
 import { FIX_CONFLICT_ONLY } from '../../../src/core/held-conflict.js'
-import { fixDecisionsOf, fixSkipNotes, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import type { FixRetryKind } from '../../../src/launch/fix-retry.js'
 import { prSnapshot } from '../../helpers/row-feed.js'
 

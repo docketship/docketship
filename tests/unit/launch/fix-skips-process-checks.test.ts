@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, EnvSnapshot, Row, SubjectKey } from '../../../src/core/model.js'
 import { DEFAULT_FIX_SKIP_CHECKS, processWaitOf } from '../../../src/core/process-checks.js'
-import { fixDecisionsOf, fixSkipNotes, PICKED_NOTE, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, PICKED_NOTE, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { DEVELOP_GREEN_RULE, DEVELOP_RED_RULE, pickStaleReds } from '../../../src/launch/stale-red.js'
 import { envSnapshot, prSnapshot } from '../../helpers/row-feed.js'
 
@@ -60,7 +62,7 @@ describe('a red head whose failing checks are all process checks', () => {
     const decisions = fixDecisionsOf(input(['hygiene'], { automation: spent }))
     expect(decisions.picks).toEqual([])
     expect(decisions.exhausted).toEqual([])
-    expect(decisions.skipped.get(KEY)).toBe('process checks wait on kiya-Rah: hygiene')
+    expect(fixNoteText(decisions.skipped.get(KEY) ?? '')).toBe('process checks wait on kiya-Rah: hygiene')
   })
 
   it('gets no retry and no escalated Fix after its Fix settled with no push', () => {

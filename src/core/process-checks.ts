@@ -1,6 +1,7 @@
 // reqts/fix-skips-process-checks.md: a red head whose failing checks are all process checks (a label or a comment a person adds) gets no Fix, since a Fix thread cannot add either.
 // Pure: no I/O.
 import { DONE_WHEN_CONTEXT } from './done-when-line.js'
+import { fixNote } from '../../packages/contracts/src/index.ts'
 import type { PrSnapshot, Row } from './model.js'
 
 /**
@@ -61,7 +62,7 @@ export function processOnlyChecks(pr: Pick<PrSnapshot, 'failingChecks'>, skip: r
 const HYGIENE_CHECK = 'hygiene'
 
 /** docketship#4915: the Fix scan's note for a hygiene-only head whose one automatic Fix ended with the head still red. `classifyFixNote` (src/core/red-card.ts) reads it back. */
-export const HYGIENE_FIX_NOTE = 'hygiene still red after its one automatic Fix'
+export const HYGIENE_FIX_NOTE = fixNote('hygiene still red after its one automatic Fix', { kind: 'hygiene-one-fix' })
 
 /**
  * docketship#4915: whether a red head fails `hygiene` and nothing else: the red facts are `checks` alone (a conflict, a stuck status or a requested change keeps its Fixes), the snapshot read
@@ -72,7 +73,7 @@ export function hygieneOnlyHead(pr: Pick<PrSnapshot, 'failingChecks'>, why: RedW
 }
 
 /** The Fix scan's note for a process-only head. `classifyFixNote` (src/core/red-card.ts) reads it back. */
-export const processWaitNote = (wait: ProcessWait): string => `process checks wait on ${wait.who}: ${wait.checks.join(', ')}`
+export const processWaitNote = (wait: ProcessWait): string => fixNote(`process checks wait on ${wait.who}: ${wait.checks.join(', ')}`, { kind: 'process-wait', who: wait.who, checks: [...wait.checks] })
 
 /** The human steps for these checks, one per check: a known step names its check in parentheses, an unlisted check reads `clear <name>`. */
 export function processSteps(checks: readonly string[]): string[] {
@@ -84,7 +85,8 @@ export function processSteps(checks: readonly string[]): string[] {
 }
 
 /** docketship#4328: the Fix scan's note for a head whose only failing check is a `docketship/done-when` with unrunnable items and no failed one. `classifyFixNote` (src/core/red-card.ts) reads it back. */
-export const doneWhenRewriteNote = (storyRef: string): string => `story ${storyRef}'s Done-when has only unrunnable items: it needs the rewrite`
+/** `subject` is `story #N` (or `story owner/repo#N`) for a PR that closes a story, else `PR #N`. */
+export const doneWhenRewriteNote = (subject: string): string => fixNote(`${subject}'s Done-when has only unrunnable items: it needs the rewrite`, { kind: 'done-when-rewrite', subject })
 
 /** The status `docketship done-check` posts for a flux PR's `journey:` items (`postJourneysStatus`, src/done-check/done-check.ts). */
 const JOURNEYS_CONTEXT = 'docketship/journeys'

@@ -3,6 +3,7 @@
 // core does not hold (project, epic, dates, labels, thread link). Every one comes from the snapshots the core read, so the page needs no
 // second source.
 import type { ActionOp, EnvSnapshot, GithubSnapshot, IssueFacts, IssueRef, PolicySnapshot, PrSnapshot, RecommendationRead, Row, SourceProblem, SubjectKey, T3Snapshot, ThreadFacts, ThreadRecord } from '../../../../src/core/model.js'
+import { fixNoteText } from '../../../contracts/src/fix-note-text.ts'
 import { fixSkipNeedsPerson, PICKED_NOTE } from '../../../../src/core/fix-skip-note.js'
 import { addresseeOf, forViewer, threadOwnerOf, withThreadOwner, type Viewer } from '../../../../src/core/addressee.js'
 import { decisionFor } from '../../../../src/core/decision.js'
@@ -281,7 +282,7 @@ const HELD_RED_FIX_RUNS = /^(Red since the merge ask: .+); Fix runs$/
 function withHeldRedFix(row: Row, fixNote: string | null): Row {
   const label = HELD_RED_FIX_RUNS.exec(row.presentation.label)
   if (label === null || fixNote === null || fixNote === PICKED_NOTE) return row
-  const presentation = { ...row.presentation, label: `${label[1]}; no Fix: ${fixNote}` }
+  const presentation = { ...row.presentation, label: `${label[1]}; no Fix: ${fixNoteText(fixNote)}` }
   // A skip on the closing story's decision or blocker stays in waiting: the story's own row carries that step.
   const needsPerson = (fixSkipNeedsPerson(fixNote) && !fixWaitsOnStory(fixNote)) || FIX_WAITS_ON_JAMES.test(fixNote)
   return { ...row, presentation: needsPerson ? moveToNeedsYou(row.state, presentation, 'fix', { fixNote }) : presentation }

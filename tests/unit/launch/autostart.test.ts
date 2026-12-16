@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { storyFacts } from '../../helpers/story-oracle.js'
 import { DEFAULT_REPO_POLICY, NO_STORIES_HEADING, type AutomationRecord, type IssueFacts, type LaunchRecord, type Row } from '../../../src/core/model.js'
-import { cleanupCoversOf, epicVerifySkips, fixDecisionsOf, fixSkipNotes, pickAutostartOps, pickCleanups, pickEpicVerifies, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { cleanupCoversOf, epicVerifySkips, fixDecisionsOf, pickAutostartOps, pickCleanups, pickEpicVerifies, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { fixRetryOf } from '../../../src/launch/fix-retry.js'
 import { pickAutostarts } from '../../helpers/pick-autostarts.js'
 import { envSnapshot, prSnapshot } from '../../helpers/row-feed.js'
@@ -516,7 +518,7 @@ describe('docketship#4679: a red PR whose Fix runs are used up gets one more Fix
     const decided = fixDecisionsOf(input({ automation: spentOn(), head: 'head-3', base: 'dev-2', fixNewest: () => 'own', fixEnding: () => 'Fix asked: which schema?' }))
     expect(decided.exhausted).toEqual([])
     expect(decided.picks).toEqual([])
-    expect(decided.skipped.get(KEY)).toBe('Fix asked: which schema?')
+    expect(fixNoteText(decided.skipped.get(KEY) ?? '')).toBe('Fix asked: which schema?')
   })
 
   it('records the tip the exhausting Fix launched on when the base moved during its run, and launches on the next scan', () => {
@@ -539,7 +541,7 @@ describe('docketship#4679: a red PR whose Fix runs are used up gets one more Fix
     const decided = fixDecisionsOf(input({ automation: [...spentOn(), exhaustedRecord('head-4', null)], base: null }))
     expect(decided.exhausted).toEqual([])
     expect(decided.picks).toEqual([])
-    expect(decided.skipped.get(KEY)).toBe('3 Fix launches spent')
+    expect(fixNoteText(decided.skipped.get(KEY) ?? '')).toBe('3 Fix launches spent')
   })
 
   it('retries a head that the conflict-only ceiling exhausted', () => {
@@ -651,7 +653,7 @@ describe('docketship#4869: a red PR whose escalated Fix pushed nothing on a head
       const first = fixDecisionsOf(input({ automation: attempted(value), why }))
       expect(first.picks).toEqual([])
       expect(first.exhausted).toEqual([{ key: KEY, headSha: 'head-1', baseSha: 'dev-1' }])
-      expect(first.skipped.get(KEY)).toBe(`${ATTEMPTS}; one more once develop moves past dev-1`)
+      expect(fixNoteText(first.skipped.get(KEY) ?? '')).toBe(`${ATTEMPTS}; one more once develop moves past dev-1`)
       const second = fixDecisionsOf(input({ automation: [...attempted(value), exhaustedRecord('dev-1')], why }))
       expect(second.picks).toEqual([])
       expect(second.exhausted).toEqual([])
@@ -680,7 +682,7 @@ describe('docketship#4869: a red PR whose escalated Fix pushed nothing on a head
     const decided = fixDecisionsOf(input({ automation: attempted(), fixNewest: () => 'own', fixEnding: () => 'Fix asked: which schema?' }))
     expect(decided.exhausted).toEqual([])
     expect(decided.picks).toEqual([])
-    expect(decided.skipped.get(KEY)).toBe('Fix asked: which schema?')
+    expect(fixNoteText(decided.skipped.get(KEY) ?? '')).toBe('Fix asked: which schema?')
   })
 
   it('never picks an extra Fix for a head that has one Fix and no escalated Fix, whatever the base does', () => {

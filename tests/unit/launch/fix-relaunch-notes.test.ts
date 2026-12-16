@@ -2,7 +2,8 @@
 // The skip note of such a row reads `Fix launches on the next tick`; a row that earns no relaunch keeps the note of its Fix's ending.
 import { describe, expect, it } from 'vitest'
 import type { AutomationRecord, Row, SubjectKey } from '../../../src/core/model.js'
-import { fixDecisionsOf, fixSkipNotes, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, PICKED_NOTE, type FixInput } from '../../../src/launch/autostart.js'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { prSnapshot } from '../../helpers/row-feed.js'
 
 const REPO = 'acme/app'

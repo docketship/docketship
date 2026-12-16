@@ -1,51 +1,13 @@
 // docketship#3214: a red PR row's Fix note says why its Fix is not running; this file reads that note into the one question and the one action that unblocks the row.
 // Pure: strings in, plain values out. `fixNote` is the note `fixSkipNotes` (src/launch/autostart.ts) and `fixEndingNotes` (src/launch/fix-ending.ts) write.
+import { fixNoteText, payloadFromFixNote, type FixFaultCause, type FixNotePayload } from '../../packages/contracts/src/index.ts'
 import type { ActionOp, Decision, Presentation, RowState } from './model.js'
-import { readFixEndedNote } from './fix-ended-note.js'
-import { ATTEMPTS_SPENT, BRIDGE_WAIT, BUDGET_PARK, DONE_WHEN_REWRITE, LAUNCH_FAULT, NO_PUSH, PR_LABEL, PROCESS_WAIT, SPENT, STACKED, STORY_WAIT } from './legacy-fix-note.js'
-import { AUTH_END_NOTE, MERGE_HELD, QUOTA_END, RELAUNCH_LOST_NOTE, REVIEW_RELAUNCH_LOST_NOTE } from './fix-skip-note.js'
-import { HYGIENE_FIX_NOTE, processSteps } from './process-checks.js'
-import { BLOCKING_LABELS } from './retry.js'
+import { BUDGET_PARK, legacyFixNoteOf } from './legacy-fix-note.js'
+import { processSteps } from './process-checks.js'
 import { withoutRefs } from './card-refs.js'
 
-/** What a red PR row's Fix note says. */
-export type FixNoteClass =
-  /** The closing story waits on a person (`story #652 held`, `story #959 needs-decision`, `story #12 blocked`): its PR's Fix waits on it. */
-  | { kind: 'story-wait'; story: string; state: string; /** Why the story is parked, from its `**Parked:**` comment (`its hour budget ran out (196.5 of 72 hours)`); absent when the note names none. */ reason?: string }
-  /** The Fix ran its cap (`3 Fix launches spent`, `3 conflict-only Fix launches in a row`) and the PR is still red. */
-  | { kind: 'spent'; runs: number; /** docketship#4679: one more Fix starts on its own once `branch` moves past the commit `base`. */ retry?: { branch: string; base: string } }
-  /** The last automatic Fix attempt ended with no push (`Fix settled with no push`, `Fix retried on new base, no push`, `checks rerun once, still red`): automation starts no more on its own. */
-  | { kind: 'no-push'; note: string }
-  /** docketship#3835: the first, retry and escalated Fix all ended with no push (`Fix attempts: <first>; <retry>; <escalated>`); no Fix launches again on that head sha. */
-  | { kind: 'attempts-spent'; note: string }
-  /** The Fix never started: `Fix thread failed: ...`, `Fix thread is not listed in T3`, `checks rerun failed to start`. */
-  | { kind: 'launch-fault'; note: string }
-  /** docketship#4808: the Fix and its one relaunch both read `not-listed` ({@link RELAUNCH_LOST_NOTE}): automation launches no more on that head sha. docketship#4984: the same for a Review launch ({@link REVIEW_RELAUNCH_LOST_NOTE}). */
-  | { kind: 'relaunch-lost'; note: string }
-  /** docketship#5439: the row's last thread ended `errored` on a provider quota message ({@link QUOTA_END}); a Fix thread cannot clear the PR until that quota resets. `resetAt` is absent when the message named none. */
-  | { kind: 'quota'; provider: string; resetAt?: string }
-  /** docketship#5521: the row's last thread ended `errored` on a Claude authentication error ({@link AUTH_END_NOTE}); a Fix thread cannot clear the PR until the owner runs `claude auth login`. */
-  | { kind: 'auth' }
-  /** The Fix ended `WAITING ON james`: it asked for a merge, or asked something else. */
-  | { kind: 'asked-james'; text: string }
-  /** docketship#4983: the Fix ended `WAITING ON person`: another person must answer or act before the PR can pass. `text` is the step the Fix named, empty when it named none. */
-  | { kind: 'asked-person'; text: string }
-  /** Another PR must merge first: `stacked on an open PR` or `Fix ended WAITING ON merge: <ref>`. */
-  | { kind: 'waits-on-pr'; ref: string | null }
-  /** The PR's own blocking label holds its Fix (`PR #9 needs-decision`, written by `fixSkipNotes` for a PR that closes no story): clearing the label is the owner's step. */
-  | { kind: 'pr-label'; pr: string; label: string }
-  /** docketship#3217: the Fix waits only on the bridge's own caps (`bridge full 3 of 3`, `autostart hourly budget spent`, `waiting on an overlapping auto-merge`); it starts without a person. */
-  | { kind: 'bridge-wait'; wait: string }
-  /** reqts/fix-skips-process-checks.md: every failing check waits on a person (`process checks wait on kiya-Rah: hygiene, moscow-review`); a Fix cannot clear them, so none runs. */
-  | { kind: 'process-wait'; who: string; checks: string[] }
-  /** docketship#4328: the only failing check is a `docketship/done-when` whose items are all unrunnable (`story #2261's Done-when has only unrunnable items: it needs the rewrite`); a Fix cannot rewrite the Done-when, so none runs. `subject` is `story #N` or, for a PR that closes no story, `PR #N`. */
-  | { kind: 'done-when-rewrite'; subject: string }
-  /** docketship#4915: the one automatic Fix of a head red on `hygiene` alone ended and the head is still red ({@link HYGIENE_FIX_NOTE}): automation launches no more Fixes on that head sha. */
-  | { kind: 'hygiene-one-fix' }
-  /** docketship#4832: a merge hold keeps the PR for its owner, so the escalated Fix and its relaunch wait until the hold lifts. `holds` is the hold list as the note words it. */
-  | { kind: 'merge-held'; holds: string }
-  /** No note, or a note that names no cause of its own (`Fix settled with no push`). */
-  | { kind: 'other'; note: string | null }
+/** What a red PR row's Fix note says: the payload it carries or the old prose reads as (packages/contracts/src/fix-note.ts), or `other` for a note that names no cause of its own (`Fix already launched on this head sha`). */
+export type FixNoteClass = FixNotePayload | { kind: 'other'; note: string | null }
 
 // `needs <owner>` is `stateNotes` in src/launch/autostart.ts: the story reads needs-owner.
 
@@ -55,37 +17,13 @@ export function fixCapSpent(note: string | null | undefined): boolean {
   return kind === 'spent' || kind === 'attempts-spent' || kind === 'no-push' || kind === 'hygiene-one-fix'
 }
 
-/** The class of a red PR row's Fix note. One place matches note text; `decisionFor` and the page rows both call it. */
+/** The class of a red PR row's Fix note. REGEX-262: the payload the note carries decides; a note with none reads through src/core/legacy-fix-note.ts. `decisionFor` and the page rows both call this. */
 export function classifyFixNote(note: string | null | undefined): FixNoteClass {
-  if (note === null || note === undefined || note.trim() === '') return { kind: 'other', note: null }
-  const text = note.trim()
-  const story = STORY_WAIT.exec(text)
-  if (story !== null) return { kind: 'story-wait', story: story[1]!, state: story[2]!, ...(story[3] === undefined ? {} : { reason: story[3] }) }
-  const spent = SPENT.exec(text)
-  if (spent !== null) return { kind: 'spent', runs: Number(spent[1]), ...(spent[2] === undefined || spent[3] === undefined ? {} : { retry: { branch: spent[2], base: spent[3] } }) }
-  if (NO_PUSH.test(text)) return { kind: 'no-push', note: text }
-  if (ATTEMPTS_SPENT.test(text)) return { kind: 'attempts-spent', note: text }
-  if (LAUNCH_FAULT.test(text)) return { kind: 'launch-fault', note: text }
-  if (text === RELAUNCH_LOST_NOTE || text === REVIEW_RELAUNCH_LOST_NOTE) return { kind: 'relaunch-lost', note: text }
-  if (text === AUTH_END_NOTE) return { kind: 'auth' }
-  const quota = QUOTA_END.exec(text)
-  if (quota !== null) return { kind: 'quota', provider: quota[1]!, ...(quota[2] === undefined ? {} : { resetAt: quota[2] }) }
-  if (text === HYGIENE_FIX_NOTE) return { kind: 'hygiene-one-fix' }
-  const ended = readFixEndedNote(text)
-  if (ended?.kind === 'james') return { kind: 'asked-james', text: ended.text }
-  if (ended?.kind === 'person') return { kind: 'asked-person', text: ended.text }
-  if (ended?.kind === 'merge') return { kind: 'waits-on-pr', ref: /#\d+/.exec(ended.text)?.[0] ?? null }
-  if (STACKED.test(text)) return { kind: 'waits-on-pr', ref: null }
-  const prLabel = PR_LABEL.exec(text)
-  if (prLabel !== null && BLOCKING_LABELS.includes(prLabel[2]!)) return { kind: 'pr-label', pr: prLabel[1]!, label: prLabel[2]! }
-  const rewrite = DONE_WHEN_REWRITE.exec(text)
-  if (rewrite !== null) return { kind: 'done-when-rewrite', subject: rewrite[1]! }
-  const held = MERGE_HELD.exec(text)
-  if (held !== null) return { kind: 'merge-held', holds: held[1]! }
-  if (BRIDGE_WAIT.test(text)) return { kind: 'bridge-wait', wait: text }
-  const process = PROCESS_WAIT.exec(text)
-  if (process !== null) return { kind: 'process-wait', who: process[1]!, checks: process[2]!.split(', ') }
-  return { kind: 'other', note: text }
+  if (note === null || note === undefined) return { kind: 'other', note: null }
+  const marked = note.trim()
+  const text = fixNoteText(marked).trim()
+  if (text === '') return { kind: 'other', note: null }
+  return payloadFromFixNote(marked) ?? legacyFixNoteOf(text) ?? { kind: 'other', note: text }
 }
 
 /** The `its hour budget ran out (196.5 of 72 hours)` clause of a story's `**Parked:**` comment (`parkComment` in src/budget/story-budget.ts); null when the parked text is not a budget park. */
@@ -103,13 +41,12 @@ const RED_OPTIONS: Partial<Record<ActionOp, { label: string; outcome: string }>>
   'open-issue': { label: 'Open story', outcome: 'open the story this PR closes on GitHub' },
 }
 
-/** docketship#3791: a plain sentence for why the Fix did not start. The raw note carries paths and error text, so an unknown note gets the generic sentence. */
-function launchFaultCause(note: string): string {
-  if (/^checks rerun failed to start/.test(note)) return "the rerun of the PR's checks did not start"
-  if (/^Fix thread is not listed in T3/.test(note)) return 'T3 does not list the Fix thread'
-  if (/workspace folder no longer exists/.test(note)) return "the thread's workspace folder is gone"
-  if (/could not authenticate/i.test(note)) return 'Claude could not sign in'
-  return 'the Fix thread failed to launch for a reason the hub does not know'
+const FAULT_CAUSES: Readonly<Record<FixFaultCause, string>> = {
+  'rerun-not-started': "the rerun of the PR's checks did not start",
+  'not-listed': 'T3 does not list the Fix thread',
+  'workspace-gone': "the thread's workspace folder is gone",
+  auth: 'Claude could not sign in',
+  unknown: 'the Fix thread failed to launch for a reason the hub does not know',
 }
 
 const reasonsOf = (label: string): string => label.replace(/^Red[^:]*:\s*/, '')
@@ -145,7 +82,7 @@ export function redDecision(p: Presentation, fixNote: string | null | undefined,
   switch (cls.kind) {
     case 'story-wait': {
       const story = issueRef(cls.story)
-      const budget = cls.reason !== undefined && /budget/.test(cls.reason)
+      const budget = cls.reason !== undefined && cls.reason.includes('budget')
       const state = cls.reason === undefined ? cls.state : 'parked'
       const startFix: Decision['options'] = fixOp === undefined ? [] : [{ op: 'fix', label: budget ? 'Grant a new budget and start the Fix' : 'Start the Fix', outcome: budget ? 'the story gets a new budget window and a Fix thread starts on this PR' : 'a Fix thread starts on this PR', ...(fixOp.disabled === undefined ? {} : { disabled: fixOp.disabled }) }]
       const openStory: Decision['options'] = option('open-issue').map((o) => ({ ...o, outcome: `opens story ${story} on GitHub` }))
@@ -208,7 +145,7 @@ export function redDecision(p: Presentation, fixNote: string | null | undefined,
     case 'launch-fault':
     case 'relaunch-lost':
       return {
-        question: `Fix could not start: ${launchFaultCause(cls.note)}`,
+        question: `Fix could not start: ${FAULT_CAUSES[cls.cause]}`,
         why: `No Fix ran on this PR, which is red: ${reasons}. Fix again tries the launch once more.`,
         options: fixThenClose,
         ...(fixOp === undefined || fixOp.disabled !== undefined ? {} : { pick: 'fix' as const }),

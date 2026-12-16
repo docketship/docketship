@@ -1,10 +1,11 @@
 // docketship#724: which story rows the bridge starts on its own. Pure: it reads the rows and the issues the last derive left, and reads no GitHub.
+import { fixNote } from '../../packages/contracts/src/index.ts'
 import { backlogHeld, storyPrCounts } from '../core/pr-backlog.js'
 import { NO_STORIES_HEADING, type AutomationRecord, type EnvSnapshot, type Facts, type IssueFacts, type LaunchRecord, type PrSnapshot, type RepoPolicy, type Row, type Section, type SubjectKey, type ThreadFacts } from '../core/model.js'
 import { compareBugs, isBug, pastBudget, tierOf, type BugInput } from '../core/bug-budget.js'
 import { BLOCKING_LABELS, cleanupHold, cleanupProblemOf, decideRetry, isCutOff, retryRecordsBySubject, stuckOf, unseenClaim, type CleanupCover } from '../core/retry.js'
 import { staleDoneClaim, staleInterruptedRun, staleMergeAsk } from '../core/present.js'
-import { AUTH_END_NOTE, claudeAuthEndOf, mergeHeldNote, PICKED_NOTE, providerQuotaEndOf, quotaEndNote, RELAUNCH_LOST_NOTE, retryClause, REVIEW_RELAUNCH_LOST_NOTE } from '../core/fix-skip-note.js'
+import { AUTH_END_NOTE, claudeAuthEndOf, mergeHeldNote, PICKED_NOTE, providerQuotaEndOf, quotaEndNote, RELAUNCH_LOST_NOTE, REVIEW_RELAUNCH_LOST_NOTE, withRetryClause } from '../core/fix-skip-note.js'
 import { reviewRelaunchKeyOf, reviewRelaunchSpent } from '../core/review-relaunch.js'
 import { DEFAULT_FIX_SKIP_CHECKS, doneWhenRewriteNote, doneWhenUnrunnableOnlyHead, HYGIENE_FIX_NOTE, hygieneOnlyHead, processWaitNote, processWaitOf } from '../core/process-checks.js'
 import { cancelledOnlyOf, cancelledRerunNote, readyChecks, withReadyChecks } from '../core/checks.js'
@@ -664,9 +665,9 @@ const fixesSpent = (automation: readonly AutomationRecord[], key: SubjectKey, ne
  */
 const launchLimitNote = (automation: readonly AutomationRecord[], key: SubjectKey, headSha: string, conflictOnly: boolean, launches: readonly LaunchRecord[] = [], retry?: FixRetryKind['kind']): string | null => {
   const spentLaunches = fixesSpent(automation, key, { headSha, conflictOnly }, launches)
-  if (spentLaunches >= FIX_THREAD_CAP) return `${spentLaunches} Fix launches spent`
+  if (spentLaunches >= FIX_THREAD_CAP) return fixNote(`${spentLaunches} Fix launches spent`, { kind: 'spent', runs: spentLaunches })
   const conflictLaunches = conflictOnly && retry !== 'fix' ? conflictRun(automation, key, launches) : 0
-  return conflictLaunches >= CONFLICT_FIX_CEILING ? `${conflictLaunches} conflict-only Fix launches in a row` : null
+  return conflictLaunches >= CONFLICT_FIX_CEILING ? fixNote(`${conflictLaunches} conflict-only Fix launches in a row`, { kind: 'spent', runs: conflictLaunches }) : null
 }
 
 /**
@@ -712,6 +713,9 @@ function exhaustedStepOf(records: readonly AutomationRecord[], key: SubjectKey, 
 /** docketship#1910: the note a person clears for a story's state: the owner answers, lifts the hold, closes the blocker, or relinks or closes the PR. */
 const stateNotes = (): Partial<Record<string, string>> => ({ held: 'held', blocked: 'blocked', closed: 'closed', deferred: 'deferred', 'needs-owner': 'needs ' + ownerName() })
 
+/** The story states a typed `story-wait` payload names (a card reads each as a wait on the story); a state outside them (`closed`, `reads ...`, a `ready-for-human` label) reads as plain text. */
+const STORY_WAIT_STATES: ReadonlySet<string> = new Set(['held', 'blocked', 'deferred', 'needs-decision'])
+
 /** `#N` for an issue in the PR's own repo, `owner/repo#N` for one elsewhere. */
 const refIn = (repo: string, key: SubjectKey): string => {
   const ref = key.slice(key.indexOf(':') + 1)
@@ -730,10 +734,12 @@ function storyHold(repo: string, stories: ReadonlyArray<{ key: SubjectKey; row: 
     if (facts !== 'in-review' && facts !== 'ready') {
       // A budget park rides on the note (`story #1725 held: its hour budget ran out (196.5 of 72 hours)`) so the card names why the story waits.
       const reason = issue.parked.map(budgetParkReason).find((r) => r !== null)
-      return `${name} ${stateNotes()[facts] ?? `reads ${facts}`}${reason === undefined ? '' : `: ${reason}`}`
+      const state = stateNotes()[facts] ?? `reads ${facts}`
+      const text = `${name} ${state}${reason === undefined ? '' : `: ${reason}`}`
+      return STORY_WAIT_STATES.has(state) || state.startsWith('needs ') ? fixNote(text, { kind: 'story-wait', story: refIn(repo, key), state, ...(reason === undefined ? {} : { reason }) }) : text
     }
     const label = BLOCKING_LABELS.find((l) => issue.labels.includes(l))
-    if (label !== undefined) return `${name} ${label}`
+    if (label !== undefined) return STORY_WAIT_STATES.has(label) ? fixNote(`${name} ${label}`, { kind: 'story-wait', story: refIn(repo, key), state: label }) : `${name} ${label}`
   }
   return null
 }
@@ -741,7 +747,7 @@ function storyHold(repo: string, stories: ReadonlyArray<{ key: SubjectKey; row: 
 /** docketship#1892: the notes on a red PR row that `fixDecisionsOf` does not press this tick, for the conditions the first notes (#1608) left silent. */
 const AUTOSTART_OFF_NOTE = 'autostart off for this repo'
 const SPENT_NOTE = 'Fix already launched on this head sha'
-const STACKED_NOTE = 'stacked on an open PR'
+const STACKED_NOTE = fixNote('stacked on an open PR', { kind: 'waits-on-pr', ref: null })
 const NO_HEAD_NOTE = 'PR head sha not read yet'
 const STALE_RED_NOTE = 'branch update pending: its check failed while develop was red'
 export { PICKED_NOTE }
@@ -750,7 +756,7 @@ export { PICKED_NOTE }
 const FIX_DEFER_MS = 30 * 60_000
 
 /** docketship#1606: the note on a conflicting PR row whose Fix waits for an overlapping sibling's auto-merge. */
-const DEFER_NOTE = 'waiting on an overlapping auto-merge'
+const DEFER_NOTE = fixNote('waiting on an overlapping auto-merge', { kind: 'bridge-wait', wait: 'waiting on an overlapping auto-merge' })
 /** docketship#3781: the note of a red PR row whose head-branch worktree a live thread holds with uncommitted edits. The head sha stays unspent, so the next tick picks the row once the edits are committed or the thread settles. */
 export const WORKTREE_HELD_NOTE = "a live thread holds this PR's worktree with uncommitted edits"
 
@@ -855,12 +861,13 @@ function scanFixes(input: FixInput, retryOf?: FixRetryOf): FixScan {
     bridgeSlots -= chosen.length
     // docketship#1608: an eligible row that got no slot names the cap that held it back: the hourly budget first, then the bridge's thread cap.
     if (wanted.length > chosen.length) {
-      const note =
+      const wait =
         input.slotHold !== undefined
           ? input.slotHold
           : (input.slotBudget ?? Number.POSITIVE_INFINITY) - picks.length <= 0
             ? 'autostart hourly budget spent'
             : `bridge full ${runningNow() + picks.length} of ${input.maxThreads}`
+      const note = fixNote(wait, { kind: 'bridge-wait', wait })
       for (const row of wanted.slice(chosen.length)) skipped.set(row.key, note)
     }
   }
@@ -942,7 +949,7 @@ function scanFixes(input: FixInput, retryOf?: FixRetryOf): FixScan {
       // docketship#4328: a head whose only red check is a done-when with unrunnable items and no failed one gets no Fix, since a Fix thread cannot rewrite the story's Done-when; the row names the story.
       if (doneWhenUnrunnableOnlyHead(pr, facts.why)) {
         const story = pr.closes[0]
-        skipped.set(row.key, doneWhenRewriteNote(story === undefined ? `PR #${pr.number}` : refIn(repo, story)))
+        skipped.set(row.key, doneWhenRewriteNote(story === undefined ? `PR #${pr.number}` : `story ${refIn(repo, story)}`))
         continue
       }
       // A Fix lost to infrastructure on a row with no live thread gets the same one relaunch per head sha. The row lists its Fix action, so only the not-listed launch skips the action check.
@@ -980,7 +987,7 @@ function scanFixes(input: FixInput, retryOf?: FixRetryOf): FixScan {
       }
       // docketship#1910: a PR that closes no story gets a Fix (its brief parks on the PR), unless the PR carries a blocking label a parked Fix left there.
       const prLabel = BLOCKING_LABELS.find((label) => pr.labels.includes(label))
-      const hold = stories.length === 0 ? (prLabel === undefined ? null : `PR #${pr.number} ${prLabel}`) : storyHold(repo, stories)
+      const hold = stories.length === 0 ? (prLabel === undefined ? null : fixNote(`PR #${pr.number} ${prLabel}`, { kind: 'pr-label', pr: `#${pr.number}`, label: prLabel })) : storyHold(repo, stories)
       if (hold !== null) {
         skipped.set(row.key, hold)
         continue
@@ -1000,7 +1007,7 @@ function scanFixes(input: FixInput, retryOf?: FixRetryOf): FixScan {
         else {
           // No later tip gets a held row on its merge ask a Fix, so its note promises none.
           const past = rebaseMessaged ? null : step.kind === 'due' ? step.tip : step.past
-          skipped.set(row.key, past === null ? limitNote : `${limitNote}${retryClause(pr.baseRef, past)}`)
+          skipped.set(row.key, past === null ? limitNote : withRetryClause(limitNote, pr.baseRef, past))
           if (step.kind === 'wait' && step.record !== null) exhausted.push(step.record)
           continue
         }

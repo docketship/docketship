@@ -2,7 +2,8 @@
 // holds, written from the scan as it stood before the index (every call walked every automation record for each red PR row).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fixDecisionsOf, fixSkipNotes, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, pickFixRetries, type FixInput } from '../../../src/launch/autostart.js'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { fixWorld } from '../../helpers/fix-scan-world.js'
 
 const GOLDEN = new URL('../../fixtures/fix-scan/world-2000.golden.json', import.meta.url)

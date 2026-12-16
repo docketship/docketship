@@ -6,6 +6,7 @@ import { createLaunchRunner } from '../../../packages/hub/src/automation-launch.
 import { DEFAULT_REPO_POLICY, type AutomationRecord, type EnvSnapshot, type LaunchRecord, type RepoPolicy, type ThreadFacts } from '../../../src/core/model.js'
 import { ownerName } from "../../../src/core/owner.js"
 import { threadIdFor } from '../../../src/launch/ids.js'
+import { fixNoteText } from '../../../packages/contracts/src/index.ts'
 import { fixEndingNotes } from '../../../src/launch/fix-ending.js'
 import { classifyFixNote } from '../../../src/core/red-card.js'
 import { createEffectClaims } from '../../../src/state/effect-claims.js'
@@ -196,7 +197,7 @@ describe('escalated Fix, conflict (the retry was a Fix on a moved base)', () => 
     await r.runner.pass()
     await r.runner.pass()
     expect(fixLaunches(r)).toEqual([])
-    expect(noteOf(r, 'sha-1-a')).toBe('Fix attempts: Fix settled with no push; Fix retried on new base, no push; Escalated Fix settled with no push')
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe('Fix attempts: Fix settled with no push; Fix retried on new base, no push; Escalated Fix settled with no push')
   })
 
   it('names how the escalated Fix ended when it ended any other way', async () => {
@@ -204,7 +205,7 @@ describe('escalated Fix, conflict (the retry was a Fix on a moved base)', () => 
       threads: [settledFix(1, FIRST), settledFix(2, SECOND, '2026-10-09T11:20:30Z'), settledFix(3, `WAITING ON ${ownerName().toUpperCase()}: approve the schema change`, '2026-10-09T11:50:30Z')],
       automation: [fixRecord('sha-1-a'), baseRetryRecord('sha-1-a', '2026-10-09T11:20:00Z'), escalatedRecord('sha-1-a', '2026-10-09T11:50:00Z')],
     })
-    expect(noteOf(r, 'sha-1-a')).toBe(`Fix attempts: Fix settled with no push; Fix retried on new base, no push; Fix ended WAITING ON ${ownerName().toLowerCase()}: approve the schema change`)
+    expect(fixNoteText(noteOf(r, 'sha-1-a'))).toBe(`Fix attempts: Fix settled with no push; Fix retried on new base, no push; Fix ended WAITING ON ${ownerName().toLowerCase()}: approve the schema change`)
   })
 
   it('counts a new head sha afresh: the escalated sha leaves no escalation on the next one, whose first Fix then gets its own retry', async () => {

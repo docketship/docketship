@@ -1,3 +1,4 @@
+import { fixNote, fixNoteText, type FixFaultCause } from '../../packages/contracts/src/index.ts'
 import { fixEndedNote } from '../core/fix-ended-note.js'
 import type { AutomationRecord, Ending, SubjectKey, ThreadFacts } from '../core/model.js'
 import { activeRun, classifyEnding, subjectOf } from '../core/work.js'
@@ -5,7 +6,17 @@ import { activeRun, classifyEnding, subjectOf } from '../core/work.js'
 /** docketship#1912: the longest quoted fragment (a question, an error) a row note carries. */
 const QUOTE_MAX = 120
 
-const NOT_LISTED_NOTE = 'Fix thread is not listed in T3'
+const NOT_LISTED_NOTE = fixNote('Fix thread is not listed in T3', { kind: 'launch-fault', note: 'Fix thread is not listed in T3', cause: 'not-listed' })
+
+/** REGEX-262: a note for a Fix that ended with no push, which `classifyFixNote` (src/core/red-card.ts) reads as `no-push`. */
+const noPushNote = (text: string): string => fixNote(text, { kind: 'no-push', note: text })
+
+/** Why a Fix thread that ended `failed` did not run, from the error T3 reported. */
+function faultCauseOf(error: string | null | undefined): FixFaultCause {
+  const text = (error ?? '').toLowerCase()
+  if (text.includes('workspace folder no longer exists')) return 'workspace-gone'
+  return text.includes('could not authenticate') ? 'auth' : 'unknown'
+}
 
 function quoted(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim()
@@ -16,13 +27,15 @@ function quoted(text: string): string {
 function endingNote(ending: Ending): string {
   switch (ending.kind) {
     case 'claims-done':
-      return 'Fix settled with no push'
+      return SETTLED_NOTE
     case 'question':
       return ending.parked === true ? `Fix parked a question: ${quoted(ending.text)}` : `Fix asked: ${quoted(ending.text)}`
     case 'waiting-on':
-      return fixEndedNote(ending.wait.kind, ending.text === '' ? '' : quoted(ending.text))
-    case 'errored':
-      return `Fix thread ${ending.status}${ending.error == null ? '' : `: ${quoted(ending.error)}`}`
+      return fixEndedNote(ending.wait, ending.text === '' ? '' : quoted(ending.text))
+    case 'errored': {
+      const text = `Fix thread ${ending.status}${ending.error == null ? '' : `: ${quoted(ending.error)}`}`
+      return ending.status === 'failed' ? fixNote(text, { kind: 'launch-fault', note: text, cause: faultCauseOf(ending.error) }) : text
+    }
     case 'question-cancelled':
       return `Fix question was cancelled: ${quoted(ending.text)}`
     case 'worktree-missing':
@@ -34,9 +47,10 @@ function endingNote(ending: Ending): string {
 }
 
 /** What the hub's no-push retry tried on a head sha, read from its `fix-rerun` and `fix-base-retry` records. */
-const RERUN_FAILED_NOTE = 'checks rerun failed to start'
-const RERUN_NOTE = 'checks rerun once, still red'
-const BASE_RETRY_NOTE = 'Fix retried on new base, no push'
+const RERUN_FAILED_NOTE = fixNote('checks rerun failed to start', { kind: 'launch-fault', note: 'checks rerun failed to start', cause: 'rerun-not-started' })
+const RERUN_NOTE = noPushNote('checks rerun once, still red')
+const BASE_RETRY_NOTE = noPushNote('Fix retried on new base, no push')
+const SETTLED_NOTE = noPushNote('Fix settled with no push')
 const ESCALATED_NOTE = 'Escalated Fix settled with no push'
 const RELAUNCH_NOTE = 'Fix relaunched, no push'
 
@@ -193,7 +207,8 @@ function noteOf(outcome: FixOutcome, claimsDone: string): string {
 function escalatedNote(index: FixIndex, key: SubjectKey, facts: HeadFacts): string {
   const retry = facts.baseRetriedAt !== undefined ? noteOf(outcomeSince(index, key, facts.baseRetriedAt), BASE_RETRY_NOTE) : noteOf(outcomeSince(index, key, facts.relaunchedAt ?? Number.POSITIVE_INFINITY), RELAUNCH_NOTE)
   const escalated = noteOf(outcomeSince(index, key, facts.escalatedAt ?? Number.POSITIVE_INFINITY), ESCALATED_NOTE)
-  return `Fix attempts: Fix settled with no push; ${retry}; ${escalated}`
+  const text = `Fix attempts: ${fixNoteText(SETTLED_NOTE)}; ${fixNoteText(retry)}; ${fixNoteText(escalated)}`
+  return fixNote(text, { kind: 'attempts-spent', note: text })
 }
 
 /** The lookups {@link fixEndings} answers for one snapshot, each by PR row and head sha. */
@@ -245,7 +260,7 @@ export function fixEndings(threads: readonly ThreadFacts[], automation: FixAutom
       // docketship#4740: the note describes the newest retry thread, a base-move retry or a relaunch, whichever the hub sent last.
       if (facts.lastRelaunchedAt !== undefined && facts.lastRelaunchedAt > (facts.baseRetriedAt ?? Number.NEGATIVE_INFINITY)) return noteOf(outcomeSince(index, key, facts.lastRelaunchedAt), RELAUNCH_NOTE)
       if (facts.baseRetriedAt !== undefined) return noteOf(outcomeSince(index, key, facts.baseRetriedAt), BASE_RETRY_NOTE)
-      return noteOf(outcome(key, headSha), 'Fix settled with no push')
+      return noteOf(outcome(key, headSha), SETTLED_NOTE)
     },
     newest: (key, headSha) => {
       index ??= indexFor(threads, automation)

@@ -9,7 +9,8 @@ import { DEFAULT_REPO_POLICY } from '../../../src/core/model.js'
 import type { AutomationRecord, PrSnapshot, RepoPolicy, Row, Work } from '../../../src/core/model.js'
 import { reviewerNudgeOf } from '../../../src/core/reviewer-nudge.js'
 import { progressFingerprint } from '../../../src/core/wake-gate.js'
-import { fixDecisionsOf, fixSkipNotes, pickAiFixes, pickAiReviews, pickFixRetries, redOrConflictingPrs, type FixInput } from '../../../src/launch/autostart.js'
+import { fixDecisionsOf, pickAiFixes, pickAiReviews, pickFixRetries, redOrConflictingPrs, type FixInput } from '../../../src/launch/autostart.js'
+import { fixSkipNotes } from '../../helpers/fix-note-texts.js'
 import { prSnapshot } from '../../helpers/row-feed.js'
 
 const NOW = new Date('2026-12-25T12:00:00.000Z')
