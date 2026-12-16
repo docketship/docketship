@@ -53,7 +53,7 @@ describe('buildPageRows with a TypeSafe pick', () => {
 
 // docketship#209: After this names the option the card recommends. TypeSafe answers After this from every option, so a pick on one option can sit beside "After Start review: ..." of another.
 describe('buildPageRows After this against the pick', () => {
-  const afterOf = (op: string | undefined, after: string) => {
+  const afterOf = (op: string | undefined, after: string, blankOutcomes = false) => {
     const feed = rowFeed({
       issues: [issueFacts(REPO, 8, { title: 'Ship the app', labels: ['approved'] })],
       prs: [prSnapshot(REPO, 40, { body: 'Widens the channels to 6 mm.', checks: 'failure', closes: [`story:${REPO}#8`] })],
@@ -64,7 +64,7 @@ describe('buildPageRows After this against the pick', () => {
     const rows = buildPageRows({
       rows: feed.pageRows.rows(), github: sources.github, project: () => '', threadUrlFor: () => null, laggingRepos: new Set(), now: sources.at,
       viewer: { login: 'example-owner', role: 'maintainer' },
-      recommendationPickOf: (() => op) as never,
+      recommendationPickOf: ((read: { options: Array<{ outcome: string }> }) => { if (blankOutcomes) for (const o of read.options) o.outcome = ''; return op }) as never,
       cardInsightOf: (() => ({ after })) as never,
     })
     const d = rows.find((r) => r.key === `pr:${REPO}#40`)!.presentation.decision!
@@ -84,6 +84,12 @@ describe('buildPageRows After this against the pick', () => {
   it('keeps an After this that already names the picked option', () => {
     const r = afterOf('close-pr', 'After Close PR: the PR closes unmerged, and its change does not land.')
     expect(r.d.after).toBe('After Close PR: the PR closes unmerged, and its change does not land.')
+  })
+
+  // docketship#278: a picked option with no description has nothing to put after the colon, so the card prints no After this.
+  it('drops an After this that names another option when the picked option has no outcome', () => {
+    const r = afterOf('close-pr', 'After Start review: a thread reviews the PR and reports back.', true)
+    expect(r.d.after).toBeUndefined()
   })
 
   it('keeps the After this the model chose when no option is picked', () => {

@@ -83,6 +83,11 @@ export function cardLintProblems(d: Decision, opts?: { ownerNames?: readonly str
   const droppedBox = /^Reply$/i.test(lead) || (/^(?:Answer(?: in T3)?|Open thread)$/i.test(lead) && (d.questions?.length ?? 0) > 0)
   if (d.recommendation !== undefined && droppedBox && !d.options.some((o) => o.text !== undefined && o.label.toLowerCase() === lead.toLowerCase())) out.push('recommendation names a bare reply box without saying what to send')
   if (d.recommendation !== undefined && plain(d.recommendation) === plain(d.question)) out.push('recommendation repeats the question')
+  // docketship#278: "After Leave it open: ." names an option and no outcome.
+  if (d.after !== undefined && d.after.includes(':')) {
+    const outcome = d.after.slice(d.after.indexOf(':') + 1).trim()
+    if (outcome === '' || outcome === '.' || outcome === '!' || outcome === '?') out.push('After this names no outcome after the colon')
+  }
   const raw = [...text, ...(d.threadAsk === undefined ? [] : [d.threadAsk]), ...(d.brief === undefined ? [] : [d.brief.what, d.brief.why, d.brief.evidence, d.brief.recommendation, d.brief.options])]
   if (raw.some((t) => ARTIFACT.some((re) => re.test(t)))) out.push('a raw machine artifact reaches the card text')
   return out

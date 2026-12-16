@@ -158,16 +158,20 @@ interface RadioWiring { checked: boolean; tabIndex: number; disabled: boolean; o
  */
 function OptionCard({ label, pick, outcome, send, extra, radio }: { label: ReactNode; pick: boolean; outcome?: string | undefined; send?: ReactNode; extra?: ReactNode; radio?: RadioWiring }): JSX.Element {
   const emphasised = radio === undefined ? pick : radio.checked
+  const hasOutcome = outcome !== undefined && outcome !== ''
+  const hasExtra = extra !== undefined && extra !== null && extra !== false
   const aria = radio === undefined ? {} : { role: 'radio', 'aria-checked': radio.checked, 'aria-disabled': radio.disabled || undefined, tabIndex: radio.tabIndex, ref: radio.cardRef, onClick: radio.disabled ? undefined : radio.onSelect, onKeyDown: radio.onKeys }
   return (
-    <div data-v2-choice {...aria} className="v2-nd-opt" style={st(`border: ${emphasised ? '1.5px solid var(--v2-text)' : '1px solid var(--v2-hairline)'}; border-radius: 12px; padding: ${emphasised ? '12px 14px' : '10px 14px'}; ${radio === undefined ? '' : `min-height: 44px; cursor: ${radio.disabled ? 'not-allowed' : 'pointer'}`}`)}>
+    <div data-v2-choice {...aria} className="v2-nd-opt" style={st(`border: 1px solid ${emphasised ? 'var(--v2-text)' : 'var(--v2-hairline)'}; ${emphasised ? 'box-shadow: inset 0 0 0 0.5px var(--v2-text); ' : ''}border-radius: 12px; padding: 11px 14px; ${radio === undefined ? '' : `min-height: 44px; cursor: ${radio.disabled ? 'not-allowed' : 'pointer'}`}`)}>
       {radio === undefined ? null : <span aria-hidden="true" className="v2-nd-radio-dot" data-on={String(radio.checked)} />}
       <span className="v2-nd-opt-label"><span style={st('font-weight: 600; font-size: 14px')}>{label}</span>{pick ? <span className="v2-tag" data-pick style={st(PICK_TAG)}>CLAUDE'S PICK</span> : null}</span>
       {radio === undefined ? <span className="v2-nd-opt-send">{send}</span> : null}
-      <span className="v2-nd-opt-body">
-        {outcome === undefined || outcome === '' ? null : <span className="v2-muted" style={st('font-size: 12px')}>{<Rich text={outcome} />}</span>}
-        {extra}
-      </span>
+      {hasOutcome || hasExtra ? (
+        <span className="v2-nd-opt-body">
+          {hasOutcome ? <span className="v2-muted" style={st('font-size: 12px')}>{<Rich text={outcome} />}</span> : null}
+          {extra}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -203,7 +207,7 @@ function RadioChoices({ label, choices, attrs }: { label: string; choices: Radio
     <div {...attrs} style={st('display: flex; flex-direction: column; gap: 10px')}>
       <div role="radiogroup" aria-label={label} style={st('display: flex; flex-direction: column; gap: 10px')}>
         {choices.map((c, i) => (
-          <OptionCard key={c.key} label={c.label} pick={c.pick} outcome={c.outcome} extra={<>{c.extra}{c.disabled === undefined ? null : <span data-held className="v2-muted" style={st('font-size: 12px')}>{c.disabled}</span>}</>}
+          <OptionCard key={c.key} label={c.label} pick={c.pick} outcome={c.outcome} extra={c.extra !== undefined || c.disabled !== undefined ? <>{c.extra}{c.disabled === undefined ? null : <span data-held className="v2-muted" style={st('font-size: 12px')}>{c.disabled}</span>}</> : undefined}
             radio={{ checked: on === i, tabIndex: i === firstTab ? 0 : -1, disabled: c.disabled !== undefined, onSelect: () => setOn(i), cardRef: (el) => { cards.current[i] = el },
               onKeys: (e) => {
                 if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (enabled(i)) setOn(i) }
@@ -213,7 +217,7 @@ function RadioChoices({ label, choices, attrs }: { label: string; choices: Radio
         ))}
       </div>
       <div className="v2-nd-confirm" style={st('display: flex; align-items: center; gap: 10px; flex-wrap: wrap')}>
-        {selected === undefined ? <button type="button" className="v2-pill" disabled title="Pick one choice to send">Send answer</button> : <ConfirmButton key={selected.key} choice={selected} pill locked={locked} />}
+        {selected === undefined ? <button type="button" className="v2-pill v2-hit" disabled title="Pick one choice to send">Send answer</button> : <ConfirmButton key={selected.key} choice={selected} pill locked={locked} />}
       </div>
     </div>
   )
@@ -222,8 +226,8 @@ function RadioChoices({ label, choices, attrs }: { label: string; choices: Radio
 /** The button that carries out one choice: a hub press with the busy label, or a plain button when the press waits for an Undo. */
 function ConfirmButton({ choice, pill, locked = false }: { choice: RadioChoice; pill: boolean; locked?: boolean }): JSX.Element {
   const kind = pill ? 'pill' : 'ghost'
-  if (choice.held === true) return <button type="button" className={`v2-${kind}`} aria-label={choice.confirm} disabled={locked || choice.disabled !== undefined} title={choice.disabled} onClick={() => void choice.run()}>{choice.confirm}</button>
-  return <Press kind={kind} {...(choice.binds === undefined ? {} : { 'data-binds': choice.binds })} aria-label={choice.confirm} disabled={choice.disabled !== undefined} title={choice.disabled ?? `Sends ${choice.confirm.toLowerCase()}`} onPress={choice.run}>{choice.confirm}</Press>
+  if (choice.held === true) return <button type="button" className={`v2-${kind} v2-hit`} aria-label={choice.confirm} disabled={locked || choice.disabled !== undefined} title={choice.disabled} onClick={() => void choice.run()}>{choice.confirm}</button>
+  return <Press kind={kind} className="v2-hit" {...(choice.binds === undefined ? {} : { 'data-binds': choice.binds })} aria-label={choice.confirm} disabled={choice.disabled !== undefined} title={choice.disabled ?? `Sends ${choice.confirm.toLowerCase()}`} onPress={choice.run}>{choice.confirm}</Press>
 }
 
 /** docketship#207: the decision with the owner written as "you"; null stays null. */
@@ -317,7 +321,7 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
       ))}
       {choose === undefined || !pickable.some(Boolean) ? null : (
         <div style={st('display: flex; align-items: center; gap: 10px; flex-wrap: wrap')}>
-          <Press kind="pill" disabled={left > 0} title={left > 0 ? 'Pick one choice in each question' : answer} onPress={() => choose(answer)}>Send answers</Press>
+          <Press kind="pill" className="v2-hit" disabled={left > 0} title={left > 0 ? 'Pick one choice in each question' : answer} onPress={() => choose(answer)}>Send answers</Press>
           {left > 0 ? <span className="v2-cap">{`PICK ${left} MORE TO SEND`}</span> : null}
         </div>
       )}
@@ -849,7 +853,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     return (
       <Panel id="decision-card" label="Decision card" title="Decision card" style={`${FRAME} padding: 0; position: relative`} onDiscuss={discussPanel}>
         {(bubble) => (
-          <div ref={cardRef} tabIndex={-1} data-testid="v2-needs-card" style={st('outline-offset: -2px')}>
+          <div ref={cardRef} tabIndex={-1} data-testid="v2-needs-card">
             <div className="v2-nd-grid">
               <section data-region="ask" className="v2-nd-left v2-nd-ask">
                 <Cap>ASK</Cap>
@@ -1012,7 +1016,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 {textOp === null ? null : (
                   <div style={st('display: flex; flex-direction: column; gap: 8px')}>
                     <textarea className="v2-nd-text" value={reply} placeholder={placeholderFor(d, textOp)} aria-label={placeholderFor(d, textOp)} rows={3} onChange={(e) => setReply(e.target.value)} />
-                    <div><Press kind="pill" disabled={reply.trim() === ''} onPress={() => send(textOp, { text: reply.trim() })}>{SEND_LABEL[textOp] ?? 'Send reply'}</Press></div>
+                    <div><Press kind="pill" className="v2-hit" disabled={reply.trim() === ''} onPress={() => send(textOp, { text: reply.trim() })}>{textOp === 'answer-with-text' && (hasChoices || (approved?.options.length ?? 0) > 1) ? 'Send written answer' : SEND_LABEL[textOp] ?? 'Send reply'}</Press></div>
                   </div>
                 )}
               </section>
