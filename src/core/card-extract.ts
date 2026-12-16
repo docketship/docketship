@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { isPick } from './brief-options.js'
 import { cardContractProblems, cardRecommendation } from './card-contract.js'
 import { cardLintProblems, secondPersonDecision, secondPersonText } from './card-lint.js'
-import { REASON_MODEL, secondPerson } from './card-reason.js'
+import { REASON_MODEL } from './card-reason.js'
+import { legacySecondPerson } from './legacy-second-person.js'
 import { DONE_LABEL } from './decision.js'
 import type { Action, Decision, Row } from './model.js'
 import { OPTION_OPS } from './option-binding.js'
@@ -131,7 +132,7 @@ export const extractKey = (target: ExtractTarget): string => JSON.stringify({ ra
 
 /** The Messages API request for one target: the ask, the rest of the message, the card's title and the ops a choice may bind to. */
 export function extractRequest(target: ExtractTarget, owner?: Owner): CardExtractRequest {
-  const you = (text: string): string => cut(secondPerson(text, owner))
+  const you = (text: string): string => cut(legacySecondPerson(text, owner))
   const parts = [
     `The message:\n${you(target.rawAsk)}`,
     target.context.trim() === '' ? '' : `More of the message:\n${you(target.context)}`,
@@ -170,7 +171,7 @@ export function readCardExtract(message: unknown, owner?: Owner): CardExtract {
   if (block === undefined || typeof block.text !== 'string') throw new Error('Claude answered with no text block')
   const parsed = ReplySchema.safeParse(JSON.parse(block.text))
   if (!parsed.success) throw new Error(`Claude answered with an invalid card: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
-  const tidy = (text: string): string => secondPerson(clean(text), owner).trim()
+  const tidy = (text: string): string => legacySecondPerson(clean(text), owner).trim()
   const got = parsed.data
   if (tidy(got.question) === '') throw new Error('Claude answered with no question')
   return {

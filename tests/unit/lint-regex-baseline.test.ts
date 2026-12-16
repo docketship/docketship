@@ -104,6 +104,30 @@ describe('the checked-in baseline for answer-pass, ask-gate and red-card', () =>
   })
 })
 
+// REGEX-247: a brief and an AskUserQuestion reject third-person text at write time, so card-reason.ts only redacts names. The verb-agreement patterns for text stored before that gate live in one allowlisted legacy file.
+describe('the checked-in baseline for second-person text', () => {
+  const FILES = ['src/core/card-reason.ts', 'src/core/card-lint.ts', 'src/core/approved-cards.ts']
+  const CONJUGATION = /\b(?:AGREE|agree|OBJECT_BEFORE|OBJECT_SIDE|SCOPE_RULES_VERB|QUESTION_VERB|reserves|forbids|requires)\b/
+
+  it('allowlists src/core/legacy-second-person.ts', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { allowlist: string[] }
+    expect(baseline.allowlist).toContain('src/core/legacy-second-person.ts')
+  })
+
+  it('lists no verb-conjugation pattern for card-reason.ts, card-lint.ts or approved-cards.ts', async () => {
+    const rows = (await lint(repoRoot, ['--list'])).trim().split('\n').filter((row) => FILES.some((file) => row.startsWith(`${file}:`)))
+    const conjugating = rows.filter((row) => {
+      const [file, line] = row.split(' ')[0]!.split(':')
+      return CONJUGATION.test(readFileSync(join(repoRoot, file!), 'utf8').split('\n')[Number(line) - 1] ?? '')
+    })
+    expect(conjugating).toEqual([])
+  })
+
+  it('keeps the verb-agreement tables out of the three files', () => {
+    for (const file of FILES) expect(readFileSync(join(repoRoot, file), 'utf8'), file).not.toMatch(CONJUGATION)
+  })
+})
+
 async function boundaryFindings(cwd: string): Promise<string[]> {
   try {
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', boundariesScript, '--no-baseline'], { cwd })

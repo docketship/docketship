@@ -3,6 +3,8 @@
 import { diffStat } from './card-insight.js'
 import type { Decision, RecommendationRead } from './model.js'
 import type { Owner } from './owner.js'
+import { legacySecondPerson } from './legacy-second-person.js'
+import { mentionsOf, THE_OWNER, usableLogin } from './owner-mentions.js'
 
 /** The only model that writes these lines. */
 export const REASON_MODEL = 'claude-haiku-5-5'
@@ -37,87 +39,67 @@ export interface CardReason {
 /** The first `n` sentences of a model's text; the prompt asks for the limit and this holds it. */
 const firstSentences = (text: string, n: number): string => text.split(/(?<=[.!?])\s+(?=[A-Z"(])/).slice(0, n).join(' ').trim()
 
-/** Third-person verbs that change form after "you". */
-const AGREE: Record<string, string> = { has: 'have', is: 'are', was: 'were', does: 'do', "hasn't": "haven't", "isn't": "aren't", "wasn't": "weren't", "doesn't": "don't" }
-/** Words before the owner's name that make the name an object, so the word after it is no verb of the owner's. */
-const OBJECT_BEFORE = /(?:^|\s)(?:on|to|for|from|with|by|at|of|about|than|ask|asks|tell|tells|let|lets|ping|pings)\s*$/i
-const MARK = '\u0000'
-/** docketship#235: the tracker's `## Won't` section reads as the plural noun `scope rules`, so its verb is plural. */
-const SCOPE_RULES_VERB = /\bscope rules (reserves|bars|forbids|keeps|requires)\b/gi
-/** An object-side word after a verb: the verb in front of it is a verb (`and confirms that`), not a noun (`and tests`). */
-const OBJECT_SIDE = '(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)'
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** After the owner's name, these nouns make "the owner" a possessive: `the owner step` reads `your step`. */
+const OWNED_NOUNS = ['item', 'step', 'check', 'input', 'brief', 'question', 'card', 'section']
 
-/** The verb form after "you": `has` becomes `have`, `needs` becomes `need`, `applies` becomes `apply`. Other words stay. */
-function agree(word: string): string {
-  const fixed = AGREE[word]
-  if (fixed !== undefined) return fixed
-  if (!/^[a-z]+s$/.test(word) || /(?:ss|us|is|as)$/.test(word)) return word
-  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`
-  if (/(?:ch|sh|x|o)es$/.test(word)) return word.slice(0, -2)
-  return word.slice(0, -1)
+/** The length of `'s` or `’s` at the start of `rest` when the `s` ends a word, else 0. */
+const possessiveLength = (rest: string): number => ((rest.startsWith("'s") || rest.startsWith('\u2019s')) && !/\w/.test(rest[2] ?? '') ? 2 : 0)
+
+/** True when `rest` opens with one of OWNED_NOUNS (or its plural) after a space, as a whole word. */
+function opensWithOwnedNoun(rest: string): boolean {
+  const word = rest.replace(/^\s+/, '')
+  if (word.length === rest.length) return false
+  const first = (word.split(/\W/)[0] ?? '').toLowerCase()
+  return OWNED_NOUNS.some((noun) => first === noun || first === `${noun}s`)
 }
 
-/** The word after a sentence-opening "you" that a question flips: "Does you" becomes "Do you". */
-const QUESTION_VERB: Record<string, string> = { does: 'do', is: 'are', has: 'have', was: 'were' }
-/** `Does` becomes `Do`, `DOES` becomes `DO`, `does` becomes `do`. */
-const flipped = (verb: string): string => {
-  const to = QUESTION_VERB[verb.toLowerCase()]!
-  return verb === verb.toUpperCase() ? to.toUpperCase() : verb[0] === verb[0]!.toUpperCase() ? `${to[0]!.toUpperCase()}${to.slice(1)}` : to
+/** `you` or `your` with a capital when it opens the text in capitals or opens a sentence. */
+function youWord(word: string, before: string, textOpensUpper: boolean): string {
+  let k = before.length
+  while (k > 0 && /\s/.test(before[k - 1]!)) k--
+  const opensSentence = before === '' ? textOpensUpper : k > 0 && k < before.length && '.!?'.includes(before[k - 1]!)
+  return opensSentence ? `${word[0]!.toUpperCase()}${word.slice(1)}` : word
 }
 
 /**
- * The text with each of `names` (and the GitHub `login`, when given) written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
- * and a sentence-opening "You" capitalized. "the owner" matches in any case; every other name matches as written.
+ * REGEX-247: the text with each of `names` (and the GitHub `login`, when given) written as "you" ("your" for a possessive), a sentence-opening "You" capitalized.
+ * It changes no verb: a brief and an AskUserQuestion reject third-person text at write time (`brief-check.ts`, `ask-gate.ts`), so the text that reaches a card is already second person.
+ * Text written before that gate (`Alex runs`) reads `You runs`. "the owner" matches in any case; every other name matches as written.
  */
-function youFor(raw: string, names: readonly string[], login: string | undefined): string {
-  // docketship#235: the verb after `scope rules` is plural (`scope rules reserve`), whoever the owner is.
-  const text = raw.replace(SCOPE_RULES_VERB, (_m, verb: string) => `scope rules ${verb.slice(0, -1)}`)
-  const sorted = [...names].sort((a, b) => b.length - a.length)
-  if (sorted.length === 0 && login === undefined) return text
-  let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?)\b)/gi, `${MARK}your${MARK}`)
-  if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
-  // docketship#224: a name in capitals (`ALEX RIVERA`) is the same person. A match in all lowercase stays when the name has capitals, so a first name that is also a verb (`Grant`) does not turn `grant` into "you".
-  for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, 'gi'), (found) => (name.toLowerCase() !== 'the owner' && found === found.toLowerCase() && name !== name.toLowerCase() ? found : `${MARK}you${MARK}`))
-  if (!out.includes(MARK)) return text
-  out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
-  // docketship#235: `<Name>: confirms the total` is a subject and its verb with a colon between them.
-  out = out.replace(new RegExp(`${MARK}you${MARK}:\\s+([a-z]+s)\\b`, 'g'), (whole, word: string, at: number) => (OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK} ${agree(word)}`))
-  out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>
-    OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK}${space}${agree(word)}`)
-  // docketship#235: the verb after an adverb that follows you agrees too (`you then merges` becomes `you then merge`).
-  out = out.replace(new RegExp(`(${MARK}you${MARK}\\s+(?:then|also|still|now|just|only))\\s+([a-z]+s)\\b`, 'g'), (whole, pre: string, verb: string, at: number) => (OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${pre} ${agree(verb)}`))
-  // docketship#220, #235: a verb coordinated with the first by "and", "or" or ", then" in the same clause agrees too ("you open the card and confirms that" becomes "and confirm that"). It needs an object-side word after it, so a noun ("and tests") stays.
-  const coordinated = new RegExp(`(\\b(?:and|or)\\s+|,\\s*then\\s+)([a-z]+s)${OBJECT_SIDE}`, 'g')
-  out = out.replace(new RegExp(`${MARK}you${MARK}\\s+[a-z]+(?:n't)?(?:[^.!?;:]|\\.(?=[\\w\`]))*`, 'g'), (clause, at: number) =>
-    OBJECT_BEFORE.test(out.slice(0, at)) ? clause : clause.replace(coordinated, (_w, join: string, verb: string) => `${join}${agree(verb)}`))
-  out = out.replace(new RegExp(`(^|[.!?]\\s+)(Does|Is|Has|Was)(\\s+${MARK}you${MARK})`, 'gi'), (_w, lead: string, verb: string, rest: string) => `${lead}${flipped(verb)}${rest}`)
-  // A text that opens in lowercase ("the owner's PR merges", an option's outcome) stays lowercase at its start; after a full stop the word always opens a sentence.
+function youFor(text: string, names: readonly string[], login: string | undefined): string {
+  const found = mentionsOf(text, [...names, THE_OWNER], login)
+  if (found.length === 0) return text
   const opensUpper = /^\s*\p{Lu}/u.test(text)
-  out = out.replace(new RegExp(`(^|[.!?]\\s+)${MARK}(you|your)${MARK}`, 'g'), (_w, lead: string, word: string) => (lead === '' && !opensUpper ? word : `${lead}${word[0]!.toUpperCase()}${word.slice(1)}`))
-  return out.replaceAll(MARK, '')
+  let out = ''
+  let from = 0
+  for (const m of found) {
+    out += text.slice(from, m.start)
+    const rest = text.slice(m.end)
+    const own = possessiveLength(rest)
+    const possessive = own > 0 || (m.name === THE_OWNER && opensWithOwnedNoun(rest))
+    out += youWord(possessive ? 'your' : 'you', out, opensUpper)
+    from = m.end + own
+  }
+  return out + text.slice(from)
 }
 
 /**
- * The text with the owner's full name, first name and GitHub login written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
- * and a sentence-opening "You" capitalized. The default owner ("the owner") names no one and leaves the text as it was. Haiku copies names from thread text, so the
- * hub applies this to what it sends and to what Haiku returns.
+ * The text with the owner's full name, first name and GitHub login written as "you" ("your" for a possessive) and a sentence-opening "You" capitalized.
+ * The default owner ("the owner") names no one and leaves the text as it was. Haiku copies names from thread text, so the hub applies this to what it sends and to what Haiku returns.
  */
 export function secondPerson(text: string, owner: Owner | undefined): string {
   if (owner === undefined) return text
-  const names = [owner.name, owner.name.split(/\s+/)[0] ?? ''].filter((n) => n.length >= 2 && n.toLowerCase() !== 'the owner' && n.toLowerCase() !== 'the')
-  const login = owner.login.length >= 2 && owner.login !== 'owner' ? owner.login : undefined
-  return youFor(text, names, login)
+  const names = [owner.name, owner.name.split(/\s+/)[0] ?? ''].filter((n) => n.length >= 2 && n.toLowerCase() !== THE_OWNER && n.toLowerCase() !== 'the')
+  const login = usableLogin(owner.login)
+  return names.length === 0 && login === undefined ? text : youFor(text, names, login)
 }
-
-/** docketship#207: the text with each of `names` written as "you" (the same rewrite as `secondPerson`, for names the caller already holds). "the owner" is among them when the caller adds it. */
-export const secondPersonNames = (text: string, names: readonly string[]): string => youFor(text, names, undefined)
 
 const cut = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX)}…` : text)
 
 /** The Messages API request for one read: the card's question and why, the picked option, the thread's last message, the PR body and the diff stat. */
 export function reasonRequest(read: RecommendationRead, picked: RecommendationRead['options'][number], owner?: Owner): CardReasonRequest {
-  const you = (text: string): string => secondPerson(text, owner)
+  // The thread's text and the PR body are stored text, which may still name the owner in the third person (legacy-second-person.ts).
+  const you = (text: string): string => legacySecondPerson(text, owner)
   const parts = [
     `The card asks the owner:\n${cut(you(read.question))}`,
     read.why.trim() === '' ? '' : `Why it is the owner's:\n${cut(you(read.why))}`,

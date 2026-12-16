@@ -4,6 +4,8 @@ import { parseOwnerBrief, readQuestions, type BriefQuestions } from './brief.js'
 import { parseOwnerRun, RUN_LABEL } from './owner-run.js'
 import { questionsOf } from './brief-options.js'
 import { firstSentence, questionLimitViolation } from './question-limits.js'
+import { currentOwner } from './owner.js'
+import { mentionsOf, ownerNameList, usableLogin } from './owner-mentions.js'
 
 /** The brief's `What:` first sentence, which the card shows as its headline. */
 const WHAT_MAX = 140
@@ -49,6 +51,21 @@ function runCdProblems(block: string): string[] {
   return [`the Run block's first command is \`${first}\`: start the block with a \`cd\` line into the directory the commands run from (\`cd ~\` for a step that runs from any directory)`]
 }
 
+/** The brief parts the card shows to its reader as written to "you". Evidence quotes logs and comments, and Run holds commands, so neither is read. */
+const READER_PARTS = ['what', 'why', 'recommendation', 'options'] as const
+
+/** REGEX-247: a problem for each reader text that names the owner in the third person. The text a card shows is written to "you" at write time, so the card page rewrites no verb. */
+function thirdPersonProblems(texts: ReadonlyArray<{ where: string; text: string }>): string[] {
+  const owner = currentOwner()
+  const names = ownerNameList([owner.name])
+  const login = usableLogin(owner.login)
+  return texts.flatMap(({ where, text }) => {
+    const first = mentionsOf(text, names, login)[0]
+    if (first === undefined) return []
+    return [`the ${where} names ${first.name} in the third person ("${first.found}"): write to the reader as "you"`]
+  })
+}
+
 /** Every problem in the block; an empty list means the block may be stored. A block with no `docketship:questions` comment has its prose Options read by `questionsOf`. */
 export function checkBrief(block: string): string[] {
   const problems: string[] = []
@@ -69,6 +86,11 @@ export function checkBrief(block: string): string[] {
     }
   }
   problems.push(...runCdProblems(block))
+  const readerTexts = [
+    ...(parts === null ? [] : READER_PARTS.map((part) => ({ where: part === 'options' ? 'Options' : part[0]!.toUpperCase() + part.slice(1), text: parts[part] }))),
+    ...(read.kind === 'ok' ? read.questions.flatMap((q) => [{ where: 'question', text: q.question }, ...q.options.flatMap((o) => [{ where: 'option label', text: o.label }, { where: 'option description', text: o.description }])]) : []),
+  ]
+  problems.push(...thirdPersonProblems(readerTexts))
   if (parts !== null) problems.push(...recommendationProblems(parts.recommendation, read.kind === 'ok' ? groupsOfQuestions(read.questions) : groupsOfProse(parts.options)))
   return problems
 }
