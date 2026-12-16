@@ -57,6 +57,14 @@ describe('the checked-in baseline for done-check claims', () => {
   })
 })
 
+// REGEX-242: the thread machine imports the src/core readers instead of keeping private copies, so the baseline holds no Markdown-syntax regex for thread-copies.ts.
+describe('the checked-in baseline for the thread machine', () => {
+  it('lists no Markdown-syntax entry for packages/core/src/thread-copies.ts', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { entries: { file: string; bucket: string }[] }
+    expect(baseline.entries.filter((entry) => entry.file === 'packages/core/src/thread-copies.ts' && entry.bucket === 'markdown')).toEqual([])
+  })
+})
+
 async function boundaryFindings(cwd: string): Promise<string[]> {
   try {
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', boundariesScript, '--no-baseline'], { cwd })
