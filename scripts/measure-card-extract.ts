@@ -1,9 +1,10 @@
 // docketship#263: measures what the Haiku `card-extract` fallback costs on the newest ended threads, so the owner can name each frozen legacy reader (legacy-owner-only.ts,
 // legacy-ask-gate-patterns.ts, legacy-fix-note.ts) keep or delete.
-//   1. Save the hub's rows:  curl -s -b <session cookie> <hub-url>/api/rows > rows.json      (an array of rows, or an object whose `data` is that array)
-//   2. Dry run (no API call, no spend):  node --experimental-strip-types scripts/measure-card-extract.ts --rows rows.json [--limit 50]
+//   0. Bundle (node cannot run this file directly: the src/ imports name .js for .ts files):  pnpm exec esbuild scripts/measure-card-extract.ts --bundle --platform=node --format=esm --outfile=measure.mjs
+//   1. Save the hub's rows:  curl -s -H "Authorization: Bearer <hub token>" "<hub-url>/api/rows?\$limit=2000" > rows.json      (an object whose `data` is the rows array, or the array itself; the hub pages 10 rows without $limit)
+//   2. Dry run (no API call, no spend):  node measure.mjs --rows rows.json [--limit 50]
 //   3. The measured run (calls the Anthropic API once per distinct ask, one after another; the owner approves the spend first):
-//        ANTHROPIC_API_KEY=<key> node --experimental-strip-types scripts/measure-card-extract.ts --rows rows.json --run \
+//        ANTHROPIC_API_KEY=<key> node measure.mjs --rows rows.json --run \
 //          --input-rate <usd/MTok> --output-rate <usd/MTok> --cache-read-rate <usd/MTok> --cache-write-rate <usd/MTok>
 //      The rates come from the current Haiku price list; the script holds none. The report lands in docs/analysis/haiku-card-extract-<date>.md.
 // Exit 0 on success, 2 on bad usage (a missing flag, rates or key). The key is read from the environment and never printed.
