@@ -107,6 +107,31 @@ describe('a merge-hold card (#3189)', () => {
 
 })
 
+// docketship#254: a thread that words the merge-hold ask as a question ("Merge PR 91? (the migration merge hold needs your login)") gets the same Merge card; it is not a step James does by hand.
+describe('a merge hold the thread asked as a question (#254)', () => {
+  const ask = "WAITING ON JAMES: Merge PR 91? (the migration merge hold needs James's login)"
+
+  it('shows the PR row with Merge, Start review and Close PR, and no Done button', () => {
+    const { row } = setup(ask)
+    const p = row()?.presentation
+    expect(p).toMatchObject({ section: 'needs-you', need: 'merge', primary: 'merge' })
+    expect(p?.decision?.options.map((o) => o.op)).toEqual(['merge', 'review', 'close-pr'])
+    expect(p?.decision?.task).toBeUndefined()
+    expect(p?.decision?.options.map((o) => o.label)).not.toContain('Done, continue the thread')
+  })
+
+  it('merges on James\'s press', async () => {
+    const { mergeOption, option, ghCalls } = setup(ask)
+    await mergeOption(option())
+    expect(ghCalls.filter((c) => c[0] === 'pr' && c[1] === 'merge')).toEqual([['pr', 'merge', '91', '--repo', REPO, '--squash', '--match-head-commit', HEAD]])
+  })
+
+  it('keeps a question about something else as a plain ask', () => {
+    const { row } = setup('WAITING ON JAMES: Merge PR 91 once the staging deploy is done?')
+    expect(row()?.presentation.actions.map((a) => a.op)).not.toContain('merge')
+  })
+})
+
 // docketship#3204: a PR whose thread asked James to merge it and which then went red leaves needs-you and gets a Fix; the merge ask no longer applies.
 describe('a merge hold that went red after the ask (#3204)', () => {
   const ask = 'WAITING ON JAMES: merge hold touches infra/**'
