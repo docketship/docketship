@@ -364,13 +364,13 @@ function RunBlock({ heading, pick, gate, where, text, changes, placeholder, outp
       {gate === null ? null : <p data-run-gate data-open={String(gate.open)} className="v2-muted" style={st(`margin: 0; font-size: 12px${gate.open ? '' : '; color: var(--v2-amber-text)'}`)}>{gate.text}</p>}
       {where === null ? null : <p data-run-where className="v2-muted" style={st('margin: 0; font-size: 12px')}>{where}</p>}
       <pre ref={block} tabIndex={0} data-run-block style={st(`${mono12}; margin: 0; padding: 10px 12px; border: 1px solid var(--v2-hairline); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere`)}>{text}</pre>
-      <div><button type="button" className="v2-ghost" disabled={!copyOpen} title={copyOpen ? 'Copies the block' : copyTitle} onClick={copy}>{note}</button></div>
+      <div><button type="button" className="v2-ghost v2-hit" disabled={!copyOpen} title={copyOpen ? 'Copies the block' : copyTitle} onClick={copy}>{note}</button></div>
       {changes === null ? null : <p data-run-changes className="v2-muted" style={st('margin: 0; font-size: 12px')}>{`Changes: ${changes}`}</p>}
       {send === null ? null : (
         <div style={st('display: flex; flex-direction: column; gap: 8px')}>
           {heading === null ? null : <div style={st('font-weight: 600; font-size: 14px')}>Then paste what it printed</div>}
           <textarea className="v2-nd-text" value={output} rows={4} placeholder={placeholder} aria-label={outputLabel} onChange={(e) => setOutput(e.target.value)} />
-          <div><Press kind="pill" {...(owner ? { 'data-owner-run-send': '' } : { 'data-run-ran': '' })} disabled={output.trim() === '' || !copyOpen} title={copyOpen ? 'Sends the output to the thread' : copyTitle} onPress={() => send(output)}>{sendLabel}</Press></div>
+          <div><Press kind="pill" className="v2-hit" {...(owner ? { 'data-owner-run-send': '' } : { 'data-run-ran': '' })} disabled={output.trim() === '' || !copyOpen} title={copyOpen ? 'Sends the output to the thread' : copyTitle} onPress={() => send(output)}>{sendLabel}</Press></div>
         </div>
       )}
     </section>
@@ -402,17 +402,19 @@ function StepsBlock({ run, steps, pick, send }: { run: NonNullable<Decision['own
   const small = st('margin: 0; font-size: 12px; overflow-wrap: anywhere')
   return (
     <section data-run style={st('display: flex; flex-direction: column; gap: 8px')}>
-      <div style={st('font-weight: 600; font-size: 14px')}>Do this{pick === null ? null : <span className="v2-tag" data-run-pick style={st(`${PICK_TAG}; margin-left: 8px`)}>CLAUDE'S PICK</span>}</div>
+      <div style={st('font-weight: 600; font-size: 14px')}>Steps{pick === null ? null : <span className="v2-tag" data-run-pick style={st(`${PICK_TAG}; margin-left: 8px`)}>CLAUDE'S PICK</span>}</div>
       {run.when === null ? null : <p data-run-gate data-open="true" className="v2-muted" style={small}>{`When: ${run.when}`}</p>}
       {run.where === null ? null : <p data-run-where className="v2-muted" style={small}><LinkedText text={`Where: ${run.where}`} /></p>}
       <ol data-run-steps style={st('margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; overflow-wrap: anywhere')}>{steps.map((step, i) => <li key={i}><LinkedText text={step} /></li>)}</ol>
+      {/* docketship#279: a how-to with both numbered steps and shell commands shows the commands in a copyable block under the steps. */}
+      {run.commands.length === 0 ? null : <RunBlock heading={null} gate={null} where={null} text={run.commands.join('\n')} changes={null} placeholder="" outputLabel="" sendLabel="" owner={false} send={null} />}
       {run.changes === null ? null : <p data-run-changes className="v2-muted" style={small}>{`Changes: ${run.changes}`}</p>}
       {secret ? <p className="v2-muted" style={small}>{`The thread needs: ${back}`}</p> : null}
       {secret ? <p data-run-secret style={small}>That value is a secret. Press I did this, and the thread asks for it in a secret card.</p> : null}
       {send === null ? null : (
         <div style={st('display: flex; flex-direction: column; gap: 8px')}>
           {boxed ? <textarea className="v2-nd-text" value={result} rows={3} placeholder={`Paste back: ${back}`} aria-label="Result of the steps" onChange={(e) => setResult(e.target.value)} /> : null}
-          <div><Press kind="pill" data-owner-run-send="" disabled={boxed && result.trim() === ''} title="Tells the thread you did these steps" onPress={() => send(boxed ? `${done}\n\nResult:\n\n${result.trim()}` : secret ? `${done}\n\nAsk for this through a secret card: ${back}` : done)}>{boxed ? 'Send result' : 'I did this'}</Press></div>
+          <div><Press kind="pill" className="v2-hit" data-owner-run-send="" disabled={boxed && result.trim() === ''} title="Tells the thread you did these steps" onPress={() => send(boxed ? `${done}\n\nResult:\n\n${result.trim()}` : secret ? `${done}\n\nAsk for this through a secret card: ${back}` : done)}>{boxed ? 'Send result' : 'I did this'}</Press></div>
         </div>
       )}
     </section>
@@ -805,10 +807,12 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const num = keyNumber(row.key)
     const approved = d?.approved
     const lesson = d?.lesson
-    const questions = d === null || d.task !== undefined ? [] : cardQuestions(d)
+    const hasRun = d?.run !== undefined || d?.ownerRun !== undefined
+    // docketship#279: a task card with a how-to (an owner run) draws like any card with a Run block; one with no how-to keeps its bare Done button.
+    const taskOnly = d?.task !== undefined && !hasRun
+    const questions = d === null || taskOnly ? [] : cardQuestions(d)
     // docketship#272: a task card's explicit `Claude recommends:` line and an approve card's recommendation print in the box too.
     const rec = d === null ? null : cardRecommendation(d)
-    const hasRun = d?.run !== undefined || d?.ownerRun !== undefined
     const instead = hasRun ? (questions.length === 1 ? withoutRunOption(questions) : questions) : []
     const runIsPick = hasRun && instead !== questions
     const runPick = runIsPick ? '' : null
@@ -872,7 +876,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
                 {row.also === undefined || row.also.length === 0 ? null : <div data-also className="v2-muted">{`Also: ${row.also.map(alsoLabel).join(', ')}`}</div>}
-                {d?.task === undefined ? null : <div data-task-note className="v2-muted">Press “Done, continue the thread” after you have done this step yourself. The thread is told it is done and carries on.</div>}
+                {!taskOnly ? null : <div data-task-note className="v2-muted">Press “Done, continue the thread” after you have done this step yourself. The thread is told it is done and carries on.</div>}
                 {facts?.summary === undefined ? null : <div data-pr-summary>{facts.summary}</div>}
                 {facts === undefined ? null : (
                   <div data-facts style={st('display: flex; gap: 6px; flex-wrap: wrap')}>
@@ -991,6 +995,14 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     })}
                   </div>
                 )}
+                {d === null || !taskOnly ? null : (
+                  <div data-task-actions style={st('display: flex; gap: 8px; flex-wrap: wrap')}>
+                    <Press kind="pill" className="v2-hit" data-task-done="" disabled={textOp === null} title={textOp === null ? 'This row takes no text, so “I did this” cannot report back' : 'Tell the thread you did this step'} onPress={() => (textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: `Done: ${d.task!.step}` }))}>{d.options.find((o) => o.label === DONE_LABEL)?.label ?? 'I did this'}</Press>
+                    {rest.filter((o) => o.op !== 'settle').map((o) => (UNDO_OPS.has(o.op)
+                      ? <button key={o.label} type="button" className="v2-ghost v2-hit" disabled={lock.locked || o.disabled !== undefined} title={o.disabled ?? o.outcome} onClick={() => hold(o.op)}>{o.label}</button>
+                      : <Press key={o.label} kind="ghost" className="v2-hit" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{o.label}</Press>))}
+                  </div>
+                )}
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasChoices ? null : (
                   rest.length === 0 ? null : (
                     <div data-options style={st('display: flex; flex-direction: column; gap: 10px')}>
@@ -1061,8 +1073,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
             <div className="v2-nd-act">
               {hasActButtons ? <span className="v2-cap v2-nd-act-label" style={st('letter-spacing: 0.05em')}>OR ACT NOW</span> : null}
               <div className="v2-nd-act-buttons">
-                {d?.task === undefined ? null : (() => { const step = d.task.step; return <Press kind="pill" data-task-done="" disabled={textOp === null} title={textOp === null ? 'This row takes no text, so “I did this” cannot report back' : 'Tell the thread you did this step'} onPress={() => (textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: `Done: ${step}` }))}>{d.options.find((o) => o.label === DONE_LABEL)?.label ?? 'I did this'}</Press> })()}
-                {hasChoices || d?.task !== undefined ? rest.map((o) => (UNDO_OPS.has(o.op)
+                {hasChoices || d?.task !== undefined ? (taskOnly ? rest.filter((o) => o.op === 'settle') : rest).map((o) => (UNDO_OPS.has(o.op)
                   ? <button key={o.label} type="button" className="v2-ghost" disabled={lock.locked || o.disabled !== undefined} title={o.disabled ?? o.outcome} onClick={() => hold(o.op)}>{o.label}</button>
                   : <Press key={o.label} kind="ghost" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{o.label}</Press>)) : null}
                 {d === null ? rowOps.filter((op) => OP_LABEL[op] !== undefined).map((op) => (UNDO_OPS.has(op)

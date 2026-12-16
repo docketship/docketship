@@ -264,6 +264,10 @@ describe('a recommendation the brief and the choices carry still reaches the Rec
       recommendedChoice: 1,
       reason: 'Five retries cover a thirty-second service restart.',
       after: 'The client updates its retry cap and runs the suite.',
+      where: '',
+      steps: [],
+      commands: [],
+      pasteBack: '',
     })
     const out = extracted.presentation.decision!
     expect(out.questions?.[0]?.options.map((o) => o.label)).toEqual(['Keep three retries', 'Raise to five retries (Recommended)'])

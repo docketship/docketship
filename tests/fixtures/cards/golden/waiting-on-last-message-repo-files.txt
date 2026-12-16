@@ -18,9 +18,7 @@ FROM THE THREAD’S LAST MESSAGE
 
 DO THIS · ACT OR REPLY BELOW
   [ Done, continue the thread ]
-  [ Settle thread ]
-    mark the thread settled; the story and any PR stay as they are
   [ Reply box ] Or tell the thread what happened
 
 OR ACT NOW
-  [ Discuss in T3 ] [ Open issue ]
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

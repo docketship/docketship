@@ -43,6 +43,10 @@ const forkExtract = (over: Partial<CardExtract> = {}): CardExtract => ({
   recommendedChoice: 0,
   reason: 'Pinning is safer before the demo. The pinned image already passes the checks.',
   after: 'The thread pins the image and reruns the build.',
+  where: '',
+  steps: [],
+  commands: [],
+  pasteBack: '',
   ...over,
 })
 const taskExtract = (over: Partial<CardExtract> = {}): CardExtract => ({
@@ -53,6 +57,10 @@ const taskExtract = (over: Partial<CardExtract> = {}): CardExtract => ({
   recommendedChoice: -1,
   reason: '',
   after: 'The thread carries on once the bucket exists.',
+  where: '',
+  steps: [],
+  commands: [],
+  pasteBack: '',
   ...over,
 })
 const message = (body: unknown, stop_reason = 'end_turn') => ({ stop_reason, content: [{ type: 'text', text: typeof body === 'string' ? body : JSON.stringify(body) }] })
@@ -88,7 +96,7 @@ describe('extractTargetOf', () => {
     expect(extractTargetOf({ ...row, presentation: { ...row.presentation, section: 'waiting' } } as PageRow)).toBeUndefined()
     expect(extractTargetOf(withDecision({ questions: [] }))).toBeDefined()
     expect(extractTargetOf(withDecision({ questions: [{ question: 'Pin it?', header: 'Pin', multiSelect: false, options: [{ label: 'a', description: 'b' }, { label: 'c', description: 'd' }] }] }))).toBeUndefined()
-    expect(extractTargetOf(withDecision({ task: { step: 'Run the migration' } }))).toBeUndefined()
+    expect(extractTargetOf(withDecision({ ownerRun: { commands: ['make deploy'], where: null, when: null, changes: null, pasteBack: null } }))).toBeUndefined()
     expect(extractTargetOf(withDecision({ brief: { what: 'w', why: 'y', evidence: 'e', recommendation: 'r', options: 'o' } }))).toBeUndefined()
     expect(extractTargetOf(withDecision({ deployWait: { repo: 'acme/widgets', pr: 1, mergeSha: 'abc' } }))).toBeUndefined()
     expect(extractTargetOf(withDecision({ threadAsk: undefined, threadQuestion: undefined }))).toBeUndefined()
@@ -111,8 +119,13 @@ describe('extractRequest', () => {
     const schema = (req.output_config.format as { schema: { type: string; properties: Record<string, unknown>; required: readonly string[]; additionalProperties: boolean } }).schema
     expect(schema.type).toBe('object')
     expect(schema.additionalProperties).toBe(false)
-    expect(Object.keys(schema.properties).sort()).toEqual(['after', 'choices', 'kind', 'question', 'reason', 'recommendedChoice', 'why'])
-    expect([...schema.required].sort()).toEqual(['after', 'choices', 'kind', 'question', 'reason', 'recommendedChoice', 'why'])
+    const fields = ['after', 'choices', 'commands', 'kind', 'pasteBack', 'question', 'reason', 'recommendedChoice', 'steps', 'where', 'why']
+    expect(Object.keys(schema.properties).sort()).toEqual(fields)
+    expect([...schema.required].sort()).toEqual(fields)
+    expect(schema.properties.where).toEqual({ type: 'string' })
+    expect(schema.properties.pasteBack).toEqual({ type: 'string' })
+    expect(schema.properties.steps).toEqual({ type: 'array', items: { type: 'string' } })
+    expect(schema.properties.commands).toEqual({ type: 'array', items: { type: 'string' } })
     expect(schema.properties.kind).toEqual({ type: 'string', enum: ['choice', 'task'] })
     expect(schema.properties.recommendedChoice).toEqual({ type: 'integer' })
     expect(JSON.stringify(schema)).not.toMatch(/anyOf|oneOf|null/)
@@ -307,7 +320,7 @@ describe('the epic verify card with an outside-step recommendation (docketship#2
   const yesNo = (over: Partial<CardExtract> = {}): CardExtract => ({
     kind: 'choice', question: 'Does the tutorial take a new user to one finished sample story?', why: 'Items 1 to 5 pass. Item 6 needs a person to walk the tutorial.',
     choices: [{ label: 'Yes, the tutorial works', description: 'the epic can close', op: '' }, { label: 'No, the tutorial falls short', description: 'the thread files the gap', op: '' }],
-    recommendedChoice: -1, reason: '', after: 'The epic closes or the gap is filed.', ...over,
+    recommendedChoice: -1, reason: '', after: 'The epic closes or the gap is filed.', where: '', steps: [], commands: [], pasteBack: '', ...over,
   })
 
   it('sends Haiku the whole waiting text, with the rationale the card line dropped', () => {
@@ -392,6 +405,10 @@ function hostile(rand: () => number): CardExtract {
     recommendedChoice: pick(rand, [-99, -1, 0, 1, 2, 3, 99]),
     reason: pick(rand, LINES),
     after: pick(rand, LINES),
+    where: pick(rand, LINES),
+    steps: Array.from({ length: Math.floor(rand() * 4) }, () => pick(rand, LINES)),
+    commands: Array.from({ length: Math.floor(rand() * 3) }, () => pick(rand, LINES)),
+    pasteBack: pick(rand, LINES),
   }
 }
 
@@ -425,5 +442,206 @@ describe('withCardExtract against hostile model JSON (120 seeded trials)', () =>
       expect(marked.length, context).toBeLessThanOrEqual(1)
     }
     expect(upgraded).toBeGreaterThan(10)
+  })
+})
+
+// docketship#279: a hands-on card tells the reader HOW to do the step: Haiku fills where, steps, commands and pasteBack, and the card lays them over as an owner run.
+describe('hands-on how-to (docketship#279)', () => {
+  const STEP = 'Provide a network path and a read-only login to the private database'
+  const DETAIL = 'Run the dry run from inside the VPC: the endpoint is docs-prod.cluster-abc.us-east-1.rds.amazonaws.com in account 123456789012.'
+  /** A needs-you card whose decision came from the hub's own task reader, with no thread ask. */
+  function taskRowOf(over: { detail?: string; questions?: string[]; ending?: object; decision?: object } = {}): PageRow {
+    const base = rowOf(TASK)
+    const d = decisionOf(base)
+    const { threadAsk: _ask, ...rest } = d
+    const state = over.detail === undefined ? base.state : ({ kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail: over.detail }, t3: 'ok' } as never)
+    const decision = { ...rest, task: { step: STEP }, ...over.decision }
+    return { ...base, state, questions: over.questions ?? [], presentation: { ...base.presentation, decision } } as unknown as PageRow
+  }
+  const howTo = (over: Partial<CardExtract> = {}): CardExtract => taskExtract({
+    question: `Do: ${STEP}`,
+    where: 'a terminal inside the VPC, AWS account 123456789012, region us-east-1',
+    steps: ['Open a shell on a host inside the VPC.', 'Point DATABASE_URL at docs-prod.cluster-abc.us-east-1.rds.amazonaws.com.'],
+    commands: ['cd services/api && python scripts/data_parity.py --dry-run'],
+    pasteBack: 'the last 20 lines of the dry run output',
+    ...over,
+  })
+
+  describe('extractTargetOf', () => {
+    it('targets a task card and reads its step as the ask when the thread wrote no other words', () => {
+      const target = extractTargetOf(taskRowOf({ detail: DETAIL }))
+      expect(target).toBeDefined()
+      expect(target!.rawAsk).toBe(STEP)
+    })
+
+    it('still targets nothing for a card that holds a run, an owner run, a brief, a lesson, a deploy wait or an approved form', () => {
+      for (const decision of [
+        { ownerRun: { commands: ['make deploy'], where: null, when: null, changes: null, pasteBack: null } },
+        { brief: { what: 'w', why: 'y', evidence: 'e', recommendation: 'r', options: 'o' } },
+        { deployWait: { repo: 'acme/widgets', pr: 1, mergeSha: 'abc' } },
+      ]) expect(extractTargetOf(taskRowOf({ decision })), JSON.stringify(decision)).toBeUndefined()
+    })
+
+    it('targets nothing for a task card whose step is blank and that has no other ask', () => {
+      expect(extractTargetOf(taskRowOf({ detail: DETAIL, decision: { task: { step: '   ' } } }))).toBeUndefined()
+    })
+
+    it('puts the parked issue note, the parked questions and the story checks in the context', () => {
+      const row = taskRowOf({
+        detail: DETAIL,
+        questions: ['Which login does the dry run use?', 'run the dry run'],
+        decision: { progress: { doneWhen: [{ tag: 'cmd', text: 'python scripts/data_parity.py exits 0', kind: 'build', met: false }], prs: [] } },
+      })
+      const context = extractTargetOf(row)!.context
+      expect(context).toContain('Parked issue note (use when it describes the same step or ask as the message):')
+      expect(context).toContain(DETAIL)
+      expect(context).toContain('Which login does the dry run use?')
+      expect(context).toContain('Story checks:\ncmd: python scripts/data_parity.py exits 0')
+    })
+
+    it('leaves a parked question out of the note when the detail already holds it, and prints the note once', () => {
+      const context = extractTargetOf(taskRowOf({ detail: DETAIL, questions: ['the endpoint is docs-prod'] }))!.context
+      expect(context.split('Parked issue note').length - 1).toBe(1)
+      expect(context.split('the endpoint is docs-prod').length - 1).toBe(1)
+    })
+
+    it('keeps the ending context first and adds no empty block', () => {
+      const context = extractTargetOf(rowOf(FORK, [], 'The lockfile pins cryptography 41.'))!.context
+      expect(context).toBe('The lockfile pins cryptography 41.')
+    })
+  })
+
+  describe('readCardExtract', () => {
+    it('reads the four how-to fields and writes the owner as you', () => {
+      const got = readCardExtract(message({ ...howTo(), where: 'the laptop of Alex Rivera', commands: ['  ls  '] }), OWNER)
+      expect(got.where).toBe('the laptop of you')
+      expect(got.steps).toHaveLength(2)
+      expect(got.commands).toEqual(['  ls  '])
+      expect(got.pasteBack).toBe('the last 20 lines of the dry run output')
+    })
+
+    it('defaults the four fields for a reply that omits them', () => {
+      const { where: _w, steps: _s, commands: _c, pasteBack: _p, ...old } = forkExtract()
+      const got = readCardExtract(message(old))
+      expect([got.where, got.steps, got.commands, got.pasteBack]).toEqual(['', [], [], ''])
+    })
+  })
+
+  describe('extractRequest', () => {
+    it('tells Haiku every task card needs steps or commands, and a choice card needs them only when the pick is a hands-on step', () => {
+      const system = extractRequest(extractTargetOf(taskRowOf({ detail: DETAIL }))!).system
+      for (const word of ['steps', 'commands', 'where', 'pasteBack']) expect(system).toContain(word)
+      expect(system).toMatch(/every .*task.* card must/i)
+      expect(system).toMatch(/never invent/i)
+      expect(system).not.toMatch(/[\u2014\u2013]/)
+    })
+  })
+
+  describe('withCardExtract on a task card', () => {
+    it('lays the steps, commands, where and paste-back over the card as an owner run with no second Done button', () => {
+      const out = withCardExtract(taskRowOf({ detail: DETAIL }), howTo())
+      const d = decisionOf(out)
+      expect(d.task).toEqual({ step: STEP })
+      expect(d.ownerRun).toEqual({
+        commands: ['cd services/api && python scripts/data_parity.py --dry-run'],
+        steps: ['Open a shell on a host inside the VPC.', 'Point DATABASE_URL at docs-prod.cluster-abc.us-east-1.rds.amazonaws.com.'],
+        where: 'a terminal inside the VPC, AWS account 123456789012, region us-east-1',
+        when: null,
+        changes: null,
+        pasteBack: 'the last 20 lines of the dry run output',
+      })
+      expect(d.options.some((o) => o.label === DONE_LABEL)).toBe(false)
+      expect(problems(out)).toEqual([])
+    })
+
+    it('gives an owner run of commands alone no steps key, and null where and pasteBack for blank text', () => {
+      const d = decisionOf(withCardExtract(taskRowOf({ detail: DETAIL }), howTo({ steps: [], where: '  ', pasteBack: '' })))
+      expect(d.ownerRun).toEqual({ commands: ['cd services/api && python scripts/data_parity.py --dry-run'], where: null, when: null, changes: null, pasteBack: null })
+    })
+
+    it('trims commands and drops blank commands and blank steps', () => {
+      const d = decisionOf(withCardExtract(taskRowOf({ detail: DETAIL }), howTo({ commands: ['  aws sts get-caller-identity  ', '   '], steps: ['  ', 'Open the console.'] })))
+      expect(d.ownerRun?.commands).toEqual(['aws sts get-caller-identity'])
+      expect(d.ownerRun?.steps).toEqual(['Open the console.'])
+    })
+
+    it('keeps an existing task card as it was when the extract adds no steps and no commands', () => {
+      const row = taskRowOf({ detail: DETAIL })
+      expect(withCardExtract(row, howTo({ steps: [], commands: [] }))).toBe(row)
+    })
+
+    it('keeps the thread-authored recommendation of the card', () => {
+      const row = taskRowOf({ detail: DETAIL, decision: { recommendation: 'Run it from the bastion host. It already has the VPC route.' } })
+      const d = decisionOf(withCardExtract(row, howTo({ reason: 'The VPC is the only path.' })))
+      expect(d.recommendation).toBe('Run it from the bastion host. It already has the VPC route.')
+      expect(d.recommendationDrafted).toBeUndefined()
+    })
+
+    it('drafts a recommendation from the reason when the card had none', () => {
+      const d = decisionOf(withCardExtract(taskRowOf({ detail: DETAIL }), howTo({ reason: 'The database accepts connections only from inside the VPC. A laptop cannot reach it.' })))
+      expect(d.recommendation).toBe('The database accepts connections only from inside the VPC. A laptop cannot reach it.')
+      expect(d.recommendationDrafted).toBe('drafted from the thread and PR')
+    })
+
+    it('writes the owner as you in the steps, where and paste-back', () => {
+      const out = withCardExtract(taskRowOf({ detail: DETAIL }), howTo({ steps: ['Alex Rivera opens a shell inside the VPC.'], where: 'the laptop of Alex Rivera', pasteBack: 'what Alex Rivera sees' }))
+      expect(JSON.stringify(decisionOf(out).ownerRun)).not.toContain('Alex Rivera')
+      expect(decisionOf(out).ownerRun).toBeDefined()
+    })
+
+    it('keeps the card as it was when a step holds a raw 40-character hash', () => {
+      const row = taskRowOf({ detail: DETAIL })
+      expect(withCardExtract(row, howTo({ steps: [`Check out ${'a'.repeat(40)} on the host.`] }))).toBe(row)
+      expect(withCardExtract(row, howTo({ where: `the checkout at ${'c'.repeat(40)}` }))).toBe(row)
+      expect(withCardExtract(row, howTo({ pasteBack: `the output for ${'d'.repeat(40)}` }))).toBe(row)
+    })
+
+    it('does not lint the shell commands as prose', () => {
+      const d = decisionOf(withCardExtract(taskRowOf({ detail: DETAIL }), howTo({ commands: [`git checkout ${'b'.repeat(40)}`] })))
+      expect(d.ownerRun?.commands).toEqual([`git checkout ${'b'.repeat(40)}`])
+    })
+  })
+
+  describe('withCardExtract on a prose task with no card task yet', () => {
+    it('adds the owner run and removes the Done button from a card the extract turns into a task', () => {
+      const d = decisionOf(withCardExtract(rowOf(TASK), taskExtract({ commands: ['aws s3api create-bucket --bucket staging-docs'], pasteBack: 'the bucket ARN' })))
+      expect(d.task).toBeDefined()
+      expect(d.ownerRun).toMatchObject({ commands: ['aws s3api create-bucket --bucket staging-docs'], pasteBack: 'the bucket ARN' })
+      expect(d.options.some((o) => o.label === DONE_LABEL)).toBe(false)
+    })
+
+    it('keeps the Done button when the extract has no how-to', () => {
+      const d = decisionOf(withCardExtract(rowOf(TASK), taskExtract()))
+      expect(d.ownerRun).toBeUndefined()
+      expect(d.options[0]).toMatchObject({ label: DONE_LABEL })
+    })
+  })
+
+  describe('withCardExtract on a choice card', () => {
+    const choice = (over: Partial<CardExtract> = {}): CardExtract => forkExtract({
+      where: 'the repo root on the build machine',
+      steps: ['Create the secret named DOCKER_PIN in the repo settings.'],
+      commands: ['gh secret set DOCKER_PIN --body 3.19'],
+      pasteBack: 'the secret name',
+      ...over,
+    })
+
+    it('carries the recommended choice how-to beside the choices', () => {
+      const out = withCardExtract(rowOf(FORK), choice())
+      const d = decisionOf(out)
+      expect(d.questions).toHaveLength(1)
+      expect(d.ownerRun).toEqual({ commands: ['gh secret set DOCKER_PIN --body 3.19'], steps: ['Create the secret named DOCKER_PIN in the repo settings.'], where: 'the repo root on the build machine', when: null, changes: null, pasteBack: 'the secret name' })
+      expect(problems(out)).toEqual([])
+    })
+
+    it('carries no owner run when no choice is marked recommended', () => {
+      const d = decisionOf(withCardExtract(rowOf(FORK), choice({ recommendedChoice: -1 })))
+      expect(d.questions).toHaveLength(1)
+      expect(d.ownerRun).toBeUndefined()
+    })
+
+    it('carries no owner run when the extract has no how-to', () => {
+      expect(decisionOf(withCardExtract(rowOf(FORK), forkExtract())).ownerRun).toBeUndefined()
+    })
   })
 })

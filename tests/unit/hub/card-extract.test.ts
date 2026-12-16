@@ -18,7 +18,7 @@ const OTHER = 'The staging S3 bucket still needs provisioning in AWS because thi
 const extract: CardExtract = {
   kind: 'choice', question: 'Should the build pin the base image or upgrade the client?', why: 'The demo is Friday.',
   choices: [{ label: 'Pin the base image', description: 'keeps the tested image', op: '' }, { label: 'Upgrade the client', description: 'moves to the new release', op: '' }],
-  recommendedChoice: 0, reason: 'Pinning is safer.', after: 'The thread pins the image.',
+  recommendedChoice: 0, reason: 'Pinning is safer.', after: 'The thread pins the image.', where: '', steps: [], commands: [], pasteBack: '',
 }
 const reply = (body: unknown = extract, stop_reason = 'end_turn') => ({ stop_reason, content: [{ type: 'text', text: JSON.stringify(body) }] })
 
@@ -69,6 +69,18 @@ describe('createCardExtract', () => {
     h.service.sync([withQuestions, waiting])
     await h.service.settled()
     expect(h.calls).toHaveLength(0)
+  })
+
+  // docketship#279: a task card the hub already built is read too, with the issue's parked note as context, so Haiku can write the how-to of its step.
+  it('asks Haiku about a task card and sends the parked questions the row carries', async () => {
+    const h = harness()
+    const base = ask(FORK)
+    const { threadAsk: _ask, ...decision } = base.presentation.decision!
+    const task = { ...base, questions: ['Which login does the dry run use?'], presentation: { ...base.presentation, decision: { ...decision, task: { step: 'Provide a read-only login to the private database' } } } } as Row
+    h.service.sync([task])
+    await h.service.settled()
+    expect(h.calls).toHaveLength(1)
+    expect(h.calls[0]!.text).toContain('Which login does the dry run use?')
   })
 
   it('runs two calls at a time', async () => {

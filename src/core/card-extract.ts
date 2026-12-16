@@ -41,7 +41,10 @@ const SYSTEM_PROMPT = [
   'For a task, set choices to an empty array, recommendedChoice to -1 and reason to an empty string.',
   'question is the headline: for a choice it asks the reader the decision; for a task it names the step. why is one or two sentences on why this is the reader\'s. after is one sentence on what changes once the reader acts.',
   'In these messages, "item X holds" or "Done-when holds" means that check passed and is satisfied; never read "holds" as "is on hold" or paused. State only facts present in the message.',
-  'Reply as JSON with the fields kind, question, why, choices, recommendedChoice, reason and after.',
+  'Every kind "task" card must tell the reader HOW to do the step. Fill steps with 1 to 6 ordered, concrete actions that name the exact endpoints, account IDs, URLs, paths, flags or secret names from the message, and fill commands with the exact shell commands the reader runs. Fill where with the machine, directory, AWS account, profile, region, endpoint or URL where the reader acts, and pasteBack with the command output, URL or secret name the thread needs back (an empty string when saying it is done is enough).',
+  'On a kind "choice" card, when the recommended choice needs the reader to do a hands-on step outside the card (run a command, open a database or network path, create a secret), fill where, steps, commands and pasteBack for that recommended step. When clicking a choice is the whole action, set where to an empty string, steps to an empty array, commands to an empty array and pasteBack to an empty string.',
+  'Put a secret value in no field: tell the reader to send it through the secret card. List in commands only commands the reader should run, never diagnostic commands the thread already ran as evidence. Never invent a flag, hostname, account or path that is not in the message; use an empty string or an empty array instead.',
+  'Reply as JSON with the fields kind, question, why, choices, recommendedChoice, reason, after, where, steps, commands and pasteBack.',
 ].join('\n')
 
 const CHOICE_SCHEMA = {
@@ -61,8 +64,12 @@ const SCHEMA = {
     recommendedChoice: { type: 'integer' },
     reason: { type: 'string' },
     after: { type: 'string' },
+    where: { type: 'string' },
+    steps: { type: 'array', items: { type: 'string' } },
+    commands: { type: 'array', items: { type: 'string' } },
+    pasteBack: { type: 'string' },
   },
-  required: ['kind', 'question', 'why', 'choices', 'recommendedChoice', 'reason', 'after'],
+  required: ['kind', 'question', 'why', 'choices', 'recommendedChoice', 'reason', 'after', 'where', 'steps', 'commands', 'pasteBack'],
   additionalProperties: false,
 } as const
 
@@ -84,6 +91,14 @@ export interface CardExtract {
   recommendedChoice: number
   reason: string
   after: string
+  /** docketship#279: where the reader acts (machine, directory, AWS account, endpoint or URL); `''` when none applies. */
+  where: string
+  /** docketship#279: the ordered how-to steps of the hands-on step; `[]` when none. */
+  steps: string[]
+  /** docketship#279: the exact shell commands the reader runs; `[]` when none. */
+  commands: string[]
+  /** docketship#279: what the thread needs back (output, URL or secret name); `''` when saying it is done is enough. */
+  pasteBack: string
 }
 
 /** The unstructured ask of a card, with the row ops a choice may bind to. Two cards with the same target share one extraction. */
@@ -109,21 +124,35 @@ function allowedOpsOf(actions: readonly Action[]): string[] {
   return [...new Set(actions.filter((a) => a.disabled === undefined && !FREE_TEXT_OPS.has(a.op)).map((a) => a.op as string))].sort()
 }
 
+/** The blocks of a story's Done-when checks, one `tag: text` line each; empty when the card carries none. */
+const storyChecksOf = (d: Decision): string => (d.progress?.doneWhen ?? d.story?.doneWhen ?? []).map((item) => `${item.tag}: ${item.text}`).join('\n')
+
+/** docketship#279: the issue's own note about the step: the `## Parked` text the row carries and each parked question the text does not already hold. */
+function parkedNoteOf(row: Pick<Row, 'state'> & { questions?: readonly string[] }): string {
+  const detail = row.state.facts.kind === 'needs-owner' && 'detail' in row.state.facts ? row.state.facts.detail.trim() : ''
+  const extra = (row.questions ?? []).map((q) => q.trim()).filter((q) => q !== '' && !detail.includes(q))
+  const note = [detail, ...extra].filter((t) => t !== '').join('\n')
+  return note === '' ? '' : `Parked issue note (use when it describes the same step or ask as the message):\n${note}`
+}
+
 /**
  * The target of a card that needs extraction, or undefined. That is a needs-you card whose decision came from a thread ask or a parked question in prose
- * (`threadAsk` or `threadQuestion`) and has no structured choices, task, brief, run, lesson, deploy wait or approved form to read instead.
+ * (`threadAsk` or `threadQuestion`), or a task step the hub read (`task`), and has no structured choices, brief, run, lesson, deploy wait or approved form to read instead.
+ * docketship#279: a task card is a target too, so Haiku can write the how-to of its step. The context holds the thread's own text, the parked issue note and the story's checks.
  */
-export function extractTargetOf(row: Pick<Row, 'state' | 'title' | 'presentation'>): ExtractTarget | undefined {
+export function extractTargetOf(row: Pick<Row, 'state' | 'title' | 'presentation'> & { questions?: readonly string[]; why?: string | null }): ExtractTarget | undefined {
   const d = row.presentation.decision
   if (row.presentation.section !== 'needs-you' || d === undefined) return undefined
-  if (d.approved !== undefined || d.lesson !== undefined || d.deployWait !== undefined || d.run !== undefined || d.ownerRun !== undefined || d.brief !== undefined || d.task !== undefined) return undefined
-  if (d.threadAsk === undefined && d.threadQuestion === undefined) return undefined
+  if (d.approved !== undefined || d.lesson !== undefined || d.deployWait !== undefined || d.run !== undefined || d.ownerRun !== undefined || d.brief !== undefined) return undefined
+  if (d.threadAsk === undefined && d.threadQuestion === undefined && d.task === undefined) return undefined
   if (d.questions !== undefined && d.questions.length > 0) return undefined
   const ending = row.state.kind === 'busy' && row.state.work.kind === 'ended' ? row.state.work.ending : undefined
   // docketship#233: the card line drops a trailing rationale parenthetical (`(Claude cannot act as a new user)`); the wait's own text keeps it, and Haiku needs it.
   const waitText = d.threadQuestion === undefined && ending?.kind === 'waiting-on' && ending.text.trim() !== '' ? ending.text.trim() : undefined
-  const rawAsk = d.threadQuestion ?? waitText ?? d.threadAsk ?? ''
-  const context = ending?.kind === 'waiting-on' ? (ending.context ?? '') : ''
+  const rawAsk = d.threadQuestion ?? waitText ?? d.threadAsk ?? d.task?.step ?? ''
+  if (rawAsk.trim() === '') return undefined
+  const blocks = [ending?.kind === 'waiting-on' ? (ending.context ?? '').trim() : '', parkedNoteOf(row), storyChecksOf(d) === '' ? '' : `Story checks:\n${storyChecksOf(d)}`].filter((b) => b !== '')
+  const context = [...new Set(blocks)].join('\n\n')
   return { rawAsk, context, title: row.title, allowedOps: allowedOpsOf(row.presentation.actions) }
 }
 
@@ -156,6 +185,10 @@ const ReplySchema = z.object({
   recommendedChoice: z.number().int(),
   reason: z.string(),
   after: z.string(),
+  where: z.string().default(''),
+  steps: z.array(z.string()).default([]),
+  commands: z.array(z.string()).default([]),
+  pasteBack: z.string().default(''),
 })
 
 /**
@@ -182,6 +215,10 @@ export function readCardExtract(message: unknown, owner?: Owner): CardExtract {
     recommendedChoice: got.recommendedChoice,
     reason: tidy(got.reason),
     after: tidy(got.after),
+    where: tidy(got.where),
+    steps: got.steps.map(tidy),
+    commands: got.commands,
+    pasteBack: tidy(got.pasteBack),
   }
 }
 
@@ -196,21 +233,48 @@ function withoutPick(d: Decision): Decision {
   return { ...kept, options: kept.options.filter((o) => !isSynthesizedEcho(o)) }
 }
 
-/** A task card: one step the reader does outside the thread, with a Done button that tells the thread. Undefined when the row has no way to carry Done or the step is too short. */
+/**
+ * docketship#279: the how-to of a hands-on step as an owner run: the commands to copy and the numbered steps, with where the reader acts and what the thread needs back.
+ * Undefined when the extract holds neither a command nor a step. Prose is written to "you"; commands stay as the model wrote them, trimmed.
+ */
+function ownerRunOf(extract: CardExtract): Decision['ownerRun'] | undefined {
+  const commands = extract.commands.map((c) => c.trim()).filter((c) => c !== '')
+  const steps = extract.steps.map((s) => secondPersonText(clean(s))).filter((s) => s !== '')
+  if (commands.length === 0 && steps.length === 0) return undefined
+  const where = clean(extract.where) === '' ? null : secondPersonText(clean(extract.where))
+  const pasteBack = clean(extract.pasteBack) === '' ? null : secondPersonText(clean(extract.pasteBack))
+  return { commands, ...(steps.length > 0 ? { steps } : {}), where, when: null, changes: null, pasteBack }
+}
+
+/**
+ * A task card: one step the reader does outside the thread. With no how-to it has a Done button that tells the thread; with the how-to (docketship#279) the owner run's own
+ * `I did this`, `Send result` or `Send output` button is the one completion control, so the card keeps no Done button. A card that already has a task and gains no how-to is left as it was.
+ * Undefined when the row has no way to carry Done or the step is too short.
+ */
 function taskCandidate(base: Decision, actions: readonly Action[], extract: CardExtract): Decision | undefined {
   const op = TEXT_OPS.find((o) => actions.some((a) => a.op === o && a.disabled === undefined))
   if (op === undefined) return undefined
   const step = capital(secondPersonText(clean(extract.question)).replace(/^Do:\s*/i, '').replace(/\?+$/, '').trim())
   if (step.length < 4) return undefined
+  const ownerRun = ownerRunOf(extract)
+  if (base.task !== undefined && ownerRun === undefined) return undefined
   const done = { op, label: DONE_LABEL, outcome: 'tell the thread you did the step; it carries on', text: `Done: ${step}` }
   const after = firstSentences(clean(extract.after), 1)
   const bare = withoutPick(base)
+  // A recommendation the thread wrote stays on a card that was a task or gains a how-to; on a prose card that only becomes a task with a Done button it names an outside step and is dropped (docketship#233).
+  const authored = base.recommendation !== undefined && base.recommendationDrafted === undefined && (base.task !== undefined || ownerRun !== undefined)
+  const reason = clean(extract.reason)
+  // Otherwise the model's reason drafts one, and a blank reason leaves the card with none.
+  const recommendation = authored ? { recommendation: base.recommendation! } : reason === '' ? {} : { recommendation: firstSentences(reason, 2), recommendationDrafted: DRAFTED }
+  const kept = bare.options.filter((o) => o.label !== DONE_LABEL)
   return {
     ...bare,
+    ...recommendation,
     question: `${step}?`,
     why: clean(extract.why) || base.why,
     task: { step },
-    options: [done, ...bare.options.filter((o) => o.label !== DONE_LABEL)],
+    options: ownerRun === undefined ? [done, ...kept] : kept,
+    ...(ownerRun === undefined ? {} : { ownerRun }),
     ...(after === '' ? {} : { after }),
   }
 }
@@ -253,13 +317,17 @@ function choiceCandidate(base: Decision, actions: readonly Action[], extract: Ca
   // docketship#235: the Done button of a secret-step question would sit under the 2 to 4 choices; a card of choices keeps no Done.
   const { pick: heldPick, ...heldRest } = { ...held, options: held.options.filter((o) => !isSynthesizedEcho(o) && o.label !== DONE_LABEL) }
   const rest = kept ? { ...heldRest, ...(authoredPick.op !== undefined && authoredPick.op === heldPick ? { pick: heldPick } : {}) } : (({ options, ...r }) => ({ ...r, options: options.filter((o) => o.label !== DONE_LABEL) }))(withoutPick(base))
-  return { ...rest, question, why, questions, ...drafted, ...(after === '' ? {} : { after }) }
+  // docketship#279: the recommended choice may be a hands-on step; its how-to heads DO THIS and the other choices follow under OR, INSTEAD.
+  const ownerRun = marked === undefined ? undefined : ownerRunOf(extract)
+  return { ...rest, question, why, questions, ...drafted, ...(ownerRun === undefined ? {} : { ownerRun }), ...(after === '' ? {} : { after }) }
 }
 
 /** The ways a candidate breaks the card contract or the card lint. The lint reads the structured choices too, since it reads only `options` by itself. */
 function problemsOf(d: Decision, actions: readonly Action[], hasThread: boolean): string[] {
   const choiceText = (d.questions ?? []).flatMap((q) => [{ label: q.question, outcome: '' }, ...q.options.map((o) => ({ label: o.label, outcome: o.description }))])
-  const shadow: Decision = { ...d, options: [...d.options, ...choiceText.map((t) => ({ op: 'reply' as const, ...t }))] }
+  // docketship#279: the owner run's prose (where, paste-back, steps) is read like a choice; its commands are shell code, so the lint skips them.
+  const runText = [d.ownerRun?.where, d.ownerRun?.pasteBack, ...(d.ownerRun?.steps ?? [])].filter((t): t is string => typeof t === 'string' && t !== '').map((label) => ({ label, outcome: '' }))
+  const shadow: Decision = { ...d, options: [...d.options, ...[...choiceText, ...runText].map((t) => ({ op: 'reply' as const, ...t }))] }
   return [...cardContractProblems(d, actions), ...cardLintProblems(shadow, { ownerNames: [currentOwner().name], hasThread })]
 }
 

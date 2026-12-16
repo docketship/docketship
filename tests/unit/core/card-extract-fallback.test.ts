@@ -16,7 +16,7 @@ const MARKED_ENDING = `<!-- docketship:waiting-on ${JSON.stringify({ kind: 'chec
 const extract: CardExtract = {
   kind: 'choice', question: 'Should the client retry three times or five times?', why: 'The cap decides when the webhook gives up.',
   choices: [{ label: 'Three times', description: 'gives up sooner', op: '' }, { label: 'Five times', description: 'waits longer', op: '' }],
-  recommendedChoice: -1, reason: '', after: 'The thread sets the cap.',
+  recommendedChoice: -1, reason: '', after: 'The thread sets the cap.', where: '', steps: [], commands: [], pasteBack: '',
 }
 const reply = { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(extract) }] }
 
