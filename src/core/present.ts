@@ -514,6 +514,14 @@ const MERGE_HOLD_ASK = /^merge hold\b/i
 /** docketship#254: a merge-hold ask worded as a question (`Merge PR 91? (the migration merge hold needs your login)`). The text opens with the merge and names the hold itself; a question that waits on something else (`Merge PR 91 once the deploy is done?`) names no hold. */
 const MERGE_QUESTION_ON_HOLD = /^merge\b[^?]*\?.*\bmerge hold\b/i
 
+/** docketship#257: a question that names the merge hold. Once the hold's own words are masked, a sentence that asks about a `merge` must still end in `?` (`Merge PR 91?`); "Should the merge hold be lifted?" masks to no merge question. */
+const MERGE_HOLD_NAMED = /\bmerge holds?\b/gi
+const MERGE_QUESTION = /\bmerge\b[^.!?]*\?/i
+
+function asksMergeOnHold(text: string): boolean {
+  return /\bmerge hold\b/i.test(text) && MERGE_QUESTION.test(text.replace(MERGE_HOLD_NAMED, 'hold'))
+}
+
 /** An explicitly named PR must be the target, including its repository. Multiple refs are ambiguous. */
 export function matchesJamesPr(text: string, pr: { repo: string; number: number }): boolean {
   const refs = [...text.matchAll(/https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)|(?:([\w.-]+\/[\w.-]+))?#(\d+)\b/gi)]
@@ -557,6 +565,16 @@ const REVIEW_OPS: ReadonlySet<string> = new Set(['mark-reviewed', 'close-pr'])
 /** #818: the thread ended `WAITING ON JAMES: merge hold <reasons>`, asking the owner to merge a PR the repo's policy holds. docketship#254: a question that opens with the merge and names the hold counts too. */
 export function mergeHoldAsked(state: RowState): boolean {
   return state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && state.work.ending.wait.kind === 'james' && (MERGE_HOLD_ASK.test(state.work.ending.text) || MERGE_QUESTION_ON_HOLD.test(state.work.ending.text))
+}
+
+/**
+ * docketship#257: the same merge-hold ask worded as a question and ended as one, not as `WAITING ON [redacted]:`: an open `user_input` request, or a last message ending in `?`.
+ * Kept apart from {@link mergeHoldAsked}: the red-row rules (`staleMergeAsk`, `conflictAsked`) read the typed ending only, and a live request keeps its thread.
+ */
+function mergeHoldQuestionAsked(state: RowState): boolean {
+  if (state.kind !== 'busy') return false
+  if (state.work.kind === 'asking') return asksMergeOnHold(state.work.question)
+  return state.work.kind === 'ended' && state.work.ending.kind === 'question' && state.work.ending.parked !== true && asksMergeOnHold(state.work.ending.text)
 }
 
 /**
@@ -661,7 +679,7 @@ export function present(
     const action = step.kind === 'merge' ? act(op, { confirm: 'Merge this PR?' }) : act(op)
     p = { ...p, primary: op, ...(step.kind === 'approve' ? { need: 'approve' as const } : step.kind === 'merge' ? { need: 'merge' as const } : {}), actions: [action, ...p.actions.filter((a) => a.op !== op)] }
   }
-  if (state.kind === 'busy' && subject.kind === 'pr' && state.facts.kind === 'needs-review' && mergeHoldAsked(state)) p = mergeHoldPresentation(state, state.facts.holds)
+  if (state.kind === 'busy' && subject.kind === 'pr' && state.facts.kind === 'needs-review' && (mergeHoldAsked(state) || mergeHoldQuestionAsked(state))) p = mergeHoldPresentation(state, state.facts.holds)
   if (state.kind === 'busy' && subject.kind === 'pr' && staleMergeAsk(state)) p = staleMergeAskPresentation(state, subject)
   if (state.kind === 'busy' && subject.kind === 'pr' && staleDoneClaim(state)) p = staleMergeAskPresentation(state, subject, 'the thread said done')
   if (state.kind === 'busy' && subject.kind === 'pr' && staleInterruptedRun(state)) p = staleMergeAskPresentation(state, subject, 'the run was interrupted')
@@ -680,7 +698,7 @@ export function present(
   }
 
   // A held PR whose thread ended keeps the review buttons beside the thread's. A thread cannot record the owner's review, so a card with only Reply sent "Ready" to the thread and came back (acme/widgets#1577).
-  if (state.kind === 'busy' && subject.kind === 'pr' && state.facts.kind === 'needs-review' && state.work.kind === 'ended' && !isDoneUnseen(state) && !mergeHoldAsked(state)) {
+  if (state.kind === 'busy' && subject.kind === 'pr' && state.facts.kind === 'needs-review' && state.work.kind === 'ended' && !isDoneUnseen(state) && !mergeHoldAsked(state) && !mergeHoldQuestionAsked(state)) {
     const have = new Set(p.actions.map((a) => a.op))
     const review = factsPresentation(state.facts, subject).actions.filter((a) => REVIEW_OPS.has(a.op) && !have.has(a.op))
     p = { ...p, actions: [...p.actions, ...review] }

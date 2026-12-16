@@ -3,7 +3,7 @@
 // docketship#2273: the merge tests call the merger on the row's action target, as the hub's `rows/{id}:merge` does.
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { PrSnapshot } from '../../src/core/model.js'
+import type { PrSnapshot, ThreadFacts } from '../../src/core/model.js'
 import { threadIdFor } from '../../src/core/work.js'
 import { createMerger } from '../../src/github-writes/merge-pr.js'
 import { ReviewedStore } from '../../src/state/reviewed-store.js'
@@ -19,12 +19,13 @@ const PR = `pr:${REPO}#91`
 const THREAD = threadIdFor(STORY, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
 const POLICY = { [REPO]: { risk: 'low' as const, mergeHold: { hold: [], holdPaths: ['infra/**'], labels: [] } } }
 
-function setup(ending: string, labels: string[] = [], prOver: Partial<PrSnapshot> = {}) {
+function setup(ending: string, labels: string[] = [], prOver: Partial<PrSnapshot> = {}, threadOver: Partial<ThreadFacts> = {}) {
   const story = issueFacts(REPO, 30, { title: 'A story' })
   const pr = prSnapshot(REPO, 91, { title: 'feat: widgets', headSha: HEAD, closes: [story.key], files: ['infra/x.ts'], labels, ...prOver })
   const thread = threadFacts(THREAD, {
     runs: [{ status: 'completed', ordinal: 1, requestedAt: '2026-10-09T11:55:00.000Z', runId: null }],
     messages: [{ id: 'm1', role: 'assistant', createdAt: '2026-10-09T11:59:00.000Z', text: `PR is green.\n${ending}`, streaming: false, createdBy: null }],
+    ...threadOver,
   })
   const feed = rowFeed({ issues: [story], prs: [pr], threads: [thread], policy: POLICY })
   const ghCalls: string[][] = []
@@ -129,6 +130,35 @@ describe('a merge hold the thread asked as a question (#254)', () => {
   it('keeps a question about something else as a plain ask', () => {
     const { row } = setup('WAITING ON JAMES: Merge PR 91 once the staging deploy is done?')
     expect(row()?.presentation.actions.map((a) => a.op)).not.toContain('merge')
+  })
+})
+
+// docketship#257: the same ask worded as a question can end the thread two other ways: an open `user_input` request, or a last message ending in `?`. Both get the Merge card.
+describe('a merge hold asked as a question, not a WAITING ON line (#257)', () => {
+  const merge = ['merge', 'review', 'close-pr']
+
+  it('a merge hold asked as an open request', () => {
+    const { row } = setup('Waiting on James.', [], {}, { openUserInput: "Merge PR 91? (the migration merge hold needs James's login)" })
+    const p = row()?.presentation
+    expect(p).toMatchObject({ section: 'needs-you', need: 'merge', primary: 'merge' })
+    expect(p?.decision?.options.map((o) => o.op)).toEqual(merge)
+    expect(p?.decision?.task).toBeUndefined()
+  })
+
+  it('a merge hold asked in the last message', () => {
+    const { row } = setup("The migration merge hold needs James's login. Merge PR 91?")
+    const p = row()?.presentation
+    expect(p).toMatchObject({ section: 'needs-you', need: 'merge', primary: 'merge' })
+    expect(p?.decision?.options.map((o) => o.op)).toEqual(merge)
+    expect(p?.decision?.task).toBeUndefined()
+  })
+
+  it('a merge question that names no hold', () => {
+    for (const over of [{}, { openUserInput: 'Merge PR 91 once the staging deploy is done?' }]) {
+      const { row } = setup('Merge PR 91 once the staging deploy is done?', [], {}, over)
+      expect(row()?.presentation.actions.map((a) => a.op)).not.toContain('merge')
+      expect(row()?.presentation.need).not.toBe('merge')
+    }
   })
 })
 
