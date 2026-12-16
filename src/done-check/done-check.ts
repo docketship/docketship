@@ -36,6 +36,7 @@ import { BUILD_STEP_RE, VERIFY_LIVE_ITEM, cmdWordMessage, findRefusedChanges, fi
 import { declaredBins, missingUndeclaredProgram } from '../core/pnpm-exec.js'
 import { unsetVariables } from '../core/unset-variables.js'
 import type { UnsetVariableItem } from '../core/model.js'
+import { outputHasClaim } from '../core/done-check-claim.js'
 import { createPrintedCheck, type PrintedCheck } from '../core/printed-claim.js'
 import { mergeStreamTails } from '../core/stream-tails.js'
 import { normalizeIssueBody } from '../core/issue-body.js'
@@ -63,8 +64,6 @@ export const ITEM_TIMEOUT_MS = 10 * 60_000
 const RAISE_LIMIT_HINT = 'raise it with `docketship done-check <owner/repo> <pr> --item-timeout <minutes>`, or with a `Done-check item limit: <minutes> minutes` line in the PR body'
 const timedOutReason = (timeoutMs: number): string => `timed out after ${timeoutMs / 60_000} min; ${RAISE_LIMIT_HINT}`
 const COMMAND_NOT_FOUND_EXIT = 127
-/** docketship#4327: what `pnpm exec` and `pnpm run` print when the command is not in `node_modules/.bin`. */
-const PNPM_COMMAND_MISSING_RE = /ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL|Command "[^"]+" not found/
 /** A full-suite item prints more than Node's 1 MiB default; past the cap the child is killed and the item reads `exited by signal or timeout` (#1527). */
 const ITEM_MAX_BUFFER = 256 * 1024 * 1024
 /** The lines of an item's output a comment shows. docketship#4039: `execShell` keeps no more than this per stream, so an item that prints 6 MB holds these lines and a count, not 6 MB. */
@@ -355,7 +354,7 @@ async function runItem(item: DoneCheckItem, sha: string, steps: readonly Prepare
       return { item, status: 'unrunnable', reason: timedOutReason(run.timeoutMs), lines, cutLines }
     }
     // docketship#4327: pnpm cannot find a command because the checkout was never installed. The runner does not install, so no push fixes it.
-    if (ran.code !== step.expectExit && PNPM_COMMAND_MISSING_RE.test(ran.output) && io.pathExists(path.join(run.cwd, 'pnpm-lock.yaml')) && !io.pathExists(path.join(run.cwd, 'node_modules'))) {
+    if (ran.code !== step.expectExit && outputHasClaim(ran.output, 'command-missing') && io.pathExists(path.join(run.cwd, 'pnpm-lock.yaml')) && !io.pathExists(path.join(run.cwd, 'node_modules'))) {
       return { item, status: 'unrunnable', reason: 'the checkout has a pnpm-lock.yaml and no node_modules, and the runner does not run pnpm install', lines, cutLines }
     }
     // docketship#4503: pnpm found no program that no declared dependency ships, so the item names a program of the author's machine.

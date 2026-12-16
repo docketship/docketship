@@ -10,7 +10,7 @@ export type LooksDoneRun =
   | { kind: 'untrusted' }
   | { kind: 'node-missing'; why: string }
 
-/** A `test:` item as a `cmd:` item: install, then run the named test file. The runner does not install on its own (`PNPM_COMMAND_MISSING_RE`), so each item says how. */
+/** A `test:` item as a `cmd:` item: install, then run the named test file. The runner does not install on its own (`outputHasClaim` `command-missing`), so each item says how. */
 function testItem(text: string, testPath: string): DoneCheckItem {
   return {
     tag: 'cmd',
