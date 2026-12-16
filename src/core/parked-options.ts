@@ -11,7 +11,7 @@ interface ParkedOption { letter: string; label: string; text: string }
  *  `stated` is a `Claude recommends ...` sentence from the context, which names no option letter. `fallback` is what the thread does when nobody answers. */
 export interface ParkedQuestion { question: string; context: string; options: ParkedOption[]; recommended: string | null; reason: string | null; stated: string | null; fallback: string | null }
 
-const OPTIONS_AT = /\bOptions?:\s*/i
+const OPTIONS_AT_ALL = /\bOptions?:\s*/gi
 const LETTERED = /^(?:\(a\)|a\)|1[.)])\s/i
 const DEFAULT_AT = /\bClaude(?:'|’)s (?:default|recommendation|pick):\s*(?:\(([a-z0-9])\)|([a-z0-9])(?=\s*[,:.]|\s+because\b|\s*$))\s*[,:.]?\s*(?:because\s+)?/i
 const FALLBACK_AT = /\bDefault(?:\s+Claude\s+takes)?\s+if\s+(?:nobody|no one|unanswered)(?:\s+answers)?\s*:\s*/i
@@ -123,13 +123,19 @@ function canonical(raw: string): string {
 const plainOptions = (listed: string): ParkedOption[] =>
   listed.split(PLAIN_SPLIT).map(trimEnd).filter((text) => text !== '').map((text, i) => ({ letter: String.fromCharCode(97 + i), label: text, text }))
 
+/** docketship#270: the `Options:` that opens the list. A bullet may quote a Done-when item that says "an `Options:` list with `(a)` and `(b)`" before its own list, so the first `Options:` that a lettered marker follows wins; with none, the first `Options:` (the unlettered form). */
+function optionsAt(text: string): { index: number; end: number } | null {
+  const all = [...text.matchAll(OPTIONS_AT_ALL)].map((m) => ({ index: m.index, end: m.index + m[0].length }))
+  return all.find((m) => LETTERED.test(text.slice(m.end))) ?? all[0] ?? null
+}
+
 /** The parts of a parked bullet that lists at least two options after a question sentence (lettered `(a)`, separated by semicolons, or a `Question for ...: <A>, or <B>?` fork); null for any other text. */
 export function parseParkedQuestion(raw: string): ParkedQuestion | null {
   const text = canonical(raw)
-  const open = OPTIONS_AT.exec(text)
+  const open = optionsAt(text)
   if (open === null || open.index <= 0) return parseQuestionFor(text)
   const lead = text.slice(0, open.index).trim()
-  const rest = text.slice(open.index + open[0].length)
+  const rest = text.slice(open.end)
   const fallbackAt = FALLBACK_AT.exec(rest)
   const body = fallbackAt === null ? rest : rest.slice(0, fallbackAt.index)
   const fallback = fallbackAt === null ? '' : trimEnd(rest.slice(fallbackAt.index + fallbackAt[0].length))

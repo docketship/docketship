@@ -1,6 +1,7 @@
 // docketship#167: after a merge, an open story whose Done-when cites a changed path, or that shares the merged PR's epic, is dry-run once and may get a "looks done" card.
 import { describe, expect, it } from 'vitest'
 import { doneWhenPaths, looksDonePlan, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, pickLooksDoneRetractions, looksDoneBackfillKey, looksDoneKey } from '../../src/core/looks-done.js'
+import { parseParkedQuestion } from '../../src/core/parked-options.js'
 import type { AutomationRecord } from '../../src/core/model.js'
 import { issueFacts } from '../helpers/core-row-source.js'
 
@@ -141,6 +142,19 @@ describe('looksDoneVerdict and looksDoneQuestion (docketship#167)', () => {
     expect(q.text).toContain('`owner:` open the card')
     expect(q.text).toMatch(/Claude's default: \(b\), because/)
     expect(q.text).toMatch(/closes nothing automatically|no automatic close/i)
+  })
+})
+
+describe('looksDoneQuestion read back as a card (docketship#270)', () => {
+  const NOT_RUN = '`test:` `tests/unit/core/parked-readers-ast.test.ts` asserts a `Steps:` numbered list yields owner steps and no options, an `Options:` list with `(a)` and `(b)` yields options, and wrapping either in bold or a list marker yields the same result (no Evidence line names the test file)'
+
+  it('lists the two real options when a Not-run item itself mentions an `Options:` list with (a) and (b)', () => {
+    const q = looksDoneQuestion({ repo: REPO, story: 241, pr: null, sha: SHA, report: { passing: ['`cmd:` `pnpm lint` exits 0'], failing: [], notRun: [NOT_RUN], ownerOpen: [] } })
+    const parsed = parseParkedQuestion(q.text)
+    expect(parsed?.question).toBe('Story #241 looks done at the head of the default branch: close it?')
+    expect(parsed?.options.map((o) => o.text)).toEqual(['Close the story as done by the merged PR', 'Leave the story open'])
+    expect(parsed?.recommended).toBe('a')
+    expect(parsed?.context).toContain('Options: list with (a) and (b) yields options')
   })
 })
 
