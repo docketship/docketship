@@ -511,6 +511,8 @@ function withSnooze(actions: Action[]): Action[] {
 }
 
 const MERGE_HOLD_ASK = /^merge hold\b/i
+/** docketship#254: a merge-hold ask worded as a question (`Merge PR 91? (the migration merge hold needs your login)`). The text opens with the merge and names the hold itself; a question that waits on something else (`Merge PR 91 once the deploy is done?`) names no hold. */
+const MERGE_QUESTION_ON_HOLD = /^merge\b[^?]*\?.*\bmerge hold\b/i
 
 /** An explicitly named PR must be the target, including its repository. Multiple refs are ambiguous. */
 export function matchesJamesPr(text: string, pr: { repo: string; number: number }): boolean {
@@ -552,9 +554,9 @@ export function jamesStep(state: RowState, policy: RepoPolicy, subject: PresentS
 /** The buttons a needs-review PR row offers the owner whatever its thread did. No Merge: a thread waiting on something else keeps it off (#818), and Mark reviewed turns the row mergeable. */
 const REVIEW_OPS: ReadonlySet<string> = new Set(['mark-reviewed', 'close-pr'])
 
-/** #818: the thread ended `WAITING ON JAMES: merge hold <reasons>`, asking the owner to merge a PR the repo's policy holds. */
+/** #818: the thread ended `WAITING ON JAMES: merge hold <reasons>`, asking the owner to merge a PR the repo's policy holds. docketship#254: a question that opens with the merge and names the hold counts too. */
 export function mergeHoldAsked(state: RowState): boolean {
-  return state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && state.work.ending.wait.kind === 'james' && MERGE_HOLD_ASK.test(state.work.ending.text)
+  return state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && state.work.ending.wait.kind === 'james' && (MERGE_HOLD_ASK.test(state.work.ending.text) || MERGE_QUESTION_ON_HOLD.test(state.work.ending.text))
 }
 
 /**

@@ -1,5 +1,6 @@
 {
   "allowlist": [
+    "src/core/legacy-claims.ts",
     "src/core/legacy-waiting-on.ts"
   ],
   "entries": [
@@ -1506,12 +1507,6 @@
     {
       "file": "src/core/present.ts",
       "hash": "811f170f8d9f",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/printed-claim.ts",
-      "hash": "b443e0a4937b",
       "bucket": "other",
       "count": 1
     },

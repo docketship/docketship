@@ -583,4 +583,5 @@ export type ThreadUsageSample = z.infer<typeof ThreadUsageSampleSchema>
 export type HostResourcesSample = z.infer<typeof HostResourcesSampleSchema>
 
 export * from './frame.ts'
+export * from './done-check-claim.ts'
 export * from './waiting-on.ts'
