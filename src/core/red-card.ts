@@ -1,6 +1,7 @@
 // docketship#3214: a red PR row's Fix note says why its Fix is not running; this file reads that note into the one question and the one action that unblocks the row.
 // Pure: strings in, plain values out. `fixNote` is the note `fixSkipNotes` (src/launch/autostart.ts) and `fixEndingNotes` (src/launch/fix-ending.ts) write.
 import type { ActionOp, Decision, Presentation, RowState } from './model.js'
+import { readFixEndedNote } from './fix-ended-note.js'
 import { AUTH_END_NOTE, MERGE_HELD, QUOTA_END, RELAUNCH_LOST_NOTE, RETRY_CLAUSE, REVIEW_RELAUNCH_LOST_NOTE } from './fix-skip-note.js'
 import { HYGIENE_FIX_NOTE, processSteps } from './process-checks.js'
 import { BLOCKING_LABELS } from './retry.js'
@@ -51,9 +52,6 @@ const NO_PUSH = /^(?:Fix settled with no push|Fix retried on new base, no push|c
 const SPENT = new RegExp(`^(\\d+) (?:conflict-only )?Fix launches?(?: spent| in a row)${RETRY_CLAUSE}$`)
 const ATTEMPTS_SPENT = /^Fix attempts: .+/
 const LAUNCH_FAULT = /^(?:Fix thread failed\b|Fix thread is not listed in T3$|checks rerun failed to start$)/
-const ASKED_JAMES = /^Fix ended WAITING ON james\b:?\s*(.*)$/i
-const ASKED_PERSON = /^Fix ended WAITING ON person\b:?\s*(.*)$/i
-const WAITS_ON_MERGE = /^Fix ended WAITING ON merge\b:?\s*(.*)$/i
 const STACKED = /^stacked on an open PR$/
 const PR_LABEL = /^PR (#\d+) (\S+)$/
 const PROCESS_WAIT = /^process checks wait on (a reviewer|\S+): (.+)$/
@@ -82,12 +80,10 @@ export function classifyFixNote(note: string | null | undefined): FixNoteClass {
   const quota = QUOTA_END.exec(text)
   if (quota !== null) return { kind: 'quota', provider: quota[1]!, ...(quota[2] === undefined ? {} : { resetAt: quota[2] }) }
   if (text === HYGIENE_FIX_NOTE) return { kind: 'hygiene-one-fix' }
-  const james = ASKED_JAMES.exec(text)
-  if (james !== null) return { kind: 'asked-james', text: james[1]! }
-  const person = ASKED_PERSON.exec(text)
-  if (person !== null) return { kind: 'asked-person', text: person[1]! }
-  const merge = WAITS_ON_MERGE.exec(text)
-  if (merge !== null) return { kind: 'waits-on-pr', ref: /#\d+/.exec(merge[1]!)?.[0] ?? null }
+  const ended = readFixEndedNote(text)
+  if (ended?.kind === 'james') return { kind: 'asked-james', text: ended.text }
+  if (ended?.kind === 'person') return { kind: 'asked-person', text: ended.text }
+  if (ended?.kind === 'merge') return { kind: 'waits-on-pr', ref: /#\d+/.exec(ended.text)?.[0] ?? null }
   if (STACKED.test(text)) return { kind: 'waits-on-pr', ref: null }
   const prLabel = PR_LABEL.exec(text)
   if (prLabel !== null && BLOCKING_LABELS.includes(prLabel[2]!)) return { kind: 'pr-label', pr: prLabel[1]!, label: prLabel[2]! }

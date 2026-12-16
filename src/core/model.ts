@@ -587,8 +587,6 @@ export type LaunchFailure = LaunchFailureCode;
 
 /** The wait kind of a step only the owner can take. The value is the legacy token that stored rows and the page read. */
 export const OWNER_WAIT = 'james';
-/** The `WAITING ON OWNER:` line, and its legacy spelling. */
-export const OWNER_WAIT_LINE = /^\s*WAITING ON (?:OWNER|JAMES):\s*(.+)$/;
 
 /** What a `WAITING ON <KIND>` ending waits for (reqts/thread-endings.md). `checks.pr` is the first PR the text names. */
 export type Wait =

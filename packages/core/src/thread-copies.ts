@@ -4,6 +4,7 @@
 import type { AutomationRecord, Budgets, CancelledUserInput, Ending, IssueFacts, LaunchRecord, MessageFacts, PrSnapshot, RunFacts, ThreadFacts } from '../../../src/core/model.ts'
 import { claudeRecommendsLine, writtenRecommendation } from '../../../src/core/recommendation-line.ts'
 import { firstParagraph, reportsWriteFailure } from '../../../src/core/context-paragraph.ts'
+import { readWaitingOn } from '../../../src/core/waiting-on.ts'
 
 // REGEX-242: the Markdown readers are the src/core functions, not copies, so a step, a recommendation or a context paragraph reads the same on a card and in the thread machine.
 export { messageSteps } from '../../../src/core/message-steps.ts'
@@ -174,32 +175,8 @@ export const newestLaunch = (launches: readonly LaunchRecord[]): LaunchRecord | 
 
 // --- src/core/work.ts: ending text parsers ---
 
-export const WAIT_CHECKS = /^\s*WAITING ON CHECKS:\s*(.+)$/
-export const WAIT_REF = /^\s*WAITING ON (?:MERGE\s+)?((?:[\w.-]+\/[\w.-]+)?#\d+)(?:\s*:\s*(.*))?\s*$/
-export const WAIT_JAMES = /^\s*WAITING ON (?:OWNER|JAMES):\s*(.+)$/
-export const WAIT_PERSON = /^\s*WAITING ON PERSON\s+@([\w-]+(?:\[bot\])?):\s*(.+)$/i
-export const WAIT_UNTIL = /^\s*WAITING ON UNTIL\s+(\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?):\s*(.+)$/
 export const SETTLE_NOW = /^\s*YOU CAN SETTLE THIS ISSUE NOW/im
 export const EXIT_DONE = /^\s*EXIT:\s*done\b/im
-export const PR_REF = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)|#(\d+)/
-
-export function firstPrRef(text: string): { repo: string; number: number; url: string } | null {
-  const m = PR_REF.exec(text)
-  if (!m) return null
-  if (m[1] !== undefined && m[2] !== undefined) return { repo: m[1], number: Number(m[2]), url: m[0] }
-  if (m[3] !== undefined) return { repo: '', number: Number(m[3]), url: '' }
-  return null
-}
-
-export function lastWaitingLine(text: string): string {
-  const lines = text.split('\n')
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i] ?? ''
-    if (/^\s*WAITING ON/.test(line)) return line.trimEnd()
-  }
-  return ''
-}
-
 export function lastParagraph(text: string): string {
   const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p !== '')
   return paragraphs[paragraphs.length - 1] ?? ''
@@ -207,35 +184,35 @@ export function lastParagraph(text: string): string {
 
 export type WaitingOn = Extract<Ending, { kind: 'waiting-on' }>
 
-/** The typed wait on the last line that starts with `WAITING ON`; null for a line with no kind, an unknown kind, or no WAITING line. */
+/** The typed wait on the last `docketship:waiting-on` marker or legacy `WAITING ON` line (src/core/waiting-on.ts); null for no waiting line, a line of no known kind, or a marker that fails its schema. */
 export function parseWait(text: string, thread: ThreadFacts, input: { repo?: string; prs?: readonly Pick<PrSnapshot, 'repo' | 'number' | 'headRef'>[] }): WaitingOn | null {
-  const line = lastWaitingLine(text)
-  if (/^\s*WAITING ON #children(?:\s*:\s*(.*))?\s*$/i.test(line)) return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
-  const checks = WAIT_CHECKS.exec(line)
-  if (checks?.[1] !== undefined) {
-    const what = checks[1].trim()
-    const pr = firstPrRef(what)
-    if (/^none\b/i.test(what) || /\b(?:another|the other) thread(?:'s|’s)?\b/i.test(what)) return null
-    const repo = pr === null ? '' : (pr.repo || input.repo || '').toLowerCase()
-    const snap = pr === null ? undefined : input.prs?.find((p) => p.number === pr.number && p.repo.toLowerCase() === repo)
+  const read = readWaitingOn(text)
+  if (read === null) return null
+  const { payload, line } = read
+  switch (payload.kind) {
+    case 'children':
+      return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
+    case 'checks': {
+      const pr = payload.pr
+      const repo = pr === null ? '' : (pr.repo || input.repo || '').toLowerCase()
+      const snap = pr === null ? undefined : input.prs?.find((p) => p.number === pr.number && p.repo.toLowerCase() === repo)
     // #1039: a thread that linked the PR may run on a branch that no longer matches the PR head and still waits on it; the link, not the branch name, decides.
-    const linked = pr !== null && thread.pullRequests.some((l) => l.number === pr.number && l.repo.toLowerCase() === repo && l.source !== 'branch' && l.source !== 'stack-dismissed')
-    if (snap !== undefined && thread.branch !== null && snap.headRef !== thread.branch && !linked) return null
-    return { kind: 'waiting-on', pr, text: what, wait: { kind: 'checks', pr } }
+      const linked = pr !== null && thread.pullRequests.some((l) => l.number === pr.number && l.repo.toLowerCase() === repo && l.source !== 'branch' && l.source !== 'stack-dismissed')
+      if (snap !== undefined && thread.branch !== null && snap.headRef !== thread.branch && !linked) return null
+      return { kind: 'waiting-on', pr, text: payload.what, wait: { kind: 'checks', pr } }
+    }
+    case 'merge':
+      return { kind: 'waiting-on', pr: null, text: payload.text, wait: { kind: 'merge', ref: payload.ref, trigger: 'close' } }
+    case 'owner': {
+      const question = payload.question
+      const body = text.replace(line, '')
+      const written = writtenRecommendation(body) ?? writtenRecommendation(question)
+      const context = firstParagraph(body)
+      return { kind: 'waiting-on', pr: null, text: question, wait: { kind: 'james' }, ...(written === null ? (reportsWriteFailure(body) ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(claudeRecommendsLine(body) !== null || claudeRecommendsLine(question) !== null ? { claudeLine: true as const } : {}), ...(context === '' ? {} : { context }) }
+    }
+    case 'person':
+      return { kind: 'waiting-on', pr: null, text: payload.text, wait: { kind: 'person', login: payload.login } }
+    case 'until':
+      return { kind: 'waiting-on', pr: null, text: payload.text, wait: { kind: 'until', date: payload.date } }
   }
-  const ref = line ? WAIT_REF.exec(line) : null
-  if (ref?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: (ref[2] ?? '').trim(), wait: { kind: 'merge', ref: ref[1], trigger: 'close' } }
-  const james = WAIT_JAMES.exec(line)
-  if (james?.[1] !== undefined) {
-    const question = james[1].trim()
-    const body = text.replace(line, '')
-    const written = writtenRecommendation(body) ?? writtenRecommendation(question)
-    const context = firstParagraph(body)
-    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: 'james' }, ...(written === null ? (reportsWriteFailure(body) ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(claudeRecommendsLine(body) !== null || claudeRecommendsLine(question) !== null ? { claudeLine: true as const } : {}), ...(context === '' ? {} : { context }) }
-  }
-  const person = WAIT_PERSON.exec(line)
-  if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
-  const until = WAIT_UNTIL.exec(line)
-  if (until?.[1] !== undefined && until[2] !== undefined) return { kind: 'waiting-on', pr: null, text: until[2].trim(), wait: { kind: 'until', date: until[1] } }
-  return null
 }
