@@ -48,6 +48,15 @@ describe('the checked-in baseline', () => {
   })
 })
 
+// REGEX-245: the legacy done-check claim patterns live in one allowlisted file; printed-claim.ts and done-check.ts read a typed claim.
+describe('the checked-in baseline for done-check claims', () => {
+  it('allowlists src/core/legacy-claims.ts and keeps the claim patterns out of printed-claim.ts and done-check.ts', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { allowlist: string[] }
+    expect(baseline.allowlist).toContain('src/core/legacy-claims.ts')
+    for (const file of ['src/core/printed-claim.ts', 'src/done-check/done-check.ts']) expect(readFileSync(join(repoRoot, file), 'utf8'), file).not.toMatch(/FAILED_SUMMARY_RE|PNPM_COMMAND_MISSING_RE/)
+  })
+})
+
 // REGEX-242: the thread machine imports the src/core readers instead of keeping private copies, so the baseline holds no Markdown-syntax regex for thread-copies.ts.
 describe('the checked-in baseline for the thread machine', () => {
   it('lists no Markdown-syntax entry for packages/core/src/thread-copies.ts', () => {

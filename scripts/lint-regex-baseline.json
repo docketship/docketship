@@ -1,5 +1,7 @@
 {
-  "allowlist": [],
+  "allowlist": [
+    "src/core/legacy-claims.ts"
+  ],
   "entries": [
     {
       "file": "packages/agent/src/commands.ts",
@@ -1522,12 +1524,6 @@
     {
       "file": "src/core/present.ts",
       "hash": "811f170f8d9f",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/printed-claim.ts",
-      "hash": "b443e0a4937b",
       "bucket": "other",
       "count": 1
     },

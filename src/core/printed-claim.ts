@@ -1,3 +1,5 @@
+import { claimOf } from './done-check-claim.js'
+
 // docketship#4373: whether a command's output holds the text a Done-when item says it prints (reqts/auto-done-check.md). Pure: no I/O.
 // One line must hold the text. Runs of spaces and color codes do not count. A placeholder stands for a value the author could not know.
 
@@ -31,8 +33,6 @@ function lineHolds(text: string): (line: string) => boolean {
 
 /** The claim's part that a passing vitest or pytest run does not print (docketship#1296). */
 const NO_FAILURES = '0 failed'
-/** A test summary that counts a failure: `Tests  1 failed | 4 passed`, `2 failed in 0.12s`, `5 passed, 2 failed`. A test name such as `names the 2 failed checks` is no summary. */
-const FAILED_SUMMARY_RE = /(?<![\d.])[1-9]\d* failed(?=$| ?[|,(=;]| in \d)/
 
 export interface PrintedCheck {
   /** Reads one line of the command's stdout or stderr. A line read twice changes nothing. */
@@ -64,7 +64,8 @@ export function createPrintedCheck(claim: string): PrintedCheck {
       wholeSeen ||= whole(line)
       if (!saysNoFailures) return
       restSeen ||= others?.(line) === true
-      if (failure === null && FAILED_SUMMARY_RE.test(line)) failure = line
+      const claim = claimOf(line)
+      if (failure === null && claim?.kind === 'tests-failed') failure = line.startsWith('<!--') ? `${claim.failed} failed` : line
     },
     holds: () => wholeSeen || (saysNoFailures && failure === null && (others === null || restSeen)),
     contradiction: () => (wholeSeen ? null : failure),
