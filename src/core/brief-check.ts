@@ -1,7 +1,7 @@
 // docketship#3244: what `docketship brief post` checks in a `## For the owner` block before it stores the block. Pure: a block in, a list of problems out.
 // Each problem names the text it objects to, so the thread that wrote the block can fix that text.
 import { parseOwnerBrief, readQuestions, type BriefQuestions } from './brief.js'
-import { parseOwnerRun, RUN_LABEL } from './owner-run.js'
+import { parseOwnerRun, runLabelOf } from './owner-run.js'
 import { questionsOf } from './brief-options.js'
 import { firstSentence, questionLimitViolation } from './question-limits.js'
 import { currentOwner } from './owner.js'
@@ -44,7 +44,7 @@ export function recommendationProblems(recommendation: string, groups: readonly 
 function runCdProblems(block: string): string[] {
   // The Run part is the last part of a brief, so the check reads from its label on; a shell fence in Evidence is not part of it.
   const lines = block.split('\n')
-  const at = lines.findIndex((l) => RUN_LABEL.test(l))
+  const at = lines.findIndex((l) => runLabelOf(l) !== null)
   if (at < 0) return []
   const first = parseOwnerRun(lines.slice(at).join('\n'))?.commands.find((c) => !c.startsWith('#'))
   if (first === undefined || /^cd\s+\S/.test(first)) return []

@@ -1,12 +1,17 @@
 // docketship#3838: a story's `## Owner inputs` section lists what only the owner can supply before the build starts (a secret, an infrastructure apply, a credential, data the owner holds). Pure.
+import { bulletBody, isAnswerChild, isH2Titled } from './md-lines.ts'
 import type { Disposition, OwnerInput } from './model.js'
 
-const HEADING = /^##\s+Owner inputs\s*$/i
-const ANSWERS_HEADING = /^##\s+Answers\s*$/i
-const TOP_BULLET = /^[-*]\s+/
-const ANSWER_CHILD = /^\s+[-*]\s+(\*\*)?answer\b/i
-const FENCE = /^\s+```/
-const COMMENT_ANSWER = /^\s*\*\*Answer:\*\*\s*/i
+const isInputsHeading = (line: string): boolean => isH2Titled(line, 'Owner inputs')
+const isAnswersHeading = (line: string): boolean => isH2Titled(line, 'Answers')
+const ANSWER_MARK = '**answer:**'
+/** The text after a comment's opening `**Answer:**` and the spaces behind it, or null when the comment opens otherwise. */
+const commentAnswer = (comment: string): string | null => {
+  const text = comment.trimStart()
+  return text.slice(0, ANSWER_MARK.length).toLowerCase() === ANSWER_MARK ? text.slice(ANSWER_MARK.length).trimStart() : null
+}
+/** An indented line that opens a fence, the one that closes the command nested under an owner input. */
+const isIndentedFence = (line: string): boolean => line.trimStart().length < line.length && line.trimStart().startsWith('```')
 
 /** The name an answer refers to: the item's text up to its first colon, else the whole text. */
 export const ownerInputName = (text: string): string => (text.includes(':') ? text.slice(0, text.indexOf(':')) : text).trim()
@@ -16,8 +21,8 @@ const SECRET_WORDS = /\b(?:secrets?|passwords?|passphrases?|credentials?|tokens?
 const SECRET_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:KEY|SECRET|TOKEN|PASSWORD)$/
 export const isSecretOwnerInput = (text: string): boolean => SECRET_NAME.test(ownerInputName(text)) || SECRET_WORDS.test(text)
 
-const sectionLines = (lines: readonly string[], heading: RegExp): string[] => {
-  const start = lines.findIndex((l) => heading.test(l.trim()))
+const sectionLines = (lines: readonly string[], isHeading: (line: string) => boolean): string[] => {
+  const start = lines.findIndex(isHeading)
   if (start === -1) return []
   const rest = lines.slice(start + 1)
   const end = rest.findIndex((l) => /^##\s+/.test(l.trim()))
@@ -32,20 +37,20 @@ export function parseOwnerInputs(body: string, comments: readonly string[] = [])
   const lines = body.split('\n')
   const items: Array<{ text: string; command?: string; answered: boolean }> = []
   let fenced: string[] | null = null
-  for (const line of sectionLines(lines, HEADING)) {
+  for (const line of sectionLines(lines, isInputsHeading)) {
     if (fenced !== null) {
-      if (FENCE.test(line)) {
+      if (isIndentedFence(line)) {
         const item = items.at(-1)
         if (item !== undefined) item.command = fenced.join('\n').trim()
         fenced = null
       } else fenced.push(line.trim())
-    } else if (TOP_BULLET.test(line)) items.push({ text: line.replace(TOP_BULLET, '').trim(), answered: false })
-    else if (FENCE.test(line) && items.length > 0) fenced = []
-    else if (ANSWER_CHILD.test(line) && items.length > 0) items.at(-1)!.answered = true
+    } else if (bulletBody(line) !== null) items.push({ text: bulletBody(line)!.trim(), answered: false })
+    else if (isIndentedFence(line) && items.length > 0) fenced = []
+    else if (isAnswerChild(line) && items.length > 0) items.at(-1)!.answered = true
   }
   const given = [
-    ...sectionLines(lines, ANSWERS_HEADING).filter((l) => TOP_BULLET.test(l)).map((l) => l.replace(TOP_BULLET, '')),
-    ...comments.filter((c) => COMMENT_ANSWER.test(c)).map((c) => c.replace(COMMENT_ANSWER, '')),
+    ...sectionLines(lines, isAnswersHeading).flatMap((l) => bulletBody(l) ?? []),
+    ...comments.flatMap((c) => commentAnswer(c) ?? []),
   ].map((text) => text.trim().toLowerCase())
   return items.map((item) => {
     const name = ownerInputName(item.text).toLowerCase()

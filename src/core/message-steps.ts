@@ -1,6 +1,8 @@
 // docketship#24: the commands, absolute file paths and links a thread's last message carries, for a card whose thread wrote no brief.
 // Pure: the message text in, the steps out. Only fenced shell blocks, links and absolute paths carry over; prose is never parsed into steps.
 
+import { codeSpans, fenceOpen, linkSpans, replaceSpans, type Span, urlSpans } from './md-lines.ts'
+
 export interface MessageSteps {
   /** One entry per fenced shell block, in order; the block's lines keep their order and indentation. */
   commands: string[]
@@ -10,16 +12,12 @@ export interface MessageSteps {
   links: string[]
 }
 
-const FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
 const SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal', 'sql', 'psql'])
-const LINK = /https?:\/\/[^\s`<>()[\]]*[^\s`<>()[\].,;:!?]/g
 // A path starts at a `/` that follows no word character, colon, dot or slash, so `and/or` and the path of a URL never match.
 const PATH = /(?<![\w:/.~@+-])(\/(?:[\w.@+-]+\/)*[\w.@+-]+)/g
 
 // docketship#233: a repo-relative file path is a directory, a `/` and a file name with an extension: `docs/tutorial.md`, `packages/hub/src/app.ts`.
 const REL_PATH = /^[A-Za-z0-9_.+-][\w.@+-]*(?:\/[\w.@+-]+)+\.[A-Za-z0-9]+$/
-const REL_CODE_SPAN = /`([^`\n]+)`/g
-const REL_MD_LINK = /\[[^\]]*\]\(([^()\s]+)\)/g
 
 /** The repo-relative file path a code span or link target names, or null: no leading `./`, `#fragment`, `:line:col` or trailing dots; never `/`, `~`, a URL or a `..` segment. */
 function repoRelativePath(raw: string): string | null {
@@ -34,12 +32,15 @@ const EPHEMERAL_PATH = /^\/(?:private\/)?tmp(?:\/|$)|\/scratchpad\//
 const unique = (items: readonly string[]): string[] => [...new Set(items)]
 
 const LIST_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/
-const MD_LINK = /!?\[[^\]]*\]\([^)]*\)/g
-const CODE_SPAN = /`[^`]*`/g
 
 /** docketship#186: a line that holds only a path, link or code span (a bare bullet such as `- /api/admin/invites`) names no step, so it adds none. */
+/** The text with each span `find` locates replaced by one space. */
+const withoutSpans = (text: string, find: (text: string) => Span[]): string => replaceSpans(text, find(text), ' ')
+
 function isBareReference(line: string): boolean {
-  const rest = line.replace(LIST_MARK, '').replace(MD_LINK, ' ').replace(CODE_SPAN, ' ').replace(LINK, ' ').replace(PATH, ' ')
+  const noLinks = withoutSpans(line.replace(LIST_MARK, ''), linkSpans)
+  const noCode = withoutSpans(noLinks, codeSpans)
+  const rest = withoutSpans(noCode, urlSpans).replace(PATH, ' ')
   return line.trim() !== '' && !/\w/.test(rest)
 }
 
@@ -57,15 +58,15 @@ export function messageSteps(body: string): MessageSteps | null {
       } else fence.lines.push(line.trimEnd())
       continue
     }
-    const open = FENCE.exec(line)
-    if (open !== null) { fence = { close: open[1]!, take: SHELL_LANGS.has((open[2] ?? '').toLowerCase()), lines: [] }; continue }
+    const open = fenceOpen(line)
+    if (open !== null) { fence = { close: open.mark, take: SHELL_LANGS.has(open.lang.toLowerCase()), lines: [] }; continue }
     prose.push(line)
   }
   const text = prose.filter((line) => !isBareReference(line)).join('\n')
-  const links = unique(text.match(LINK) ?? [])
-  const withoutLinks = text.replace(LINK, ' ')
+  const links = unique(urlSpans(text).map((s) => s.text))
+  const withoutLinks = withoutSpans(text, urlSpans)
   const absolute = [...withoutLinks.matchAll(PATH)].map((m) => ({ at: m.index, path: m[1]!.replace(/\.+$/, '') })).filter(({ path }) => (path.split('/').length > 2 || /\.\w+$/.test(path)) && !EPHEMERAL_PATH.test(path))
-  const relative = [...withoutLinks.matchAll(REL_CODE_SPAN), ...withoutLinks.matchAll(REL_MD_LINK)].flatMap((m) => { const path = repoRelativePath(m[1]!); return path === null ? [] : [{ at: m.index, path }] })
+  const relative = [...codeSpans(withoutLinks, true), ...linkSpans(withoutLinks, true)].flatMap((s) => { const path = repoRelativePath(s.text); return path === null ? [] : [{ at: s.start, path }] })
   const paths = unique([...absolute, ...relative].sort((a, b) => a.at - b.at).map(({ path }) => path))
   return commands.length === 0 && paths.length === 0 && links.length === 0 ? null : { commands, paths, links }
 }

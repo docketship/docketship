@@ -65,6 +65,20 @@ describe('the checked-in baseline for the thread machine', () => {
   })
 })
 
+// REGEX-241: the parked, owner-run, owner-input and message-step readers find Markdown marks with the string helpers of src/core/md-lines.ts, so the baseline holds no Markdown-syntax regex for them.
+describe('the checked-in baseline for the parked and owner readers', () => {
+  const FILES = ['parked-options', 'parked-bullets', 'owner-run', 'owner-inputs', 'message-steps', 'park-question'].map((name) => `src/core/${name}.ts`)
+  it('lists no Markdown-syntax entry for parked-options.ts, parked-bullets.ts, owner-run.ts, owner-inputs.ts, message-steps.ts and park-question.ts', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { entries: { file: string; bucket: string }[] }
+    expect(baseline.entries.filter((entry) => FILES.includes(entry.file) && entry.bucket === 'markdown')).toEqual([])
+  })
+
+  it('prints no markdown row for the six files', async () => {
+    const rows = (await lint(repoRoot, ['--list'])).trim().split('\n')
+    expect(rows.filter((row) => FILES.some((file) => row.startsWith(`${file}:`) && row.endsWith(' markdown')))).toEqual([])
+  })
+})
+
 // REGEX-243: the WAITING ON patterns live in one allowlisted legacy file; the readers of a thread's ending read a typed payload.
 describe('the checked-in baseline for WAITING ON', () => {
   const READERS = ['src/core/work.ts', 'packages/core/src/thread-copies.ts', 'src/core/red-card.ts', 'src/core/hand-actions.ts', 'src/core/message-text.ts', 'src/core/model.ts']
