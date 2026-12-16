@@ -107,13 +107,34 @@ describe('scripts/lint-regex.ts', () => {
     expect(result.stdout).toMatch(/^scripts\/lint-regex-baseline\.json .*src\/bad\.ts.*no longer matches/)
   })
 
-  it('passes every site in an allowlisted file', async () => {
-    const root = project({
-      'src/markdown/parse.ts': 'export const heading = /^#+ /\nexport const look = /a(?=b)/\n',
-      'scripts/lint-regex-baseline.json': JSON.stringify({ allowlist: ['src/markdown/parse.ts'], entries: [] }),
-    })
+  // REGEX-248: an allowlisted file may hold any regex, so it needs a corpus test with a positive and a negative look-alike case.
+  const ALLOWED = { 'src/markdown/parse.ts': 'export const heading = /^#+ /\nexport const look = /a(?=b)/\n', 'scripts/lint-regex-baseline.json': JSON.stringify({ allowlist: ['src/markdown/parse.ts'], entries: [] }) }
+  const CORPUS = 'tests/unit/regex-corpus/parse.test.ts'
+
+  it('passes every site in an allowlisted file that has a corpus test with a positive and a negative case', async () => {
+    const root = project({ ...ALLOWED, [CORPUS]: "describe('positive: lines the parser reads', () => { it('a heading', () => {}) })\ndescribe('negative: look-alikes it leaves alone', () => { it('a hash in prose', () => {}) })\n" })
     const result = await lint(root)
     expect({ code: result.code, stdout: result.stdout }).toEqual({ code: 0, stdout: '' })
+  })
+
+  it('fails an allowlisted file with no corpus test, naming the file the test must be at', async () => {
+    const result = await lint(project(ALLOWED))
+    expect(result.code).toBe(1)
+    expect(result.stdout).toContain('scripts/lint-regex-baseline.json allowlisted file src/markdown/parse.ts has no corpus test tests/unit/regex-corpus/parse.test.ts')
+  })
+
+  it('fails a corpus test that lacks a negative case, and one that lacks a positive case', async () => {
+    const noNegative = await lint(project({ ...ALLOWED, [CORPUS]: "it('positive: a heading', () => {})\n" }))
+    expect(noNegative.code).toBe(1)
+    expect(noNegative.stdout).toContain('tests/unit/regex-corpus/parse.test.ts has no negative case')
+    const noPositive = await lint(project({ ...ALLOWED, [CORPUS]: "it('negative: a hash in prose', () => {})\n" }))
+    expect(noPositive.code).toBe(1)
+    expect(noPositive.stdout).toContain('tests/unit/regex-corpus/parse.test.ts has no positive case')
+  })
+
+  it('does not count a case named in a comment or a string that is not a test title', async () => {
+    const result = await lint(project({ ...ALLOWED, [CORPUS]: "// positive and negative cases go here\nconst note = 'positive negative'\n" }))
+    expect(result.code).toBe(1)
   })
 
   it('passes on this repository, and `pnpm lint` runs it', async () => {

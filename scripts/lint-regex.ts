@@ -7,16 +7,19 @@
 // Baseline: `scripts/lint-regex-baseline.json` holds `entries` ({ file, hash, bucket, count }) keyed by file and pattern hash, not line,
 // so moving code does not break the gate, and `allowlist`, a list of files that may hold any regex (the future Markdown AST module).
 // A baseline entry that matches fewer sites than its `count` fails the run, so the baseline only shrinks.
+// Corpus (#248): an allowlisted file needs `tests/unit/regex-corpus/<file name without extension>.test.ts`, holding a `describe`, `it` or `test`
+// whose title starts with `positive` (a line the parser reads) and one that starts with `negative` (a look-alike it leaves alone).
 // Run: `pnpm lint` (cwd is the repo root). `--list` prints one `file:line bucket` row per baselined site; `--update-baseline` rewrites
 // the entries from the current sources, keeping the bucket of an entry that already exists and the allowlist.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, extname, join, relative, sep } from 'node:path'
 import { parseSync, visitorKeys } from 'oxc-parser'
 
 const SOURCE_ROOT = 'src'
 const PACKAGES_DIR = 'packages'
 const BASELINE_PATH = 'scripts/lint-regex-baseline.json'
+const CORPUS_DIR = 'tests/unit/regex-corpus'
 const MAX_LENGTH = 60
 const MAX_ALTERNATIONS = 3
 const MAX_GROUPS = 2
@@ -172,6 +175,23 @@ function readBaseline(cwd: string): Baseline {
   return { allowlist: parsed.allowlist ?? [], entries: parsed.entries ?? [] }
 }
 
+const CASE_TITLE = /^[ \t]*(?:describe|it|test)(?:\.[a-z]+)?\(\s*['"`](positive|negative)\b/gim
+
+/** One finding per allowlisted file whose corpus test is missing, and per missing positive or negative case in one that exists. */
+function corpusFindings(root: string, allowlist: readonly string[]): string[] {
+  const findings: string[] = []
+  for (const file of allowlist) {
+    const path = `${CORPUS_DIR}/${basename(file, extname(file))}.test.ts`
+    if (!existsSync(join(root, path))) {
+      findings.push(`${BASELINE_PATH} allowlisted file ${file} has no corpus test ${path}`)
+      continue
+    }
+    const kinds = new Set([...readFileSync(join(root, path), 'utf8').matchAll(CASE_TITLE)].map((match) => match[1]!.toLowerCase()))
+    for (const kind of ['positive', 'negative']) if (!kinds.has(kind)) findings.push(`${path} has no ${kind} case: add a describe, it or test titled "${kind}: ..." for ${file}`)
+  }
+  return findings
+}
+
 const bucketOf = (site: Site): string => (site.reasons.some((reason) => reason.startsWith('parses Markdown')) ? 'markdown' : 'other')
 
 const cwd = process.cwd()
@@ -211,7 +231,7 @@ if (process.argv.includes('--update-baseline')) {
   rows.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file.localeCompare(b.file)))
   for (const row of rows) console.log(`${row.file}:${row.line} ${row.bucket}`)
 } else {
-  const messages: string[] = [...unparsed]
+  const messages: string[] = [...unparsed, ...corpusFindings(cwd, baseline.allowlist)]
   const covered = new Map(baseline.entries.map((entry) => [groupKey(entry.file, entry.hash), entry.count]))
   for (const site of sites) {
     const group = byKey.get(groupKey(site.file, site.hash)) ?? []
@@ -224,7 +244,7 @@ if (process.argv.includes('--update-baseline')) {
   }
   for (const message of messages) console.log(message)
   if (messages.length > 0) {
-    console.error(`lint-regex: ${messages.length} finding${messages.length === 1 ? '' : 's'} (regex over the complexity budget or parsing Markdown; see #237, baseline ${BASELINE_PATH})`)
+    console.error(`lint-regex: ${messages.length} finding${messages.length === 1 ? '' : 's'} (regex over the complexity budget, parsing Markdown, or an allowlisted file with no corpus test; see #237, baseline ${BASELINE_PATH})`)
     process.exitCode = 1
   }
 }
