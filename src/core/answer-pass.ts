@@ -1,6 +1,7 @@
 import { storyOfSubject } from './attempt-launch.js'
 import { hashOf } from './hash.js'
-import { currentOwner, ownerName } from './owner.js'
+import { ownerOnlyMatch } from './legacy-owner-only.js'
+import { ownerName } from './owner.js'
 import type { OpenQuestion, RepoPolicy } from './model.js'
 // docketship#2700 (reqts/answer-pass.md): the pure half of the answer pass. Pure: no I/O, no clock read.
 
@@ -17,59 +18,7 @@ export function questionFingerprint(detail: string, ruleVersion: string): string
   return hashOf(`${detail}\u0000${ruleVersion}`)
 }
 
-const KIND_PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
-  secret: [/\b(secrets?|tokens?|passwords?|api[ -]?keys?|credentials?|private keys?)\b/i],
-  'service-restart': [/\brestart(?:s|ed|ing)?\b[^.?\n]{0,60}\b(service|daemon|launchd|bridge|hub|server|agent|t3)\b/i, /\b(service|daemon|launchd|bridge|hub|server|agent)\b[^.?\n]{0,40}\brestart/i],
-  'network-outage': [/\boutage\b/i, /\b(network|tailnet|tailscale|vpn|wi-?fi|internet)\b[^.?\n]{0,40}\b(down|unreachable|offline|dropped|lost)\b/i],
-  'owner-done-when': [/\b(?:owner|James):/],
-  'epic-closure': [/\bclos(?:e|es|ed|ing)\b[^.?\n]{0,40}\bepic\b/i, /\bepic\b[^.?\n]{0,40}\bclos(?:e|ure|ing)\b/i],
-  'production-merge': [/\b(?:develop|staging|release)\b\s*(?:->|→|=>|into|to)\s*\b(?:main|prod|production)\b/i, /\bpromot\w*\b[^.?\n]{0,40}\b(?:production|main|prod)\b/i, /\b(?:merge|ship|deploy)\w*\b[^.?\n]{0,30}\b(?:to|into)\s+(?:production|prod|main)\b/i],
-  'spec-approval': [/\bapprov\w*\b[^.?\n]{0,40}\b(?:spec|story|epic)\b/i, /\b(?:spec|story)\b[^.?\n]{0,30}\bapproval\b/i],
-  'pr-review': [/\bneeds-review\b/i, /\bpr-review\b/i],
-  'physical-action': [/\b(sudo|hardware|usb|plug(?:ged)? in|power cycle|physical(?:ly)?)\b/i, /\b(?:confirmation|verification) (?:email|link)\b/i, /\b(?:his|her|their|the owner's) inbox\b/i],
-  // docketship#2958: the five classes the owner's approval rules add (reqts/picker-home-redesign.md, piece 3). Each pattern is narrow: a class matched by prose alone sends an ordinary question to the owner, so the `owner-only: <class>` first line is the usual route.
-  irreversible: [/\birreversibl[ey]\b/i, /\bdry[- ]run\b/i],
-  'outside-worktree': [/\boutside (?:the |this |its |a )?(?:thread's )?(?:worktree|branch)\b/i],
-  architecture: [/\barchitectur(?:e|al)\b[^.?\n]{0,40}\b(?:change|decision|shift|rewrite)\b/i, /\b(?:change|changes|changing)\b[^.?\n]{0,40}\barchitecture\b/i],
-  // The owner, 2026-11-16: product and business calls, and changes that reach the mechanical engineering, stay the owner's.
-  executive: [/\b(?:product|business|pricing|executive|strategic)\s+(?:decision|direction|call|strategy|priority)\b/i],
-  'mech-eng': [/\bmechanical(?: engineering)?\b/i, /\bMechE\b/i],
-  partner: [/\b(?:contact|email|message|notify|reach(?:es|ed|ing)? out to)\w*\b[^.?\n]{0,40}\bpartners?\b/i],
-  spend: [/\b(spend|spending|billing|purchase|subscribe|subscription|upgrade (?:the )?plan|pay(?:ing)? for|invoice)\b/i, /\$\s?\d/],
-}
-
-const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** reqts/answer-pass-reads-tag.md: the words a tag line may start with before `-only:`: `owner`, the owner's login, and the first word of the owner's name (`James-only:`). */
-function tagPrefixes(): string {
-  const { login, name } = currentOwner()
-  const first = name.trim().split(/\s+/)[0] ?? ''
-  return ['owner', login, first].filter((word, i, all) => /^[A-Za-z]\w*$/.test(word) && word.toLowerCase() !== 'the' && all.indexOf(word) === i).map(escapeRe).join('|')
-}
-
-/** The classes a thread tagged on its own question (briefs: `src/templates/_contract.md`), in the order they appear. Two shapes, both read from any line:
- *  - a line `Owner-only: <class>` (or `<owner name>-only: <class>`, behind the page's `Asking: ` prefix when it has one); every word of the line counts, so `Owner-only: irreversible. James: copy it` names `irreversible`.
- *  - the class `splitTag` (src/core/decision.ts) strips into `Decision.tag`: the question opens with the class, an optional `HIGH:` before it, and a period or a newline after it. */
-function taggedClasses(question: string): string[] {
-  const out: string[] = []
-  const lead = /^\s*(?:Asking:\s*)?(?:HIGH:\s*)?([A-Za-z][A-Za-z-]*)(?:\.\s+|\s*\n)/.exec(question)?.[1]
-  if (lead !== undefined) out.push(lead.toLowerCase())
-  const line = new RegExp(`^[ \\t>*_-]*(?:Asking:[ \\t]*)?(?:${tagPrefixes()})-only[ \\t]*:[ \\t]*(\\S[^\\n]*)$`, 'gim')
-  for (const found of question.matchAll(line)) out.push(...(found[1] ?? '').toLowerCase().split(/[^a-z0-9-]+/).filter((word) => word !== ''))
-  return out
-}
-
-/** The first entry of `list` the question falls under: a class the thread tagged on it (see `taggedClasses`) when `list` holds it, else a kind's name when its pattern matches, else a free entry when the question contains it (case-insensitive). Null when none does. */
-export function ownerOnlyMatch(question: string, list: readonly string[]): string | null {
-  const tags = taggedClasses(question)
-  const tagged = list.find((entry) => tags.includes(entry.toLowerCase()))
-  if (tagged !== undefined) return tagged
-  for (const entry of list) {
-    const patterns = KIND_PATTERNS[entry]
-    if (patterns === undefined ? question.toLowerCase().includes(entry.toLowerCase()) : patterns.some((p) => p.test(question))) return entry
-  }
-  return null
-}
+export { ownerOnlyMatch }
 
 /** The story or PR a thread's launch subject names. */
 export interface AskSubject {
@@ -78,12 +27,18 @@ export interface AskSubject {
   number: number
 }
 
-const ASK_SUBJECT = /^(story|pr):([^#]+)#(\d+)$/
-
+/** The `story:<owner/repo>#<n>` or `pr:<owner/repo>#<n>` subject of a launch, split at its first colon and its last `#`; null for any other shape. */
 export function askSubjectOf(subject: string | null | undefined): AskSubject | null {
   // docketship#4101: an attempt thread's subject names its story, so its questions are the story's.
-  const [, kind, repo, number] = ASK_SUBJECT.exec(storyOfSubject(subject ?? '')) ?? []
-  return (kind === 'story' || kind === 'pr') && repo !== undefined && number !== undefined ? { kind, repo, number: Number(number) } : null
+  const named = storyOfSubject(subject ?? '')
+  const colon = named.indexOf(':')
+  const hash = named.lastIndexOf('#')
+  if (colon < 0 || hash < colon) return null
+  const kind = named.slice(0, colon)
+  const repo = named.slice(colon + 1, hash)
+  const digits = named.slice(hash + 1)
+  const isNumber = digits !== '' && [...digits].every((c) => c >= '0' && c <= '9')
+  return (kind === 'story' || kind === 'pr') && repo !== '' && !repo.includes('#') && isNumber ? { kind, repo, number: Number(digits) } : null
 }
 
 type CommentPolicy = Pick<RepoPolicy, 'risk' | 'autoMerge'> | undefined
@@ -186,9 +141,18 @@ export function answerPrompt(ctx: AnswerContext): string {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
+/** The text inside the first ``` fence (an optional `json` tag after the opening fence is dropped); null when the text holds no closed fence. */
+function fencedBody(raw: string): string | null {
+  const open = raw.indexOf('```')
+  const close = open < 0 ? -1 : raw.indexOf('```', open + 3)
+  if (close < 0) return null
+  const inside = raw.slice(open + 3, close)
+  return (inside.startsWith('json') ? inside.slice(4) : inside).trim()
+}
+
 /** Reads the model's reply. A reply it cannot read, or an answer with no text or no rejected alternative, is a decline: the question goes to the owner unchanged. */
 export function parseAnswer(raw: string): AnswerDecision {
-  const body = /```(?:json)?\s*([\s\S]*?)```/.exec(raw)?.[1] ?? raw
+  const body = fencedBody(raw) ?? raw
   let parsed: unknown
   try {
     parsed = JSON.parse(body.trim())

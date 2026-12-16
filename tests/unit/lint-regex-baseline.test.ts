@@ -84,6 +84,26 @@ describe('the checked-in baseline for WAITING ON', () => {
   })
 })
 
+// REGEX-246: the owner-only prose classifier, the ask-gate rule patterns and the fix-note readers live in allowlisted legacy files; answer-pass.ts, ask-gate.ts and red-card.ts hold no regex site over the lint budget.
+describe('the checked-in baseline for answer-pass, ask-gate and red-card', () => {
+  const FILES = ['src/core/answer-pass.ts', 'src/core/red-card.ts', 'src/core/ask-gate.ts']
+  const baseline = (): { allowlist: string[]; entries: { file: string }[] } => JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { allowlist: string[]; entries: { file: string }[] }
+
+  it('lists no entry and no allowlist line for answer-pass.ts, red-card.ts or ask-gate.ts', () => {
+    expect(baseline().entries.filter((entry) => FILES.includes(entry.file))).toEqual([])
+    expect(baseline().allowlist.filter((file) => FILES.includes(file))).toEqual([])
+  })
+
+  it('prints no row for the three files', async () => {
+    const rows = (await lint(repoRoot, ['--list'])).trim().split('\n')
+    expect(rows.filter((row) => FILES.some((file) => row.startsWith(`${file}:`)))).toEqual([])
+  })
+
+  it('allowlists the legacy files that hold the moved patterns', () => {
+    expect(baseline().allowlist).toEqual(expect.arrayContaining(['src/core/legacy-owner-only.ts', 'src/core/legacy-ask-gate-patterns.ts', 'src/core/legacy-fix-note.ts']))
+  })
+})
+
 async function boundaryFindings(cwd: string): Promise<string[]> {
   try {
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', boundariesScript, '--no-baseline'], { cwd })

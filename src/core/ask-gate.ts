@@ -1,6 +1,7 @@
 // The pure rule logic of the PreToolUse hook on AskUserQuestion (reqts/question-tiers.md, behaviors 5 and 6): `evaluateAskGate` decides allow, deny
 // or allow-after-denials from the question text and a few transcript facts. The rules are regexes (no LLM), so a deny is reproducible.
 // `src/hooks/ask-gate.ts` reads the transcript and prints the decision; `src/core/provider-guard.ts` applies the same rules to a provider with no hooks.
+import { MAIN_BRANCH, PREVIEW_REF, REFERS_ABOVE, SECRET_ASK, TIER0, TIER2_TRIGGER, TMP_PATH } from './legacy-ask-gate-patterns.js'
 import { ownerName as currentOwnerName } from './owner.js'
 /** Denials of one question text before the next identical call is allowed. */
 const DENIAL_CAP = 2
@@ -56,17 +57,6 @@ const CARD_HEADINGS: Array<[string, RegExp]> = [
 /** A card heading at the start of a line, after any markdown marker (`**`, `#`, `-`, `>`), so the picker and T3 can show the card in sections. */
 const atLineStart = (re: RegExp): RegExp => new RegExp(`^[\\s>#*_-]*(?:${re.source})`, 'im')
 
-/** A URL or a slash-separated file path with an extension: something the owner can open in T3's preview panel. */
-const PREVIEW_REF = /https?:\/\/\S+|(?:^|[\s"'`(])(?:\.{0,2}\/)?[\w.-]+(?:\/[\w.-]+)+\.\w+/
-const REFERS_ABOVE = /\babove\b|\bthe draft\b|\bthe command\b|\bthe text\b|\bthose\s+[a-z]+/i
-const TMP_PATH = /(?:^|[\s"'`(=])(?:\/private)?\/tmp\//
-const SECRET_ASK = /\b(?:paste|provide|send|share|give|enter|type|what(?:'s| is)|need)\b[^?\n]{0,60}\b(?:api[ -]?key|token|password|passphrase|secret|client secret)\b|\b(?:api[ -]?key|token|password|secret)\b[^?\n]{0,30}\b(?:paste|here|value)\b/i
-const TIER0 = [
-  /\b(?:start|starting|launch|boot|run|running)\b[^?\n]{0,30}\b(?:docker|orbstack)\b|\b(?:docker|orbstack)\b[^?\n]{0,30}\b(?:start|starting|launch|boot|running)\b/i,
-  /\/record\b/i,
-  /\b(?:add|set|apply|remove|swap|change|mark|update)\b[^?\n]{0,30}\b(?:labels?|status)\b/i,
-  /confirm[^?\n]{0,40}\bguess/i,
-]
 const STORY_STATES = ['deferred', 'blocked', 'ready', 'active', 'proposed']
 /** A question that lists two or more story states as choices is asking which state to land on: it reaches the owner. */
 const listsStoryStates = (text: string): boolean => STORY_STATES.filter((st) => new RegExp(`\\b${st}\\b`, 'i').test(text)).length >= 2
@@ -75,8 +65,6 @@ const OWNER_STEP_VERBS = '(?:runs?|pastes?|applies|apply|copies|copy|merges?|typ
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** An option that tells the owner (by name, "the owner" or "you") to run, paste, apply, copy, type or merge something. */
 const ownerStep = (name: string): RegExp => new RegExp(`\\b(?:${escapeRe(name)}|the owner|you)\\s+${OWNER_STEP_VERBS}\\b`, 'i')
-const MAIN_BRANCH = /(?:->|→|\binto|\bto|\bonto|\bpush|\bpromote|\bmerge|\bbranch)[^?\n]{0,20}\bmain\b|`main`|\bmain\s+branch\b/i
-const TIER2_TRIGGER = /\bforce-push\b|\bsecrets?\b|\bbilling\b/i
 /** A trigger from the config matches as a whole word or phrase, case-insensitively; a trigger that ends in a non-word character matches as a prefix of one. */
 const triggerRe = (trigger: string): RegExp => new RegExp(`(?<![\\w])${escapeRe(trigger)}(?![\\w])`, 'i')
 const tier2 = (text: string, triggers: readonly string[] = []): boolean => TIER2_TRIGGER.test(text) || MAIN_BRANCH.test(text) || triggers.some((t) => triggerRe(t).test(text))
