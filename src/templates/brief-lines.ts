@@ -1,3 +1,4 @@
+import { questionsCommentText } from '../core/brief.js'
 import { ownerName } from '../core/owner.js'
 import { bindableVerbsLine } from '../core/option-binding.js'
 import { THE_OWNER } from '../core/owner-mentions.js'
@@ -7,6 +8,19 @@ import { THE_OWNER } from '../core/owner-mentions.js'
  * Two axes: a thread that asks the owner through AskUserQuestion or parks its questions in the issue body (`parks`),
  * and a provider that reaches T3's MCP tools or does not (`mcp`).
  */
+
+/** The comment a parked bullet carries, as the brief shows it to a thread: one question, the recommended option first. */
+const PARKED_QUESTIONS_EXAMPLE = questionsCommentText([
+  {
+    question: 'Merge #12 now?',
+    header: 'Merge',
+    multiSelect: false,
+    options: [
+      { label: 'Merge now (Recommended)', description: 'CI is green on abc1234' },
+      { label: 'Hold', description: 'Wait for a review' },
+    ],
+  },
+])
 
 /** The `{{variables}}` of `_cap-secrets`, `_cap-checks-wake` and `_cap-wait-rules` for a provider with or without T3's MCP tools. */
 export function capabilityLines(mcp: boolean): Record<'secretsStep' | 'checksWakeStep' | 'waitLead' | 'nonPrWait' | 'timedCheckBack' | 'mergeCheckBack', string> {
@@ -42,7 +56,7 @@ export function contractLines(parks: boolean, capability: { previewRef: string; 
       cardPlace: 'park a decision card under `## Parked`',
       highHeader: "The card's first line starts with",
       askGateNote: '',
-      recommendLead: "Every `## Parked` bullet carries Claude's recommendation and the default Claude takes, with the reason in one fact.",
+      recommendLead: `Every \`## Parked\` bullet carries Claude's recommendation and the default Claude takes, with the reason in one fact. Under the question, indent one line holding the options as AskUserQuestion's \`questions\` array in a comment, such as \`${PARKED_QUESTIONS_EXAMPLE}\`. The recommended option comes first, its label ends \`(Recommended)\`, and its description is the reason. The card reads this comment before the bullet's prose, so also write the options in the bullet for a reader on GitHub.`,
       recommendUnit: 'bullet',
       whichNamer: 'the bullet',
       actorRule: 'Parked text names "Claude" for the thread\'s action and "' + ownerName() + '" for their own, never "I" or "you".',
