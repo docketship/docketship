@@ -8,7 +8,7 @@ TITLE
 WHY IT’S YOURS
   A defect starts only once a failing test shows the bug.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Close ]
     close the issue
   [ Reply box ] Or tell a new thread what to do

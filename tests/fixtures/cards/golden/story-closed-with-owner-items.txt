@@ -9,7 +9,7 @@ WHY IT’S YOURS
   The story closed while owner sign-off items were still open. Accept each
   item you have verified, or reopen the story.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Accept ]
     record your sign-off on the issue so it can close
   [ Reopen ]

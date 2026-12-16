@@ -9,7 +9,7 @@ WHY IT’S YOURS
   Its checks have passed and no merge hold stops it, so the merge is your
   step.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Merge ]
     merge the PR now
   [ Reply box ] Or tell a new thread what to do

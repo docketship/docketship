@@ -15,7 +15,7 @@ WHY IT’S YOURS
   The lint result predates a change to the checker on the base branch
   (12-02), so the failure may not hold now.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Re-run checks CLAUDE'S PICK
     the hub re-runs the failing checks at the PR head
   ( ) Fix again

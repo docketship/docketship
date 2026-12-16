@@ -8,7 +8,7 @@ TITLE
 WHY IT’S YOURS
   The verify command `pnpm test` failed.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Settle thread
     mark the thread settled; the story and any PR stay as they are
   ( ) Close

@@ -15,7 +15,7 @@ THE THREAD’S QUESTION
 WHY IT’S YOURS
   It is paused on a question nobody answered.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Resume CLAUDE'S PICK
     the thread picks up where it stopped
   ( ) Settle thread

@@ -21,7 +21,7 @@ RUN THIS  CLAUDE'S PICK
   Paste back: the count
   [ Send output ]
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   OR, INSTEAD
   [ Run it anyway ]
     The count reads the old table.

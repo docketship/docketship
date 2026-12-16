@@ -11,7 +11,7 @@ working on it; Start begins one.
 WHY IT’S YOURS
   Nothing moves on it until a thread runs.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Start CLAUDE'S PICK
     start a new agent run on this story
   ( ) Close

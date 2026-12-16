@@ -86,11 +86,12 @@ describe('cardRecommendation: the other places a thread writes it (docketship#27
   const noRec = (over: Partial<Decision>): Decision => ({ question: 'Which fix?', why: 'w', options: [], ...over })
   it('reads the one (Recommended) option and its description when nothing else is written', () => {
     const d = noRec({ questions: [{ question: 'Which fix?', header: 'Fix', multiSelect: false, options: [{ label: 'Patch the parser (Recommended)', description: 'The test passes.' }, { label: 'Rewrite it', description: 'A week.' }] }] })
-    expect(cardRecommendation(d)).toEqual({ lead: 'Patch the parser', rest: 'The test passes.' })
+    expect(cardRecommendation(d)).toEqual({ lead: 'Patch the parser', rest: 'The test passes.', fromChoice: true })
   })
-  it('reads no recommendation from two questions that each mark an option', () => {
-    const q = { question: 'Q', header: 'H', multiSelect: false, options: [{ label: 'A (Recommended)', description: 'a' }, { label: 'B', description: 'b' }] }
-    expect(cardRecommendation(noRec({ questions: [q, q] }))).toBeNull()
+  // docketship#274: two questions that each mark an option give one recommendation line that names every pick.
+  it('joins the picks of two questions that each mark an option', () => {
+    const q = (header: string) => ({ question: 'Q', header, multiSelect: false, options: [{ label: 'A (Recommended)', description: 'a' }, { label: 'B', description: 'b' }] })
+    expect(cardRecommendation(noRec({ questions: [q('H1'), q('H2')] }))).toEqual({ lead: 'H1: A; H2: A', rest: '', fromChoice: true })
   })
   it('reads an approved card’s recommendation and turns its code tags into backticks', () => {
     const approved = { head: 'MERGE', meta: 'm', tone: 'ask', chips: [], steps: [], options: [], recommendation: 'Merge it. <code>CI</code> is green.' }

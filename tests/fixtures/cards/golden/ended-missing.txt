@@ -15,7 +15,7 @@ WHY IT’S YOURS
   It ended with no result and no question, so nothing moves until a new run
   starts.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Start new CLAUDE'S PICK
     a fresh thread takes the story from the top
   ( ) Settle thread

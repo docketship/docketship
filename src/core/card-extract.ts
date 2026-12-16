@@ -242,7 +242,7 @@ function choiceCandidate(base: Decision, actions: readonly Action[], extract: Ca
   }
   const authored = cardRecommendation(base)
   // docketship#233: the thread's own recommendation stands only when its lead names one of the extracted choices; a lead that names an outside step (`confirm item 6 by walking the tutorial once`) is dropped with the button made from it.
-  const authoredPick = authored !== null && authored.drafted === undefined ? valid.find((c) => isPick(c.label, authored.lead)) : undefined
+  const authoredPick = authored !== null && authored.drafted === undefined && authored.fromChoice !== true ? valid.find((c) => isPick(c.label, authored.lead)) : undefined
   const kept = authoredPick !== undefined
   const marked = kept ? authoredPick : valid.find((c) => c.index === extract.recommendedChoice && reason !== '')
   const options = valid.map((c) => ({ label: c === marked ? `${c.label} (Recommended)` : c.label, description: c.description, ...(c.op === undefined ? {} : { op: c.op }) }))

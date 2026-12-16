@@ -12,7 +12,7 @@ WHY IT’S YOURS
   Closed: #88, #89, #90. You own epic closure; Verify starts a thread that
   checks the epic delivered its outcome before closing it.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Verify CLAUDE'S PICK
     a thread checks the epic delivered its outcome, then reports
   ( ) Close

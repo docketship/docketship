@@ -13,7 +13,7 @@ WHY IT’S YOURS
   "Retry failed webhooks with backoff" parked this question with 2 options
   and named no default.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Close the story as done by the merged PR (close)
   ( ) Leave it open
   [ Send answer ]

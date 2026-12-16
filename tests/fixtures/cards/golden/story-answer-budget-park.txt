@@ -7,7 +7,7 @@ WHY IT’S YOURS
   out (165.7 of 72 hours). Granting a new window lets a thread carry on; it
   spends again until the next limit.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Grant a new budget and start a thread
     the story gets a new budget window and a thread starts on it
   ( ) Close

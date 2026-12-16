@@ -1,7 +1,7 @@
 // reqts/card-contract.md: what a needs-you card must hold. Pure. The Needs page reads a card through `cardQuestions`, `cardRecommendation` and `choicesPicked`, and the hub checks the same card with `cardContractProblems`, so the two agree.
 import { isPick, questionsOf, RECOMMENDED, type BriefQuestion } from './brief-options.js'
 import { CLASS_WORDS } from './decision.js'
-import { afterClaudeRecommends } from './card-text.js'
+import { afterClaudeRecommends, claudeRecommendsAt } from './card-text.js'
 import type { Decision } from './model.js'
 
 const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1)
@@ -21,20 +21,31 @@ const recommendationOf = (written: string): { lead: string; rest: string } => {
   return at < 0 ? { lead: capital(text.replace(/\.$/, '')), rest: '' } : { lead: capital(text.slice(0, at)), rest: text.slice(at + 1).trim() }
 }
 
-/** The owner, 2026-11-18: one recommendation per card. The brief's, else the decision's; null when empty or a stand-in. */
-export interface CardRec { lead: string; rest: string; /** docketship#55: the label of a recommendation the hub drafted; absent on the thread's own. */ drafted?: string }
+/** The owner, 2026-11-18: one recommendation per card. An approved card's, else the brief's, else the decision's; null when empty or a stand-in. */
+export interface CardRec { lead: string; rest: string; /** docketship#55: the label of a recommendation the hub drafted; absent on the thread's own. */ drafted?: string; /** docketship#274: the recommendation is the card's own `(Recommended)` choice hoisted into the box, not a line the thread wrote. */ fromChoice?: boolean }
 export function cardRecommendation(d: Decision): CardRec | null {
   const usable = (t: string | undefined): t is string => t !== undefined && t.trim() !== '' && !STAND_IN.test(t)
-  const brief = d.brief?.recommendation
-  if (usable(brief)) return recommendationOf(brief)
-  // docketship#272: an approve card shows its own recommendation (the one its card was approved with) ahead of the decision's.
+  // docketship#272, #274: an approve card shows its own recommendation (the one its card was approved with) ahead of the brief's, which may be older.
   const approved = d.approved?.recommendation
   if (usable(approved)) return recommendationOf(approved.replaceAll('<code>', '`').replaceAll('</code>', '`'))
+  const brief = d.brief?.recommendation
+  if (usable(brief)) return recommendationOf(brief)
+  // docketship#274: a `Claude recommends:` clause after the last option leaves that option's text for the box (`questionsOf`), so the box reads it from the brief's options when the brief's own field is empty.
+  if (d.brief !== undefined) {
+    const at = claudeRecommendsAt(d.brief.options)
+    const clause = at < 0 ? undefined : d.brief.options.slice(at)
+    if (usable(clause) && usable(afterClaudeRecommends(clause) ?? undefined)) return recommendationOf(clause)
+  }
   if (usable(d.recommendation)) return { ...recommendationOf(d.recommendation), ...(d.recommendationDrafted !== undefined ? { drafted: d.recommendationDrafted } : {}) }
-  // The rationale of the one option a thread marked `(Recommended)` is the card's recommendation when nothing else is written.
+  // The rationale of the one option a thread marked `(Recommended)` is the card's recommendation when nothing else is written. Several questions with one marked choice each give one line naming every pick.
   const questions = cardQuestions(d)
-  const marked = questions.length === 1 ? questions[0]!.choices.filter((c) => c.recommended === true) : []
-  return marked.length === 1 && marked[0]!.label.trim() !== '' ? { lead: capital(marked[0]!.label.trim()), rest: marked[0]!.outcome.trim() } : null
+  const picks = (questions.length === 1 ? questions : questions.filter((q) => q.multi !== true)).flatMap((q) => {
+    const marked = q.choices.filter((c) => c.recommended === true)
+    return marked.length === 1 && marked[0]!.label.trim() !== '' ? [{ q, c: marked[0]! }] : []
+  })
+  if (picks.length === 1) return { lead: capital(picks[0]!.c.label.trim()), rest: picks[0]!.c.outcome.trim(), fromChoice: true }
+  if (picks.length > 1) return { lead: picks.map(({ q, c }) => (q.header === null ? c.label : `${q.header}: ${c.label}`)).join('; '), rest: '', fromChoice: true }
+  return null
 }
 
 /** A decision's structured questions as the card's choice groups. A header T3 left empty is dropped, so the answer line falls back to "Question n". */

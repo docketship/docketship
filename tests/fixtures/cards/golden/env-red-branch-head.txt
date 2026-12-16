@@ -9,7 +9,7 @@ WHY IT’S YOURS
   The newest commit on develop fails its checks. A Fix thread reads the
   failing checks and works on a fix branch from that commit.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Fix ] CLAUDE'S PICK
     a thread reads the failing checks and fixes them on a branch from that
     commit

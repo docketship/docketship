@@ -14,7 +14,7 @@ THE THREAD’S QUESTION
 WHY IT’S YOURS
   The run ended on an error before it finished.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Start new CLAUDE'S PICK
     a fresh thread takes the story from the top
   ( ) Settle thread

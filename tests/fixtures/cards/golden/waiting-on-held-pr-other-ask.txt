@@ -19,7 +19,7 @@ WHY IT’S YOURS
 
 ▸ HELD PATHS · 1 FILE
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Mark reviewed
     record your review so the PR can merge
   ( ) Close PR

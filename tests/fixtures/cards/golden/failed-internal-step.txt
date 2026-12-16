@@ -12,7 +12,7 @@ WHY IT’S YOURS
   Automation could not launch the thread, so the story sits still until
   someone retries or clears it.
 
-DO THIS · THIS CARD TAKES NO TEXT
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Retry CLAUDE'S PICK
     try the start again
   ( ) Dismiss

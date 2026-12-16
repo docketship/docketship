@@ -14,7 +14,7 @@ THE THREAD’S QUESTION
 WHY IT’S YOURS
   The thread cannot carry on without its worktree.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Restore CLAUDE'S PICK
     rebuild the worktree from its branch
   ( ) Retire thread

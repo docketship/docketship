@@ -8,7 +8,7 @@ TITLE
 WHY IT’S YOURS
   Its record asks for your review before it moves.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Start review
     a thread reviews the PR and reports back
   ( ) Close

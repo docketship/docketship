@@ -16,7 +16,7 @@ WHY IT’S YOURS
   If develop already has this change, close the PR. If it does not, reopen
   #88 and rebase the PR so it lands. Open the PR to compare it with develop.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Rebase, fix and merge CLAUDE'S PICK
     a thread reopens the story, rebases the PR on develop, fixes failing
     checks and takes it to merge

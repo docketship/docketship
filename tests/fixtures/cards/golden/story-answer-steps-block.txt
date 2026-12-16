@@ -22,7 +22,7 @@ STEPS  CLAUDE'S PICK
   Paste back: the account id
   [ Send result ]
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   OR, INSTEAD
   [ Leave the account for later ]
     The story waits for the account.
