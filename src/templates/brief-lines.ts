@@ -28,7 +28,7 @@ export function capabilityLines(mcp: boolean): Record<'secretsStep' | 'checksWak
     return {
       secretsStep: 'call T3 `request_secret` for a secret value; never write the secret value in a message, file or commit. Pass the returned secret reference to the tool that needs it.',
       checksWakeStep:
-        "Arm the wake first: start a background task or monitor whose task ID Claude passes to t3_background_wait. It never names a PR: the bridge watches every PR's checks and merges it, so a thread with no other work settles instead of waiting on CI. Example: `WAITING ON CHECKS: the full test suite (t3_background_wait)`.",
+        "Arm the wake first: start a background task or monitor whose task ID Claude passes to t3_background_wait. It never names a PR: the bridge watches every PR's checks and merges it.",
       waitLead:
         'a command this thread starts and must read. Arm a wake that fires when it finishes, then end with a `WAITING ON CHECKS:` line naming it. After starting a background task or monitor that Claude waits on, call t3_background_wait with its task ID before the turn ends; T3 then keeps the thread in Working instead of the inbox. Skip it for a dev server or anything else left running. The wakes are a background task or monitor for a command, and the completion notification or task_status for a subagent.',
       nonPrWait: '',
@@ -40,7 +40,7 @@ export function capabilityLines(mcp: boolean): Record<'secretsStep' | 'checksWak
   return {
     secretsStep: 'never write a secret value in a message, file or commit. When a step needs a secret value Claude does not hold, write it as a `## Parked` bullet naming the secret and where ' + ownerName() + ' sets it, then end the turn.',
     checksWakeStep:
-      "No wake needs arming first: the bridge watches every PR's checks and merges it, so a thread with nothing left to do settles instead of waiting on CI. It never names a PR. Example of the only remaining use: `WAITING ON CHECKS: the deploy to finish (bridge wake)`.",
+      "No wake needs arming first: the bridge watches every PR's checks and merges it, so a thread with nothing left to do settles instead of waiting on CI. It never names a PR.",
     waitLead: 'run a command in the foreground and read its result before the turn ends.',
     nonPrWait: ' End with a `WAITING ON CHECKS:` line only for a check the bridge reports that is not a PR.',
     timedCheckBack: 'Start no timed check-back',
