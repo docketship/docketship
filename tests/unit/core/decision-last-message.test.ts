@@ -31,6 +31,28 @@ describe('decisionFor lastMessage (docketship#24)', () => {
   })
 })
 
+// docketship#284: a live card whose thread is asking (an open AskUserQuestion) carries the steps of the question text too, when no brief explains the step.
+describe('decisionFor lastMessage on an asking thread (docketship#284)', () => {
+  const asking = (question: string): RowState => ({
+    kind: 'busy',
+    work: { kind: 'asking', thread: { threadId: 't1' }, question },
+    facts: { kind: 'ready' },
+  } as unknown as RowState)
+  const ASK = `Run this in the repo, then tell the thread:\n\n${FENCE}bash\npnpm exec vitest run --maxWorkers=2 tests/unit/a.test.ts\n${FENCE}\n\nThe notes are in /srv/app/notes.md and https://github.com/o/r/issues/24.`
+
+  it('carries the commands, paths and links of the open question', () => {
+    expect(decisionFor(asking(ASK), pres(), {}).lastMessage).toEqual({ commands: ['pnpm exec vitest run --maxWorkers=2 tests/unit/a.test.ts'], paths: ['/srv/app/notes.md'], links: ['https://github.com/o/r/issues/24'] })
+  })
+
+  it('carries nothing when the question holds no steps', () => {
+    expect(decisionFor(asking('Which of the two should the thread pick?'), pres(), {})).not.toHaveProperty('lastMessage')
+  })
+
+  it('carries nothing when a current brief exists', () => {
+    expect(decisionFor(asking(ASK), pres(), { brief })).not.toHaveProperty('lastMessage')
+  })
+})
+
 // docketship#233: an epic card that offers Accept links the document its owner item names, even when the thread's closing message cited nothing.
 describe('decisionFor lastMessage on an epic Accept card (docketship#233)', () => {
   const VERIFIED = 'epic verification passed (accept each remaining owner check to close the epic)'

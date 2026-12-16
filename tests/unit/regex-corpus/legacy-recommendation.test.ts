@@ -22,6 +22,19 @@ describe('positive: prose that states a recommendation or lists options', () => 
     expect(legacyStatedRecommendation('Keep the key? Claude recommends keeping it, because it is in use.')).toBe('Claude recommends keeping it, because it is in use.')
   })
 
+  // docketship#284: a `.` between two digits or inside a filename (`predictor.py`) is not the end of the sentence.
+  it('legacyWrittenRecommendation and legacyStatedRecommendation: a decimal point or file extension inside the sentence does not end it', () => {
+    expect(legacyWrittenRecommendation('The scan is done. Claude recommends 0.94 with the hot-side-only scatter.')).toBe('Claude recommends 0.94 with the hot-side-only scatter.')
+    expect(legacyStatedRecommendation('Which threshold? Claude recommends 0.94 with the hot-side-only scatter. The cold side stays at 1.5.')).toBe('Claude recommends 0.94 with the hot-side-only scatter.')
+    expect(legacyWrittenRecommendation('Claude recommends refusing in predictor.py, because it computes only air.')).toBe('Claude recommends refusing in predictor.py, because it computes only air.')
+    expect(legacyStatedRecommendation('Claude recommends refusing in predictor.py, because it computes only air. Option B passes air.')).toBe('Claude recommends refusing in predictor.py, because it computes only air.')
+  })
+
+  it('legacyWrittenRecommendation: a full stop after a digit still ends the sentence', () => {
+    expect(legacyWrittenRecommendation('Claude recommends option 2. The rest follows.')).toBe('Claude recommends option 2.')
+    expect(legacyStatedRecommendation('Claude recommends option 2. The rest follows.')).toBe('Claude recommends option 2.')
+  })
+
   it('legacyParkedQuestion: lettered options with a default', () => {
     const parked = legacyParkedQuestion("Keep three? Options: (a) keep three; (b) keep five. Claude's default: (a), because three is enough.")
     expect(parked?.options.map((o) => o.letter)).toEqual(['a', 'b'])

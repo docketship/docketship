@@ -100,13 +100,22 @@ function clearedOf(card: ApprovedCard, key: string): NonNullable<Presentation['c
   return { kind: 'other', ref: refOf(key), text: card.question }
 }
 
+/** docketship#284: the end of 2026-11-24, the day of the owner-approved sheet. A thread that ended after it wrote words the sheet never saw. */
+const APPROVED_SHEET_CUTOFF_MS = Date.parse('2026-11-25T00:00:00Z')
+
 /**
- * docketship#210: whether the row the card was written for has moved past it. A "Do: <step>" card is a live thread's task, so an idle row (no thread waits on the step) no longer carries it; a card that claims
- * a merge conflict no longer fits a red row whose reasons name no conflict. A row with no state is never stale.
+ * docketship#210, #284: whether the row the card was written for has moved past it. The row has since gained a brief, a run or an owner run of its own; a "Do: <step>" or by-hand card sits on an idle row (no
+ * thread waits on the step); a thread is asking on the row, or ended its run after the 2026-11-24 sheet; or a card that claims a merge conflict sits on a red row whose reasons name no conflict.
+ * A row with no state is never stale on its state; its decision's own brief or run still counts.
  */
-function outlived(card: ApprovedCard, state: RowState | undefined): boolean {
-  if (state === undefined || card.group === 'gone') return false
-  if (card.question.startsWith('Do: ') && state.kind === 'idle') return true
+function outlived(card: ApprovedCard, carrier: CardRow | undefined): boolean {
+  if (carrier === undefined || card.group === 'gone') return false
+  const live = carrier.presentation.decision
+  if (live?.brief !== undefined || live?.run !== undefined || live?.ownerRun !== undefined) return true
+  const state = carrier.state
+  if (state === undefined) return false
+  if ((card.group === 'hand' || card.question.startsWith('Do: ')) && state.kind === 'idle') return true
+  if (state.kind === 'busy' && (state.work.kind === 'asking' || (state.work.kind === 'ended' && state.work.endedAt !== undefined && Date.parse(state.work.endedAt) >= APPROVED_SHEET_CUTOFF_MS))) return true
   return /\bmerge conflict\b/i.test(card.question) && state.facts.kind === 'red' && !state.facts.why.includes('conflict')
 }
 
@@ -139,13 +148,15 @@ export function withApprovedCards<T extends CardRow>(rows: readonly T[], cards: 
     const card = cardOf.get(i)
     if (card === undefined) return row
     // The carrier's state decides for the whole card: a stale card folds no row and clears none, so every row it names keeps its live card.
-    if (outlived(card, rows[carrier.get(card)!]?.state)) return row
+    if (outlived(card, rows[carrier.get(card)!])) return row
     if (card.group === 'gone') return { ...row, presentation: leave(row.presentation, card.question, 'done', clearedOf(card, row.key)) }
     if (carrier.get(card) !== i) return { ...row, presentation: leave(row.presentation, `On the card for ${card.head.split(' · ')[1] ?? card.head}`, 'waiting') }
     const d = row.presentation.decision
     if (d === undefined) return row
     const offered = new Set(row.presentation.actions.filter((a) => a.disabled === undefined).map((a) => a.op))
-    const next: Decision = secondPersonDecision({ ...d, question: plainTracker(card.question), why: plainTracker(card.why ?? ''), approved: viewOf(card, offered) })
+    // docketship#284: the card's own steps are the how-to, so the live task the row carried is dropped.
+    const { task: _task, ...kept } = d
+    const next: Decision = secondPersonDecision({ ...kept, question: plainTracker(card.question), why: plainTracker(card.why ?? ''), approved: viewOf(card, offered) })
     return { ...row, presentation: { ...row.presentation, decision: next } }
   })
 }

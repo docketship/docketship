@@ -318,8 +318,18 @@ describe('decisionFor on a brief only the hub ran past', () => {
     expect(decisionFor(ending(other), card(other), { brief, ...hubRan }).brief).toBeUndefined()
   })
 
-  it('drops the brief once the owner answered it, though the thread asks for the same step', () => {
-    expect(decisionFor(ending(ASK), card(ASK), { brief, ...hubRan, ownerAnsweredAt: '2026-11-29T09:00:00Z' }).brief).toBeUndefined()
+  // docketship#284: a thread that ran again after the owner answered, and asks for the same step, re-asks the brief; the answer no longer expires it.
+  it('keeps the brief when the owner answered it and the thread then ran again and asks for the same step', () => {
+    expect(decisionFor(ending(ASK), card(ASK), { brief, ...hubRan, ownerAnsweredAt: '2026-11-29T09:00:00Z' }).brief).toEqual(parts)
+  })
+
+  it('drops the brief once the owner answered it after the last run, though the thread asks for the same step', () => {
+    expect(decisionFor(ending(ASK), card(ASK), { brief, ...hubRan, ownerAnsweredAt: '2026-12-01T09:00:00Z' }).brief).toBeUndefined()
+  })
+
+  it('drops the brief once the owner answered it and the thread then ran again and asks for something else', () => {
+    const other = "press the new-budget button on this story's row in the picker (Claude cannot grant spend)"
+    expect(decisionFor(ending(other), card(other), { brief, ...hubRan, ownerAnsweredAt: '2026-11-29T09:00:00Z' }).brief).toBeUndefined()
   })
 
   it('drops the brief when the ask is too short to compare, or names only an owner-only class', () => {

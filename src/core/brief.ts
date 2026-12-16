@@ -187,9 +187,12 @@ const ASK_MIN_SHARE = 0.6
 
 /** docketship#5555: true when the ask names the step the brief is about, read from the share of the ask's words the brief's parts and questions hold. `ask` carries no owner-only tag. */
 function asksForBrief(ask: string | null, brief: Brief): boolean {
+  // docketship#284: an ask that names the brief itself (`post the brief comment`, a `## For the owner` block) asks for it, whatever words the brief holds.
+  if (ask !== null && /\bbrief comment\b|## For the owner\b/i.test(ask)) return true
   const words = [...askWords(ask ?? '')]
   if (words.length < ASK_MIN_WORDS) return false
-  const held = askWords([...Object.values(brief.parts), ...(brief.questions ?? []).flatMap((q) => [q.question, ...q.options.flatMap((o) => [o.label, o.description])])].join(' '))
+  const run = brief.ownerRun
+  const held = askWords([...Object.values(brief.parts), ...(brief.questions ?? []).flatMap((q) => [q.question, ...q.options.flatMap((o) => [o.label, o.description])]), run?.where ?? '', run?.changes ?? '', run?.pasteBack ?? '', ...(run?.steps ?? []), ...(run?.commands ?? [])].join(' '))
   return words.filter((w) => held.has(w)).length / words.length >= ASK_MIN_SHARE
 }
 
@@ -203,7 +206,10 @@ export function isBriefSuperseded(brief: Brief, activity: BriefActivity, ask: st
   const written = Date.parse(brief.at)
   if (Number.isNaN(written)) return false
   const after = (t: string | null | undefined): boolean => t !== undefined && t !== null && Date.parse(t) > written
-  return after(activity.ownerAnsweredAt) || ((after(activity.endingRunAt) || after(activity.hubLaunchedAt)) && !asksForBrief(ask, brief))
+  // docketship#284: a run that ended after the owner answered, and still asks for this brief, re-asks it; the answer no longer expires it.
+  const answered = after(activity.ownerAnsweredAt)
+  const reasked = answered && activity.endingRunAt != null && activity.ownerAnsweredAt != null && Date.parse(activity.endingRunAt) > Date.parse(activity.ownerAnsweredAt) && asksForBrief(ask, brief)
+  return (answered && !reasked) || ((after(activity.endingRunAt) || after(activity.hubLaunchedAt)) && !asksForBrief(ask, brief))
 }
 
 /** A brief is current when it names no head, or its head is a prefix of the PR's head (or the reverse, for a short sha). */

@@ -409,7 +409,7 @@ function StepsBlock({ run, steps, pick, send }: { run: NonNullable<Decision['own
       {/* docketship#279: a how-to with both numbered steps and shell commands shows the commands in a copyable block under the steps. */}
       {run.commands.length === 0 ? null : <RunBlock heading={null} gate={null} where={null} text={run.commands.join('\n')} changes={null} placeholder="" outputLabel="" sendLabel="" owner={false} send={null} />}
       {run.changes === null ? null : <p data-run-changes className="v2-muted" style={small}>{`Changes: ${run.changes}`}</p>}
-      {secret ? <p className="v2-muted" style={small}>{`The thread needs: ${back}`}</p> : null}
+      {secret ? <p className="v2-muted" style={small}>{`The thread needs: ${back.replace(/\.+$/, '')}`}</p> : null}
       {secret ? <p data-run-secret style={small}>That value is a secret. Press I did this, and the thread asks for it in a secret card.</p> : null}
       {send === null ? null : (
         <div style={st('display: flex; flex-direction: column; gap: 8px')}>
@@ -829,7 +829,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const evidence = brief === undefined ? [] : sentencesOf(brief.evidence)
     const evidenceTags = evidenceSources(d, row, rowOps)
     // docketship#5473: the label names the buttons under it, so a card with none prints no label.
-    const hasActButtons = d?.task !== undefined || (hasChoices && rest.length > 0) || (d === null && rowOps.some((op) => OP_LABEL[op] !== undefined)) || rowOps.includes('discuss') || Boolean(row.url)
+    const hasActButtons = d?.task !== undefined || (hasChoices && rest.length > 0) || (hasRun && rest.length > 0) || (d === null && rowOps.some((op) => OP_LABEL[op] !== undefined)) || rowOps.includes('discuss') || Boolean(row.url)
     const facts = d?.facts
     // docketship#183: a question that repeats the card's title word for word is not printed again under it.
     // docketship#207: a lowercase question whose headline has the same words is the same sentence, and a row with no thread (idle, no thread link, no thread ask) has no thread's question to print.
@@ -1003,7 +1003,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                       : <Press key={o.label} kind="ghost" className="v2-hit" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{o.label}</Press>))}
                   </div>
                 )}
-                {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasChoices ? null : (
+                {d === null || d.task !== undefined || hasRun || approved !== undefined || lesson !== undefined || hasChoices ? null : (
                   rest.length === 0 ? null : (
                     <div data-options style={st('display: flex; flex-direction: column; gap: 10px')}>
                       {(() => {
@@ -1073,7 +1073,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
             <div className="v2-nd-act">
               {hasActButtons ? <span className="v2-cap v2-nd-act-label" style={st('letter-spacing: 0.05em')}>OR ACT NOW</span> : null}
               <div className="v2-nd-act-buttons">
-                {hasChoices || d?.task !== undefined ? (taskOnly ? rest.filter((o) => o.op === 'settle') : rest).map((o) => (UNDO_OPS.has(o.op)
+                {hasChoices || d?.task !== undefined || hasRun ? (taskOnly ? rest.filter((o) => o.op === 'settle') : rest).map((o) => (UNDO_OPS.has(o.op)
                   ? <button key={o.label} type="button" className="v2-ghost" disabled={lock.locked || o.disabled !== undefined} title={o.disabled ?? o.outcome} onClick={() => hold(o.op)}>{o.label}</button>
                   : <Press key={o.label} kind="ghost" disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{o.label}</Press>)) : null}
                 {d === null ? rowOps.filter((op) => OP_LABEL[op] !== undefined).map((op) => (UNDO_OPS.has(op)

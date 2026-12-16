@@ -30,9 +30,7 @@ RUN THIS
   [ Send output ]
 
 DO THIS · ACT OR REPLY BELOW
-  [ Settle thread ]
-    mark the thread settled; the story and any PR stay as they are
   [ Reply box ] Reply to the thread
 
 OR ACT NOW
-  [ Discuss in T3 ] [ Open issue ]
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

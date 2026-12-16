@@ -19,6 +19,11 @@ describe('a red PR whose checker changed since the check ran', () => {
     expect(d.why).toContain('predates a change to the checker on the base branch (11-21)')
     expect(d.recommendation).toMatch(/^Re-run checks\./)
   })
+  // docketship#284: the After this line names the picked Re-run checks, never Fix again.
+  it.each([['idle', red], ['busy and waiting on the owner', busy]] as const)('%s: After this names Re-run checks, not Fix again', (_name, state) => {
+    const d = decisionFor(state, pres(['fix', 'close-pr', 'rerun-checks']), { pr, staleChecker: stale, fixNote: 'Fix ended WAITING ON james: merge hold on PR #1149', draft: { storyOutcome: 'The check reads the new checker.' } })
+    expect(d.recommendationRead?.insight?.after).toEqual(['After Re-run checks: the hub re-runs the failing checks at the PR head.'])
+  })
   it('keeps the other options after it', () => {
     const d = decisionFor(red, pres(['fix', 'close-pr', 'rerun-checks']), { pr, staleChecker: stale })
     expect(d.options.map((o) => o.op)).toEqual(['rerun-checks', 'fix', 'close-pr'])

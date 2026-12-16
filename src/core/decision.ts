@@ -955,7 +955,7 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const payloadRec = lineSources.reduce<string | null>((found, text) => found ?? (text === undefined ? null : payloadRecommendationText(text)), null)
   const lineRec = payloadRec ?? (endingWait?.claudeLine === true ? endingWait.recommendation?.trim() || null : null) ?? lineSources.reduce<string | null>((found, text) => found ?? (text === undefined ? null : claudeRecommendsLine(text)), null)
   const threadRec = lineRec ?? endingWait?.recommendation?.trim() ?? ''
-  const backed = frame.reason !== undefined || frame.parked?.recommendation != null || legacyStatedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
+  const backed = stale !== undefined || frame.reason !== undefined || frame.parked?.recommendation != null || legacyStatedRecommendation(frame.question) !== null || briefRec || threadRec !== ''
   const framePick = backed ? [frame.pick, frame.fallback].find((op) => op !== undefined && options.some((o) => o.op === op)) : undefined
   // docketship#3625: with no brief questions, the options of the thread's own open AskUserQuestion are the card's buttons.
   const asked = state.kind === 'busy' && state.work.kind === 'asking' ? state.work.questions : undefined
@@ -975,9 +975,11 @@ export function decisionFor(state: RowState, p: Presentation, context: DecisionC
   const brief = current === null ? null : fallbackRec === null ? current.parts : { ...current.parts, recommendation: fallbackRec }
   // docketship#24, #211: with no current brief, the commands, paths and links of the thread's last message show the owner the step its WAITING ON or parked question names.
   const questionSteps = current === null && state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'question' ? (messageSteps(state.work.ending.text) ?? undefined) : undefined
+  // docketship#284: a thread that is asking (an open AskUserQuestion) with no brief shows the steps of its question text too.
+  const askingSteps = current === null && state.kind === 'busy' && state.work.kind === 'asking' ? (messageSteps(state.work.question) ?? undefined) : undefined
   const closingSteps = current === null && state.kind === 'busy' && state.work.kind === 'ended'
     ? (state.work.ending.kind === 'waiting-on' ? state.work.ending.steps : questionSteps)
-    : undefined
+    : askingSteps
   // docketship#233: an Accept card links the document or page its owner items cite, even when the closing message cited none.
   const baseLastMessage = current === null && state.kind === 'busy' && state.work.kind === 'ended' && frame.acceptItems !== undefined ? mergedSteps(closingSteps, messageSteps(frame.acceptItems.join('\n'))) : closingSteps
   // docketship#279: the issue's `## Parked` note carries the commands, repo paths and links of the step the thread waits on; they show before any model has read the card.
