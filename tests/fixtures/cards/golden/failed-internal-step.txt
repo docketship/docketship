@@ -13,10 +13,11 @@ WHY IT’S YOURS
   someone retries or clears it.
 
 DO THIS · THIS CARD TAKES NO TEXT
-  [ Retry ] CLAUDE'S PICK
+  (•) Retry CLAUDE'S PICK
     try the start again
-  [ Dismiss ]
+  ( ) Dismiss
     clear the failure without starting anything
+  [ Retry ]
 
 OR ACT NOW
   [ Discuss in T3 ] [ Open issue ]

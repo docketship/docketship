@@ -11,10 +11,11 @@ WHY IT’S YOURS
   stays yours to record on the issue; automation builds the rest.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Approve ] CLAUDE'S PICK
+  (•) Approve CLAUDE'S PICK
     mark it approved so automation can build it
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Approve ]
   [ Reply box ] Or tell a new thread what to do
 
 WHAT IT DOES

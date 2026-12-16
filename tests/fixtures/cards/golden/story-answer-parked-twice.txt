@@ -11,11 +11,12 @@ WHY IT’S YOURS
   question twice: the hub sent it back once, and it came back.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Answer in T3 ]
+  ( ) Answer in T3
     opens a thread in T3 that asks you each open question, one at a time;
     you answer there
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Send answer ]
   [ Reply box ] Or answer in your own words
 
 OR ACT NOW

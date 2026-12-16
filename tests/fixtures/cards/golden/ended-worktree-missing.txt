@@ -15,10 +15,11 @@ WHY IT’S YOURS
   The thread cannot carry on without its worktree.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Restore ] CLAUDE'S PICK
+  (•) Restore CLAUDE'S PICK
     rebuild the worktree from its branch
-  [ Retire thread ]
+  ( ) Retire thread
     drop the lost thread record so a fresh run can start
+  [ Restore ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

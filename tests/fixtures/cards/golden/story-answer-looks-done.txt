@@ -14,8 +14,9 @@ WHY IT’S YOURS
   and named no default.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Close the story as done by the merged PR ] (close)
-  [ Leave it open ]
+  ( ) Close the story as done by the merged PR (close)
+  ( ) Leave it open
+  [ Send answer ]
   [ Reply box ] Or answer in your own words
 
 OR ACT NOW

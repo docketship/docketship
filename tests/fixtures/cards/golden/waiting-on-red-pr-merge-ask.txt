@@ -20,11 +20,12 @@ WHY IT’S YOURS
   happen and the step is not yours yet.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Fix the checks, then ask again ] CLAUDE'S PICK
+  (•) Fix the checks, then ask again CLAUDE'S PICK
     the thread clears what blocks the merge and asks for the merge again
     once the PR can merge
-  [ Settle thread ]
+  ( ) Settle thread
     mark the thread settled; the PR stays open and is not merged
+  [ Fix the checks, then ask again ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

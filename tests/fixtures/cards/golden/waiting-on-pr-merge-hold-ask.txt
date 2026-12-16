@@ -23,12 +23,13 @@ WHY IT’S YOURS
 ▸ HELD PATHS · 1 FILE
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Merge ] CLAUDE'S PICK
+  (•) Merge CLAUDE'S PICK
     merge the PR now
-  [ Start review ]
+  ( ) Start review
     a thread reviews the PR and reports back
-  [ Close PR ]
+  ( ) Close PR
     the PR closes unmerged, and its change does not land
+  [ Merge ]
   [ Reply box ] Reply to the thread
 
 OR ACT NOW

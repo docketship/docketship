@@ -23,9 +23,43 @@ export function splitParagraphs(text: string): { head: string; rest: string } {
   return { head: head.trim(), rest: rest.join('\n\n').trim() }
 }
 
-/** The words the card's why gets from the paragraphs a question carried after its first: `Why: ...` becomes the sentence itself. */
+/** docketship#272: the characters a thread wraps around a label (`**Claude recommends:**`, `_Claude recommends_`, a backticked or backslash-escaped colon) and the space around it. */
+const LABEL_MARKS = '*_`\\ \t'
+const RECOMMENDS_LABEL = 'claude recommends'
+const LABEL_END = ':,.-'
+
+/** The position of a `Claude recommends` label (any case) in the text, counting the marks before it; -1 when the text has none. A plain string search, so no pattern grows past the lint-regex budget. */
+export function claudeRecommendsAt(text: string): number {
+  const at = text.toLowerCase().indexOf(RECOMMENDS_LABEL)
+  if (at < 0) return -1
+  let start = at
+  while (start > 0 && LABEL_MARKS.includes(text[start - 1]!)) start--
+  return start
+}
+
+/** docketship#272: the text after a leading `Claude recommends` label, or null when the text opens with something else. */
+export function afterClaudeRecommends(text: string): string | null {
+  if (claudeRecommendsAt(text) !== 0) return null
+  let i = 0
+  while (i < text.length && LABEL_MARKS.includes(text[i]!)) i++
+  i += RECOMMENDS_LABEL.length
+  while (i < text.length && (LABEL_MARKS.includes(text[i]!) || LABEL_END.includes(text[i]!))) i++
+  return text.slice(i).trim()
+}
+
+/** docketship#272: the first paragraph of a question's later paragraphs that is a `Claude recommends:` line, as the recommendation it holds; null when none is. */
+export function recommendationFromRest(rest: string): string | null {
+  for (const paragraph of breaksOf(rest).split(/\n\s*\n/)) {
+    const written = afterClaudeRecommends(paragraph.trim())
+    if (written !== null && written !== '') return written
+  }
+  return null
+}
+
+/** The words the card's why gets from the paragraphs a question carried after its first: `Why: ...` becomes the sentence itself. docketship#272: a `Claude recommends:` paragraph goes to the recommendation box, not the why. */
 export function whyFromRest(rest: string): string {
-  return rest.replace(/^(?:Why|Context)\s*:\s*/i, '').replace(LITERAL_BREAK, ' ').replace(/\s+/g, ' ').trim()
+  const kept = breaksOf(rest).split(/\n\s*\n/).filter((paragraph) => afterClaudeRecommends(paragraph.trim()) === null).join('\n\n')
+  return kept.replace(/^(?:Why|Context)\s*:\s*/i, '').replace(LITERAL_BREAK, ' ').replace(/\s+/g, ' ').trim()
 }
 
 /** The question line of a card, with every flaw the owner has seen on a live card taken out. */

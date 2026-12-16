@@ -55,8 +55,10 @@ describe('the needs card has one decision panel (docketship#3694)', () => {
   it('the one control is the option, and it still presses mark-reviewed', async () => {
     const { act } = show(card(structured, ''))
     await cardShown()
-    const option = within(document.querySelector('[data-brief-options]') as HTMLElement).getByText('Ready').closest('[data-v2-choice]') as HTMLElement
-    fireEvent.click(within(option).getByRole('button', { name: /Send/ }))
+    // docketship#272: Ready is the selected radio, and the group's one confirm button presses the verb it binds.
+    const group = document.querySelector('[data-brief-options]') as HTMLElement
+    expect(within(group).getByRole('radio', { checked: true }).textContent).toContain('Ready')
+    fireEvent.click(group.querySelector('button[data-binds="mark-reviewed"]') as HTMLElement)
     await waitFor(() => expect(act).toHaveBeenCalledWith(KEY, 'mark-reviewed', undefined), { timeout: 10_000 })
   })
 

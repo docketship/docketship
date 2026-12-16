@@ -17,11 +17,12 @@ WHY IT’S YOURS
   #88 and rebase the PR so it lands. Open the PR to compare it with develop.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Rebase, fix and merge ] CLAUDE'S PICK
+  (•) Rebase, fix and merge CLAUDE'S PICK
     a thread reopens the story, rebases the PR on develop, fixes failing
     checks and takes it to merge
-  [ Close PR ]
+  ( ) Close PR
     the PR closes unmerged, and its change does not land
+  [ Rebase, fix and merge ]
   [ Reply box ] Or tell a new thread what to do
 
 OR ACT NOW

@@ -1,4 +1,4 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type JSX, type ReactNode } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type JSX, type KeyboardEvent as ReactKeyEvent, type ReactNode } from 'react'
 import { browserNow } from '../../adapters/browser.js'
 import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../../core/attention.js'
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
@@ -148,18 +148,78 @@ type Choose = (text: string) => Promise<unknown>
 type PressVerb = (op: OptionBinding & { kind: 'verb' }) => Promise<unknown>
 interface ChoiceProps { afterRun?: boolean; choose?: Choose; offered?: readonly OfferedVerb[]; press?: PressVerb }
 
-/** One option as the mockup draws it: the pick has a 1.5px ink border and a CLAUDE'S PICK tag; its Send sits top right (under the text on a phone). docketship#183: Claude's reason prints once, in the recommendation box, not again under the pick. */
-function OptionCard({ label, pick, outcome, send, extra }: { label: ReactNode; pick: boolean; outcome?: string; send: ReactNode; extra?: ReactNode }): JSX.Element {
+/** docketship#272: a radio card's own wiring: whether it is the group's selected choice, and the handlers that select it. */
+interface RadioWiring { checked: boolean; tabIndex: number; disabled: boolean; onSelect: () => void; onKeys: (e: ReactKeyEvent<HTMLDivElement>) => void; cardRef: (el: HTMLDivElement | null) => void }
+
+/**
+ * One option as the mockup draws it: the pick has a CLAUDE'S PICK tag; its Send sits top right (under the text on a phone). docketship#183: Claude's reason prints once, in the recommendation box, not again under the pick.
+ * docketship#272: with `radio`, the card is one `role="radio"` of a group; the selected one has the 1.5px ink border, and the group's one confirm button carries it out, so the card has no Send of its own.
+ */
+function OptionCard({ label, pick, outcome, send, extra, radio }: { label: ReactNode; pick: boolean; outcome?: string | undefined; send?: ReactNode; extra?: ReactNode; radio?: RadioWiring }): JSX.Element {
+  const emphasised = radio === undefined ? pick : radio.checked
+  const aria = radio === undefined ? {} : { role: 'radio', 'aria-checked': radio.checked, 'aria-disabled': radio.disabled || undefined, tabIndex: radio.tabIndex, ref: radio.cardRef, onClick: radio.disabled ? undefined : radio.onSelect, onKeyDown: radio.onKeys }
   return (
-    <div data-v2-choice className="v2-nd-opt" style={st(`border: ${pick ? '1.5px solid var(--v2-text)' : '1px solid var(--v2-hairline)'}; border-radius: 12px; padding: ${pick ? '12px 14px' : '10px 14px'}`)}>
+    <div data-v2-choice {...aria} className="v2-nd-opt" style={st(`border: ${emphasised ? '1.5px solid var(--v2-text)' : '1px solid var(--v2-hairline)'}; border-radius: 12px; padding: ${emphasised ? '12px 14px' : '10px 14px'}; ${radio === undefined ? '' : `min-height: 44px; cursor: ${radio.disabled ? 'not-allowed' : 'pointer'}`}`)}>
       <span className="v2-nd-opt-label"><span style={st('font-weight: 600; font-size: 14px')}>{label}</span>{pick ? <span className="v2-tag" data-pick style={st(PICK_TAG)}>CLAUDE'S PICK</span> : null}</span>
-      <span className="v2-nd-opt-send">{send}</span>
+      <span className="v2-nd-opt-send">{radio === undefined ? send : <span aria-hidden="true" className="v2-nd-radio-dot" data-on={String(radio.checked)} />}</span>
       <span className="v2-nd-opt-body">
         {outcome === undefined || outcome === '' ? null : <span className="v2-muted" style={st('font-size: 12px')}>{<Rich text={outcome} />}</span>}
         {extra}
       </span>
     </div>
   )
+}
+
+/** docketship#272: one choice of a radio group. `confirm` labels the group's one button when this choice is selected; `run` is what that button does. */
+interface RadioChoice { key: string; label: ReactNode; outcome?: string | undefined; pick: boolean; confirm: string; run: () => Promise<unknown>; /** A press that waits for an Undo is not a hub call, so the confirm is a plain button. */ held?: boolean; binds?: string; /** Why the choice cannot be sent; the card stays visible and unselectable. */ disabled?: string | undefined; extra?: ReactNode }
+
+/**
+ * docketship#272: every multi-option decision is one mutually exclusive group of radio cards and one confirm button that names the selected action. Claude's pick starts selected when it can be sent.
+ * A group of one choice has nothing to choose between, so it keeps a direct button labelled with its own action.
+ */
+function RadioChoices({ label, choices, attrs }: { label: string; choices: RadioChoice[]; attrs: Record<string, string> }): JSX.Element {
+  const { locked } = useContext(LockContext)
+  const startAt = choices.findIndex((c) => c.pick && c.disabled === undefined)
+  const [on, setOn] = useState<number | null>(startAt < 0 ? null : startAt)
+  const cards = useRef<Array<HTMLDivElement | null>>([])
+  const enabled = (i: number): boolean => choices[i]?.disabled === undefined
+  const move = (from: number, step: number): void => {
+    for (let k = 1; k <= choices.length; k++) {
+      const next = (from + step * k + choices.length * k) % choices.length
+      if (enabled(next)) { setOn(next); cards.current[next]?.focus(); return }
+    }
+  }
+  const selected = on === null ? undefined : choices[on]
+  if (choices.length === 1) {
+    const only = choices[0]!
+    return <div {...attrs} style={st('display: flex; flex-direction: column; gap: 10px')}><OptionCard label={only.confirm === 'Send answer' ? only.label : null} pick={only.pick} outcome={only.outcome} extra={only.extra} send={<ConfirmButton choice={only} pill={only.pick} />} /></div>
+  }
+  const firstTab = on ?? Math.max(0, choices.findIndex((_, i) => enabled(i)))
+  return (
+    <div {...attrs} style={st('display: flex; flex-direction: column; gap: 10px')}>
+      <div role="radiogroup" aria-label={label} style={st('display: flex; flex-direction: column; gap: 10px')}>
+        {choices.map((c, i) => (
+          <OptionCard key={c.key} label={c.label} pick={c.pick} outcome={c.outcome} extra={<>{c.extra}{c.disabled === undefined ? null : <span data-held className="v2-muted" style={st('font-size: 12px')}>{c.disabled}</span>}</>}
+            radio={{ checked: on === i, tabIndex: i === firstTab ? 0 : -1, disabled: c.disabled !== undefined, onSelect: () => setOn(i), cardRef: (el) => { cards.current[i] = el },
+              onKeys: (e) => {
+                if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (enabled(i)) setOn(i) }
+                else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); move(i, 1) }
+                else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); move(i, -1) }
+              } }} />
+        ))}
+      </div>
+      <div className="v2-nd-confirm" style={st('display: flex; align-items: center; gap: 10px; flex-wrap: wrap')}>
+        {selected === undefined ? <button type="button" className="v2-pill" disabled title="Pick one choice to send">Send answer</button> : <ConfirmButton key={selected.key} choice={selected} pill locked={locked} />}
+      </div>
+    </div>
+  )
+}
+
+/** The button that carries out one choice: a hub press with the busy label, or a plain button when the press waits for an Undo. */
+function ConfirmButton({ choice, pill, locked = false }: { choice: RadioChoice; pill: boolean; locked?: boolean }): JSX.Element {
+  const kind = pill ? 'pill' : 'ghost'
+  if (choice.held === true) return <button type="button" className={`v2-${kind}`} aria-label={choice.confirm} disabled={locked || choice.disabled !== undefined} title={choice.disabled} onClick={() => void choice.run()}>{choice.confirm}</button>
+  return <Press kind={kind} {...(choice.binds === undefined ? {} : { 'data-binds': choice.binds })} aria-label={choice.confirm} disabled={choice.disabled !== undefined} title={choice.disabled ?? `Sends ${choice.confirm.toLowerCase()}`} onPress={choice.run}>{choice.confirm}</Press>
 }
 
 /** docketship#207: the decision with the owner written as "you"; null stays null. */
@@ -179,24 +239,23 @@ function RecBox({ rec, named, choices }: { rec: Rec; named: boolean; choices: bo
 /** The options with the one Claude picked first, the others in their own order. */
 const pickFirst = <T,>(items: readonly T[], isPicked: (item: T) => boolean): T[] => [...items.filter(isPicked), ...items.filter((item) => !isPicked(item))]
 
-/** One question's options; a Send on each one sends it (or presses the verb it names). */
+/** One question's options as one radio group (docketship#272): picking selects, and the one confirm button sends the selected choice to the thread or presses the verb it names. */
 function ChoiceList({ question, rec, choose, offered = [], press, afterRun = false }: ChoiceProps & { question: BriefQuestion; rec: Rec }): JSX.Element {
   const marked = question.choices.some((c) => c.recommended === true)
   const isCardPick = (o: BriefQuestion['choices'][number]): boolean => (marked ? o.recommended === true : !afterRun && rec !== null && isPick(o.label, rec.lead))
-  return (
-    <div data-brief-options style={st('display: flex; flex-direction: column; gap: 10px')}>
-      {pickFirst(question.choices, isCardPick).map((o, i) => {
-        const pick = isCardPick(o)
-        const label = <Rich text={o.label} />
-        if (choose === undefined) return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} send={null} />
-        const bound = bindOption(o, offered)
-        if (bound.kind === 'verb') {
-          return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} send={<Press kind={pick ? 'pill' : 'ghost'} data-binds={bound.op} disabled={bound.disabled !== undefined} title={bound.disabled ?? `Presses ${bound.op}`} onPress={() => (press === undefined ? Promise.resolve({ ok: true }) : press(bound))}>{pick ? 'Send →' : 'Send'}</Press>} extra={bound.disabled === undefined ? null : <span data-held className="v2-muted" style={st('font-size: 12px')}>{bound.disabled}</span>} />
-        }
-        return <OptionCard key={i} label={label} pick={pick} outcome={o.outcome} send={<Press kind={pick ? 'pill' : 'ghost'} title="Sends this choice to the thread as a reply" onPress={() => choose(o.label)}>{pick ? 'Send →' : 'Send'}</Press>} />
-      })}
-    </div>
-  )
+  const ordered = pickFirst(question.choices, isCardPick)
+  // docketship#272: the recommendation box already prints the reason of the pick, so the picked card does not print it again.
+  const outcomeOf = (o: BriefQuestion['choices'][number]): string => (rec !== null && rec.rest !== '' && isCardPick(o) && sameSentence(o.outcome, rec.rest) ? '' : o.outcome)
+  if (choose === undefined) {
+    return <div data-brief-options style={st('display: flex; flex-direction: column; gap: 10px')}>{ordered.map((o, i) => <OptionCard key={i} label={<Rich text={o.label} />} pick={isCardPick(o)} outcome={outcomeOf(o)} />)}</div>
+  }
+  const choices: RadioChoice[] = ordered.map((o, i) => {
+    const bound = bindOption(o, offered)
+    const base = { key: `${i}:${o.label}`, label: <Rich text={o.label} />, outcome: outcomeOf(o), pick: isCardPick(o) }
+    if (bound.kind === 'verb') return { ...base, confirm: OP_LABEL[bound.op] ?? o.label, binds: bound.op, disabled: bound.disabled, run: () => (press === undefined ? Promise.resolve({ ok: true }) : press(bound)) }
+    return { ...base, confirm: 'Send answer', run: () => choose(o.label) }
+  })
+  return <RadioChoices label={question.question ?? question.header ?? 'Choices'} choices={choices} attrs={{ 'data-brief-options': '' }} />
 }
 
 /** Several questions (or one that takes any number of answers): the owner picks in each, then sends every answer in one press. */
@@ -714,7 +773,8 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const approved = d?.approved
     const lesson = d?.lesson
     const questions = d === null || d.task !== undefined ? [] : cardQuestions(d)
-    const rec = d === null || d.task !== undefined ? null : cardRecommendation(d)
+    // docketship#272: a task card's explicit `Claude recommends:` line and an approve card's recommendation print in the box too.
+    const rec = d === null ? null : cardRecommendation(d)
     const hasRun = d?.run !== undefined || d?.ownerRun !== undefined
     const instead = hasRun ? (questions.length === 1 ? withoutRunOption(questions) : questions) : []
     const runIsPick = hasRun && instead !== questions
@@ -744,8 +804,8 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     // docketship#25: `threadAsk` equal to `question` means the hub kept the thread's own sentence, so the card prints it once and draws no THREAD’S OWN WORDS region. `threadWords` is the first paragraph as written (case, ending, links and backticks differ), so a card without `threadAsk` compares the two in plain form.
     const rewritten = d?.askRewrite !== undefined && !sameSentence(d.threadAsk ?? d.askRewrite.threadWords, d.question)
     const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : (rest.find((o) => o.op === d.pick) ?? rest.find((o) => isPick(o.label, rec.lead)))?.op ?? null
-    // docketship#183: the box prints on a card that asks a question; an approve or lesson card keeps its own recommendation region.
-    const recShown = d !== null && d.task === undefined && approved === undefined && lesson === undefined && rec !== null
+    // docketship#183: the box prints under the ask of every card with a recommendation; a lesson card has none. docketship#272: an approve card and a task card print theirs here too.
+    const recShown = d !== null && lesson === undefined && rec !== null
     const recNamed = choicesPicked(questions, rec) || pickOp !== null || runIsPick
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
     // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
@@ -818,7 +878,6 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   <>
                     {approved.chips.length === 0 ? null : <div data-ac-chips style={st('display: flex; gap: 6px; flex-wrap: wrap')}>{approved.chips.map((c) => <span key={c.text} style={st(CHIP)}><Rich text={c.text.replace(/<\/?code>/g, '`')} /></span>)}</div>}
                     {approved.steps.length === 0 ? null : <ol data-ac-steps style={st('margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px')}>{approved.steps.map((s) => <li key={s}><Rich text={s.replace(/<\/?code>/g, '`')} /></li>)}</ol>}
-                    {approved.recommendation === undefined ? null : <div data-ac-rec style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>CLAUDE RECOMMENDS</Cap><div><Rich text={approved.recommendation.replace(/<\/?code>/g, '`')} /></div></div>}
                   </>
                 )}
                 {d?.noBrief === undefined ? null : <div data-no-brief className="v2-muted">{d.noBrief}</div>}
@@ -879,16 +938,14 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     <Options questions={instead} rec={rec} afterRun={runIsPick} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} />
                   </section>
                 )}
-                {approved === undefined ? null : (
-                  <div data-ac-opts style={st('display: flex; flex-direction: column; gap: 10px')}>
-                    {approved.options.map((o, i) => {
-                      const outcome = o.op === undefined ? undefined : d?.options.find((x) => x.op === o.op)?.outcome
-                      const named = o.op === undefined ? null : actionOpOf(o.op)
-                      const op = named !== null && rowOps.includes(named) ? named : null
-                      const pressable = op !== null || textOp !== null
-                      return <OptionCard key={o.label} label={o.label} pick={i === 0} {...(outcome === undefined ? {} : { outcome })} send={<Press kind={i === 0 ? 'pill' : 'ghost'} disabled={!pressable} onPress={() => (op !== null ? send(op) : textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: o.label }))}>{i === 0 ? 'Send →' : 'Send'}</Press>} />
-                    })}
-                  </div>
+                {approved === undefined || approved.options.length === 0 ? null : (
+                  <RadioChoices key={`${row.key}:approved`} label="Answer" attrs={{ 'data-ac-opts': '' }} choices={approved.options.map((o, i): RadioChoice => {
+                    const outcome = o.op === undefined ? undefined : d?.options.find((x) => x.op === o.op)?.outcome
+                    const named = o.op === undefined ? null : actionOpOf(o.op)
+                    const op = named !== null && rowOps.includes(named) ? named : null
+                    const pressable = op !== null || textOp !== null
+                    return { key: o.label, label: o.label, outcome, pick: i === 0, confirm: op !== null ? o.label : 'Send answer', disabled: pressable ? undefined : 'This card takes no reply', run: () => (op !== null ? send(op) : textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: o.label })) }
+                  })} />
                 )}
                 {lesson === undefined ? null : (
                   <div data-lesson-actions style={st('display: flex; gap: 8px; flex-wrap: wrap')}>
@@ -903,12 +960,22 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasChoices ? null : (
                   rest.length === 0 ? null : (
                     <div data-options style={st('display: flex; flex-direction: column; gap: 10px')}>
-                      {pickFirst(rest, (o) => pickOp === o.op).map((o) => {
-                        const isPickOp = pickOp === o.op
-                        const held = UNDO_OPS.has(o.op)
-                        return <OptionCard key={`${o.op}:${o.label}`} label={o.label} pick={isPickOp} outcome={o.outcome}
-                          send={held ? <button type="button" className={`v2-${isPickOp ? 'pill' : 'ghost'}`} aria-label={o.label} disabled={lock.locked || o.disabled !== undefined} title={o.disabled} onClick={() => hold(o.op)}>{isPickOp ? 'Send →' : 'Send'}</button> : <Press kind={isPickOp ? 'pill' : 'ghost'} aria-label={o.label} disabled={o.disabled !== undefined} title={o.disabled ?? o.outcome} onPress={() => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text }))}>{isPickOp ? 'Send →' : 'Send'}</Press>} />
-                      })}
+                      {(() => {
+                        const choiceOf = (o: (typeof rest)[number]): RadioChoice => {
+                          const held = UNDO_OPS.has(o.op)
+                          return { key: `${o.op}:${o.label}`, label: o.label, outcome: o.outcome, pick: pickOp === o.op, confirm: o.label, held, disabled: o.disabled, binds: o.op,
+                            run: held ? () => { hold(o.op); return Promise.resolve({ ok: true }) } : () => (o.text === undefined ? openOrSend(o.op) : send(o.op, o.op === 'accept-item' ? { itemText: o.text } : { text: o.text })) }
+                        }
+                        // docketship#272: each accept-item is its own sign-off, not a choice between them, so its Accept stays a direct button. The other options are one radio group.
+                        const items = rest.filter((o) => o.op === 'accept-item')
+                        const others = pickFirst(rest.filter((o) => o.op !== 'accept-item'), (o) => pickOp === o.op)
+                        return (
+                          <>
+                            {items.map((o) => <RadioChoices key={`${o.op}:${o.label}:${o.text}`} label={o.label} attrs={{ 'data-accept-item': '' }} choices={[choiceOf(o)]} />)}
+                            {others.length === 0 ? null : <RadioChoices key={`${row.key}:options`} label="Options" attrs={{}} choices={others.map(choiceOf)} />}
+                          </>
+                        )
+                      })()}
                     </div>
                   )
                 )}

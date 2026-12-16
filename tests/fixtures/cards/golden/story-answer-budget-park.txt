@@ -8,10 +8,11 @@ WHY IT’S YOURS
   spends again until the next limit.
 
 DO THIS · PICKING ONE SENDS IT TO THE THREAD
-  [ Grant a new budget and start a thread ]
+  ( ) Grant a new budget and start a thread
     the story gets a new budget window and a thread starts on it
-  [ Close ]
+  ( ) Close
     close the issue
+  [ Send answer ]
   [ Reply box ] Or answer in your own words
 
 OR ACT NOW
