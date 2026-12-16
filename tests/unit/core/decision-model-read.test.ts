@@ -76,19 +76,19 @@ describe('After this on a parked card whose pick is the hidden Answer button (do
   const presentation = pres('answer', ['answer', 'answer-with-text', 'open', 'settle'], 'answer')
   const ASK = 'Is the story done? Options: (a) Leave the story open; (b) Close the story as done by the merged PR.'
 
-  it('names the marked choice, never the Answer in T3 button, when the thread recommended one', () => {
+  it('writes no After sentence for the marked choice, and never the Answer in T3 button, when the thread recommended one', () => {
     const d = decisionFor(idle(`${ASK} Claude recommends (b): the merged PR passes every Done-when line.`), presentation, { title: 'Story', draft: DRAFT })
     const after = d.recommendationRead?.insight?.after ?? []
     expect(after.join(' ')).not.toMatch(/Answer in T3/)
-    expect(after).toHaveLength(1)
-    expect(after[0]).toMatch(/^After Close the story as done by the merged PR/)
+    // docketship#278: the question's inline options carry no description, so no After sentence ends in "After Close the story as done by the merged PR: ."
+    expect(after).toEqual([])
   })
 
-  it('lists the choices of the question, never the Answer in T3 button, when the thread recommended none', () => {
+  it('writes no After sentence for choices with no description, and never the Answer in T3 button, when the thread recommended none', () => {
     const d = decisionFor(idle(ASK), presentation, { title: 'Story', draft: DRAFT })
     const after = d.recommendationRead?.insight?.after ?? []
     expect(after.join(' ')).not.toMatch(/Answer in T3/)
-    expect(after.map((a) => a.replace(/:.*$/, ''))).toEqual(['After Leave the story open', 'After Close the story as done by the merged PR'])
+    expect(after).toEqual([])
   })
 })
 

@@ -206,3 +206,15 @@ describe('cardLintProblems', () => {
     expect(cardLintProblems(with_({ why: 'Head aaaaaaa is green.' }))).toEqual([])
   })
 })
+
+// docketship#278: an After this that names an option and no outcome is a card defect.
+describe('cardLintProblems: an After this with no outcome after the colon (docketship#278)', () => {
+  it.each(['After Leave the story open: .', 'After Leave the story open:', 'After Wait: !', 'After Wait: ?'])('flags %j', (after) => {
+    expect(cardLintProblems(with_({ after }))).toContain('After this names no outcome after the colon')
+  })
+  it('passes an After this with an outcome, and one with no colon', () => {
+    expect(cardLintProblems(with_({ after: 'After Merge: the PR merges.' }))).toEqual([])
+    expect(cardLintProblems(with_({ after: 'The PR merges and closes #8.' }))).toEqual([])
+    expect(cardLintProblems(base)).toEqual([])
+  })
+})

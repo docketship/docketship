@@ -182,7 +182,7 @@ export function insightReadOf(i: InsightInputs): InsightRead | null {
   const closed = (i.closes ?? []).map(issueNumber)
   const after = [
     ...(closed.length === 0 ? [] : [`The PR merges and closes ${closed.join(', ')}.`]),
-    ...i.options.slice(0, 4).map((o) => `After ${o.label}: ${o.outcome}.`),
+    ...i.options.filter((o) => o.outcome.trim() !== '').slice(0, 4).map((o) => `After ${o.label}: ${o.outcome}.`),
   ]
   const title = i.storyTitle?.trim() ?? ''
   return {

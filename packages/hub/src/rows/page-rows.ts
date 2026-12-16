@@ -492,7 +492,14 @@ function afterOfPick<T extends { after?: string }>(insight: T | undefined, read:
   const names = insight.after.startsWith(`After ${picked.label}:`)
   const merges = op !== 'merge' && insight.after.startsWith('The PR merges')
   const another = insight.after.startsWith('After ') && !names
-  return names || !(another || merges) ? insight : { ...insight, after: `After ${picked.label}: ${picked.outcome.replace(/[.\s]+$/, '')}.` }
+  if (names || !(another || merges)) return insight
+  const outcome = picked.outcome.replace(/[.\s]+$/, '')
+  // docketship#278: a picked option with no outcome has nothing to say after the colon, so the card keeps no After this.
+  if (outcome === '') {
+    const { after: _dropped, ...rest } = insight
+    return rest as T
+  }
+  return { ...insight, after: `After ${picked.label}: ${outcome}.` }
 }
 
 /** docketship#4481: a story row a post-merge run waits on shows the deploy-wait card. A row with no wait stays the object it was. */

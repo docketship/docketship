@@ -133,3 +133,11 @@ describe('withInsight', () => {
     expect(withInsight({ after: 'x' }, undefined)).toEqual({ after: 'x' })
   })
 })
+
+// docketship#278: an option with no description never prints "After Leave it open: ."
+describe('insightReadOf with an option that has no outcome (docketship#278)', () => {
+  it('writes no After sentence for an option whose outcome is blank', () => {
+    const r = insightReadOf({ options: [{ label: 'Merge', outcome: 'merge the PR' }, { label: 'Leave the story open', outcome: '' }, { label: 'Wait', outcome: '  ' }], prBody: 'Opens the release PR with a token.' })!
+    expect(r.after).toEqual(['After Merge: merge the PR.'])
+  })
+})

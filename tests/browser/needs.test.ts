@@ -247,12 +247,65 @@ describe.skipIf(!runnable)('the v2 needs card in Chromium (#3189)', () => {
     }, 60_000)
   })
 
-  // docketship#272: the options are one radio group and one confirm button, so there are no per-option buttons whose heights could differ; each target is at least 44px high.
-  it('at 390px renders each radio card and the confirm button at least 44px high', async () => {
-    const { page, close } = await openNeeds(390, decision())
-    const heights = await page.locator('[data-options] [role="radio"], [data-options] > div > div > button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
-    expect(heights.length).toBe(4)
-    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
+  // docketship#272: the options are one radio group and one confirm button. docketship#278: each radio card is at least 44px high; the confirm pill is the 30px every other .v2-pill is, and reaches 44px through .v2-hit.
+  it('at 390px renders each radio card at least 44px high and the confirm pill at the height of the free-text pill', async () => {
+    const presses: Array<{ path: string; body: string }> = []
+    const { brief: _brief, ...plain } = decision()
+    const { page, close } = await openNeeds(390, plain, ['answer-with-text'], presses)
+    const radios = await page.locator('[data-options] [role="radio"]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
+    expect(radios.length).toBe(3)
+    for (const height of radios) expect(height).toBeGreaterThanOrEqual(44)
+    const confirm = page.locator('.v2-nd-confirm > button.v2-pill')
+    await page.locator('[data-options] [role="radio"]').first().click()
+    const written = page.locator('textarea.v2-nd-text').locator('xpath=..').locator('button.v2-pill')
+    const confirmBox = (await confirm.boundingBox())!
+    const writtenBox = (await written.boundingBox())!
+    expect(Math.abs(confirmBox.height - writtenBox.height)).toBeLessThanOrEqual(1)
+    expect(Math.abs(confirmBox.height - 30)).toBeLessThanOrEqual(1)
+    for (const button of [confirm, written]) {
+      expect(await button.evaluate((el) => el.classList.contains('v2-hit'))).toBe(true)
+      expect(await button.evaluate((el) => Number.parseFloat(getComputedStyle(el, '::after').height))).toBeGreaterThanOrEqual(44)
+    }
+    // A mouse click 5px below the 30px pill lands on its 44px hit target and sends the confirm.
+    await confirm.scrollIntoViewIfNeeded()
+    const inView = (await confirm.boundingBox())!
+    await page.mouse.click(inView.x + inView.width / 2, inView.y + inView.height + 5)
+    await expect.poll(() => presses.length).toBe(1)
+    expect(presses[0]!.path).toBe('/api/rows/pr%3Aacme%2Fblobs%23898:merge')
+    await close()
+  }, 60_000)
+
+  // docketship#278: Panel draws the card's one rounded border, so focusing the card for keyboard navigation draws no second outline inside it.
+  it('draws no focus outline on the decision card when it takes focus', async () => {
+    const { page, close } = await openNeeds(1280, decision())
+    const outline = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('[data-testid="v2-needs-card"]')!
+      card.focus()
+      return { focused: document.activeElement === card, style: getComputedStyle(card).outlineStyle }
+    })
+    expect(outline).toEqual({ focused: true, style: 'none' })
+    await close()
+  }, 60_000)
+
+  // docketship#278: a single-line radio card is the same 44px high selected or not, and its dot and label sit on the card's vertical center.
+  it('keeps single-line radio cards one height before and after a selection and centers their dot and label', async () => {
+    const { brief: _brief, ...plain } = decision({ options: [{ op: 'merge', label: 'Merge', outcome: '' }, { op: 'review', label: 'Start review', outcome: '' }, { op: 'close-pr', label: 'Close PR', outcome: '' }] })
+    const { page, close } = await openNeeds(390, plain)
+    const measure = () => page.locator('[data-options] [role="radio"]').evaluateAll((els) => els.map((el) => {
+      const box = el.getBoundingClientRect()
+      const middle = (sel: string): number => { const r = el.querySelector(sel)!.getBoundingClientRect(); return r.top + r.height / 2 - box.top - box.height / 2 }
+      return { height: Math.round(box.height * 10) / 10, dot: Math.round(middle('.v2-nd-radio-dot') * 10) / 10, label: Math.round(middle('.v2-nd-opt-label') * 10) / 10, body: el.querySelector('.v2-nd-opt-body') !== null }
+    }))
+    const before = await measure()
+    await page.locator('[data-options] [role="radio"]').nth(1).click()
+    const after = await measure()
+    expect(before.map((m) => m.height)).toEqual(after.map((m) => m.height))
+    expect(new Set(after.map((m) => m.height)).size).toBe(1)
+    for (const m of after) {
+      expect(m.body).toBe(false)
+      expect(Math.abs(m.dot)).toBeLessThanOrEqual(1)
+      expect(Math.abs(m.label)).toBeLessThanOrEqual(1)
+    }
     await close()
   }, 60_000)
 })
