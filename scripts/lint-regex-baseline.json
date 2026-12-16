@@ -1,6 +1,7 @@
 {
   "allowlist": [
-    "src/core/legacy-claims.ts"
+    "src/core/legacy-claims.ts",
+    "src/core/legacy-waiting-on.ts"
   ],
   "entries": [
     {
@@ -41,25 +42,7 @@
     },
     {
       "file": "packages/core/src/thread-copies.ts",
-      "hash": "67545142b590",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "packages/core/src/thread-copies.ts",
-      "hash": "74912370cecc",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "packages/core/src/thread-copies.ts",
       "hash": "b7dc4364e420",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "packages/core/src/thread-copies.ts",
-      "hash": "eb784be66b0d",
       "bucket": "other",
       "count": 1
     },
@@ -1823,18 +1806,6 @@
     },
     {
       "file": "src/core/work.ts",
-      "hash": "67545142b590",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/work.ts",
-      "hash": "74912370cecc",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/work.ts",
       "hash": "d22ffa4a7640",
       "bucket": "markdown",
       "count": 1
@@ -1842,12 +1813,6 @@
     {
       "file": "src/core/work.ts",
       "hash": "e969c0eb8c53",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/work.ts",
-      "hash": "eb784be66b0d",
       "bucket": "other",
       "count": 1
     },

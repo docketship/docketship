@@ -1,6 +1,7 @@
 // #976, #1268: which unbound top-level threads settle as hand threads, and why each held one was left out. Pure: the automation runtime calls it with its snapshots.
 import { NUDGE_DEADLINE_MS, WAKE_TIMEOUT_MS, nudgeDeadlineOf } from './automation.js'
 import { buildLedgerFacts, recordsOf, type LedgerFacts } from './ledger-facts.js'
+import { waitingOnLine } from './waiting-on.js'
 import { DEFAULT_BUDGETS, isLiveRun } from './model.js'
 import type { AutomationAction, GithubSnapshot, LedgerSnapshot, SubjectKey, T3Snapshot, ThreadFacts } from './model.js'
 import { bind as bindCore, classifyEnding, currentThread, lastActivityAt, newestAssistantMessage, nudgeCountOf, openSubagents } from './work.js'
@@ -113,7 +114,7 @@ export function handActions(t3: T3Snapshot, ledger: LedgerSnapshot, bound: Retur
       hold('a message has no readable time')
       continue
     }
-    if (/^\s*WAITING ON\b/m.test(message.text)) {
+    if (waitingOnLine(message.text) !== '') {
       hold('the newest assistant message ends in a WAITING ON line')
       continue
     }

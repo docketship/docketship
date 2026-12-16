@@ -26,10 +26,11 @@ import { configBlockOf, isConfigFault } from './config-block.js'
 import { firstParagraph, reportsWriteFailure } from './context-paragraph.js'
 import { internalStepOf } from './internal-failure.js'
 import { messageSteps, type MessageSteps } from './message-steps.js'
-import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, OWNER_WAIT_LINE } from './model.js'
+import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
 import { claudeRecommendsLine, writtenRecommendation } from './recommendation-line.js'
 import { quotaOf } from './quota-error.js'
+import { readWaitingOn } from './waiting-on.js'
 import { isOutageError } from './outage-retry.js'
 import { aliasSubject } from './repo-alias.js'
 import { storyNumberOfBranch } from './story-branch.js'
@@ -268,33 +269,9 @@ export function lastActivityAt(thread: ThreadFacts, byId: Pick<ReadonlyMap<strin
 
 // --- ending (§3.2) ---
 
-const WAIT_CHECKS = /^\s*WAITING ON CHECKS:\s*(.+)$/
-const WAIT_REF = /^\s*WAITING ON (?:MERGE\s+)?((?:[\w.-]+\/[\w.-]+)?#\d+)(?:\s*:\s*(.*))?\s*$/
-const WAIT_PERSON = /^\s*WAITING ON PERSON\s+@([\w-]+(?:\[bot\])?):\s*(.+)$/i
-const WAIT_UNTIL = /^\s*WAITING ON UNTIL\s+(\d{4}-\d{2}-\d{2}(?:T[0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?):\s*(.+)$/
 /** Also read by tests/helpers/model-table-run.ts (#1098), so the nightly probe and the bridge agree on the banner. */
 export const SETTLE_NOW = /^\s*YOU CAN SETTLE THIS ISSUE NOW/im
 const EXIT_DONE = /^\s*EXIT:\s*done\b/im
-const PR_REF = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)|#(\d+)/
-
-function firstPrRef(text: string): { repo: string; number: number; url: string } | null {
-  const m = PR_REF.exec(text)
-  if (!m) return null
-  if (m[1] !== undefined && m[2] !== undefined) return { repo: m[1], number: Number(m[2]), url: m[0] }
-  if (m[3] !== undefined) return { repo: '', number: Number(m[3]), url: '' }
-  return null
-}
-
-/** The last line of the message that starts with `WAITING ON` after optional whitespace; '' when none does. */
-export function lastWaitingLine(text: string): string {
-  const lines = text.split('\n')
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i] ?? ''
-    if (/^\s*WAITING ON/.test(line)) return line.trimEnd()
-  }
-  return ''
-}
-
 /** The typed wait on the last line that starts with `WAITING ON`; null for a line with no kind after WAITING ON, an unknown kind, or no WAITING line. */
 /** docketship#2941: where `work()` finds an open PR by repo and number: a list it scans, or a lookup that answers without a scan (`prOf`, repo in any case). */
 interface PrSource {
@@ -309,39 +286,40 @@ function findPr(source: PrSource, repo: string, number: number): (Pick<PrSnapsho
 }
 
 function parseWait(text: string, thread: ThreadFacts, input: PrSource & { repo?: string }): Extract<Ending, { kind: 'waiting-on' }> | null {
-  const line = lastWaitingLine(text)
-  if (/^\s*WAITING ON #children(?:\s*:\s*(.*))?\s*$/i.test(line)) return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
-  const checks = WAIT_CHECKS.exec(line)
-  if (checks?.[1] !== undefined) {
-    const what = checks[1].trim()
-    const pr = firstPrRef(what)
-    if (/^none\b/i.test(what) || /\b(?:another|the other) thread(?:'s|’s)?\b/i.test(what)) return null
-    const repo = pr === null ? '' : (pr.repo || input.repo || '').toLowerCase()
-    const snap = pr === null ? undefined : findPr(input, repo, pr.number)
+  // REGEX-243: the last `docketship:waiting-on` marker or legacy `WAITING ON` line, as a typed payload (src/core/waiting-on.ts).
+  const read = readWaitingOn(text)
+  if (read === null) return null
+  const { payload, line } = read
+  switch (payload.kind) {
+    case 'children':
+      return { kind: 'waiting-on', pr: null, text: '', wait: { kind: 'children' } }
+    case 'checks': {
+      const pr = payload.pr
+      const repo = pr === null ? '' : (pr.repo || input.repo || '').toLowerCase()
+      const snap = pr === null ? undefined : findPr(input, repo, pr.number)
     // #1039: a thread that linked the PR (link_pull_request) may run on a branch that no longer matches the PR head — a worktree `git checkout -b`, say — and still waits on it; the link, not the branch name, decides. A `branch` or `stack-dismissed` entry is T3's guess from the branch name, never a link.
-    const linked = pr !== null && thread.pullRequests.some((l) => l.number === pr.number && l.repo.toLowerCase() === repo && l.source !== 'branch' && l.source !== 'stack-dismissed')
-    if (snap !== undefined && thread.branch !== null && snap.headRef !== thread.branch && !linked) return null
-    return { kind: 'waiting-on', pr, text: what, wait: { kind: 'checks', pr } }
-  }
-  const ref = line ? WAIT_REF.exec(line) : null
-  if (ref?.[1] !== undefined) return { kind: 'waiting-on', pr: null, text: (ref[2] ?? '').trim(), wait: { kind: 'merge', ref: ref[1], trigger: 'close' } }
-  const owned = OWNER_WAIT_LINE.exec(line)
-  if (owned?.[1] !== undefined) {
-    const question = owned[1].trim()
+      const linked = pr !== null && thread.pullRequests.some((l) => l.number === pr.number && l.repo.toLowerCase() === repo && l.source !== 'branch' && l.source !== 'stack-dismissed')
+      if (snap !== undefined && thread.branch !== null && snap.headRef !== thread.branch && !linked) return null
+      return { kind: 'waiting-on', pr, text: payload.what, wait: { kind: 'checks', pr } }
+    }
+    case 'merge':
+      return { kind: 'waiting-on', pr: null, text: payload.text, wait: { kind: 'merge', ref: payload.ref, trigger: 'close' } }
+    case 'owner': {
+      const question = payload.question
     // docketship#22: a message body above the line that reports a failed docketship write holds the only copy of the owner's commands; the limit nudge would send the thread to cut it, so no limit is set.
-    const body = text.replace(line, '')
-    const failed = reportsWriteFailure(body)
-    const limit = failed ? null : questionLimitViolation(question)
+      const body = text.replace(line, '')
+      const failed = reportsWriteFailure(body)
+      const limit = failed ? null : questionLimitViolation(question)
     // docketship#55: the thread's own recommendation (a `Recommendation:` line, or a "Claude recommends" sentence in the body or the question). A message that reports a failed docketship write gets no nudge for it, as for the limit.
-    const written = writtenRecommendation(body) ?? writtenRecommendation(question)
-    const context = firstParagraph(body)
-    return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }), ...(written === null ? (failed ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(claudeRecommendsLine(body) !== null || claudeRecommendsLine(question) !== null ? { claudeLine: true as const } : {}), ...(context === '' ? {} : { context }) }
+      const written = writtenRecommendation(body) ?? writtenRecommendation(question)
+      const context = firstParagraph(body)
+      return { kind: 'waiting-on', pr: null, text: question, wait: { kind: OWNER_WAIT }, ...(limit === null ? {} : { limit }), ...(written === null ? (failed ? {} : { unrecommended: true as const }) : { recommendation: written }), ...(claudeRecommendsLine(body) !== null || claudeRecommendsLine(question) !== null ? { claudeLine: true as const } : {}), ...(context === '' ? {} : { context }) }
+    }
+    case 'person':
+      return { kind: 'waiting-on', pr: null, text: payload.text, wait: { kind: 'person', login: payload.login } }
+    case 'until':
+      return { kind: 'waiting-on', pr: null, text: payload.text, wait: { kind: 'until', date: payload.date } }
   }
-  const person = WAIT_PERSON.exec(line)
-  if (person?.[1] !== undefined && person[2] !== undefined) return { kind: 'waiting-on', pr: null, text: person[2].trim(), wait: { kind: 'person', login: person[1] } }
-  const until = WAIT_UNTIL.exec(line)
-  if (until?.[1] !== undefined && until[2] !== undefined) return { kind: 'waiting-on', pr: null, text: until[2].trim(), wait: { kind: 'until', date: until[1] } }
-  return null
 }
 
 /** docketship#24: the commands, paths and links of the message body, as the `steps` of a waiting-on ending; empty when it holds none. */

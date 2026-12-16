@@ -10,6 +10,7 @@ packages/hub/src/serve.ts denylist identifier, regex or legacy token (the `James
 src/core/answer-pass.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
 src/core/brief.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
 src/core/decision.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
+src/core/legacy-waiting-on.ts denylist legacy token (`WAITING ON JAMES` still reads as the owner wait, docketship#3293; REGEX-243 moved the pattern here from src/core/model.ts)
 src/core/model.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
 src/core/present.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)
 src/core/quiet-archive.ts denylist identifier, regex or legacy token (the `James:` alias tag, docketship#3294; `WAITING ON JAMES` and `Why James` still read, docketship#3293)

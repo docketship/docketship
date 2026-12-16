@@ -1,3 +1,4 @@
+import { fixEndedNote } from '../core/fix-ended-note.js'
 import type { AutomationRecord, Ending, SubjectKey, ThreadFacts } from '../core/model.js'
 import { activeRun, classifyEnding, subjectOf } from '../core/work.js'
 
@@ -19,7 +20,7 @@ function endingNote(ending: Ending): string {
     case 'question':
       return ending.parked === true ? `Fix parked a question: ${quoted(ending.text)}` : `Fix asked: ${quoted(ending.text)}`
     case 'waiting-on':
-      return `Fix ended WAITING ON ${ending.wait.kind}${ending.text === '' ? '' : `: ${quoted(ending.text)}`}`
+      return fixEndedNote(ending.wait.kind, ending.text === '' ? '' : quoted(ending.text))
     case 'errored':
       return `Fix thread ${ending.status}${ending.error == null ? '' : `: ${quoted(ending.error)}`}`
     case 'question-cancelled':

@@ -65,6 +65,25 @@ describe('the checked-in baseline for the thread machine', () => {
   })
 })
 
+// REGEX-243: the WAITING ON patterns live in one allowlisted legacy file; the readers of a thread's ending read a typed payload.
+describe('the checked-in baseline for WAITING ON', () => {
+  const READERS = ['src/core/work.ts', 'packages/core/src/thread-copies.ts', 'src/core/red-card.ts', 'src/core/hand-actions.ts', 'src/core/message-text.ts', 'src/core/model.ts']
+
+  it('allowlists src/core/legacy-waiting-on.ts', () => {
+    const baseline = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'lint-regex-baseline.json'), 'utf8')) as { allowlist: string[] }
+    expect(baseline.allowlist).toContain('src/core/legacy-waiting-on.ts')
+  })
+
+  it('has no regex site that names WAITING ON in the files that read a thread ending', async () => {
+    const rows = (await lint(repoRoot, ['--list'])).trim().split('\n').filter((row) => READERS.some((file) => row.startsWith(`${file}:`)))
+    const named = rows.filter((row) => {
+      const [file, line] = row.split(' ')[0]!.split(':')
+      return /WAITING ON/.test(readFileSync(join(repoRoot, file!), 'utf8').split('\n')[Number(line) - 1] ?? '')
+    })
+    expect(named).toEqual([])
+  })
+})
+
 async function boundaryFindings(cwd: string): Promise<string[]> {
   try {
     const { stdout } = await run(process.execPath, ['--experimental-strip-types', '--no-warnings', boundariesScript, '--no-baseline'], { cwd })

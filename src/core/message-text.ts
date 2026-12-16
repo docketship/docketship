@@ -1,6 +1,7 @@
 // docketship#2745: the text of each message in a thread's window that no rule reads. Pure.
 import { GOAL_LINE } from './model.js'
-import { lastWaitingLine, newestAssistantMessage } from './work.js'
+import { waitingOnLine } from './waiting-on.js'
+import { newestAssistantMessage } from './work.js'
 
 /** The fields of a message the reduction reads; the source's raw messages carry `role` as a string. */
 interface TextMessage {
@@ -35,7 +36,7 @@ function reducedText(text: string): string {
   for (const line of proseLines(text)) if (line.trim().endsWith('?')) kept.push(`Q: ${line.trim()}`)
   if (GOAL_LINE.test(text)) kept.push('GOAL:')
   for (const hit of text.matchAll(PR_TOKEN)) kept.push(`#${hit[1] ?? ''}`)
-  const waiting = lastWaitingLine(text)
+  const waiting = waitingOnLine(text)
   if (waiting !== '') kept.push(waiting)
   return kept.join('\n')
 }
