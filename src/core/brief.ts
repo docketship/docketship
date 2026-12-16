@@ -3,7 +3,7 @@
 // docketship#3244: a `<!-- docketship:questions [...] -->` comment inside the brief carries the Options in AskUserQuestion's `questions` shape.
 import { z } from 'zod'
 import { OPTION_OPS } from './option-binding.js'
-import { parseOwnerRun, RUN_LABEL, type OwnerRun } from './owner-run.js'
+import { parseOwnerRun, runLabelOf, type OwnerRun } from './owner-run.js'
 
 export const BRIEF_PARTS = ['what', 'why', 'evidence', 'recommendation', 'options'] as const
 
@@ -72,7 +72,7 @@ export function parseOwnerBrief(block: string): BriefParts | null {
     }
     if (fenceLine !== null) { fence = fenceLine[1]!; continue }
     // The Run part ends the part before it and keeps its own lines (`When:`, `Where:`...) out of every part.
-    if (RUN_LABEL.test(line)) { current = null; continue }
+    if (runLabelOf(line) !== null) { current = null; continue }
     const match = LABEL_LINE.exec(line)
     const label = match?.[1]?.toLowerCase()
     const entry = label === undefined ? undefined : LABELS.find((l) => l.label.toLowerCase() === (label === 'why james' ? 'why owner' : label))

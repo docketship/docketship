@@ -15,7 +15,8 @@ import { graphEpicPrefix, ladderIdFor, storedTitlePrefix } from './ladder-id.js'
 import { closedMarkerBlockers } from './marker-refs.js';
 import { INVARIANT_OF, type Classified, type ClassifyOptions, type Graph, type GraphIssue, type Kind, type Lane, type Overlay, type Policy, type Reason, type ReasonCode } from './schema.js';
 import { ownerName } from '../../core/owner.js'
-import { TOP_BULLET, parkedBullets } from '../../core/parked-bullets.js'
+import { bulletBody } from '../../core/md-lines.js'
+import { parkedBullets } from '../../core/parked-bullets.js'
 import { parseParkedQuestion } from '../../core/parked-options.js'
 
 // PICKER-35: the last markdown image URL in a merged PR's body, for the review row's screenshot.
@@ -52,8 +53,9 @@ export function answeredEntries(body: string): string[] {
   for (const line of lines.slice(start + 1)) {
     if (/^##\s+/.test(line.trim())) break;
     if (line.trim() === '') continue;
-    if (TOP_BULLET.test(line) || entries.length === 0) entries.push(line.replace(TOP_BULLET, '').trim());
-    else entries[entries.length - 1] += ` ${line.trim().replace(TOP_BULLET, '')}`;
+    const top = bulletBody(line);
+    if (top !== null || entries.length === 0) entries.push((top ?? line).trim());
+    else entries[entries.length - 1] += ` ${bulletBody(line.trim()) ?? line.trim()}`;
   }
   return entries;
 }

@@ -2,6 +2,7 @@
 // docketship#3780: a thread also writes the options unlettered (`Options: x; y; or z.`), with `Claude recommends ...` and `Default Claude takes if nobody answers: ...`.
 // This splits that bullet into the parts the card draws, so the card asks one sentence, lists the options as choices and shows the thread's own pick.
 // docketship#224: the options also arrive as numbered (`1) ...; 2) ...`), as one line each (`(a) ...`, `1. ...`, a markdown bullet) and in markdown wrappers; `canonical` rewrites each form into the lettered one-line form below.
+import { startsFence, withoutTripleFences } from './md-lines.js'
 import { unwrapChoiceToken, unwrapInlineMarkers, unwrapMarkerLine } from './prose-normalize.js'
 
 /** One option of a parked bullet: `label` is the clause before its first comma or parenthesis (the whole text when unlettered), `text` is the whole option. */
@@ -19,14 +20,29 @@ const OPTION_SPLIT = /;\s*(?=(?:\([b-z]\)|[b-z]\)|\d{1,2}[.)])\s)/i
 const PLAIN_SPLIT = /;\s*(?:or\s+)?/
 // docketship#210: a line after the options that states the thread's own pick (`Claude recommends (b): ...`, `Claude's recommendation: ...`, `Recommendation: ...`, `Default: ...`) is not part of the last option.
 const TRAILING_PICK = /(?:[.;\n]\s*)(?:Claude(?:'|’)s recommendation|Claude recommends|Recommendation|Recommended|Default)\b(?:\s*\(([a-z0-9])\))?\s*:\s*(?:\(([a-z0-9])\)\s*[,:.]?\s*)?(?:because\s+)?/i
-const STATED = /\bClaude recommends\b[\s\S]*?[.?!](?=\s|$)/i
+const STATED_OPEN = 'claude recommends'
+const isWordChar = (c: string | undefined): boolean => c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c === '_')
+
+/** The `Claude recommends ...` sentence of a text: from the words to the first `.`, `?` or `!` that a space or the end follows. `index` is where it starts in the text, `text` is the sentence. Null when none. */
+function statedSentence(text: string): { index: number; text: string } | null {
+  const lower = text.toLowerCase()
+  for (let at = lower.indexOf(STATED_OPEN); at !== -1; at = lower.indexOf(STATED_OPEN, at + 1)) {
+    const end = at + STATED_OPEN.length
+    if (isWordChar(text[at - 1]) || isWordChar(text[end])) continue
+    for (let stop = end; stop < text.length; stop++) {
+      const c = text[stop]
+      if ((c === '.' || c === '?' || c === '!') && (stop + 1 === text.length || text[stop + 1]!.trim() === '')) return { index: at, text: text.slice(at, stop + 1) }
+    }
+    return null
+  }
+  return null
+}
 
 const trimEnd = (text: string): string => text.trim().replace(/[.;\s]+$/, '')
 
 const INLINE_REC = /^(?:Claude(?:'|’)s (?:recommendation|default|pick)|Claude recommends)\s*:\s*/i
 const QUESTION_FOR = /\bQuestion(?:\s+for\s+[^:.\n]+)?:\s*([^?\n]+\?)/i
 const DEFAULT_SENTENCE = /\bClaude(?:'|’)s (?:default|recommendation|pick):\s*([^\n]+?[.?!])(?=\s|$)/i
-const CODE_FENCE = /```[\s\S]*?```/g
 const capFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** The letter an option marker stands for: `a`, `B` and `1` are the first, second and first option's letters `a`, `b`, `a`. */
@@ -47,9 +63,9 @@ function parseQuestionFor(text: string): ParkedQuestion | null {
   const qAt = QUESTION_FOR.exec(text)
   if (qAt === null || qAt[1] === undefined) return null
   const question = capFirst(qAt[1].trim())
-  const withoutFence = `${text.slice(0, qAt.index)} ${text.slice(qAt.index + qAt[0].length)}`.replace(CODE_FENCE, ' ').replace(/\s+/g, ' ').trim()
+  const withoutFence = withoutTripleFences(`${text.slice(0, qAt.index)} ${text.slice(qAt.index + qAt[0].length)}`, ' ').replace(/\s+/g, ' ').trim()
   const def = DEFAULT_SENTENCE.exec(withoutFence)
-  const stated = def?.[1]?.trim() ?? STATED.exec(withoutFence)?.[0]?.trim() ?? null
+  const stated = def?.[1]?.trim() ?? statedSentence(withoutFence)?.text.trim() ?? null
   const context = (def === null ? withoutFence : `${withoutFence.slice(0, def.index)} ${withoutFence.slice(def.index + def[0].length)}`).replace(/^[a-z]+(?:[- ][a-z]+)?\.\s+/i, '').replace(/\s*Starting query[^.]*:\s*$/i, '').replace(/\s+/g, ' ').trim()
   const fork = /^([^?,]{4,120}?),\s+or\s+([^?]{4,120})\?$/.exec(question)
   if (fork === null) return null
@@ -72,7 +88,6 @@ function parseQuestionFor(text: string): ParkedQuestion | null {
 const ITEM = /^(?:[-*]\s+|\(?[A-Za-z]\)\s+|\(?\d{1,2}[.)]\s+)(.+)$/
 /** A labelled line (`Options:`, `Claude recommends:`, `Default: ...`), which is no option though a bullet may carry it. */
 const LABELLED = /^(?:Options?|Claude(?:'|’)s (?:default|recommendation|pick)|Claude recommends|Recommend(?:ation|ed)|Default(?:\s+Claude\s+takes)?)\b/i
-const FENCE_LINE = /^\s*(?:`{3,}|~{3,})/
 
 /** docketship#235: a list line whose marker is a letter (`(a)`, `A)`), as against a number (`1.`) or a bullet. */
 const LETTER_MARKER = /^\(?[A-Za-z]\)\s+/
@@ -93,7 +108,7 @@ function canonical(raw: string): string {
   const lines = text.split('\n')
   let fenced = false
   const items = lines.map((line) => {
-    if (FENCE_LINE.test(line)) { fenced = !fenced; return null }
+    if (startsFence(line, true)) { fenced = !fenced; return null }
     if (fenced) return null
     const unwrapped = unwrapChoiceToken(unwrapMarkerLine(line.replace(/^\s*(?:>\s*)+/, '')).trim())
     const m = ITEM.exec(unwrapped)
@@ -151,14 +166,14 @@ export function parseParkedQuestion(raw: string): ParkedQuestion | null {
   const question = end < 0 ? lead : lead.slice(0, end + 1)
   if (question === '') return null
   const after = lead.slice(question.length).trim()
-  const said = STATED.exec(after)
-  const context = said === null ? after : `${after.slice(0, said.index)} ${after.slice(said.index + said[0].length)}`.trim().replace(/\s+/g, ' ')
+  const said = statedSentence(after)
+  const context = said === null ? after : `${after.slice(0, said.index)} ${after.slice(said.index + said.text.length)}`.trim().replace(/\s+/g, ' ')
   const named = def !== null ? (def[1] ?? def[2]) : pick !== null ? (pick[1] ?? pick[2]) : inlineLetter
   const namedLetter = named === undefined ? undefined : letterOf(named)
   const inlineText = inlineLetter === undefined ? '' : (options.find((o) => o.letter === inlineLetter)?.text ?? '')
   const reason = def !== null ? trimEnd(body.slice(def.index + def[0].length)) : pick !== null ? trimEnd(body.slice(pick.index + pick[0].length)) : inlineText
   const recommended = namedLetter !== undefined && options.some((o) => o.letter === namedLetter) ? namedLetter : null
   // A trailing pick that names no option letter is a statement of the thread's pick, when the context holds none.
-  const stated = said !== null ? said[0].trim() : pick !== null && recommended === null && reason !== '' ? trimEnd(body.slice(pick.index).trim().replace(/^[.;\n]\s*/, '')) : null
+  const stated = said !== null ? said.text.trim() : pick !== null && recommended === null && reason !== '' ? trimEnd(body.slice(pick.index).trim().replace(/^[.;\n]\s*/, '')) : null
   return { question, context, options, recommended, reason: reason === '' || recommended === null ? null : reason, stated, fallback: fallback === '' ? null : fallback }
 }

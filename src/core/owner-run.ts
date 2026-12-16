@@ -2,6 +2,8 @@
 // A brief's `## For the owner` block holds the step as a `- Run:` part (or a fenced shell block); this parses it. Pure: the block text in, the step out.
 // The Run comment of docketship#3257 (`docketship:run`, a machine-built block with a gate) stays the richer form; this one is plain text a thread writes inside its brief.
 
+import { fenceOpen, headingOf, labelLine, type LabelLine, withoutBoldAndTicks, wholeCodeSpan, bulletBody } from './md-lines.js'
+
 export interface OwnerRun {
   /** The commands to paste, one per entry, in order. Blank lines are dropped; `#` comment lines stay. */
   commands: string[]
@@ -19,19 +21,17 @@ export interface OwnerRun {
   gate?: { open: boolean; text: string }
 }
 
-/** Part labels that start the Run part; the five brief labels end it. */
-export const RUN_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*)?(Run|Steps)(?::\*\*|\*\*:|:)\s*(.*)$/i
-const BRIEF_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*)?(What|Why \w+|Evidence|Recommendation|Options)(?::\*\*|\*\*:|:)/i
-const SUB_LABEL = /^\s*(?:[-*]\s+)?(?:\*\*)?(When|Where|What changes|Changes|Paste back|Paste-back)(?::\*\*|\*\*:|:)\s*(.*)$/i
+
+/** The `Run:` or `Steps:` label a line opens with (its `rest` is the text after the colon), or null. The five brief labels end the Run part. */
+export const runLabelOf = (line: string): LabelLine | null => labelLine(line, ['Run', 'Steps'])
+const briefLabelOf = (line: string): LabelLine | null => labelLine(line, ['What', 'Evidence', 'Recommendation', 'Options'], true)
+const subLabelOf = (line: string): LabelLine | null => labelLine(line, ['When', 'Where', 'What changes', 'Changes', 'Paste back', 'Paste-back'])
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/
-const FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/
 const SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal'])
 
 /** True when a line opens a fence in a shell language, or any fence while `inRun` (the fence sits under a Run part). */
 const countsAsCommands = (lang: string, inRun: boolean): boolean => inRun || SHELL_LANGS.has(lang.toLowerCase())
 
-/** The text of a line without its bullet, bold marks, and wrapping single backticks. */
-const plain = (text: string): string => text.trim().replace(/^\*\*|\*\*$/g, '').replace(/`/g, '').trim()
 
 /**
  * The step of a `## For the owner` block, or null when it holds no command and no numbered step. Commands come from fenced code blocks (any fence under a `Run:` or `Steps:` part,
@@ -52,34 +52,34 @@ export function parseOwnerRun(block: string): OwnerRun | null {
       else if (fence.take && line.trim() !== '') commands.push(line.trim())
       continue
     }
-    const open = FENCE.exec(line)
+    const open = fenceOpen(line)
     if (open !== null) {
       inStep = false
-      fence = { close: open[1]!, take: countsAsCommands(open[2] ?? '', inRun) }
+      fence = { close: open.mark, take: countsAsCommands(open.lang, inRun) }
       field = null
       continue
     }
-    const run = RUN_LABEL.exec(line)
+    const run = runLabelOf(line)
     if (run !== null) {
       inRun = true
       inStep = false
       field = null
-      const inline = /^`([^`]+)`$/.exec((run[2] ?? '').trim())
-      if (inline !== null) commands.push(inline[1]!.trim())
+      const inline = wholeCodeSpan(run.rest.trim())
+      if (inline !== null) commands.push(inline.trim())
       continue
     }
-    if (BRIEF_LABEL.test(line)) {
+    if (briefLabelOf(line) !== null) {
       inRun = false
       inStep = false
       field = null
       continue
     }
-    const sub = SUB_LABEL.exec(line)
+    const sub = subLabelOf(line)
     if (sub !== null && inRun) {
       inStep = false
-      const name = sub[1]!.toLowerCase()
+      const name = sub.name.toLowerCase()
       field = name === 'when' ? 'when' : name === 'where' ? 'where' : name.startsWith('paste') ? 'pasteBack' : 'changes'
-      fields[field] = [plain(sub[2] ?? '')]
+      fields[field] = [withoutBoldAndTicks(sub.rest)]
       continue
     }
     const numbered = inRun ? NUMBERED.exec(line) : null
@@ -89,11 +89,11 @@ export function parseOwnerRun(block: string): OwnerRun | null {
       field = null
       continue
     }
-    if (inStep && line.trim() !== '' && !/^#{1,6}\s/.test(line)) {
+    if (inStep && line.trim() !== '' && headingOf(line) === null) {
       steps[steps.length - 1] += ` ${line.trim()}`
       continue
     }
-    if (field !== null && inRun && line.trim() !== '' && !/^#{1,6}\s/.test(line)) fields[field].push(plain(line.replace(/^\s*[-*]\s+/, '')))
+    if (field !== null && inRun && line.trim() !== '' && headingOf(line) === null) fields[field].push(withoutBoldAndTicks(bulletBody(line.trimStart()) ?? line))
   }
   if (commands.length === 0 && steps.length === 0) return null
   const text = (key: keyof typeof fields): string | null => {

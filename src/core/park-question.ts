@@ -1,6 +1,7 @@
 // docketship#4318: every park writes its question under the story's `## Parked`, so a `needs-decision` card shows what it asks. Pure.
 // A bullet is one line, in the shape `parseParkedQuestion` reads; the line under it is a hidden marker, so one park writes one bullet.
 import { LOOKS_DONE_BULLET_RE } from './looks-done.js'
+import { bulletBody, isAnswerChild } from './md-lines.js'
 import { ownerName } from './owner.js'
 
 /** `id` names the one park the bullet records; `text` is the bullet without its `- `. */
@@ -9,19 +10,38 @@ export interface ParkQuestion {
   text: string
 }
 
+const POST_MERGE_LEAD = 'Should a thread find why the post-merge check of '
+const POST_MERGE_MID = ' did not pass, and fix it? At merge commit `'
+const POST_MERGE_AFTER_SHA = '` it ended with '
+const POST_MERGE_END = '; the merge stays'
+
 export function postMergeQuestion({ repo, pr, sha, what }: { repo: string; pr: number; sha: string; what: string }): ParkQuestion {
   return {
     id: `post-merge ${repo}#${pr} ${sha}`,
-    text: `Should a thread find why the post-merge check of ${repo}#${pr} did not pass, and fix it? At merge commit \`${sha}\` it ended with ${what}; the merge stays and the story is not reopened. Options: (a) Find the cause and fix it in a new PR; (b) Accept the merged change as it is. Claude's default: (a), because no run passed at the merge commit.`,
+    text: `${POST_MERGE_LEAD}${repo}#${pr}${POST_MERGE_MID}${sha}${POST_MERGE_AFTER_SHA}${what}${POST_MERGE_END} and the story is not reopened. Options: (a) Find the cause and fix it in a new PR; (b) Accept the merged change as it is. Claude's default: (a), because no run passed at the merge commit.`,
   }
 }
 
-const POST_MERGE_TEXT = /^Should a thread find why the post-merge check of (\S+)#(\d+) did not pass, and fix it\? At merge commit `([^`]+)` it ended with (.+?); the merge stays/
-
 /** docketship#4512: the PR and merge sha a parked bullet asks about when it is `postMergeQuestion`'s text, and `what` the run ended with; null for any other bullet. */
 export function postMergeAsked(text: string): { repo: string; pr: number; sha: string; what: string } | null {
-  const m = POST_MERGE_TEXT.exec(text.trim())
-  return m === null ? null : { repo: m[1]!, pr: Number(m[2]), sha: m[3]!, what: m[4]! }
+  const body = text.trim()
+  if (!body.startsWith(POST_MERGE_LEAD)) return null
+  const afterLead = body.slice(POST_MERGE_LEAD.length)
+  const midAt = afterLead.indexOf(POST_MERGE_MID)
+  if (midAt === -1) return null
+  // `owner/name#N`: no space, and the digits after the last `#` are the PR number.
+  const ref = afterLead.slice(0, midAt)
+  const hashAt = ref.lastIndexOf('#')
+  const digits = ref.slice(hashAt + 1)
+  if ([...ref].some((c) => c.trim() === '') || hashAt < 1 || digits === '' || [...digits].some((c) => c < '0' || c > '9')) return null
+  const afterMid = afterLead.slice(midAt + POST_MERGE_MID.length)
+  const shaEnd = afterMid.indexOf('`')
+  if (shaEnd < 1 || !afterMid.startsWith(POST_MERGE_AFTER_SHA.slice(1), shaEnd + 1)) return null
+  const afterSha = afterMid.slice(shaEnd + POST_MERGE_AFTER_SHA.length)
+  const endAt = afterSha.indexOf(POST_MERGE_END, 1)
+  const what = endAt === -1 ? '' : afterSha.slice(0, endAt)
+  if (what === '' || [...what].some((c) => c === '\n' || c === '\r' || c === '\u2028' || c === '\u2029')) return null
+  return { repo: ref.slice(0, hashAt), pr: Number(digits), sha: afterMid.slice(0, shaEnd), what }
 }
 
 /**
@@ -71,8 +91,6 @@ export const isUnwrittenQuestion = (text: string): boolean => text.startsWith(UN
 
 const PARKED_HEADING = /^##\s+Parked\s*$/
 const HEADING = /^##\s+/
-const TOP_BULLET = /^[-*]\s+/
-const ANSWER_CHILD = /^\s+[-*]\s+(\*\*)?answer\b/i
 
 /** The lines of the first `## Parked` section as `[heading, end)`, matched on a whole line as `parkedBullets` reads it; null when there is none. */
 function parkedSection(lines: readonly string[]): [number, number] | null {
@@ -113,10 +131,10 @@ function answerOpenQuestions(body: string, answer: string, isOpen: (bullet: stri
   const section = parkedSection(lines)
   if (section === null) return null
   const [start, end] = section
-  const tops = lines.flatMap((line, at) => (at > start && at < end && TOP_BULLET.test(line) ? [at] : []))
+  const tops = lines.flatMap((line, at) => (at > start && at < end && bulletBody(line) !== null ? [at] : []))
   const inserts = tops.flatMap((at, i) => {
     const stop = tops[i + 1] ?? end
-    const open = isOpen(lines[at]!.replace(TOP_BULLET, '')) && !lines.slice(at + 1, stop).some((line) => ANSWER_CHILD.test(line))
+    const open = isOpen(bulletBody(lines[at]!) ?? '') && !lines.slice(at + 1, stop).some(isAnswerChild)
     return open ? [lastTextBefore(lines, stop, at + 1)] : []
   })
   if (inserts.length === 0) return null
