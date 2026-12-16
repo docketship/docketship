@@ -1,5 +1,6 @@
 import { ownerName } from '../core/owner.js'
 import { bindableVerbsLine } from '../core/option-binding.js'
+import { THE_OWNER } from '../core/owner-mentions.js'
 /**
  * docketship#1430: the lines of a brief partial that differ with the thread. Each partial under src/templates/ is one file;
  * the renderer substitutes variables and nothing else, so the differing lines arrive here as whole-line variables.
@@ -62,7 +63,11 @@ export function contractLines(parks: boolean, capability: { previewRef: string; 
       'Every AskUserQuestion question carries Claude\'s recommendation: the recommended option goes first, its label ends with "(Recommended)", its description gives the reason in one fact, and the chat message before the call states the same recommendation.',
     recommendUnit: 'question',
     whichNamer: "the option's description",
-    actorRule: 'AskUserQuestion text names "Claude" for the thread\'s action and "' + ownerName() + '" for their own, never "I" or "you", and an option\'s label and description name the same actor.',
+    // REGEX-247: the ask-gate rejects "the owner", so an install with no owner configured writes to the reader as "you".
+    actorRule:
+      ownerName() === THE_OWNER
+        ? 'AskUserQuestion text names "Claude" for the thread\'s action and writes to the reader as "you" for their own, never "I" or "the owner", and an option\'s label and description name the same actor.'
+        : 'AskUserQuestion text names "Claude" for the thread\'s action and "' + ownerName() + '" for their own, never "I" or "you", and an option\'s label and description name the same actor.',
     decisionEnding: 'end the turn with one AskUserQuestion call (up to four questions, each with real options).',
     decisionKind: 'an AskUserQuestion call',
     optionsShape: "AskUserQuestion's `questions` array",

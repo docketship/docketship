@@ -116,7 +116,7 @@ describe('createCardReason owner name', () => {
     const reasons = createCardReason({
       call: async (body) => {
         texts.push(body.messages[0]!.content)
-        return reply('{"reason":"Only Dana can send that request.","after":"Dana merges the PR."}')
+        return reply('{"reason":"Only Dana can send that request.","after":"You merge the PR."}')
       },
       pickOf: () => 'merge',
       now: () => 0,

@@ -3,6 +3,7 @@
 // `src/hooks/ask-gate.ts` reads the transcript and prints the decision; `src/core/provider-guard.ts` applies the same rules to a provider with no hooks.
 import { MAIN_BRANCH, PREVIEW_REF, REFERS_ABOVE, SECRET_ASK, TIER0, TIER2_TRIGGER, TMP_PATH } from './legacy-ask-gate-patterns.js'
 import { ownerName as currentOwnerName } from './owner.js'
+import { mentionsOf, THE_OWNER } from './owner-mentions.js'
 /** Denials of one question text before the next identical call is allowed. */
 const DENIAL_CAP = 2
 const MIN_QUESTION_CHARS = 200
@@ -152,6 +153,16 @@ const RULES: Array<[string, Check]> = [
       return inline.size > 0
         ? `a HIGH: question's decision card runs its headings together; not at the start of a line: ${[...inline].join(', ')}. Start each heading on its own line with a blank line before it, keep each section to one or two short sentences, then ask again.`
         : null
+    },
+  ],
+  [
+    'i',
+    (f) => {
+      // The configured name is not flagged: a question may name its reader (REGEX-247 ## Guesses). The generic third person is.
+      const found = mentionsOf(allText(f.questions), [THE_OWNER])[0]
+      return found === undefined
+        ? null
+        : `the question or an option names the reader as "${found.found}". The text is shown to ${who(f)} as written; write to the reader as "you".`
     },
   ],
 ]

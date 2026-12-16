@@ -1,27 +1,18 @@
 // docketship#207: card lint. A needs-you card speaks to its reader as "you" and carries no tracker jargon or raw machine text.
 // `secondPersonText` and `secondPersonDecision` write the owner as "you" (the page applies them to what it renders); `cardLintProblems` lists what still leaks. Pure.
-import { secondPersonNames } from './card-reason.js'
+import { legacySecondPersonNames } from './legacy-second-person.js'
+import { mentionsOf, ownerNameList } from './owner-mentions.js'
 import type { Decision } from './model.js'
 import { ownerName } from './owner.js'
 
 /** The names `secondPersonText` rewrites: "the owner", each supplied full name, and its first word when that word has three or more characters. Longest first. */
-function namesToRewrite(ownerNames: readonly string[] | undefined): string[] {
-  const names = new Set<string>(['the owner'])
-  for (const full of ownerNames ?? [ownerName()]) {
-    const name = full.trim()
-    if (name.length < 2 || name.toLowerCase() === 'the owner') continue
-    names.add(name)
-    const first = name.split(/\s+/)[0] ?? ''
-    if (first.length >= 3 && first.toLowerCase() !== 'the') names.add(first)
-  }
-  return [...names].sort((a, b) => b.length - a.length)
-}
+const namesToRewrite = (ownerNames: readonly string[] | undefined): string[] => ownerNameList(ownerNames ?? [ownerName()])
 
 /**
  * The text with "the owner" and each owner name written as "you" ("the owner's" and "Name's" as "your"), the verb after it in agreement ("Alex runs" becomes "You run"),
  * and "Can Alex" or "Will Alex" as "Can you" or "Will you". With no `ownerNames`, the installed owner's name stands in.
  */
-export const secondPersonText = (text: string, ownerNames?: readonly string[]): string => secondPersonNames(text, namesToRewrite(ownerNames))
+export const secondPersonText = (text: string, ownerNames?: readonly string[]): string => legacySecondPersonNames(text, namesToRewrite(ownerNames))
 
 /**
  * The decision with its reader-facing text written as "you": the question, why, recommendation, thread ask, After this, What it changes, each option's label and outcome,
@@ -66,7 +57,6 @@ function readerText(d: Decision): string[] {
 }
 
 const plain = (t: string): string => t.trim().replace(/\s+/g, ' ').toLowerCase()
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * The ways a card's text breaks the card lint (docketship#207); empty when it holds.
@@ -79,9 +69,7 @@ export function cardLintProblems(d: Decision, opts?: { ownerNames?: readonly str
   const jargon = [...new Set(text.flatMap((t) => t.match(JARGON) ?? []))]
   if (jargon.length > 0) out.push(`jargon in the card text: ${jargon.join(', ')}`)
   const names = namesToRewrite(opts?.ownerNames ?? []).filter((n) => n !== 'the owner')
-  const generic = /\bthe owner(?!-\w)\b|\bowner['’]s\b/gi
-  const byName = names.length === 0 ? undefined : new RegExp(names.map((n) => `(?<![\\w@])${escape(n)}(?!\\w)`).join('|'), 'gi')
-  const named = [...new Set(text.flatMap((t) => [...(t.match(generic) ?? []), ...(byName === undefined ? [] : (t.match(byName) ?? []).filter((found) => found !== found.toLowerCase() || names.includes(found)))]))]
+  const named = [...new Set(text.flatMap((t) => mentionsOf(t, [...names, 'the owner', "owner's", 'owner\u2019s']).map((m) => m.found)))]
   if (named.length > 0) out.push(`third person in the card text: ${named.join(', ')}`)
   const capQuestion = `${d.question.charAt(0).toUpperCase()}${d.question.slice(1)}`
   if (d.threadAsk !== undefined) {

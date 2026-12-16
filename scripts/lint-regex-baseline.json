@@ -4,6 +4,7 @@
     "src/core/legacy-claims.ts",
     "src/core/legacy-fix-note.ts",
     "src/core/legacy-owner-only.ts",
+    "src/core/legacy-second-person.ts",
     "src/core/legacy-waiting-on.ts"
   ],
   "entries": [
@@ -537,32 +538,8 @@
     },
     {
       "file": "src/core/card-lint.ts",
-      "hash": "254fa9c9376e",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/card-lint.ts",
       "hash": "7cd173002f48",
       "bucket": "markdown",
-      "count": 1
-    },
-    {
-      "file": "src/core/card-reason.ts",
-      "hash": "8a09f8271649",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/card-reason.ts",
-      "hash": "9028c14ca53a",
-      "bucket": "other",
-      "count": 1
-    },
-    {
-      "file": "src/core/card-reason.ts",
-      "hash": "9c7418732e77",
-      "bucket": "other",
       "count": 1
     },
     {
