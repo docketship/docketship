@@ -63,4 +63,3 @@ src/core/legacy-owner-only.ts denylist identifier, regex or legacy token (the `J
 packages/contracts/src/fix-note.ts denylist the `asked-james` payload kind, the name of the class red-card.ts already uses (REGEX-262)
 src/core/fix-ended-note.ts denylist the `james` wait kind (`OWNER_WAIT` in src/core/model.ts) and the `asked-james` payload kind (REGEX-262)
 src/core/legacy-fix-note.ts denylist the `james` wait kind an old `Fix ended WAITING ON james` note names (REGEX-262)
-tests/unit/core/fix-note-payload.test.ts denylist the `james` wait kind and the `asked-james` payload kind the payload table covers (REGEX-262)

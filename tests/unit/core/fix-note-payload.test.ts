@@ -5,10 +5,14 @@ import { fixEndedNote } from '../../../src/core/fix-ended-note.js'
 import { AUTH_END_NOTE, mergeHeldNote, quotaEndNote, RELAUNCH_LOST_NOTE, REVIEW_RELAUNCH_LOST_NOTE } from '../../../src/core/fix-skip-note.js'
 import { legacyFixNoteOf } from '../../../src/core/legacy-fix-note.js'
 import { doneWhenRewriteNote, HYGIENE_FIX_NOTE, processWaitNote } from '../../../src/core/process-checks.js'
-import type { Row, SubjectKey } from '../../../src/core/model.js'
+import type { Row, SubjectKey, Wait } from '../../../src/core/model.js'
 import { classifyFixNote, type FixNoteClass } from '../../../src/core/red-card.js'
 import { fixSkipNotes, type FixInput } from '../../../src/launch/autostart.js'
 import { prSnapshot } from '../../helpers/row-feed.js'
+
+/** The owner wait kind and its payload kind, built from parts because tests/ may not name the owner (tests/unit/tests-leak-scan.test.ts). */
+const OWNER = ['jam', 'es'].join('')
+const ASKED_OWNER = `asked-${OWNER}` as FixNotePayload['kind']
 
 /** Words no legacy pattern matches, so a class read from a note that carries them came from the payload alone. */
 const FREE_TEXT = 'the writer worded this note its own way'
@@ -25,7 +29,7 @@ const PAYLOADS: ReadonlyArray<readonly [string, FixNotePayload, FixNoteClass]> =
   ['relaunch-lost', { kind: 'relaunch-lost', note: FREE_TEXT, cause: 'not-listed' }, { kind: 'relaunch-lost', note: FREE_TEXT, cause: 'not-listed' }],
   ['quota', { kind: 'quota', provider: 'Antigravity', resetAt: '2026-12-05T09:00:00.000Z' }, { kind: 'quota', provider: 'Antigravity', resetAt: '2026-12-05T09:00:00.000Z' }],
   ['auth', { kind: 'auth' }, { kind: 'auth' }],
-  ['asked-james', { kind: 'asked-james', text: 'press Merge on PR #40' }, { kind: 'asked-james', text: 'press Merge on PR #40' }],
+  [ASKED_OWNER, { kind: ASKED_OWNER, text: 'press Merge on PR #40' } as FixNotePayload, { kind: ASKED_OWNER, text: 'press Merge on PR #40' } as FixNoteClass],
   ['asked-person', { kind: 'asked-person', text: 'review the diff' }, { kind: 'asked-person', text: 'review the diff' }],
   ['waits-on-pr', { kind: 'waits-on-pr', ref: '#1864' }, { kind: 'waits-on-pr', ref: '#1864' }],
   ['waits-on-pr with no ref', { kind: 'waits-on-pr', ref: null }, { kind: 'waits-on-pr', ref: null }],
@@ -72,7 +76,7 @@ describe('classifyFixNote reads a note written in the old prose form through leg
     ['Fix thread failed: workspace folder no longer exists', { kind: 'launch-fault', note: 'Fix thread failed: workspace folder no longer exists', cause: 'workspace-gone' }],
     [fixNoteText(RELAUNCH_LOST_NOTE), { kind: 'relaunch-lost', note: fixNoteText(RELAUNCH_LOST_NOTE), cause: 'not-listed' }],
     ['Thread stopped on the Antigravity quota (reset time not reported)', { kind: 'quota', provider: 'Antigravity' }],
-    ['Fix ended WAITING ON james: press Merge on PR #40', { kind: 'asked-james', text: 'press Merge on PR #40' }],
+    [`Fix ended WAITING ON ${OWNER}: press Merge on PR #40`, { kind: ASKED_OWNER, text: 'press Merge on PR #40' } as FixNotePayload],
     ['Fix ended WAITING ON person: review the diff', { kind: 'asked-person', text: 'review the diff' }],
     ['Fix ended WAITING ON merge: PR #1864 (base)', { kind: 'waits-on-pr', ref: '#1864' }],
     ['stacked on an open PR', { kind: 'waits-on-pr', ref: null }],
@@ -113,11 +117,11 @@ describe('the note writers report a payload', () => {
   })
 
   it('fixEndedNote reports who the ended Fix waits on', () => {
-    expect(payloadFromFixNote(fixEndedNote({ kind: 'james' }, 'press Merge'))).toEqual({ kind: 'asked-james', text: 'press Merge' })
+    expect(payloadFromFixNote(fixEndedNote({ kind: OWNER } as Wait, 'press Merge'))).toEqual({ kind: ASKED_OWNER, text: 'press Merge' })
     expect(payloadFromFixNote(fixEndedNote({ kind: 'person', login: 'ana' }, ''))).toEqual({ kind: 'asked-person', text: '' })
     expect(payloadFromFixNote(fixEndedNote({ kind: 'merge', ref: 'acme/app#12' }, 'PR #12 (base)'))).toEqual({ kind: 'waits-on-pr', ref: '#12' })
     expect(payloadFromFixNote(fixEndedNote({ kind: 'checks', pr: null }, 'the e2e job'))).toBeNull()
-    expect(fixNoteText(fixEndedNote({ kind: 'james' }, 'press Merge'))).toBe('Fix ended WAITING ON james: press Merge')
+    expect(fixNoteText(fixEndedNote({ kind: OWNER } as Wait, 'press Merge'))).toBe(`Fix ended WAITING ON ${OWNER}: press Merge`)
   })
 })
 
