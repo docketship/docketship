@@ -102,3 +102,25 @@ describe('repoPathHref (docketship#233)', () => {
     expect(repoPathHref('acme', 'docs/a.md')).toBeNull()
   })
 })
+
+// REGEX-241 follow-up: the done-check comment the hub writes opens its log fence indented under a list item and leaves the log lines at column 0.
+// A CommonMark parser ends that fence at the first column-0 line and reads the log as prose; on 553 real docketship issue bodies and comments, an AST version of this reader
+// returned scratch paths from 32 such logs where this reader returns null. The string reader stays until a fence rule that accepts this shape replaces it.
+describe('messageSteps reads a log fence whose lines sit left of its opening (hub done-check comment)', () => {
+  const comment = [
+    'docketship done-check at `abc1234` (Node 24): 1 passed, 0 failed, 0 unrunnable of 1',
+    '',
+    '- [x] **pass**',
+    '  cmd: `pnpm lint` passes.',
+    '',
+    '  ```',
+    '[abc1234] (8 earlier lines cut)',
+    '  [abc1234]  ✓ tests/unit/a.test.ts',
+    '  [abc1234]    ✓ writes /private/var/folders/xx/T/picker-root-AbCd/wt ok',
+    '  ```',
+  ].join('\n')
+
+  it('finds no command, path or link in the log', () => {
+    expect(messageSteps(comment)).toBeNull()
+  })
+})
