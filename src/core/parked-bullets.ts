@@ -3,6 +3,7 @@
 
 import { bulletBody, isAnswerChild, isCommentLine, startsFence } from './md-lines.js'
 import { unwrapMarkerLine } from './prose-normalize.js'
+import { hasQuestionsMarker } from './recommendation-payload.js'
 
 // docketship#224: the heading matches in any case, with a backslash escape or a bold or backtick wrapper around it.
 const PARKED_BODY_HEADING = /^##\s+Parked\s*$/i
@@ -53,7 +54,7 @@ export function parkedBullets(body: string): ParkedBullet[] | null {
       bullets.push({ text: first, answered: false })
       tagged = BARE_CLASS_TAG.test(unwrapMarkerLine(first))
     } else if (isAnswerChild(line) && bullets.length > 0) bullets[bullets.length - 1]!.answered = true
-    else if (bullets.length > 0 && /^\s+\S/.test(line) && !isCommentLine(line.trim())) more.push({ text: line.replace(NESTED_BULLET, '').trim(), option: OPTION_LINE.test(line), dash: NESTED_BULLET.test(line) })
+    else if (bullets.length > 0 && /^\s+\S/.test(line) && (!isCommentLine(line.trim()) || hasQuestionsMarker(line))) more.push({ text: line.replace(NESTED_BULLET, '').trim(), option: OPTION_LINE.test(line), dash: NESTED_BULLET.test(line) })
   }
   close()
   // #834: a `- None` bullet is no question.
