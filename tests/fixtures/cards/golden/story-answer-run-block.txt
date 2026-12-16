@@ -21,7 +21,7 @@ RUN THIS  CLAUDE'S PICK
   Paste back: the printed row count
   [ Send output ]
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   OR, INSTEAD
   [ Skip the backfill ]
     The thread carries on without the row count.

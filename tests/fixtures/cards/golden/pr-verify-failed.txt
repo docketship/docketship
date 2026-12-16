@@ -11,7 +11,7 @@ WHAT IT CHANGES
 WHY IT’S YOURS
   Verification failed before merge: the verify command `pnpm test` failed.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Close PR ]
     the PR closes unmerged, and its change does not land
   [ Reply box ] Or tell a new thread what to do

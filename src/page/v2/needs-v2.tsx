@@ -4,7 +4,7 @@ import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
 import { secondPersonDecision } from '../../core/card-lint.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
-import { sameSentence } from '../../core/card-headline.js'
+import { doThisCaption, sameSentence } from '../../core/card-headline.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
 import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
@@ -154,14 +154,16 @@ interface RadioWiring { checked: boolean; tabIndex: number; disabled: boolean; o
 /**
  * One option as the mockup draws it: the pick has a CLAUDE'S PICK tag; its Send sits top right (under the text on a phone). docketship#183: Claude's reason prints once, in the recommendation box, not again under the pick.
  * docketship#272: with `radio`, the card is one `role="radio"` of a group; the selected one has the 1.5px ink border, and the group's one confirm button carries it out, so the card has no Send of its own.
+ * docketship#274: a radio card's circle is its first child, in a left column of its own.
  */
 function OptionCard({ label, pick, outcome, send, extra, radio }: { label: ReactNode; pick: boolean; outcome?: string | undefined; send?: ReactNode; extra?: ReactNode; radio?: RadioWiring }): JSX.Element {
   const emphasised = radio === undefined ? pick : radio.checked
   const aria = radio === undefined ? {} : { role: 'radio', 'aria-checked': radio.checked, 'aria-disabled': radio.disabled || undefined, tabIndex: radio.tabIndex, ref: radio.cardRef, onClick: radio.disabled ? undefined : radio.onSelect, onKeyDown: radio.onKeys }
   return (
     <div data-v2-choice {...aria} className="v2-nd-opt" style={st(`border: ${emphasised ? '1.5px solid var(--v2-text)' : '1px solid var(--v2-hairline)'}; border-radius: 12px; padding: ${emphasised ? '12px 14px' : '10px 14px'}; ${radio === undefined ? '' : `min-height: 44px; cursor: ${radio.disabled ? 'not-allowed' : 'pointer'}`}`)}>
+      {radio === undefined ? null : <span aria-hidden="true" className="v2-nd-radio-dot" data-on={String(radio.checked)} />}
       <span className="v2-nd-opt-label"><span style={st('font-weight: 600; font-size: 14px')}>{label}</span>{pick ? <span className="v2-tag" data-pick style={st(PICK_TAG)}>CLAUDE'S PICK</span> : null}</span>
-      <span className="v2-nd-opt-send">{radio === undefined ? send : <span aria-hidden="true" className="v2-nd-radio-dot" data-on={String(radio.checked)} />}</span>
+      {radio === undefined ? <span className="v2-nd-opt-send">{send}</span> : null}
       <span className="v2-nd-opt-body">
         {outcome === undefined || outcome === '' ? null : <span className="v2-muted" style={st('font-size: 12px')}>{<Rich text={outcome} />}</span>}
         {extra}
@@ -171,7 +173,7 @@ function OptionCard({ label, pick, outcome, send, extra, radio }: { label: React
 }
 
 /** docketship#272: one choice of a radio group. `confirm` labels the group's one button when this choice is selected; `run` is what that button does. */
-interface RadioChoice { key: string; label: ReactNode; outcome?: string | undefined; pick: boolean; confirm: string; run: () => Promise<unknown>; /** A press that waits for an Undo is not a hub call, so the confirm is a plain button. */ held?: boolean; binds?: string; /** Why the choice cannot be sent; the card stays visible and unselectable. */ disabled?: string | undefined; extra?: ReactNode }
+interface RadioChoice { key: string; label: ReactNode; /** The choice's label as plain text; a group of one prints it once, on its direct button. */ plain?: string; outcome?: string | undefined; pick: boolean; confirm: string; run: () => Promise<unknown>; /** A press that waits for an Undo is not a hub call, so the confirm is a plain button. */ held?: boolean; binds?: string; /** Why the choice cannot be sent; the card stays visible and unselectable. */ disabled?: string | undefined; extra?: ReactNode }
 
 /**
  * docketship#272: every multi-option decision is one mutually exclusive group of radio cards and one confirm button that names the selected action. Claude's pick starts selected when it can be sent.
@@ -192,7 +194,9 @@ function RadioChoices({ label, choices, attrs }: { label: string; choices: Radio
   const selected = on === null ? undefined : choices[on]
   if (choices.length === 1) {
     const only = choices[0]!
-    return <div {...attrs} style={st('display: flex; flex-direction: column; gap: 10px')}><OptionCard label={only.confirm === 'Send answer' ? only.label : null} pick={only.pick} outcome={only.outcome} extra={only.extra} send={<ConfirmButton choice={only} pill={only.pick} />} /></div>
+    // docketship#274: a text choice's direct button carries the choice's own label, so the label prints once and no `Send answer` stands beside it.
+    const direct = only.confirm === 'Send answer' && only.plain !== undefined ? { ...only, confirm: only.plain } : only
+    return <div {...attrs} style={st('display: flex; flex-direction: column; gap: 10px')}><OptionCard label={direct.confirm === 'Send answer' ? only.label : null} pick={only.pick} outcome={only.outcome} extra={only.extra} send={<ConfirmButton choice={direct} pill={only.pick} />} /></div>
   }
   const firstTab = on ?? Math.max(0, choices.findIndex((_, i) => enabled(i)))
   return (
@@ -253,16 +257,20 @@ function ChoiceList({ question, rec, choose, offered = [], press, afterRun = fal
     const bound = bindOption(o, offered)
     const base = { key: `${i}:${o.label}`, label: <Rich text={o.label} />, outcome: outcomeOf(o), pick: isCardPick(o) }
     if (bound.kind === 'verb') return { ...base, confirm: OP_LABEL[bound.op] ?? o.label, binds: bound.op, disabled: bound.disabled, run: () => (press === undefined ? Promise.resolve({ ok: true }) : press(bound)) }
-    return { ...base, confirm: 'Send answer', run: () => choose(o.label) }
+    return { ...base, confirm: 'Send answer', plain: o.label, run: () => choose(o.label) }
   })
   return <RadioChoices label={question.question ?? question.header ?? 'Choices'} choices={choices} attrs={{ 'data-brief-options': '' }} />
 }
 
 /** Several questions (or one that takes any number of answers): the owner picks in each, then sends every answer in one press. */
 function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun = false }: ChoiceProps & { questions: BriefQuestion[]; rec: Rec }): JSX.Element {
-  const [picked, setPicked] = useState<Record<number, string[]>>({})
   // docketship#5469: a question whose every choice presses a verb takes no pick, so it neither holds Send answers back nor goes into the answer.
   const pickable = questions.map((q) => choose !== undefined && q.choices.some((c) => bindOption(c, offered).kind !== 'verb'))
+  // docketship#274: a single-select question whose one `(Recommended)` choice can be sent starts with that choice picked, as a radio group does.
+  const [picked, setPicked] = useState<Record<number, string[]>>(() => Object.fromEntries(questions.flatMap((q, qi) => {
+    const marked = q.choices.filter((c) => c.recommended === true)
+    return pickable[qi] === true && q.multi !== true && marked.length === 1 && bindOption(marked[0]!, offered).kind !== 'verb' ? [[qi, [marked[0]!.label]]] : []
+  })))
   const left = questions.filter((_, i) => pickable[i] === true && (picked[i] ?? []).length === 0).length
   const answer = questions.flatMap((q, i) => (pickable[i] === true ? [`${q.header ?? `Question ${i + 1}`}: ${(picked[i] ?? []).join(', ')}`] : [])).join('\n')
   const toggle = (qi: number, label: string, multi: boolean): void => setPicked((p) => {
@@ -272,7 +280,7 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
   return (
     <div data-brief-options style={st('display: flex; flex-direction: column; gap: 14px')}>
       {questions.map((q, qi) => (
-        <div key={qi} role="group" aria-label={q.question ?? q.header ?? `Question ${qi + 1}`} style={st('display: flex; flex-direction: column; gap: 8px')}>
+        <div key={qi} role={q.multi !== true && pickable[qi] === true ? 'radiogroup' : 'group'} aria-label={q.question ?? q.header ?? `Question ${qi + 1}`} style={st('display: flex; flex-direction: column; gap: 8px')}>
           <div style={st('font-weight: 600; font-size: 13px')}>{`${qi + 1}  ${q.question ?? q.header ?? ''}`}{q.multi === true ? <span className="v2-cap" style={st('margin-left: 8px; font-weight: 400')}>PICK ANY</span> : null}</div>
           {q.choices.map((o, oi) => {
             const on = (picked[qi] ?? []).includes(o.label)
@@ -280,9 +288,30 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
             if (choose === undefined) return <div key={oi} className="v2-nd-toggle">{body}</div>
             const bound = bindOption(o, offered)
             if (bound.kind === 'verb') {
-              return <div key={oi} className="v2-nd-toggle">{body}<Press kind="ghost" data-binds={bound.op} disabled={bound.disabled !== undefined} title={bound.disabled ?? `Presses ${bound.op}`} onPress={() => (press === undefined ? Promise.resolve({ ok: true }) : press(bound))}>Send</Press></div>
+              return <div key={oi} className="v2-nd-toggle">{body}<Press kind="ghost" data-binds={bound.op} disabled={bound.disabled !== undefined} title={bound.disabled ?? `Presses ${bound.op}`} onPress={() => (press === undefined ? Promise.resolve({ ok: true }) : press(bound))}>{o.label}</Press></div>
             }
-            return <button key={oi} type="button" aria-pressed={on} className="v2-nd-toggle" onClick={() => toggle(qi, o.label, q.multi === true)}>{body}</button>
+            if (q.multi !== true) {
+              // docketship#274: a single-select question is a radio group: the circle sits on the left, the arrow keys move the pick, and the one Send answers button sends every pick.
+              const first = q.choices.findIndex((c) => bindOption(c, offered).kind !== 'verb')
+              const keys = (e: ReactKeyEvent<HTMLDivElement>): void => {
+                const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
+                if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(qi, o.label, false) }
+                else if (step !== 0) {
+                  e.preventDefault()
+                  const radios = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])]
+                  const next = radios[(radios.indexOf(e.currentTarget) + step + radios.length) % radios.length]
+                  next?.focus()
+                  next?.click()
+                }
+              }
+              return (
+                <div key={oi} role="radio" aria-checked={on} tabIndex={on || ((picked[qi] ?? []).length === 0 && oi === first) ? 0 : -1} className="v2-nd-toggle" style={st('min-height: 44px; cursor: pointer; flex-direction: row; align-items: flex-start; gap: 10px')} onClick={() => toggle(qi, o.label, false)} onKeyDown={keys}>
+                  <span aria-hidden="true" className="v2-nd-radio-dot" data-on={String(on)} />
+                  <span style={st('display: flex; flex-direction: column; gap: 3px; min-width: 0')}>{body}</span>
+                </div>
+              )
+            }
+            return <button key={oi} type="button" aria-pressed={on} className="v2-nd-toggle" onClick={() => toggle(qi, o.label, true)}>{body}</button>
           })}
         </div>
       ))}
@@ -806,10 +835,11 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const pickOp = d === null || rec === null || choicesPicked(questions, rec) ? null : (rest.find((o) => o.op === d.pick) ?? rest.find((o) => isPick(o.label, rec.lead)))?.op ?? null
     // docketship#183: the box prints under the ask of every card with a recommendation; a lesson card has none. docketship#272: an approve card and a task card print theirs here too.
     const recShown = d !== null && lesson === undefined && rec !== null
-    const recNamed = choicesPicked(questions, rec) || pickOp !== null || runIsPick
+    // docketship#274: a task or an approved card prints no question choices, so its recommendation has no option to name.
+    const recNamed = d?.task !== undefined || approved !== undefined || choicesPicked(questions, rec) || pickOp !== null || runIsPick
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
     // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
-    const hasWhy = (d !== null && d.why !== '') || why.length > 0 || approved !== undefined || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && (facts.heldFiles.length > 0 || (facts.holds?.length ?? 0) > 0 || (facts.releases?.length ?? 0) > 0))
+    const hasWhy = (d !== null && d.why !== '') || why.length > 0 || (approved !== undefined && (approved.chips.length > 0 || approved.steps.length > 0)) || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && (facts.heldFiles.length > 0 || (facts.holds?.length ?? 0) > 0 || (facts.releases?.length ?? 0) > 0))
     const storyTitle = row.title !== undefined && !(d !== null && d.question.includes(row.title))
     // docketship#26: the hub's story progress (each Done-when line met or unmet, each linked PR with its state) replaces the bare Done-when list when the card carries it.
     const progressed = d?.progress !== undefined && d.progress.doneWhen.length > 0
@@ -856,7 +886,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   </div>
                 )}
                 {askShown && d !== null ? <div data-thread-question style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>THE THREAD’S QUESTION</Cap><div><Rich text={stripLinks(d.question)} /></div></div> : null}
-                {recShown ? <RecBox rec={rec} named={recNamed} choices={questions.length > 0} /> : null}
+                {recShown ? <RecBox rec={rec} named={recNamed} choices={questions.length > 0 && d?.task === undefined && approved === undefined} /> : null}
                 {d?.askRewrite === undefined || (!rewritten && d.askRewrite.escalation === undefined && d.askRewrite.pending) ? null : (
                   <div data-thread-words style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px')}>
                     <Cap>{rewritten ? 'THREAD’S OWN WORDS' : 'ABOUT THIS ASK'}</Cap>
@@ -908,7 +938,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 </section>
               ) : null}
               <section data-region="do" className="v2-nd-right v2-nd-do">
-                <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span className="v2-cap" style={st('font-weight: 600; letter-spacing: 0.05em; flex-grow: 1')}>DO THIS</span><span className="v2-cap">{choose === undefined ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}</span></div>
+                <div style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px')}><span className="v2-cap" style={st('font-weight: 600; letter-spacing: 0.05em; flex-grow: 1')}>DO THIS</span><span className="v2-cap">{doThisCaption({ d, questions, instead, hasRun, hasChoices, rest, textOp })}</span></div>
                 {d?.inputs === undefined || d.inputs.length === 0 ? null : (
                   <section data-owner-inputs style={st('display: flex; flex-direction: column; gap: 8px')}>
                     <div style={st('font-weight: 600; font-size: 14px')}>{d.inputs.length === 1 ? 'The input waiting on you' : 'Inputs waiting on you'}</div>
@@ -930,12 +960,12 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                 })()}
                 {d?.lastMessage === undefined ? null : <LastMessageBlock key={`${row.key}:last-message`} steps={d.lastMessage} repo={row.repo} />}
                 {d === null || d.task !== undefined || approved !== undefined || lesson !== undefined || hasRun || questions.length === 0 ? null : (
-                  <section data-part="options"><Options questions={questions} rec={rec} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} /></section>
+                  <section data-part="options"><Options key={`${row.key}:questions`} questions={questions} rec={rec} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} /></section>
                 )}
                 {d === null || instead.length === 0 ? null : (
                   <section data-part="options" data-after-run style={st('display: flex; flex-direction: column; gap: 8px')}>
                     <div className="v2-cap" style={st('letter-spacing: 0.05em')}>OR, INSTEAD</div>
-                    <Options questions={instead} rec={rec} afterRun={runIsPick} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} />
+                    <Options key={`${row.key}:instead`} questions={instead} rec={rec} afterRun={runIsPick} offered={offered} {...(choose === undefined ? {} : { choose })} press={pressVerb} />
                   </section>
                 )}
                 {approved === undefined || approved.options.length === 0 ? null : (
@@ -944,7 +974,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     const named = o.op === undefined ? null : actionOpOf(o.op)
                     const op = named !== null && rowOps.includes(named) ? named : null
                     const pressable = op !== null || textOp !== null
-                    return { key: o.label, label: o.label, outcome, pick: i === 0, confirm: op !== null ? o.label : 'Send answer', disabled: pressable ? undefined : 'This card takes no reply', run: () => (op !== null ? send(op) : textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: o.label })) }
+                    return { key: o.label, label: o.label, plain: o.label, outcome, pick: i === 0, confirm: op !== null ? o.label : 'Send answer', disabled: pressable ? undefined : 'This card takes no reply', run: () => (op !== null ? send(op) : textOp === null ? Promise.resolve({ ok: true }) : send(textOp, { text: o.label })) }
                   })} />
                 )}
                 {lesson === undefined ? null : (

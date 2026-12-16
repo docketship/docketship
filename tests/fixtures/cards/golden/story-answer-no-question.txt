@@ -10,7 +10,7 @@ WHY IT’S YOURS
   major architecture or engineering change, or a step only you can take
   needs you.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Answer in T3 CLAUDE'S PICK
     opens a thread in T3 that asks you each open question, one at a time;
     you answer there

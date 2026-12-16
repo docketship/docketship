@@ -10,7 +10,7 @@ WHY IT’S YOURS
   approved stories. Nothing runs until you approve. 1 Done-when line (owner)
   stays yours to record on the issue; automation builds the rest.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Approve CLAUDE'S PICK
     mark it approved so automation can build it
   ( ) Close

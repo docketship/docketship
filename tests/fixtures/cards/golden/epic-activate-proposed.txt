@@ -8,7 +8,7 @@ TITLE
 WHY IT’S YOURS
   A thread proposed it; its stories wait until you make it live.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Activate
     the epic goes live and its stories can start
   ( ) Close

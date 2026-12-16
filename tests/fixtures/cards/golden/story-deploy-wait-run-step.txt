@@ -29,7 +29,7 @@ RUN THIS
   Changes: the staging webhook sender
   [ Send output ]
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Settle thread ]
     mark the thread settled; the story and any PR stay as they are
   [ Reply box ] Reply to the thread

@@ -10,7 +10,7 @@ WHY IT’S YOURS
   its question falls under no owner-only class. The thread parked this
   question twice: the hub sent it back once, and it came back.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Answer in T3
     opens a thread in T3 that asks you each open question, one at a time;
     you answer there

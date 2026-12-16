@@ -15,7 +15,7 @@ WHY IT’S YOURS
 FROM THE THREAD’S LAST MESSAGE
     SELECT count(*) AS orphaned FROM webhooks WHERE account_id IS NULL;
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Run this (or a fuller count) after the merge CLAUDE'S PICK
   ( ) Drop your item now
   [ Send answer ]

@@ -14,7 +14,7 @@ INPUTS WAITING ON YOU
     curl -s https://staging.example-host/limits | jq .retries
     [ Send the output ]
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Approve
     mark it approved so automation can build it
   ( ) Close

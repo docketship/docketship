@@ -11,7 +11,7 @@ ten minutes.
 WHY IT’S YOURS
   Three retries drop events during the ten-minute provider outages.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) raise the limit to five with backoff CLAUDE'S PICK
   ( ) keep three retries
   [ Send answer ]

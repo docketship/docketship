@@ -7,7 +7,7 @@ WHY IT’S YOURS
   The question falls under the owner-only class "secret" (a credential or
   secret), which only you decide.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Answer in T3
     opens a thread in T3 that asks you each open question, one at a time;
     you answer there

@@ -76,3 +76,22 @@ export function withSubject(headline: string, row: { title?: string | undefined;
   const subject = (row.title ?? '').trim() !== '' ? row.title!.trim() : keyNumber(row.key) === null ? '' : `#${keyNumber(row.key)}`
   return subject === '' || headline.toLowerCase().includes(subject.toLowerCase()) ? headline : `${subject}: ${headline}`
 }
+
+/** What the card holds, as `doThisCaption` reads it: the decision, its questions, the questions after a Run block, whether it has one, and the row buttons the card prints. */
+export interface CaptionInput { d: Decision | null; questions: readonly BriefQuestion[]; instead: readonly BriefQuestion[]; hasRun: boolean; hasChoices: boolean; rest: Decision['options']; textOp: ActionOp | null }
+
+/**
+ * docketship#274: the words over the DO THIS controls, each true of what the card draws. A card with a radio group says to select and confirm; a card of several questions says to pick every answer and send;
+ * a card whose row takes no text says so; any other card tells the owner to act or reply.
+ */
+export function doThisCaption({ d, questions, instead, hasRun, hasChoices, rest, textOp }: CaptionInput): string {
+  const plain = d === null || (d.task === undefined && d.lesson === undefined)
+  const single = (qs: readonly BriefQuestion[]): boolean => qs.length === 1 && qs[0]!.multi !== true && textOp !== null && qs[0]!.choices.length > 1
+  // An approved card draws its own options and neither the questions nor the row buttons.
+  const free = d !== null && plain && d.approved === undefined
+  const radio = d !== null && plain && ((d.approved !== undefined && d.approved.options.length > 1) || (free && ((!hasRun && single(questions)) || single(instead) || (!hasChoices && rest.filter((o) => o.op !== 'accept-item').length > 1))))
+  if (radio) return 'SELECT ONE, THEN CONFIRM'
+  const several = (qs: readonly BriefQuestion[]): boolean => qs.length > 1 || qs[0]?.multi === true
+  if (free && (several(questions) || several(instead)) && textOp !== null) return 'PICK YOUR ANSWERS, THEN SEND'
+  return textOp === null ? 'THIS CARD TAKES NO TEXT' : 'ACT OR REPLY BELOW'
+}

@@ -10,7 +10,7 @@ WHY IT’S YOURS
   Done-when line. The lines still unticked are listed under Done when. The
   hub did not close the story itself: the story has an owner Done-when line.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Close ]
     close the issue
   [ Reply box ] Or tell a new thread what to do

@@ -15,7 +15,7 @@ WHY IT’S YOURS
   Checks passed, and a hold keeps this PR from auto-merging because an
   earlier post-release verification has not run yet.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Merge ] CLAUDE'S PICK
     merge the PR now
   [ Reply box ] Or tell a new thread what to do

@@ -145,7 +145,8 @@ describe('NeedsV2 (docketship#5082)', () => {
     const { act } = show([row])
     const send = await screen.findByRole('button', { name: 'Send answers' })
     expect((send as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: /^Five/ }))
+    // docketship#274: a single-select question is a radio group.
+    fireEvent.click(screen.getByRole('radio', { name: /^Five/ }))
     fireEvent.click(screen.getByRole('button', { name: /^API/ }))
     fireEvent.click(screen.getByRole('button', { name: /^UI/ }))
     expect(screen.getByRole('button', { name: /^API/ }).getAttribute('aria-pressed')).toBe('true')
@@ -646,7 +647,8 @@ describe('NeedsV2 reconciliation and isolation (docketship#5469)', () => {
       const { act } = show([verbOnly()])
       const send = await screen.findByRole('button', { name: 'Send answers' }) as HTMLButtonElement
       expect(send.disabled).toBe(true)
-      fireEvent.click(screen.getByRole('button', { name: /^Five/ }))
+      // docketship#274: a single-select question is a radio group.
+    fireEvent.click(screen.getByRole('radio', { name: /^Five/ }))
       expect(send.disabled).toBe(false)
       expect(screen.queryByText(/PICK \d MORE TO SEND/)).toBeNull()
       fireEvent.click(send)

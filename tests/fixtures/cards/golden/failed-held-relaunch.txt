@@ -17,7 +17,7 @@ WHY IT’S YOURS
   reads "merge hold touches infra/**", so lifting the hold alone does not
   start the relaunch.
 
-DO THIS · THIS CARD TAKES NO TEXT
+DO THIS · SELECT ONE, THEN CONFIRM
   ( ) Retry
     try the start again
   ( ) Dismiss

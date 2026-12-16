@@ -15,7 +15,7 @@ THE THREAD’S QUESTION
 WHY IT’S YOURS
   The thread's last run ended waiting on you for the step its message names.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Done, continue the thread ]
   [ Grant a new budget and start a thread ]
     the story gets a new budget window and a thread starts on it

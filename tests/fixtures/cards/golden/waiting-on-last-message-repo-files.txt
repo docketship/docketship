@@ -16,7 +16,7 @@ FROM THE THREAD’S LAST MESSAGE
     (https://github.com/acme/widgets/blob/HEAD/docs/tutorial.md)
   /work/widgets/deploy.md
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · ACT OR REPLY BELOW
   [ Done, continue the thread ]
   [ Settle thread ]
     mark the thread settled; the story and any PR stay as they are

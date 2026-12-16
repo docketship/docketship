@@ -2,7 +2,7 @@
 // the thread's question, Why it's yours, the Run or Steps block, then the buttons), so a golden file reads as the card a phone reader sees. Pure: the hub's card check attaches the text to a failing card.
 import { isPick, withoutRunOption } from './brief-options.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from './card-contract.js'
-import { CI_WORDS, headlineOf, keyNumber, OP_LABEL, offeredVerbs, rowButtons, sameSentence, sentencesOf, shortRef, shortSha, stripLinks, capital, firstSentence, HEADLINE_MAX, withSubject } from './card-headline.js'
+import { CI_WORDS, doThisCaption, headlineOf, keyNumber, OP_LABEL, offeredVerbs, rowButtons, sameSentence, sentencesOf, shortRef, shortSha, stripLinks, capital, firstSentence, HEADLINE_MAX, withSubject } from './card-headline.js'
 import { secondPersonDecision } from './card-lint.js'
 import { DONE_LABEL, SEND_VIA_T3_LABEL } from './decision.js'
 import { lessonExplainText } from './lesson-explain.js'
@@ -122,7 +122,8 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   const askShown = !noThread && approved === undefined && lesson === undefined && (brief !== undefined ? d.question.length > HEADLINE_MAX : !sameSentence(stripLinks(d.question), headlineOf(d.question))) && !sameSentence(d.question, row.title)
   const pickOp = rec === null || choicesPicked(questions, rec) ? null : (rest.find((o) => o.op === d.pick) ?? rest.find((o) => isPick(o.label, rec.lead)))?.op ?? null
   const recShown = lesson === undefined && rec !== null
-  const recNamed = choicesPicked(questions, rec) || pickOp !== null || runIsPick
+  // docketship#274: a task or an approved card prints no question choices, so its recommendation has no option to name.
+  const recNamed = d.task !== undefined || approved !== undefined || choicesPicked(questions, rec) || pickOp !== null || runIsPick
 
   // Header and headline.
   const kind = (approved?.head ?? lesson?.id ?? row.kind).toUpperCase()
@@ -279,7 +280,7 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
     }
   }
   if (textOp !== null) buttons.push(...wrap(`[ Reply box ]  ${placeholderFor(d, textOp)}`, width, '      ', '  '))
-  page.caption(`DO THIS · ${textOp === null ? 'THIS CARD TAKES NO TEXT' : 'PICKING ONE SENDS IT TO THE THREAD'}`, buttons)
+  page.caption(`DO THIS · ${doThisCaption({ d, questions, instead, hasRun, hasChoices, rest, textOp })}`, buttons)
 
   // The story's own regions: what it does, then its shut folds.
   if (d.story !== undefined && d.story.outcome !== '') page.prose('WHAT IT DOES', d.story.outcome)

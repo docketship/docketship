@@ -19,7 +19,7 @@ WHY IT’S YOURS
   It ended with: Merge this PR? The hub sends no more rebase replies after 3
   nudges, so the step is yours.
 
-DO THIS · PICKING ONE SENDS IT TO THE THREAD
+DO THIS · SELECT ONE, THEN CONFIRM
   (•) Rebase, then ask again CLAUDE'S PICK
     the thread rebases the PR on its base, resolves the conflicts, pushes
     and asks for the merge again
