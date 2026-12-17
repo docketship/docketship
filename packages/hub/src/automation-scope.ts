@@ -87,6 +87,9 @@ export function scopedDueInput(world: ScopeWorld, subjects: ReadonlySet<SubjectK
       }
     }
   }
+  // docketship#292: a story's closing moves its epic's verify verdict (`settle-superseded` on a passing verify thread that predates the close) without changing the epic row, so a story widens to its epic.
+  const epicOf = new Map<SubjectKey, SubjectKey>()
+  for (const issue of world.github.issues) if (issue.epic !== null) epicOf.set(issue.key, issue.epic)
   const addThread = (threadId: string): void => {
     if (threadIds.has(threadId)) return
     threadIds.add(threadId)
@@ -101,6 +104,11 @@ export function scopedDueInput(world: ScopeWorld, subjects: ReadonlySet<SubjectK
       if (widened.has(other)) continue
       widened.add(other)
       queue.push(other)
+    }
+    const epic = epicOf.get(subject)
+    if (epic !== undefined && !widened.has(epic)) {
+      widened.add(epic)
+      queue.push(epic)
     }
     for (const thread of boundAll.get(subject) ?? []) addThread(thread.threadId)
     const row = rowOf(subject)

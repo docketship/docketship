@@ -60,3 +60,42 @@ export function mentionsOf(text: string, names: readonly string[], login?: strin
   for (const m of all) if (kept.length === 0 || m.start >= kept[kept.length - 1]!.end) kept.push(m)
   return kept
 }
+
+const isHorizontal = (ch: string | undefined): boolean => ch === ' ' || ch === '\t'
+const isLetter = (ch: string): boolean => ch.toLowerCase() !== ch.toUpperCase()
+/** The first words after `Name,` that make the name a subject (`Dana, who owns it`) or the head of a list (`Dana, and Sam`), never a greeting. */
+const NOT_GREETING_WORDS = new Set(['who', 'whom', 'whose', 'which', 'and', 'or', 'but', 'then'])
+const CLAUSE_ENDS = '.!?;:\n'
+
+/**
+ * docketship#292: a greeting. `Dana, a read-only path does not exist.` and `Question: Dana, how should Claude reach the db?` address the owner by name, so the card drops the name and its comma.
+ * `before` is the text ahead of the mention, `rest` the text after it, `found` the mention as written. Null when the mention is no greeting: `the owner`, a mention in the middle of a sentence
+ * (`Tell Dana, then merge.`), a name followed by `who`, `which`, `and` or `or`, and a name that opens a list of names (`Dana, Sam, and Alex share the key.`).
+ * Otherwise `skip` counts the characters after the mention to drop (the comma and the spaces after it) and `capitalizeNext` says whether the word that follows opens a sentence.
+ */
+export function vocativeComma(before: string, rest: string, found: string, isTheOwner: boolean): { skip: number; capitalizeNext: boolean } | null {
+  if (isTheOwner) return null
+  let k = before.length
+  while (k > 0 && isHorizontal(before[k - 1])) k--
+  const prev = k === 0 ? undefined : before[k - 1]
+  if (prev !== undefined && !'\n.!?:'.includes(prev)) return null
+  if (rest[0] !== ',' || !isHorizontal(rest[1])) return null
+  let skip = 1
+  while (isHorizontal(rest[skip])) skip++
+  const after = rest.slice(skip)
+  if (after === '' || after[0] === '\n') return null
+  let word = 0
+  while (word < after.length && isLetter(after[word]!)) word++
+  if (NOT_GREETING_WORDS.has(after.slice(0, word).toLowerCase())) return null
+  let stop = 0
+  while (stop < after.length && !CLAUSE_ENDS.includes(after[stop]!)) stop++
+  const clause = after.slice(0, stop)
+  const comma = clause.indexOf(',')
+  if (comma >= 0) {
+    const item = clause.slice(0, comma).trim()
+    const tail = clause.slice(comma + 1).trim().toLowerCase()
+    if (item !== '' && item.split(/\s+/).length <= 3 && (tail.startsWith('and ') || tail.startsWith('or '))) return null
+  }
+  const capitalizeNext = prev === undefined ? /^\p{Lu}/u.test(found.replace(/^@/, '')) : prev !== ':'
+  return { skip, capitalizeNext }
+}

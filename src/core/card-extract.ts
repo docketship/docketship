@@ -260,7 +260,7 @@ function ownerRunOf(extract: CardExtract): Decision['ownerRun'] | undefined {
 function taskCandidate(base: Decision, actions: readonly Action[], extract: CardExtract): Decision | undefined {
   const op = TEXT_OPS.find((o) => actions.some((a) => a.op === o && a.disabled === undefined))
   if (op === undefined) return undefined
-  const step = capital(secondPersonText(clean(extract.question)).replace(/^Do:\s*/i, '').replace(/[.!?]+$/, '').trim())
+  const step = capital(secondPersonText(clean(extract.question)).replace(/^Do:\s*/i, '').replace(/[.?!:;,\s]+$/, '').trim())
   if (step.length < 4) return undefined
   const ownerRun = ownerRunOf(extract)
   if (base.task !== undefined && ownerRun === undefined) return undefined
@@ -293,8 +293,8 @@ function headlineOf(base: Decision, q: string): string {
 
 /** A card of 2 to 4 choices, one marked (Recommended) when a fact backs it. With fewer than two usable choices the card keeps its options and takes only the better headline and why. */
 function choiceCandidate(base: Decision, actions: readonly Action[], extract: CardExtract): Decision | undefined {
-  // docketship#292: a model question that ends `.?` or `!?` reads with its sentence mark dropped.
-  const q = clean(extract.question).replace(/[.!]+\?$/, '?')
+  // docketship#292: a model's `cryptography.?` reads as one question mark after the period is dropped.
+  const q = clean(extract.question).replace(/[.!:;,\s]+\?+$/, '?')
   const question = headlineOf(base, q)
   const offered = new Set(allowedOpsOf(actions))
   const seen = new Set<string>()
