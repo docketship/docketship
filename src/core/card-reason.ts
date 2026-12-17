@@ -3,7 +3,7 @@
 import { diffStat } from './card-insight.js'
 import type { Decision, RecommendationRead } from './model.js'
 import type { Owner } from './owner.js'
-import { legacySecondPerson } from './legacy-second-person.js'
+import { legacySecondPerson, NOT_VOCATIVE } from './legacy-second-person.js'
 import { mentionsOf, THE_OWNER, usableLogin } from './owner-mentions.js'
 
 /** The only model that writes these lines. */
@@ -75,6 +75,16 @@ function youFor(text: string, names: readonly string[], login: string | undefine
   for (const m of found) {
     out += text.slice(from, m.start)
     const rest = text.slice(m.end)
+    // docketship#292: a name that opens a sentence or follows a label's colon, then a comma and a lowercase word, is a form of address (`Dana, a path is missing.`). It is dropped, not written as "You,".
+    const before = text.slice(0, m.start).trimEnd()
+    const next = /^,\s+([a-z][\w'-]*)/.exec(rest)
+    const lead = before === '' ? 'start' : '.!?'.includes(before.slice(-1)) ? 'sentence' : before.endsWith(':') ? 'label' : null
+    if (lead !== null && next !== null && !NOT_VOCATIVE.has(next[1]!) && /^\s/.test(out.slice(-1) || ' ')) {
+      const at = m.end + rest.indexOf(next[1]!)
+      out += lead === 'sentence' || (lead === 'start' && opensUpper) ? text.charAt(at).toUpperCase() : text.charAt(at)
+      from = at + 1
+      continue
+    }
     const own = possessiveLength(rest)
     const possessive = own > 0 || (m.name === THE_OWNER && opensWithOwnedNoun(rest))
     out += youWord(possessive ? 'your' : 'you', out, opensUpper)

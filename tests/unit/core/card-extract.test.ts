@@ -175,6 +175,25 @@ describe('readCardExtract', () => {
   })
 })
 
+describe('withCardExtract: no double terminal punctuation on a headline (docketship#292)', () => {
+  it.each([
+    ['Run the command from a Needs You card, then accept epic #20.', 'Run the command from a Needs You card, then accept epic #20?'],
+    ['Accept epic #20!', 'Accept epic #20?'],
+    ['Do: accept epic #20.?', 'Accept epic #20?'],
+  ])('a task step %j heads the card as %j', (question, headline) => {
+    const d = decisionOf(withCardExtract(rowOf(TASK), taskExtract({ question })))
+    expect(d.question).toBe(headline)
+    expect(d.task?.step).toBe(headline.slice(0, -1))
+    expect(problems(withCardExtract(rowOf(TASK), taskExtract({ question })))).toEqual([])
+  })
+
+  it.each(['Should the build pin the Docker base image or upgrade cryptography.?', 'Should the build pin the Docker base image or upgrade cryptography!?'])('a choice question %j loses the mark before the question mark', (question) => {
+    const d = decisionOf(withCardExtract(rowOf(FORK), forkExtract({ question })))
+    expect(d.question).toBe('Should the build pin the Docker base image or upgrade cryptography?')
+    expect(d.questions![0]!.question).toBe('Should the build pin the Docker base image or upgrade cryptography?')
+  })
+})
+
 describe('withCardExtract', () => {
   it('turns a prose fork into two clickable choices with a (Recommended) mark and a drafted recommendation', () => {
     const row = rowOf(FORK)

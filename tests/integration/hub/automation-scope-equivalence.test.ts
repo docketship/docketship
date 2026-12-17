@@ -153,7 +153,7 @@ describe('scoped settle evaluation equals the whole-world evaluation (docketship
 
   // docketship#2633: the github runner's scope is the changed subjects, its carry, its standing set and the live threads. The oracle is `due()` over every row.
   it('fires the merge lane, close-claimed and close-epic exactly as the whole-world evaluation does, with the standing set keeping the queue whole', async () => {
-    const GITHUB_RULES = ['auto-merge', 'close-claimed', 'close-epic', 'settle-untyped', 'settle-stalled']
+    const GITHUB_RULES = ['auto-merge', 'close-claimed', 'close-epic', 'settle-superseded', 'settle-untyped', 'settle-stalled']
     const open = (n: number): PrSnapshot => prFixture({ key: `pr:${REPO}#${n}`, number: n, headRef: `feature/${n}`, checks: 'success', createdAt: iso(-(100 - n) * MIN - 6 * 60 * MIN), headSha: `${String(n).padStart(2, '0')}`.repeat(20) })
     const repoPolicy = { repos: { [REPO]: { ...DEFAULT_REPO_POLICY, autoMerge: true, risk: 'low' as const } } }
     const w: World = { issues: [1, 2, 3].map((n) => issueOf(n)), prs: [], threads: [], launches: [], automation: [] }
@@ -224,6 +224,19 @@ describe('scoped settle evaluation equals the whole-world evaluation (docketship
       if (a.rule !== 'close-epic') return
       w.automation.push({ threadId: a.subject, rule: 'close-epic', key: null, value: null, at: iso(0), status: 'sent' } as AutomationRecord)
       w.issues = w.issues.map((i) => (i.key === a.subject ? { ...i, state: 'closed', stateReason: 'completed', closedAt: iso(-MIN) } : i))
+    })
+    // docketship#292: an epic whose passing verify run launched before a story closed keeps the verify thread on the row; the thread settles so a fresh run can launch.
+    const STALE = `epic:${REPO}#50`
+    const STALE_VERIFY = threadIdFor(STALE, 'dddddddd-aaaa-4aaa-8aaa-000000000050')
+    await step('an epic whose passing verify run launched before a story closed', () => {
+      w.threads = [...w.threads, thread({ threadId: STALE_VERIFY, messages: [message('verify50', 'WAITING ON OWNER: epic verification passed (docketship closes the epic unless a hold keeps it for the owner)')] })]
+      w.launches = [...w.launches, { ...launchOf(50), threadId: STALE_VERIFY, subjectKey: STALE, kind: 'verify', createdAt: iso(-60 * MIN) }]
+      const children = [51, 52].map((n) => issueOf(n, { state: 'closed', stateReason: 'completed', closedAt: iso(-(n - 40) * 5 * MIN) }))
+      w.issues = [...w.issues, ...children, issueOf(50, { key: STALE, kind: 'epic', title: 'EPIC: later story', url: `https://github.com/${REPO}/issues/50`, children: children.map((c) => ({ ref: `${REPO}#${c.number}`, state: c.state })) })]
+    }, [`settle-superseded|${STALE}`], (a) => {
+      if (a.rule !== 'settle-superseded') return
+      w.automation.push({ threadId: a.threadId, rule: 'settle-superseded', key: null, value: null, at: iso(0), status: 'sent' } as AutomationRecord)
+      w.threads = w.threads.map((t) => (t.threadId === a.threadId ? { ...t, settledAt: iso(0), updatedAt: iso(0) } : t))
     })
     await step('nothing changes', () => undefined, [], () => undefined)
   })

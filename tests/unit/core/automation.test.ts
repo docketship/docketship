@@ -2035,7 +2035,7 @@ describe('close-superseded: an open PR whose stories another merged PR closed (d
 describe('close-epic after a passing verification run (docketship#4857)', () => {
   const EPIC = 'epic:o/r#10' as SubjectKey
   const child = (n: number, over: Partial<IssueFacts> = {}): IssueFacts => issueFacts('o/r', n, { state: 'closed', stateReason: 'completed', closedAt: ago(60 * MIN), ...over })
-  const epicDone = (line: string, over: { facts?: Facts; children?: IssueFacts[]; launch?: LaunchRecord['kind'] | null; launchedAt?: string; ending?: Ending } = {}): AutomationAction[] => {
+  const epicDone = (line: string, over: { facts?: Facts; children?: IssueFacts[]; launch?: LaunchRecord['kind'] | null; launchedAt?: string; ending?: Ending; rule?: 'close-epic' | 'settle-superseded'; automation?: AutomationRecord[] } = {}): AutomationAction[] => {
     const t = thread({ threadId: threadIdFor(EPIC, 'verify'), messages: [msg({ role: 'assistant', text: line })] })
     const children = over.children ?? [child(2), child(3)]
     const epic = issueFacts('o/r', 10, { key: EPIC, kind: 'epic', children: children.map((c) => ({ ref: `o/r#${c.number}`, state: c.state })) })
@@ -2043,8 +2043,9 @@ describe('close-epic after a passing verification run (docketship#4857)', () => 
     const ending = over.ending ?? classifyEnding(t, t.runs[0]!, { nudgeCapReached: false })
     const verifyRow: Row = { ...row(EPIC, facts, ended(t, ending)), kind: 'epic' }
     const launches = over.launch === null ? [] : [launched(t, over.launch ?? 'verify', EPIC, over.launchedAt ?? ago(30 * MIN))]
-    return ofRule(run_({ threads: [t], bound: [[EPIC, [t]]], rows: [verifyRow], issues: [epic, ...children], launches }), 'close-epic')
+    return ofRule(run_({ threads: [t], bound: [[EPIC, [t]]], rows: [verifyRow], issues: [epic, ...children], launches, ...(over.automation === undefined ? {} : { automation: over.automation }) }), over.rule ?? 'close-epic')
   }
+  const settledStale = (over: Parameters<typeof epicDone>[1] = {}): AutomationAction[] => epicDone(PASSED, { rule: 'settle-superseded', ...over })
   const PASSED = 'Every item holds.\nWAITING ON OWNER: epic verification passed (docketship closes the epic unless a hold keeps it for the owner)'
   const LEGACY = 'Every item holds.\nWAITING ON OWNER: review the epic verification and decide whether to close it (the owner owns epic closure)'
 
@@ -2086,5 +2087,28 @@ describe('close-epic after a passing verification run (docketship#4857)', () => 
 
   it('closes no epic with an open story', () => {
     expect(epicDone(PASSED, { children: [child(2), child(3, { state: 'open', stateReason: null, closedAt: null })] })).toEqual([])
+  })
+
+  // docketship#292: the stale verify thread holds the epic row, so no fresh verify run can launch until it settles.
+  it('settles the passing verify thread once a story closed after the run launched', () => {
+    expect(settledStale({ launchedAt: ago(90 * MIN) })).toEqual([{ rule: 'settle-superseded', threadId: threadIdFor(EPIC, 'verify'), subject: EPIC }])
+  })
+
+  it('settles the passing verify thread when a story under the epic is open', () => {
+    expect(settledStale({ children: [child(2), child(3, { state: 'open', stateReason: null, closedAt: null })] })).toEqual([{ rule: 'settle-superseded', threadId: threadIdFor(EPIC, 'verify'), subject: EPIC }])
+  })
+
+  it('settles nothing when every story closed before the passing verify run launched', () => {
+    expect(settledStale()).toEqual([])
+  })
+
+  it('settles nothing when the verify thread did not end on a passing line, or is no verify launch', () => {
+    expect(epicDone('WAITING ON OWNER: close #10, or name what else Claude should stop', { rule: 'settle-superseded', launchedAt: ago(90 * MIN) })).toEqual([])
+    expect(settledStale({ launchedAt: ago(90 * MIN), launch: 'thread' })).toEqual([])
+  })
+
+  it('settles the stale verify thread once', () => {
+    const spent = rec(threadIdFor(EPIC, 'verify'), 'settle-superseded')
+    expect(settledStale({ launchedAt: ago(90 * MIN), automation: [spent] })).toEqual([])
   })
 })

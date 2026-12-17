@@ -398,6 +398,41 @@ function supersededCandidates(input: DueInput, note: (threadId: string, rule: st
 }
 
 /**
+ * docketship#292: the newest close time among an epic's child stories, as epoch milliseconds, or null when none has one. `close-epic` and the stale-verify settle read the same instant.
+ */
+function newestChildClose(issue: IssueFacts, byRef: ReadonlyMap<string, IssueFacts>): number | null {
+  const closedAts = issue.children.flatMap((c) => {
+    const closedAt = byRef.get(c.ref.toLowerCase())?.closedAt
+    return closedAt != null && Number.isFinite(Date.parse(closedAt)) ? [Date.parse(closedAt)] : []
+  })
+  return closedAts.length === 0 ? null : Math.max(...closedAts)
+}
+
+/**
+ * docketship#292: a passing `verify` thread holds its epic row (`ended:waiting-on`), so `pickEpicVerifies` sees no idle epic and launches no fresh run. When a story under the epic is open, or closed after
+ * that run launched, the passing line is out of date and `close-epic` skips the epic: the thread settles (`settle-superseded`, once per thread) and the row reads idle for a new verify run.
+ */
+function staleEpicVerifyCandidates(input: DueInput, note: (threadId: string, rule: string, reason: string | null) => void): Candidate[] {
+  const out: Candidate[] = []
+  const byRef = new Map(input.issues.map((i) => [`${i.repo}#${i.number}`.toLowerCase(), i]))
+  for (const row of input.rows) {
+    if (row.kind !== 'epic') continue
+    const passed = passedVerifyOf(row, input)
+    if (passed === null) continue
+    const issue = input.issues.find((i) => i.key === row.key)
+    const newest = issue === undefined ? null : newestChildClose(issue, byRef)
+    const reason =
+      issue === undefined || issue.state !== 'open' ? 'the epic is not open in this snapshot'
+      : hasRecord(ownOf(input, passed.threadId), 'settle-superseded', passed.threadId) ? 'already settled once for this thread'
+      : issue.children.some((c) => c.state !== 'closed') || (newest !== null && Date.parse(passed.createdAt) < newest) ? null
+      : 'no story is open or closed after the passing verify run launched'
+    note(passed.threadId, 'settle-superseded', reason)
+    if (reason === null) out.push({ rank: PRIORITY['settle-superseded'], threadId: passed.threadId, action: { rule: 'settle-superseded', threadId: passed.threadId, subject: row.key } })
+  }
+  return out
+}
+
+/**
  * docketship#1698: a `dk.` thread whose story left the GitHub snapshot (closed long ago, transferred, deleted) has no row, so no
  * row rule reaches it and a settle block would leave it open. It settles once, on that block, when its run is terminal and no row carries it.
  */
@@ -864,8 +899,7 @@ function closeEpicActions(input: DueInput, record: (threadId: string, rule: stri
       continue
     }
     const children = issue.children.map((c) => ({ ref: c.ref, issue: byRef.get(c.ref.toLowerCase()) }))
-    const closedAts = children.flatMap((c) => (c.issue?.closedAt != null && Number.isFinite(Date.parse(c.issue.closedAt)) ? [Date.parse(c.issue.closedAt)] : []))
-    const newest = closedAts.length === 0 ? null : Math.max(...closedAts)
+    const newest = newestChildClose(issue, byRef)
     const since = (at: string | null | undefined): boolean => newest === null || (at != null && Date.parse(at) >= newest)
     if (!since(passed.createdAt)) {
       skip('a story closed after the passing verify run launched')
@@ -1063,7 +1097,7 @@ export function explainDue(given: DueInput): DueExplanation {
   const record = (threadId: string, rule: string, reason: string | null): void => {
     decisions.push({ threadId, rule, verdict: reason === null ? 'due' : 'skipped', reason: reason === null ? 'due' : reason })
   }
-  const candidates: Candidate[] = [...supersededCandidates(input, record)]
+  const candidates: Candidate[] = [...supersededCandidates(input, record), ...staleEpicVerifyCandidates(input, record)]
   for (const thread of input.allThreads.values()) {
     if (!input.bound.has(subjectKeyOfThread(thread, input))) record(thread.threadId, 'no-row', 'not bound to a subject')
   }
