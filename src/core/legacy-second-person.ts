@@ -12,6 +12,8 @@ const MARK = '\u0000'
 const SCOPE_RULES_VERB = /\bscope rules (reserves|bars|forbids|keeps|requires)\b/gi
 /** An object-side word after a verb: the verb in front of it is a verb (`and confirms that`), not a noun (`and tests`). */
 const OBJECT_SIDE = '(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)'
+/** docketship#292: the word after `Name, ` that makes the name a subject (`Dana, who owns it,`), a list item (`Dana, and Sam`) or a clause opener, so the name is no form of address. */
+export const NOT_VOCATIVE: ReadonlySet<string> = new Set(['who', 'whom', 'whose', 'which', 'and', 'or', 'but', 'then'])
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The verb form after "you": `has` becomes `have`, `needs` becomes `need`, `applies` becomes `apply`. Other words stay. */
@@ -47,6 +49,9 @@ function legacyYouFor(raw: string, names: readonly string[], login: string | und
   for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, 'gi'), (found) => (name.toLowerCase() !== 'the owner' && found === found.toLowerCase() && name !== name.toLowerCase() ? found : `${MARK}you${MARK}`))
   if (!out.includes(MARK)) return text
   out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
+  // docketship#292: a name that opens a sentence or follows a label's colon, then a comma and a lowercase word, is a form of address (`Dana, a path is missing.`). It is dropped, and the sentence opens capitalized.
+  const opensUpperText = /^\s*\p{Lu}/u.test(text)
+  out = out.replace(new RegExp(`(^|[.!?:]\\s+)${MARK}you${MARK},\\s+(?!(?:${[...NOT_VOCATIVE].join('|')})\\b)([a-z])`, 'g'), (_w, lead: string, letter: string) => `${lead}${lead.trim().endsWith(':') || (lead === '' && !opensUpperText) ? letter : letter.toUpperCase()}`)
   // docketship#235: `<Name>: confirms the total` is a subject and its verb with a colon between them.
   out = out.replace(new RegExp(`${MARK}you${MARK}:\\s+([a-z]+s)\\b`, 'g'), (whole, word: string, at: number) => (OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK} ${agree(word)}`))
   out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>

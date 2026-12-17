@@ -71,6 +71,8 @@ export function cardLintProblems(d: Decision, opts?: { ownerNames?: readonly str
   const names = namesToRewrite(opts?.ownerNames ?? []).filter((n) => n !== 'the owner')
   const named = [...new Set(text.flatMap((t) => mentionsOf(t, [...names, 'the owner', "owner's", 'owner\u2019s']).map((m) => m.found)))]
   if (named.length > 0) out.push(`third person in the card text: ${named.join(', ')}`)
+  // docketship#292: `.?` and `!?` end a headline with two terminal marks.
+  if (/[.!]\?$/.test(d.question.trim())) out.push('question ends with double punctuation')
   const capQuestion = `${d.question.charAt(0).toUpperCase()}${d.question.slice(1)}`
   if (d.threadAsk !== undefined) {
     if (opts?.hasThread === false) out.push('threadAsk is set on a card whose row has no thread')

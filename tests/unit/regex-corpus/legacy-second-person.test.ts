@@ -44,6 +44,13 @@ describe('positive: third-person text stored before the write-time gate reads as
     expect(legacySecondPerson('The scope rules forbids it. The scope rules keeps it.', owner)).toBe('The scope rules forbid it. The scope rules keep it.')
   })
 
+  it('(#292) drops a sentence-opening or colon-led vocative and capitalizes the sentence', () => {
+    expect(legacySecondPerson('Dana, a read-only path does not exist on this host.', owner)).toBe('A read-only path does not exist on this host.')
+    expect(legacySecondPerson('Checks passed. Dana, a path is missing.', owner)).toBe('Checks passed. A path is missing.')
+    expect(legacySecondPerson('Question: Dana, how should Claude reach the host?', owner)).toBe('Question: how should Claude reach the host?')
+    expect(legacySecondPerson('Dana Okafor, a path is missing.', owner)).toBe('A path is missing.')
+  })
+
   it('positive: a name that is part of a longer word, and text with no owner, stay as they were', () => {
     expect(legacySecondPerson('Danaher wrote the test.', owner)).toBe('Danaher wrote the test.')
     expect(legacySecondPerson('All 20 checks pass.', owner)).toBe('All 20 checks pass.')
@@ -57,6 +64,12 @@ describe('negative: second-person text and look-alike words stay as written', ()
   it('negative: a text already written to you has no verb changed', () => {
     const text = 'You merge the PR once the checks pass. You have the diff, and you are done. You press Merge.'
     expect(legacySecondPerson(text, owner)).toBe(text)
+  })
+
+  it('(#292) negative: a name followed by a relative clause or a list is a subject, not a vocative', () => {
+    expect(legacySecondPerson('Dana, who owns the repo, merges it.', owner)).toMatch(/^You, who /)
+    expect(legacySecondPerson('Dana, Sam, and Alex own it.', owner)).toBe('You, Sam, and Alex own it.')
+    expect(legacySecondPerson('Thanks to Dana, a path exists.', owner)).toBe('Thanks to you, a path exists.')
   })
 
   it('negative: a name inside a longer word is no mention', () => {
