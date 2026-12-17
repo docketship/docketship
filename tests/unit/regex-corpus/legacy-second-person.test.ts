@@ -44,11 +44,18 @@ describe('positive: third-person text stored before the write-time gate reads as
     expect(legacySecondPerson('The scope rules forbids it. The scope rules keeps it.', owner)).toBe('The scope rules forbid it. The scope rules keep it.')
   })
 
-  it('(#292) drops a sentence-opening or colon-led vocative and capitalizes the sentence', () => {
-    expect(legacySecondPerson('Dana, a read-only path does not exist on this host.', owner)).toBe('A read-only path does not exist on this host.')
-    expect(legacySecondPerson('Checks passed. Dana, a path is missing.', owner)).toBe('Checks passed. A path is missing.')
-    expect(legacySecondPerson('Question: Dana, how should Claude reach the host?', owner)).toBe('Question: how should Claude reach the host?')
-    expect(legacySecondPerson('Dana Okafor, a path is missing.', owner)).toBe('A path is missing.')
+  it('(#292) drops a greeting that opens a sentence or follows a colon', () => {
+    expect(legacySecondPerson('Dana, a read-only path does not exist.', owner)).toBe('A read-only path does not exist.')
+    expect(legacySecondPerson('Question: Dana, how should Claude reach the db?', owner)).toBe('Question: how should Claude reach the db?')
+    expect(legacySecondPerson('Question: Dana, Claude found another route.', owner)).toBe('Question: Claude found another route.')
+    expect(legacySecondPerson('Checks passed. Dana Okafor, should Claude merge now?', owner)).toBe('Checks passed. Should Claude merge now?')
+    expect(legacySecondPerson('@danaokafor, Claude found another route.', owner)).toBe('Claude found another route.')
+  })
+
+  it('(#292) keeps "You," when the name is a subject followed by a clause or a list', () => {
+    expect(legacySecondPerson('Dana, who owns the repo, approves it.', owner)).toBe('You, who owns the repo, approves it.')
+    expect(legacySecondPerson('Dana, Sam, and Alex review the diff.', owner)).toBe('You, Sam, and Alex review the diff.')
+    expect(legacySecondPerson('Tell Dana, then merge.', owner)).toBe('Tell you, then merge.')
   })
 
   it('positive: a name that is part of a longer word, and text with no owner, stay as they were', () => {
@@ -66,10 +73,9 @@ describe('negative: second-person text and look-alike words stay as written', ()
     expect(legacySecondPerson(text, owner)).toBe(text)
   })
 
-  it('(#292) negative: a name followed by a relative clause or a list is a subject, not a vocative', () => {
-    expect(legacySecondPerson('Dana, who owns the repo, merges it.', owner)).toMatch(/^You, who /)
-    expect(legacySecondPerson('Dana, Sam, and Alex own it.', owner)).toBe('You, Sam, and Alex own it.')
-    expect(legacySecondPerson('Thanks to Dana, a path exists.', owner)).toBe('Thanks to you, a path exists.')
+  it('(#292) negative: a comma after a name in the middle of a sentence is no greeting', () => {
+    expect(legacySecondPerson('Ask Dana, then merge.', owner)).toBe('Ask you, then merge.')
+    expect(legacySecondPerson('The reviewer is Dana, a read-only path does not exist.', owner)).toBe('The reviewer is you, a read-only path does not exist.')
   })
 
   it('negative: a name inside a longer word is no mention', () => {

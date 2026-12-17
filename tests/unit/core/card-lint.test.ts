@@ -220,36 +220,45 @@ describe('cardLintProblems: an After this with no outcome after the colon (docke
   })
 })
 
-// docketship#292: a headline that ends `.?` or `!?` has two terminal marks.
-describe('cardLintProblems: double terminal punctuation on the question (docketship#292)', () => {
-  it.each(['Run the command from a Needs You card, then accept epic #20.?', 'Merge it now!?'])('flags %s', (question) => {
+// docketship#292: a question the card builds from a step that ended in a period or a bang reads `step.?`.
+describe('cardLintProblems: a question that ends in double punctuation (docketship#292)', () => {
+  it.each(['Run the command.?', 'Run the command!?', 'Run the command: ?', 'Run the command; ?'])('flags %j', (question) => {
     expect(cardLintProblems(with_({ question }))).toContain('question ends with double punctuation')
   })
-  it.each(['Merge the PR now?', 'Does v1.2 ship?'])('leaves %s alone', (question) => {
+  it.each(['Run the command?', 'Confirm predictor.py?', 'Run the command, then accept epic #20?'])('passes %j', (question) => {
     expect(cardLintProblems(with_({ question }))).not.toContain('question ends with double punctuation')
   })
 })
 
-// docketship#292: a name that opens a sentence as a form of address ("Dana, a path ...") is dropped, not turned into "You,".
-describe('a vocative owner name (docketship#292)', () => {
+// docketship#292: a greeting that opens a sentence or follows a colon (`Dana, a read-only path ...`) is dropped, not rewritten to `You, a read-only path ...`.
+describe('a vocative greeting to the owner (docketship#292)', () => {
   const owner = { login: 'danaokafor', name: 'Dana Okafor' }
-  const NAMES_OF = ['Dana Okafor', 'Dana']
-  it('secondPersonText drops a sentence-opening vocative and capitalizes the sentence', () => {
-    expect(secondPersonText('Dana, a read-only path does not exist on this host.', NAMES_OF)).toBe('A read-only path does not exist on this host.')
-    expect(secondPersonText('Checks passed. Dana, a path is missing.', NAMES_OF)).toBe('Checks passed. A path is missing.')
+  it.each([
+    ['Dana, a read-only path does not exist.', 'A read-only path does not exist.'],
+    ['Question: Dana, how should Claude reach the db?', 'Question: how should Claude reach the db?'],
+    ['Question: Dana, Claude found another route.', 'Question: Claude found another route.'],
+    ['Checks passed. Dana Okafor, should Claude merge now?', 'Checks passed. Should Claude merge now?'],
+    ['Checks passed.\nDana, should Claude merge now?', 'Checks passed.\nShould Claude merge now?'],
+    ['Dana,\ta read-only path does not exist.', 'A read-only path does not exist.'],
+  ])('drops the greeting: %j', (input, expected) => {
+    expect(secondPersonText(input, [owner.name])).toBe(expected)
+    expect(secondPerson(input, owner)).toBe(expected)
   })
-  it('secondPersonText drops a colon-led vocative and keeps the label', () => {
-    expect(secondPersonText('Question: Dana, how should Claude reach the host?', NAMES_OF)).toBe('Question: how should Claude reach the host?')
+
+  it('drops an @login greeting', () => {
+    expect(secondPerson('@danaokafor, Claude found another route.', owner)).toBe('Claude found another route.')
   })
-  it('secondPerson drops a sentence-opening vocative and a colon-led one', () => {
-    expect(secondPerson('Dana, a read-only path does not exist on this host.', owner)).toBe('A read-only path does not exist on this host.')
-    expect(secondPerson('Question: Dana, how should Claude reach the host?', owner)).toBe('Question: how should Claude reach the host?')
-    expect(secondPerson('Checks passed. Dana, a path is missing.', owner)).toBe('Checks passed. A path is missing.')
+
+  it.each([
+    ['Dana, who owns the repo, approves it.', 'You, who owns the repo, approves it.'],
+    ['Dana, Sam, and Alex review the diff.', 'You, Sam, and Alex review the diff.'],
+    ['Dana, Sam, or Alex review the diff.', 'You, Sam, or Alex review the diff.'],
+    ['Tell Dana, then merge.', 'Tell you, then merge.'],
+  ])('keeps a subject or an object as you: %j', (input, expected) => {
+    expect(secondPerson(input, owner)).toBe(expected)
   })
-  it('keeps "You," on a subject that a comma follows', () => {
-    expect(secondPersonText('Dana, who owns the repo, merges it.', NAMES_OF)).toMatch(/^You, who /)
-    expect(secondPersonText('Dana, Sam, and Alex own it.', NAMES_OF)).toMatch(/^You, Sam, and Alex /)
-    expect(secondPerson('Dana, who owns the repo, merges it.', owner)).toBe('You, who owns the repo, merges it.')
-    expect(secondPerson('Dana, Sam, and Alex own it.', owner)).toBe('You, Sam, and Alex own it.')
+
+  it('keeps "the owner" as a subject, never a greeting', () => {
+    expect(secondPerson('The owner, a read-only path does not exist.', owner)).toBe('You, a read-only path does not exist.')
   })
 })

@@ -1,6 +1,7 @@
 // REGEX-247: the frozen conjugator for third-person text written before a brief and an AskUserQuestion rejected it at write time (`brief-check.ts`, `ask-gate.ts`).
 // A story, a `## Parked` bullet or a thread message already stored in an open issue (`Alex runs the suite`, `the owner decides`) reads as written; the card page writes the name as "you" and puts the verb after it in agreement.
 // The one file that holds these patterns; scripts/lint-regex-baseline.json allowlists it. New text is second person, and `card-reason.ts` only redacts names.
+import { mentionsOf, vocativeComma } from './owner-mentions.js'
 import type { Owner } from './owner.js'
 
 /** Third-person verbs that change form after "you". */
@@ -12,8 +13,6 @@ const MARK = '\u0000'
 const SCOPE_RULES_VERB = /\bscope rules (reserves|bars|forbids|keeps|requires)\b/gi
 /** An object-side word after a verb: the verb in front of it is a verb (`and confirms that`), not a noun (`and tests`). */
 const OBJECT_SIDE = '(?=\\s+(?:that|the|a|an|it|this|these|those|each|every|all|your|whether|if|on|in|to|for|with|from|after|before)\\b)'
-/** docketship#292: the word after `Name, ` that makes the name a subject (`Dana, who owns it,`), a list item (`Dana, and Sam`) or a clause opener, so the name is no form of address. */
-export const NOT_VOCATIVE: ReadonlySet<string> = new Set(['who', 'whom', 'whose', 'which', 'and', 'or', 'but', 'then'])
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The verb form after "you": `has` becomes `have`, `needs` becomes `need`, `applies` becomes `apply`. Other words stay. */
@@ -35,23 +34,49 @@ const flipped = (verb: string): string => {
 }
 
 /**
+ * docketship#292: the text without each greeting to the owner (`Dana, a read-only path does not exist.` reads `A read-only path does not exist.`). The scan is plain character logic
+ * (`vocativeComma`); "the owner" is never a greeting, so it stays out of the name list.
+ */
+function withoutGreetings(text: string, names: readonly string[], login: string | undefined): string {
+  let out = ''
+  let from = 0
+  let upperNext = false
+  const add = (piece: string): void => {
+    if (piece === '') return
+    out += upperNext ? `${piece[0]!.toUpperCase()}${piece.slice(1)}` : piece
+    upperNext = false
+  }
+  for (const m of mentionsOf(text, names.filter((n) => n.toLowerCase() !== 'the owner'), login)) {
+    add(text.slice(from, m.start))
+    const greeting = vocativeComma(out, text.slice(m.end), m.found, false)
+    if (greeting === null) {
+      add(text.slice(m.start, m.end))
+      from = m.end
+    } else {
+      upperNext = greeting.capitalizeNext
+      from = m.end + greeting.skip
+    }
+  }
+  add(text.slice(from))
+  return out
+}
+
+/**
  * The text with each of `names` (and the GitHub `login`, when given) written as "you" ("your" for a possessive), the verb after a subject "you" in agreement,
  * and a sentence-opening "You" capitalized. "the owner" matches in any case; every other name matches as written.
  */
 function legacyYouFor(raw: string, names: readonly string[], login: string | undefined): string {
   // docketship#235: the verb after `scope rules` is plural (`scope rules reserve`), whoever the owner is.
-  const text = raw.replace(SCOPE_RULES_VERB, (_m, verb: string) => `scope rules ${verb.slice(0, -1)}`)
+  const scoped = raw.replace(SCOPE_RULES_VERB, (_m, verb: string) => `scope rules ${verb.slice(0, -1)}`)
   const sorted = [...names].sort((a, b) => b.length - a.length)
-  if (sorted.length === 0 && login === undefined) return text
+  if (sorted.length === 0 && login === undefined) return scoped
+  const text = withoutGreetings(scoped, sorted, login)
   let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?)\b)/gi, `${MARK}your${MARK}`)
   if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
   // docketship#224: a name in capitals (`ALEX RIVERA`) is the same person. A match in all lowercase stays when the name has capitals, so a first name that is also a verb (`Grant`) does not turn `grant` into "you".
   for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, 'gi'), (found) => (name.toLowerCase() !== 'the owner' && found === found.toLowerCase() && name !== name.toLowerCase() ? found : `${MARK}you${MARK}`))
   if (!out.includes(MARK)) return text
   out = out.replace(new RegExp(`${MARK}you${MARK}['\u2019]s(?!\\w)`, 'g'), `${MARK}your${MARK}`)
-  // docketship#292: a name that opens a sentence or follows a label's colon, then a comma and a lowercase word, is a form of address (`Dana, a path is missing.`). It is dropped, and the sentence opens capitalized.
-  const opensUpperText = /^\s*\p{Lu}/u.test(text)
-  out = out.replace(new RegExp(`(^|[.!?:]\\s+)${MARK}you${MARK},\\s+(?!(?:${[...NOT_VOCATIVE].join('|')})\\b)([a-z])`, 'g'), (_w, lead: string, letter: string) => `${lead}${lead.trim().endsWith(':') || (lead === '' && !opensUpperText) ? letter : letter.toUpperCase()}`)
   // docketship#235: `<Name>: confirms the total` is a subject and its verb with a colon between them.
   out = out.replace(new RegExp(`${MARK}you${MARK}:\\s+([a-z]+s)\\b`, 'g'), (whole, word: string, at: number) => (OBJECT_BEFORE.test(out.slice(0, at)) ? whole : `${MARK}you${MARK} ${agree(word)}`))
   out = out.replace(new RegExp(`${MARK}you${MARK}(\\s+)([a-z]+(?:n't)?)`, 'g'), (whole, space: string, word: string, at: number) =>

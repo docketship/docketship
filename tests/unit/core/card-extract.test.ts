@@ -175,25 +175,6 @@ describe('readCardExtract', () => {
   })
 })
 
-describe('withCardExtract: no double terminal punctuation on a headline (docketship#292)', () => {
-  it.each([
-    ['Run the command from a Needs You card, then accept epic #20.', 'Run the command from a Needs You card, then accept epic #20?'],
-    ['Accept epic #20!', 'Accept epic #20?'],
-    ['Do: accept epic #20.?', 'Accept epic #20?'],
-  ])('a task step %j heads the card as %j', (question, headline) => {
-    const d = decisionOf(withCardExtract(rowOf(TASK), taskExtract({ question })))
-    expect(d.question).toBe(headline)
-    expect(d.task?.step).toBe(headline.slice(0, -1))
-    expect(problems(withCardExtract(rowOf(TASK), taskExtract({ question })))).toEqual([])
-  })
-
-  it.each(['Should the build pin the Docker base image or upgrade cryptography.?', 'Should the build pin the Docker base image or upgrade cryptography!?'])('a choice question %j loses the mark before the question mark', (question) => {
-    const d = decisionOf(withCardExtract(rowOf(FORK), forkExtract({ question })))
-    expect(d.question).toBe('Should the build pin the Docker base image or upgrade cryptography?')
-    expect(d.questions![0]!.question).toBe('Should the build pin the Docker base image or upgrade cryptography?')
-  })
-})
-
 describe('withCardExtract', () => {
   it('turns a prose fork into two clickable choices with a (Recommended) mark and a drafted recommendation', () => {
     const row = rowOf(FORK)
@@ -223,6 +204,29 @@ describe('withCardExtract', () => {
     expect(d.recommendationRead).toBeUndefined()
     expect(d.after).toBe('The thread carries on once the bucket exists.')
     expect(problems(out)).toEqual([])
+  })
+
+  // docketship#292: the model closes a step with a period or an exclamation mark; the card appends `?`, so the trailing mark must go first.
+  it.each([
+    ['a period', 'Do: run the command from a Needs You card, then accept epic #20.'],
+    ['a period and a question mark', 'Do: run the command from a Needs You card, then accept epic #20.?'],
+    ['an exclamation mark', 'Do: run the command from a Needs You card, then accept epic #20!'],
+    ['a colon and a space', 'Do: run the command from a Needs You card, then accept epic #20: '],
+  ])('ends a task card question in a single ? when the step ends with %s', (_name, question) => {
+    const d = decisionOf(withCardExtract(rowOf(TASK), taskExtract({ question })))
+    expect(d.question).toBe('Run the command from a Needs You card, then accept epic #20?')
+    expect(d.task).toEqual({ step: 'Run the command from a Needs You card, then accept epic #20' })
+    expect(d.options[0]).toMatchObject({ text: 'Done: Run the command from a Needs You card, then accept epic #20' })
+  })
+
+  it('normalizes a choice question that ends in ".?" to a single ?', () => {
+    const d = decisionOf(withCardExtract(rowOf(FORK), forkExtract({ question: 'Should the build pin the Docker base image or upgrade cryptography.?' })))
+    expect(d.question).toBe('Should the build pin the Docker base image or upgrade cryptography?')
+  })
+
+  it('keeps a trailing dot inside a file name on a choice question', () => {
+    const d = decisionOf(withCardExtract(rowOf(FORK), forkExtract({ question: 'Should the build keep predictor.py or drop it?' })))
+    expect(d.question).toBe('Should the build keep predictor.py or drop it?')
   })
 
   it('keeps a task card as it was when the row offers no reply to carry Done', () => {

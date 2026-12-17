@@ -91,6 +91,55 @@ describe('scoped settle evaluation equals the whole-world evaluation (docketship
     expect(fired.length).toBe(4)
   })
 
+  // docketship#292: an epic's passing verify thread settles once a child story closes after the verify run launched. The epic row (one closed child, same count) does not change when that child's `closedAt` advances, so the scope must widen from the child story to its epic.
+  it('settles an epic verify thread in the scoped evaluation when a child story closes after the verify run launched', async () => {
+    const EPIC = `epic:${REPO}#60` as SubjectKey
+    const CHILD = storyKey(61)
+    const VERIFY = threadIdFor(EPIC, 'dddddddd-aaaa-4aaa-8aaa-000000000060')
+    const childOf = (closedAt: string, title = 'Story 61'): IssueFacts => issueOf(61, { state: 'closed', stateReason: 'completed', closedAt, epic: EPIC, title })
+    const w: World = {
+      issues: [issueOf(60, { key: EPIC, kind: 'epic', title: 'EPIC: mirror', url: `https://github.com/${REPO}/issues/60`, children: [{ ref: `${REPO}#61`, state: 'closed' }] }), childOf(iso(-60 * MIN))],
+      prs: [],
+      threads: [thread({ threadId: VERIFY, messages: [message('verify60', 'WAITING ON OWNER: epic verification passed (docketship closes the epic unless a hold keeps it for the owner)')] })],
+      launches: [{ ...launchOf(60), threadId: VERIFY, subjectKey: EPIC, kind: 'verify', createdAt: iso(-30 * MIN) }],
+      automation: [],
+    }
+    const ledger = () => ({ launches: w.launches, adopted: {}, snoozes: [], automation: w.automation })
+    const feed = testRowFeed({ github: () => ({ issues: w.issues, prs: w.prs, envs: [], problem: null }), threads: () => w.threads, ledger, policy: () => policy }, () => new Date(T0))
+    const worldOf = (): HubWorld => ({ at: new Date(T0), threads: w.threads, github: { issues: w.issues, prs: w.prs, envs: [], problem: null }, ledger: ledger(), policy, t3: { threads: w.threads, problem: null } })
+    const settles = (found: AutomationAction[]): string[] => found.filter((a) => a.rule === 'settle-superseded').map(keyOf).sort()
+    let carry = new Set<SubjectKey>()
+
+    const oracle = async (): Promise<string[]> => {
+      await feed.settle()
+      const rows = [...w.issues.map((i) => i.key), ...w.prs.map((p) => p.key)].flatMap((key) => feed.rowOf(key) ?? [])
+      const world = worldOf()
+      return settles(due({ rows, bound: bind(w.threads, world.ledger), allThreads: new Map(w.threads.map((t) => [t.threadId, t])), launches: w.launches, automation: w.automation, prs: w.prs, issues: w.issues, budgets: DEFAULT_BUDGETS, now: world.at }))
+    }
+    const step = async (name: string, change: () => void, expectDue: string[]): Promise<void> => {
+      change()
+      const batch = await feed.take('settle')
+      const expected = await oracle()
+      expect(expected, `${name}: the oracle finds what the step is built to trigger`).toEqual(expectDue)
+      const scope = scopedDueInput(worldOf(), new Set([...batch.subjects, ...carry]), feed.rowOf)
+      const found = due(scope.input)
+      expect(settles(found), `${name}: scoped equals whole-world`).toEqual(expected)
+      for (const a of found.filter((f) => f.rule === 'settle-superseded')) {
+        w.automation.push({ threadId: 'threadId' in a ? a.threadId : '', rule: a.rule, key: null, value: null, at: iso(0), status: 'sent' } as AutomationRecord)
+        w.threads = w.threads.map((t) => (t.threadId === ('threadId' in a ? a.threadId : '') ? { ...t, settledAt: iso(0), updatedAt: iso(0) } : t))
+      }
+      carry = new Set(found.filter((f) => f.rule === 'settle-superseded').map((f) => f.subject))
+      await feed.take('settle')
+      expect(await oracle(), `${name}: nothing is left due`).toEqual([])
+    }
+
+    await step('every child story closed before the verify run launched', () => undefined, [])
+    // The feed names the child story (its title moved with the reclose) and not the epic: the epic still lists one closed child, so its row is the same.
+    await step('the child story closes again after the verify run launched', () => {
+      w.issues = w.issues.map((i) => (i.key === CHILD ? childOf(iso(-10 * MIN), 'Story 61, reclosed') : i))
+    }, [`settle-superseded|${VERIFY}`])
+  })
+
   it('widens the subjects to every subject that shares a thread with one asked for, and to a dk thread whose story has no row', async () => {
     const issues = [issueOf(2), issueOf(9)]
     const prs = [prFixture({ key: `pr:${REPO}#12`, number: 12, closes: [storyKey(2)], headRef: 'feature/x' })]

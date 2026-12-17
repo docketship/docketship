@@ -3,8 +3,8 @@
 import { diffStat } from './card-insight.js'
 import type { Decision, RecommendationRead } from './model.js'
 import type { Owner } from './owner.js'
-import { legacySecondPerson, NOT_VOCATIVE } from './legacy-second-person.js'
-import { mentionsOf, THE_OWNER, usableLogin } from './owner-mentions.js'
+import { legacySecondPerson } from './legacy-second-person.js'
+import { mentionsOf, THE_OWNER, usableLogin, vocativeComma } from './owner-mentions.js'
 
 /** The only model that writes these lines. */
 export const REASON_MODEL = 'claude-haiku-5-5'
@@ -72,25 +72,30 @@ function youFor(text: string, names: readonly string[], login: string | undefine
   const opensUpper = /^\s*\p{Lu}/u.test(text)
   let out = ''
   let from = 0
+  let upperNext = false
+  const add = (piece: string): void => {
+    if (piece === '') return
+    out += upperNext ? `${piece[0]!.toUpperCase()}${piece.slice(1)}` : piece
+    upperNext = false
+  }
   for (const m of found) {
-    out += text.slice(from, m.start)
+    add(text.slice(from, m.start))
     const rest = text.slice(m.end)
-    // docketship#292: a name that opens a sentence or follows a label's colon, then a comma and a lowercase word, is a form of address (`Dana, a path is missing.`). It is dropped, not written as "You,".
-    const before = text.slice(0, m.start).trimEnd()
-    const next = /^,\s+([a-z][\w'-]*)/.exec(rest)
-    const lead = before === '' ? 'start' : '.!?'.includes(before.slice(-1)) ? 'sentence' : before.endsWith(':') ? 'label' : null
-    if (lead !== null && next !== null && !NOT_VOCATIVE.has(next[1]!) && /^\s/.test(out.slice(-1) || ' ')) {
-      const at = m.end + rest.indexOf(next[1]!)
-      out += lead === 'sentence' || (lead === 'start' && opensUpper) ? text.charAt(at).toUpperCase() : text.charAt(at)
-      from = at + 1
+    // docketship#292: a greeting (`Dana, a read-only path ...`) names no subject; the name and its comma go.
+    const greeting = vocativeComma(out, rest, m.found, m.name === THE_OWNER)
+    if (greeting !== null) {
+      upperNext = greeting.capitalizeNext
+      from = m.end + greeting.skip
       continue
     }
+    upperNext = false
     const own = possessiveLength(rest)
     const possessive = own > 0 || (m.name === THE_OWNER && opensWithOwnedNoun(rest))
     out += youWord(possessive ? 'your' : 'you', out, opensUpper)
     from = m.end + own
   }
-  return out + text.slice(from)
+  add(text.slice(from))
+  return out
 }
 
 /**
