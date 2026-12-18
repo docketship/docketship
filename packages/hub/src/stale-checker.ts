@@ -52,15 +52,26 @@ export function createStaleChecker(options: StaleCheckerOptions): StaleChecker {
     sync(candidates) {
       const groups = new Map<string, StaleCandidate[]>()
       for (const c of candidates) groups.set(`${c.repo}|${c.baseRef}|${c.since}`, [...(groups.get(`${c.repo}|${c.baseRef}|${c.since}`) ?? []), c])
+      // docketship#296: the rows this sync follows read `found` as it stood before the sync. `onChange` forces a compute past the rest, so it fires only for an entry those rows did not hold; a held
+      // answer that called it on every sync made each compute force the next one.
+      const read = new Map(found)
       found.clear()
+      let moved = false
       for (const [id, members] of groups) {
-        const apply = (changedAt: string | null, fresh = false): void => {
-          if (changedAt !== null) for (const m of members) found.set(m.key, { check: m.check, changedAt })
-          if (changedAt !== null && !fresh) options.onChange?.()
+        /** Records the answer for each member, and answers true when one member's entry differs from `before`. */
+        const apply = (changedAt: string | null, before: ReadonlyMap<string, { check: string; changedAt: string }>): boolean => {
+          if (changedAt === null) return false
+          let changed = false
+          for (const m of members) {
+            const was = before.get(m.key)
+            if (was?.check !== m.check || was.changedAt !== changedAt) changed = true
+            found.set(m.key, { check: m.check, changedAt })
+          }
+          return changed
         }
         const held = answered.get(id)
         if (held !== undefined && options.now() - held.at < 10 * 60_000) {
-          apply(held.changedAt)
+          if (apply(held.changedAt, read)) moved = true
           continue
         }
         const first = members[0]!
@@ -68,12 +79,14 @@ export function createStaleChecker(options: StaleCheckerOptions): StaleChecker {
           .readChange(first.repo, first.baseRef, first.since)
           .then((changedAt) => {
             answered.set(id, { at: options.now(), changedAt })
-            apply(changedAt, true)
+            // The rows built since this sync read `found` as it stands now; `apply` reads each member's entry before it writes it.
+            if (apply(changedAt, found)) options.onChange?.()
           })
           .catch((error: unknown) => options.warn(`stale-checker: reading ${first.repo} ${first.baseRef} failed: ${errorMessage(error)}`))
           .finally(() => running.delete(task))
         running.add(task)
       }
+      if (moved) options.onChange?.()
     },
     stale: () => found,
     async settled() {

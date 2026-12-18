@@ -1449,3 +1449,124 @@ describe('hub-resource: the rows compute rests in proportion to its own length w
     }
   })
 })
+
+// docketship#296: the 2026-12-17 and 2026-12-18 records (cpu 127% and 125%) came from a hub whose main thread was busy 99% of one core, with `compute` holding 67 s of a 120 s profile. The stack
+// `compute > sync > apply > onChange > recomputeForAnswer` showed the stale checker calling `onChange` for an answer it already held on every sync, so each compute forced the next one past the #265 rest.
+describe('hub-resource: a held stale-checker answer forces no rows compute (#296)', () => {
+  const COMPUTE_MS = 2_000
+  const RUN_MS = 6 * MIN
+  const STALE_REPO = 'acme/app'
+  const red: MirrorPr = {
+    number: 91, title: 'feat: pr 91', state: 'open', draft: false, headSha: 'b'.repeat(40), headRef: 'feature/pr-91', baseRef: 'develop', updatedAt: '2026-11-06T11:00:00Z', labels: [], checks: 'failure',
+    ext: {
+      url: `https://github.com/${STALE_REPO}/pull/91`, mergeable: 'MERGEABLE', closingIssues: [], body: '', reviewDecision: null, files: [], filesTruncated: false,
+      checksAt: '2026-11-06T10:00:00Z', failingCheckContexts: [{ name: 'hygiene', conclusion: 'FAILURE', state: null }],
+    },
+  }
+
+  it('runs a 2 s compute no more than the rest allows across 6 minutes with one red PR whose workflow changed after its check, so the hub-resource sampler captures no profile', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'Date', 'performance'] })
+    try {
+      const state = createMemoryStateStore()
+      const mirror = createStateStoreMirrorStore({ store: state })
+      await mirror.saveMeta(STALE_REPO, { repo: STALE_REPO, defaultBranch: 'develop', etag: null })
+      await mirror.saveIssues(STALE_REPO, [], [], [])
+      await mirror.savePrs(STALE_REPO, [red], [red.number], [])
+      const github = createHubGithub({ store: state, repos: [STALE_REPO] })
+      const link = createAgentLink({ store: createMemoryThreadStore(), timeoutMs: 1000, log: () => undefined, newId: () => 'req' })
+      const policy = { repos: { [STALE_REPO]: { ...DEFAULT_REPO_POLICY, risk: 'some' as const } } }
+      const bus = createWakeBus()
+      let version = 0
+      let busyMs = 0
+      let computes = 0
+      let reads = 0
+      const app = createHubApp({
+        token: 'test-token',
+        version: '1',
+        github,
+        link,
+        liveWake: bus.subscribe,
+        rows: {
+          policy: () => policy,
+          minRecomputeMs: LIVE_MIN_RECOMPUTE_MS,
+          computeRestRatio: LIVE_COMPUTE_REST_RATIO,
+          // The live hub's row log observes each compute (STL-12), so a change derives with no page read.
+          rowLog: {
+            recordAttempt: async () => undefined,
+            observeCore: () => undefined,
+            recordAutomation: () => undefined,
+            noteCause: () => undefined,
+            recordCheck: () => undefined,
+            notePress: () => undefined,
+            start: async () => undefined,
+            stop: async () => undefined,
+          },
+          // The workflow on `develop` changed after the PR's failing check, so the card offers Re-run checks first.
+          workflowChange: async () => {
+            reads += 1
+            return '2026-11-06T11:30:00Z'
+          },
+          incremental: {
+            version: () => version,
+            // The rows of the live mirror, after 2 s of the main thread per compute.
+            derived: async () => {
+              computes += 1
+              await new Promise((resolve) => setTimeout(resolve, COMPUTE_MS))
+              busyMs += COMPUTE_MS
+              const { github: snapshot } = await readGithubSnapshot(github, {}, new Date())
+              return deriveRows({ github: snapshot, t3: { threads: [], problem: null }, ledger: { launches: [], adopted: {}, snoozes: [], automation: [] }, policy }, new Date())
+            },
+          },
+        },
+      })
+      const heal = await healRig()
+      let profiles = 0
+      const resource = createHubResource({
+        probe: {
+          sample: () => ({ at: performance.now(), cpuMicros: busyMs * 1000, heapUsed: 10 * MB, heapLimit: CAP }),
+          profile: async () => {
+            profiles += 1
+            return { file: '/state/heal/cpu-296.cpuprofile', top: [{ name: 'compute (rows-service.ts:520)', selfMs: 6_000 }] }
+          },
+          heapSnapshot: async () => ({ file: '/state/heal/heap-296.heapsnapshot' }),
+        },
+        heal: heal.heal,
+        random: () => 0.5,
+        schedule: (run, delayMs) => {
+          const timer = setTimeout(run, delayMs)
+          return () => clearTimeout(timer)
+        },
+        exit: () => undefined,
+        log: () => undefined,
+      })
+      // One page read derives. At 30 s one change moves the incremental version, as a thread message does on the live hub; nothing moves after it.
+      void app.service('api/rows').find({})
+      const change = setTimeout(() => {
+        version += 1
+        bus.wake()
+      }, 30_000)
+      resource.start()
+      try {
+        await vi.advanceTimersByTimeAsync(RUN_MS)
+      } finally {
+        clearTimeout(change)
+        resource.stop()
+      }
+      // The first compute, the one the read's answer forces, and the one the 30 s change asks for.
+      expect(computes).toBeGreaterThanOrEqual(2)
+      expect(computes).toBeLessThanOrEqual(3)
+      expect(busyMs / RUN_MS).toBeLessThan(0.2)
+      expect(profiles).toBe(0)
+      expect(await heal.heals('hub-resource')).toEqual([])
+      // The read found the change once, and the card recommends Re-run checks.
+      const page = app.service('api/rows').find({})
+      await vi.advanceTimersByTimeAsync(COMPUTE_MS)
+      const { data: rows } = (await page) as { data: Array<{ key: string; presentation: { decision?: { pick?: string } } }> }
+      expect(reads).toBe(1)
+      expect(rows.find((row) => row.key === `pr:${STALE_REPO}#91`)?.presentation.decision?.pick).toBe('rerun-checks')
+      await app.teardown()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
