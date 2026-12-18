@@ -36,3 +36,49 @@ describe('createStaleChecker', () => {
     expect((await run(new Error('gh down'))).checker.stale().size).toBe(0)
   })
 })
+
+// docketship#296: `onChange` forces a rows compute past the #265 rest. A held answer the rows already read must not call it, or each compute's sync forces the next one and the hub's main thread never
+// idles (99% of one core on 2026-12-18). A read that finds a change the rows did not hold calls it once.
+describe('createStaleChecker onChange', () => {
+  const ITEM = { key: 'pr:o/r#1', repo: 'o/r', baseRef: 'develop', since: '2026-11-10T00:00:00.000Z', check: 'hygiene' }
+  const checkerWith = (answer: string | null) => {
+    let changes = 0
+    const checker = createStaleChecker({ readChange: async () => answer, now: () => 0, onChange: () => void (changes += 1), warn: () => {} })
+    return { checker, changes: () => changes }
+  }
+
+  it('calls onChange once when a read finds a workflow change the rows did not hold', async () => {
+    const { checker, changes } = checkerWith('2026-11-21T09:00:00.000Z')
+    checker.sync([ITEM])
+    await checker.settled()
+    expect(changes()).toBe(1)
+  })
+
+  it('calls onChange zero times across ten syncs that reuse the held answer', async () => {
+    const { checker, changes } = checkerWith('2026-11-21T09:00:00.000Z')
+    checker.sync([ITEM])
+    await checker.settled()
+    for (let i = 0; i < 10; i++) checker.sync([ITEM])
+    await checker.settled()
+    expect(changes()).toBe(1)
+    expect(checker.stale().get(ITEM.key)).toEqual({ check: 'hygiene', changedAt: '2026-11-21T09:00:00.000Z' })
+  })
+
+  it('calls onChange once when a new PR joins a held answer, since the rows did not hold it', async () => {
+    const { checker, changes } = checkerWith('2026-11-21T09:00:00.000Z')
+    checker.sync([ITEM])
+    await checker.settled()
+    checker.sync([ITEM, { ...ITEM, key: 'pr:o/r#2', check: 'gate' }])
+    checker.sync([ITEM, { ...ITEM, key: 'pr:o/r#2', check: 'gate' }])
+    await checker.settled()
+    expect(changes()).toBe(2)
+  })
+
+  it('calls onChange zero times when the read finds no change', async () => {
+    const { checker, changes } = checkerWith(null)
+    checker.sync([ITEM])
+    await checker.settled()
+    checker.sync([ITEM])
+    expect(changes()).toBe(0)
+  })
+})
