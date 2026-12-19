@@ -1,6 +1,6 @@
 // docketship#263: scripts/measure-card-extract.ts. A run without `--run` sends nothing; a run with `--run` needs the four rates and writes the report the owner reads.
 import { describe, expect, it } from 'vitest'
-import { measureCardExtract, type MeasureIo } from '../../scripts/measure-card-extract.ts'
+import { measureCardExtract, writeReportFile, type MeasureIo } from '../../scripts/measure-card-extract.ts'
 import { OWNER_WAIT } from '../../src/core/model.ts'
 import { buildRow } from '../fixtures/cards/shapes.ts'
 
@@ -78,5 +78,21 @@ describe('measureCardExtract', () => {
     const h = harness()
     await measureCardExtract(['--rows', 'rows.json', '--run', '--limit', '1', ...RATES], h.io)
     expect(h.calls).toHaveLength(1)
+  })
+})
+
+describe('writeReportFile', () => {
+  it('creates the missing docs/analysis directory before it writes the report', async () => {
+    const { mkdtemp, readFile: read, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const dir = await mkdtemp(join(tmpdir(), 'measure-263-'))
+    try {
+      const path = join(dir, 'docs', 'analysis', 'haiku-card-extract-2026-12-19.md')
+      await writeReportFile(path, 'report text')
+      expect(await read(path, 'utf8')).toBe('report text')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

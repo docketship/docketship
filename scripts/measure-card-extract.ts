@@ -8,7 +8,8 @@
 //          --input-rate <usd/MTok> --output-rate <usd/MTok> --cache-read-rate <usd/MTok> --cache-write-rate <usd/MTok>
 //      The rates come from the current Haiku price list; the script holds none. The report lands in docs/analysis/haiku-card-extract-<date>.md.
 // Exit 0 on success, 2 on bad usage (a missing flag, rates or key). The key is read from the environment and never printed.
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { createCardReasonCall } from '../src/adapters/card-reason-model.ts'
 import type { CardExtractRequest } from '../src/core/card-extract.ts'
 import { measureTargets, pickEndedTargets, renderMeasureReport, summarizeSamples, type Rates } from '../src/core/card-extract-measure.ts'
@@ -23,6 +24,12 @@ export interface MeasureIo {
   hasKey: () => boolean
   stdout: (text: string) => void
   stderr: (text: string) => void
+}
+
+// docs/analysis/ does not exist in a fresh checkout, so the measured run created no report after its API call returned.
+export async function writeReportFile(path: string, text: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, text)
 }
 
 const flag = (args: readonly string[], name: string): string | undefined => {
@@ -84,7 +91,7 @@ export async function measureCardExtract(args: readonly string[], io: MeasureIo)
 if (import.meta.url === `file://${process.argv[1]}`) {
   const io: MeasureIo = {
     readFile: (path) => readFile(path, 'utf8'),
-    writeFile: (path, text) => writeFile(path, text),
+    writeFile: writeReportFile,
     call: createCardReasonCall<CardExtractRequest>(() => process.env.ANTHROPIC_API_KEY),
     now: () => performance.now(),
     today: () => new Date().toISOString().slice(0, 10),
