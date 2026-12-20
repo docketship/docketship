@@ -64,6 +64,31 @@ describe('pickMoscowReviews', () => {
     const other = ['a', 'b', 'c'].map((sha): AutomationRecord => ({ threadId: key(9), rule: MOSCOW_REVIEW_RULE, key: sha, value: null, at }))
     expect(pick({ automation: other })).toHaveLength(1)
   })
+  // docketship#300: a story thread that pushed the new head and ended `claims-done` leaves the PR row busy with ended work, and the pick read only idle rows, so three prediction PRs sat red for 21 hours.
+  describe('a PR whose thread said done and pushed a new head after its review', () => {
+    const doneRow = (n: number, draining = false): Row =>
+      row(n, ['checks'], { kind: 'busy', facts: { kind: 'red', why: ['checks'] }, work: { kind: 'ended', draining, thread: { threadId: 't1', createdAt: '2026-12-19T20:00:00.000Z' }, ending: { kind: 'claims-done' } } } as never)
+    const reviewed = (sha: string): AutomationRecord => ({ threadId: key(7), rule: MOSCOW_REVIEW_RULE, key: sha, value: null, at: '2026-12-19T20:30:00.000Z' })
+    it('gets a confirming review that targets the current head sha', () => {
+      expect(pick({ rows: [doneRow(7)], automation: [reviewed('sha-old')] })).toEqual([{ key: key(7), repo: REPO, headSha: 'sha-7' }])
+    })
+    it('gets the confirming review after a pure rebase: the head sha changed, whatever the patch holds', () => {
+      const rebased = prSnapshot(REPO, 7, { checks: 'failure', headSha: 'rebased-sha', failingChecks: failing('moscow-review') })
+      expect(pick({ rows: [doneRow(7)], prs: [rebased], automation: [reviewed('sha-old')] })).toEqual([{ key: key(7), repo: REPO, headSha: 'rebased-sha' }])
+    })
+    it('keeps the cap of 3 review heads per PR and the one record per head', () => {
+      expect(pick({ rows: [doneRow(7)], automation: ['a', 'b', 'c'].map(reviewed) })).toEqual([])
+      expect(pick({ rows: [doneRow(7)], automation: [reviewed('sha-7')] })).toEqual([])
+    })
+    it('waits while the ended thread still drains, and for a thread that did not say done', () => {
+      expect(pick({ rows: [doneRow(7, true)] })).toEqual([])
+      const asking = row(7, ['checks'], { kind: 'busy', facts: { kind: 'red', why: ['checks'] }, work: { kind: 'asking', thread: { threadId: 't1' }, question: 'q' } } as never)
+      expect(pick({ rows: [asking] })).toEqual([])
+    })
+    it('takes no slot for the ended thread itself', () => {
+      expect(pick({ rows: [doneRow(7)], policyOf: () => ({ autostart: { max: 1 }, fixSkipChecks: ['moscow-review'] }) as never })).toHaveLength(1)
+    })
+  })
   it('takes at most as many picks as the slot budget and the thread cap leave', () => {
     const rows = [1, 2, 3].map((n) => row(n))
     const prs = [1, 2, 3].map((n) => prSnapshot(REPO, n, { checks: 'failure', headSha: `sha-${n}`, failingChecks: failing('moscow-review') }))
