@@ -1,6 +1,7 @@
 // docketship#4303: a red PR whose failing checks are process checks that include `moscow-review` gets a MoSCoW review thread, once per head sha and at most MOSCOW_REVIEW_MAX_ROUNDS times per PR.
 // Pure: no I/O.
 import { failsMoscowReview, processWaitOf } from '../core/process-checks.js'
+import { staleDoneClaim } from '../core/present.js'
 import type { AutomationRecord, LaunchRecord, PrSnapshot, RepoPolicy, Row, SubjectKey, ThreadFacts } from '../core/model.js'
 import { newestAssistantMessage } from '../core/work.js'
 import { runningThreadCount } from './start-queue.js'
@@ -25,7 +26,7 @@ interface MoscowReviewPick {
 }
 
 /**
- * The idle PR rows whose red head fails only process checks (`processWaitOf`: `why` is `['checks']`, every failing check is on the repo's `fix.skip_checks`) and fails `moscow-review` among them.
+ * The idle PR rows (and rows whose thread said done, `staleDoneClaim`) whose red head fails only process checks (`processWaitOf`: `why` is `['checks']`, every failing check is on the repo's `fix.skip_checks`) and fails `moscow-review` among them.
  * A Fix cannot clear that check, so the hub starts a review thread over the head. One `moscow-review` record per head sha, written before the launch, is the cap: a push earns the new sha its own
  * review. A repo that takes `moscow-review` off `fix.skip_checks` keeps the Fix and gets no review thread. Each pick takes one slot of `maxThreads`, of `slotBudget` and of the repo's
  * `autostart.max` (that max less the repo's running threads), so a backlog of red heads drains over several ticks.
@@ -52,7 +53,9 @@ export function pickMoscowReviews(input: {
   const picks: MoscowReviewPick[] = []
   for (const row of input.rows) {
     if (slots <= 0) break
-    if (row.kind !== 'pr' || input.queued(row.key) || row.state.kind !== 'idle' || row.state.t3 !== 'ok' || row.state.facts.kind !== 'red') continue
+    // docketship#300: a story thread that pushed the head and ended `claims-done` leaves the row busy with ended work; the Fix scan reads that row as idle red (`staleDoneClaim`), and so does this pick.
+    const idle = row.state.kind === 'idle' && row.state.t3 === 'ok'
+    if (row.kind !== 'pr' || input.queued(row.key) || !(idle || staleDoneClaim(row.state)) || row.state.facts.kind !== 'red') continue
     const pr = prOf.get(row.key)
     const policy = input.policyOf(row.repo.toLowerCase())
     if (pr === undefined || policy === undefined || policy.autostart === null || pr.headSha === null || pr.isDraft) continue
