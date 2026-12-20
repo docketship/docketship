@@ -15,6 +15,8 @@
 // for a day while a failed merge batch was what held them.
 // docketship#138: seven green PRs sat at "Auto-merges at" for 18 hours behind a stack hold and no note named it. A hold `dueCandidates` names (a stack, an update hold, a verify gate) reads as waiting until the PR is 30 minutes
 // past "Auto-merges at"; after that the record's key is the hold's reason. A PR that only waits its turn (one merge per repo per tick), a pause, a freeze and a done-check run still in flight stay waiting.
+// docketship#299: a hub restart re-arms every passed deadline, so the check ran again on an unchanged hold once the 24 h cap lapsed, and two records of prediction#3868 filed a self-heal story. A check
+// whose cause equals the subject's newest record at or after the row's "Auto-merges at" writes nothing; a stale-claim release still runs.
 import { mergeLane } from '../../../src/core/automation.ts'
 import { batchWaitOf } from '../../../src/core/batch-lane.ts'
 import { doneCheckWaitOf, isDoneCheckRecord } from '../../../src/core/done-check-gate.ts'
@@ -38,7 +40,8 @@ const RECHECK_MS = 5 * MIN_MS
 const HOLD_STALL_MS = 30 * MIN_MS
 
 export interface MergeStalledOptions {
-  heal: Pick<HubHeal, 'run'>
+  /** `all` gives the heal records the hub sees, so a check that finds the cause the row's note already names writes nothing (docketship#299). */
+  heal: Pick<HubHeal, 'run' | 'all'>
   deadlines: RowDeadlines
   /** The rows and PRs as they are when a deadline fires. */
   read(): Promise<{ rows: readonly Row[]; prs: readonly PrSnapshot[] }>
@@ -157,7 +160,19 @@ export function createMergeStalled(options: MergeStalledOptions): MergeStalled {
     return heldTooLong ? { reason: queued } : { reason: queued, waiting: true }
   }
 
+  /**
+   * docketship#299: the cause of the subject's newest `heal:merge-stalled` record when it is no older than `mergesAt` (this episode of the row), else null. A hub restart re-arms every passed deadline,
+   * so the check runs again on an unchanged blocker once the 24 h cap has lapsed.
+   */
+  const noted = (key: SubjectKey, mergesAt: string): string | null => {
+    const rule = healRule('merge-stalled')
+    let newest: AutomationRecord | undefined
+    for (const r of options.heal.all()) if (r.rule === rule && r.threadId === key && (newest === undefined || Date.parse(r.at) > Date.parse(newest.at))) newest = r
+    return newest !== undefined && Date.parse(newest.at) >= Date.parse(mergesAt) ? newest.key : null
+  }
+
   async function check(key: SubjectKey): Promise<void> {
+
     const { rows, prs } = await options.read()
     const row = rows.find((r) => r.key === key)
     const snap = prs.find((p) => p.key === key)
@@ -183,6 +198,8 @@ export function createMergeStalled(options: MergeStalledOptions): MergeStalled {
     }
     firstLook.delete(key)
     const blocker = found ?? { reason: `no blocker found: the merge lane has not merged it since ${row.state.facts.mergesAt}` }
+    // docketship#299: the row's note already reads this cause for this "Auto-merges at"; a second record names nothing new, and two records of one subject in 7 days file a self-heal story.
+    if (blocker.repair === undefined && noted(key, row.state.facts.mergesAt) === blocker.reason) return
     await options.heal.run({ subject: key, invariant: 'merge-stalled', cause: blocker.reason, reversal: HEAL_INVARIANTS['merge-stalled']?.reversal ?? '' }, blocker.repair ?? (async () => undefined))
   }
 
