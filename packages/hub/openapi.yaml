@@ -65,6 +65,8 @@ tags:
     description: The /api/setup-page group
   - name: walkthrough
     description: The /api/walkthrough group
+  - name: status-review
+    description: The /api/status-review group
   - name: story-budget
     description: The /api/story-budget group
   - name: policy-ceiling
@@ -15367,6 +15369,298 @@ paths:
                     const: true
                 required:
                   - ok
+                additionalProperties: false
+        "400":
+          description: Invalid query, id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "401":
+          description: Missing or wrong credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "403":
+          description: The credential does not reach this route (the table in docs/security.md)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "404":
+          description: No such path or id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "405":
+          description: The service does not declare this method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+  /api/status-review:
+    get:
+      tags:
+        - status-review
+      operationId: status-review.find
+      summary: The daily status review setting (on or off, UTC time of day), its defaults and the newest reports
+      security:
+        - cookieAuth: []
+        - apiToken: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                    description: True when the hub runs the review each day
+                  time:
+                    type: string
+                    pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                    description: The UTC time of day the review runs, HH:MM
+                  defaults:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                        description: True when the hub runs the review each day
+                      time:
+                        type: string
+                        pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                        description: The UTC time of day the review runs, HH:MM
+                    required:
+                      - enabled
+                      - time
+                    additionalProperties: false
+                  reports:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            dueAt:
+                              type: string
+                            kind:
+                              type: string
+                              const: report
+                            stalls:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    enum:
+                                      - owner-blocker
+                                      - stale-review
+                                      - checks-disagree
+                                      - ready-no-thread
+                                  subject:
+                                    type: string
+                                    description: The subject key of the story or PR the stall sits on
+                                  held:
+                                    description: How many open stories an owner-blocker holds
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  detail:
+                                    type: string
+                                  clears:
+                                    type: string
+                                    description: The hub verb or owner step that clears the stall
+                                required:
+                                  - kind
+                                  - subject
+                                  - detail
+                                  - clears
+                                additionalProperties: false
+                          required:
+                            - dueAt
+                            - kind
+                            - stalls
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            dueAt:
+                              type: string
+                            kind:
+                              type: string
+                              const: skipped
+                            error:
+                              type: string
+                          required:
+                            - dueAt
+                            - kind
+                            - error
+                          additionalProperties: false
+                    description: The newest reports, newest first
+                required:
+                  - enabled
+                  - time
+                  - defaults
+                  - reports
+                additionalProperties: false
+        "400":
+          description: Invalid query, id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "401":
+          description: Missing or wrong credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "403":
+          description: The credential does not reach this route (the table in docs/security.md)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "404":
+          description: No such path or id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "405":
+          description: The service does not declare this method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+  /api/status-review:save:
+    post:
+      tags:
+        - status-review
+      operationId: status-review.save
+      summary: Save the daily status review setting into `settings:status-review` and re-arm its deadline
+      security:
+        - cookieAuth: []
+        - apiToken: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                  description: True when the hub runs the review each day
+                time:
+                  type: string
+                  pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                  description: The UTC time of day the review runs, HH:MM
+              required:
+                - enabled
+                - time
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                    description: True when the hub runs the review each day
+                  time:
+                    type: string
+                    pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                    description: The UTC time of day the review runs, HH:MM
+                  defaults:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                        description: True when the hub runs the review each day
+                      time:
+                        type: string
+                        pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                        description: The UTC time of day the review runs, HH:MM
+                    required:
+                      - enabled
+                      - time
+                    additionalProperties: false
+                  reports:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            dueAt:
+                              type: string
+                            kind:
+                              type: string
+                              const: report
+                            stalls:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  kind:
+                                    type: string
+                                    enum:
+                                      - owner-blocker
+                                      - stale-review
+                                      - checks-disagree
+                                      - ready-no-thread
+                                  subject:
+                                    type: string
+                                    description: The subject key of the story or PR the stall sits on
+                                  held:
+                                    description: How many open stories an owner-blocker holds
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  detail:
+                                    type: string
+                                  clears:
+                                    type: string
+                                    description: The hub verb or owner step that clears the stall
+                                required:
+                                  - kind
+                                  - subject
+                                  - detail
+                                  - clears
+                                additionalProperties: false
+                          required:
+                            - dueAt
+                            - kind
+                            - stalls
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            dueAt:
+                              type: string
+                            kind:
+                              type: string
+                              const: skipped
+                            error:
+                              type: string
+                          required:
+                            - dueAt
+                            - kind
+                            - error
+                          additionalProperties: false
+                    description: The newest reports, newest first
+                required:
+                  - enabled
+                  - time
+                  - defaults
+                  - reports
                 additionalProperties: false
         "400":
           description: Invalid query, id or body

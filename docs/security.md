@@ -167,6 +167,8 @@ A row with no `yes` is open to the shared bearer alone.
 | `setup:find` | yes | yes | yes |  |
 | `setup:record-choice` | yes |  | yes |  |
 | `setup:sign-in` | yes |  | yes |  |
+| `status-review:find` | yes | yes | yes |  |
+| `status-review:save` | yes |  | yes |  |
 | `story-budget:find` | yes | yes | yes |  |
 | `story-budget:reset` | yes |  | yes |  |
 | `story-budget:save` | yes |  | yes |  |

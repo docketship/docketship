@@ -339,6 +339,7 @@ export const RULE_NAMES = [
   'config-retry', 'internal-retry', // reqts/internal-error-retry.md
   'review-relaunch', // docketship#4984: the one relaunch of a Review launch T3 never listed
   'outage-retry', 'recurring', // docketship#4067; docketship#4090: one record per due instant of a repo file's `recurring:` entry
+  'status-review', // docketship#303: one record per due day of the daily status review; the key is the due instant, the value JSON `report` or `skipped`
   'verify-armed', // docketship#4824: a repo's policy gained or dropped `verify`
   'restore',
   'fix',

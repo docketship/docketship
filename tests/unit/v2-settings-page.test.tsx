@@ -42,10 +42,11 @@ const press = async (scope: HTMLElement, name: string | RegExp): Promise<void> =
 describe('SettingsV2 cards', () => {
   it('renders every card of the General, Autostart and Templates sections, with the GitHub App write card among the General ones', async () => {
     mountOpen()
-    for (const name of ['Account and display', 'Automated GitHub writes', 'Passkeys', 'Signed-in browsers', 'Debug log', 'Policy ceiling', 'Thread limits', 'Story budget', 'Autostart models', 'Repos', 'Autostart repos', 'Templates']) {
+    for (const name of ['Account and display', 'Automated GitHub writes', 'Passkeys', 'Signed-in browsers', 'Debug log', 'Policy ceiling', 'Thread limits', 'Story budget', 'Daily status review', 'Autostart models', 'Repos', 'Autostart repos', 'Templates']) {
       expect(await card(name)).toBeTruthy()
     }
-    expect(screen.getAllByText('6 CARDS').length).toBe(1)
+    // the General section holds six cards here and the Autostart section six since docketship#303
+    expect(screen.getAllByText('6 CARDS').length).toBe(2)
   })
 
   it('words the status line from the viewer, the passkey config and the ceiling', async () => {
@@ -86,7 +87,8 @@ describe('SettingsV2 System card (docketship#5126)', () => {
     mount({ systemHealth: vi.fn(async () => null) })
     await card('Account and display')
     await waitFor(() => expect(screen.queryByRole('region', { name: 'System' })).toBeNull())
-    expect(screen.getAllByText('6 CARDS').length).toBe(1)
+    // the General section holds six cards here and the Autostart section six since docketship#303
+    expect(screen.getAllByText('6 CARDS').length).toBe(2)
   })
 
   it('shows the failure text when the health read rejects', async () => {
@@ -224,6 +226,42 @@ describe('SettingsV2 Autostart controls', () => {
     await waitFor(() => expect(api.saveStoryBudget).toHaveBeenCalledWith({ launches: 9, turns: 40, hours: 8 }))
     await press(panel, 'Reset to defaults')
     await waitFor(() => expect(api.resetStoryBudget).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows the Daily status review toggle and time field, saves them, and shows the saved values after a reload (docketship#303)', async () => {
+    let held = { enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] as never[] }
+    const statusReview = vi.fn(async () => held)
+    const saveStatusReview = vi.fn(async (setting: { enabled: boolean; time: string }) => { held = { ...held, ...setting }; return held })
+    const first = mountOpen({ statusReview, saveStatusReview })
+    const panel = await card('Daily status review')
+    const toggle = await within(panel).findByRole('switch', { name: 'Daily status review' })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    const time = within(panel).getByLabelText('Daily status review time (UTC)') as HTMLInputElement
+    expect(time.value).toBe('09:00')
+    fireEvent.change(time, { target: { value: '07:45' } })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(saveStatusReview).toHaveBeenCalledWith({ enabled: true, time: '07:45' }))
+    expect(first.api.saveStatusReview).toBe(saveStatusReview)
+    cleanup()
+    mountOpen({ statusReview, saveStatusReview })
+    const reloaded = await card('Daily status review')
+    await waitFor(() => expect(within(reloaded).getByRole('switch', { name: 'Daily status review' }).getAttribute('aria-checked')).toBe('true'))
+    expect((within(reloaded).getByLabelText('Daily status review time (UTC)') as HTMLInputElement).value).toBe('07:45')
+  })
+
+  it('refuses a time that is not HH:MM before it calls the hub, and lists the newest report (docketship#303)', async () => {
+    const statusReview = vi.fn(async () => ({
+      enabled: true, time: '09:00', defaults: { enabled: false, time: '09:00' },
+      reports: [{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [{ kind: 'owner-blocker' as const, subject: 'story:acme/app#10', held: 3, detail: 'acme/app#10 waits on the owner and holds 3 stories', clears: 'answer the parked question' }] }],
+    }))
+    const { api } = mountOpen({ statusReview })
+    const panel = await card('Daily status review')
+    expect((await within(panel).findByText(/Last report/)).textContent).toContain('1 stall')
+    const time = within(panel).getByLabelText('Daily status review time (UTC)')
+    fireEvent.change(time, { target: { value: '' } })
+    await press(panel, 'Save time')
+    expect((await within(panel).findByRole('alert')).textContent).toBe('Enter a time as HH:MM, 00:00 to 23:59 (UTC).')
+    expect(api.saveStatusReview).not.toHaveBeenCalled()
   })
 
   it('saves the model table with the threshold, and resets it', async () => {

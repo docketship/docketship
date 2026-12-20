@@ -81,6 +81,7 @@ import { REPO_OFF_AT_PREFIX } from '../../../src/util/pref-keys.ts'
 import { AutostartReposService, LimitsService, ModelSelectService, PolicyCeilingService, TemplatesService, ViewsService, type CardDeps } from './settings-card-services.ts'
 import { RecurringListService, type RecurringListSource } from './recurring.ts'
 import { SetupPageService, StoryBudgetService } from './setup-services.ts'
+import { StatusReviewService, type StatusReviewHooks } from './status-review-service.ts'
 import { WalkthroughService } from './walkthrough-service.ts'
 import type { StageRow } from '../../../src/core/walkthrough-stage.ts'
 import type { PageRow } from '../../../src/core/page-rows-types.ts'
@@ -103,6 +104,8 @@ export interface HubOptions {
   scorecardDayRows?: ScorecardDeps['dayRows']
   /** docketship#4092: the repo files' `recurring:` entries and their records, behind `GET /api/recurring`. Absent: no repo lists an entry. */
   recurring?: RecurringListSource
+  /** docketship#303: the daily status review's deadline and reports behind `status-review`. Absent: a save writes the setting and no deadline is re-armed. */
+  statusReview?: StatusReviewHooks
   /** docketship#4097: reads the scorecard's day rows for `GET /api/scorecard`. Absent: the read answers no rows. */
   scorecardRows?: ScorecardDeps['rows']
   /** docketship#4098: reads the scorecard's events for `GET /api/scorecard?events=true`. Absent: the read answers none. */
@@ -252,6 +255,8 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   // docketship#2350: the first-run walkthrough files issues through `gh` and writes `walkthrough:story`; dismiss writes `walkthrough:dismissed-at`.
   walkthrough: ['file', 'dismiss'],
   'story-budget': ['save', 'reset'],
+  // docketship#303: the daily status review's setting writes `settings:status-review`.
+  'status-review': ['save'],
   templates: ['save', 'reset'],
   views: ['save', 'delete', 'share'],
 }
@@ -814,6 +819,7 @@ export const createHubApp = (options: HubOptions) => {
       },
     }),
     'story-budget': new StoryBudgetService(card),
+    'status-review': new StatusReviewService(card, options.statusReview),
     walkthrough: new WalkthroughService({
       card,
       gh: options.settings?.walkthroughGh,

@@ -39,7 +39,7 @@ describe('automation owner lease (docketship#2254)', () => {
       launch: ['quota-lane', 'quota-instance', 'lane-ok', 'quota-relaunch', 'fix', 'fix-relaunch', 'fix-rerun', 'fix-noop-base', 'fix-base-retry', 'fix-escalated', 'ai-review', 'moscow-review', 'moscow-status', 'ai-fix', 'fix-exhausted', 'fix-deferred', 'wake-parked', 'retry', 'config-retry', 'internal-retry', 'review-relaunch', 'restore', 'epic-verify', 'brief-rewrite', 'parked-answer', 'recommendation-write', 'done-check', 'post-merge', 'post-merge-fix'],
     }
     for (const [cls, rules] of Object.entries(expected)) for (const rule of rules) expect([rule, automationClassOf(rule)]).toEqual([rule, cls])
-    expect([...NON_DECISION_RULES].sort()).toEqual(['batch', 'batch-candidate', 'brief-defect', 'merge-landed', 'merge-pause', 'merge-queued', 'merge-resume', 'merge-updated', 'post-merge-intent', 'recurring', 'settle-row', 'stop-request', 'verify-armed'])
+    expect([...NON_DECISION_RULES].sort()).toEqual(['batch', 'batch-candidate', 'brief-defect', 'merge-landed', 'merge-pause', 'merge-queued', 'merge-resume', 'merge-updated', 'post-merge-intent', 'recurring', 'settle-row', 'status-review', 'stop-request', 'verify-armed'])
   })
 
   it('the hub takes each listed class, renews it, and releases it on shutdown', async () => {

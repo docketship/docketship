@@ -73,6 +73,7 @@ const RULE_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'review-relaunch': 'Relaunches a Review thread that T3 never listed, once.',
   'outage-retry': 'Retries a Fix run once, 30 minutes after it failed in an API outage.',
   recurring: 'Files the story a repo\'s recurring entry is due for.',
+  'status-review': 'Writes the daily status review\'s report of stalls across every tracked repo.',
   'verify-armed': 'Records that a repo\'s policy gained or dropped its verify command.',
   restore: 'Restores a thread whose worktree is gone, once.',
   fix: 'Starts a Fix thread for a red pull request.',

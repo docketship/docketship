@@ -1,6 +1,6 @@
 // A fake `SettingsApi` with every call a spy: the /v2/settings page and its router test mount it. Each override replaces one call.
 import { vi } from 'vitest'
-import type { HubStoryBudgetView } from '../../src/page/hub-setup-types.js'
+import type { HubStatusReviewView, HubStoryBudgetView } from '../../src/page/hub-setup-types.js'
 import type { LimitsView, PolicyCeilingView, SettingsApi, SyncHealth, TemplateEntry } from '../../src/page/settings-types.js'
 import type { TailnetAccess } from '../../src/host/tailnet-access.js'
 
@@ -28,6 +28,7 @@ const LIMITS_VIEW: LimitsView = {
   file: '/x/limits.json',
 }
 
+const STATUS_REVIEW_VIEW: HubStatusReviewView = { enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] }
 const BUDGET_VIEW: HubStoryBudgetView = { limits: { launches: 6, turns: 40, hours: 8 }, defaults: { launches: 6, turns: 40, hours: 8 }, overridden: false, problems: [] }
 
 const CEILING: PolicyCeilingView = {
@@ -64,6 +65,8 @@ export function fakeSettingsApi(over: Partial<SettingsApi> = {}) {
     storyBudget: vi.fn(async () => BUDGET_VIEW),
     saveStoryBudget: vi.fn(async () => BUDGET_VIEW),
     resetStoryBudget: vi.fn(async () => undefined),
+    statusReview: vi.fn(async () => STATUS_REVIEW_VIEW),
+    saveStatusReview: vi.fn(async (setting: { enabled: boolean; time: string }) => ({ ...STATUS_REVIEW_VIEW, ...setting })),
     repos: vi.fn(async () => [{ repo: 'acme/widgets', enabled: true }, { repo: 'acme/gadgets', enabled: false }]),
     setRepoEnabled: vi.fn(async (repo: string, enabled: boolean) => [{ repo: 'acme/widgets', enabled: repo === 'acme/widgets' ? enabled : true }, { repo: 'acme/gadgets', enabled: repo === 'acme/gadgets' ? enabled : false }]),
     offeredRepos: vi.fn(async () => ({ offered: ['acme/tool', 'acme/docs', 'other/site'], problem: null as string | null })),

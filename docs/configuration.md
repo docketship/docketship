@@ -304,6 +304,21 @@ recurring:
       - cmd: `pnpm audit` prints no vulnerabilities
 ```
 
+## Daily status review
+
+The hub can run one review a day across every registered repo and write a report of stalls that no single row shows. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00" }`, and `POST /api/status-review:save` writes it.
+
+The report lists four kinds of stall, each by subject key with the hub verb or owner step that clears it:
+
+| Kind | What it reports |
+|---|---|
+| `owner-blocker` | An open story that waits on the owner (a `needs-decision` label, a `## Parked` bullet, or a needs-you row) and holds two or more open stories through `blocked_by` links, with the count of stories it holds. |
+| `stale-review` | An open PR that fails `moscow-review` while its newest `<!-- docketship:reviewed <sha> -->` comment names a sha other than its head. |
+| `checks-disagree` | A PR row that reads "checks failing" while every check on its head passes on GitHub. |
+| `ready-no-thread` | A ready story with no thread whose issue has not changed for more than 24 hours. |
+
+The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review files nothing on GitHub and repairs nothing; the existing verbs and the owner clear each stall.
+
 ## local.json
 
 `local.json` holds settings that belong to one Mac and one person. A missing file reads as empty. The file is strict: an unknown key is an error (`LocalConfigSchema` in `src/config/local-config.ts`).

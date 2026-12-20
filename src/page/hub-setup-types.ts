@@ -17,6 +17,28 @@ export interface HubSetupView {
   completedAt: string | null
 }
 
+/** docketship#303: the daily status review's setting, and its newest reports as the hub's `status-review` service answers them. */
+export interface HubStatusReviewSetting {
+  enabled: boolean
+  /** The UTC time of day, `HH:MM`. */
+  time: string
+}
+
+interface HubStatusReviewStall {
+  kind: 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread'
+  subject: string
+  held?: number
+  detail: string
+  clears: string
+}
+
+type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[] } | { dueAt: string; kind: 'skipped'; error: string }
+
+export interface HubStatusReviewView extends HubStatusReviewSetting {
+  defaults: HubStatusReviewSetting
+  reports: HubStatusReviewReport[]
+}
+
 export interface HubStoryBudgetView {
   limits: StoryBudgetLimits
   defaults: StoryBudgetLimits

@@ -10,6 +10,7 @@ import { githubReposOf } from '../../../packages/hub/src/serve-live.ts'
 import { DEFAULT_TABLE } from '../../../src/model-select/table.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import type { StateStore } from '../../../src/state/state-store.js'
+import type { AutomationRecord } from '../../../src/core/model.js'
 import { listenHub } from '../../helpers/hub-listen.js'
 
 const TOKEN = 'test-token'
@@ -57,6 +58,8 @@ interface RigOptions {
   hubOnly?: boolean
   /** docketship#5278: a connected agent serving `machine` commands. It answers each op with this function's reply and records the op. */
   agent?: { calls: Array<{ op: string; body?: unknown }>; reply: (op: string, body: unknown) => Record<string, unknown> }
+  /** docketship#303: the daily status review's hooks. `syncs` counts each re-arm a save asked for; `records` are the `status-review` records the service lists. */
+  statusReview?: { syncs: string[]; records: AutomationRecord[] }
 }
 
 async function rig(options: RigOptions = {}): Promise<Rig> {
@@ -85,6 +88,7 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     github,
     link,
     allowCommands: options.allowCommands !== false,
+    ...(options.statusReview === undefined ? {} : { statusReview: { sync: async () => void options.statusReview?.syncs.push('sync'), records: () => options.statusReview?.records ?? [] } }),
     rows: { now: () => NOW, projects: () => registry, machineLabel: (id) => id.toUpperCase(), ...(writes === undefined ? {} : { writes }) },
     settings: {
       readPrefs: () => readSharedPrefs(shared),
@@ -411,5 +415,46 @@ describe('story-budget', () => {
     expect(await (await post(r, '/api/story-budget:reset')).json()).toEqual({ ok: true })
     expect((await records(r))['settings:story-budget']).toBeUndefined()
     expect(((await (await get(r, '/api/story-budget')).json()) as { overridden: boolean }).overridden).toBe(false)
+  })
+})
+
+describe('status-review (docketship#303)', () => {
+  it('answers the review off at 09:00 UTC when nothing is saved', async () => {
+    const r = await rig()
+    const res = await get(r, '/api/status-review')
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(await res.json()).toEqual({ enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] })
+  })
+
+  it('saves the setting into settings:status-review, re-arms the review, and a reload reads the saved values', async () => {
+    const hooks = { syncs: [] as string[], records: [] as AutomationRecord[] }
+    const r = await rig({ statusReview: hooks })
+    const res = await post(r, '/api/status-review:save', { enabled: true, time: '07:45' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ enabled: true, time: '07:45', reports: [] })
+    expect(JSON.parse((await records(r))['settings:status-review'] ?? 'null')).toEqual({ enabled: true, time: '07:45' })
+    expect(hooks.syncs).toEqual(['sync'])
+    expect(await (await get(r, '/api/status-review')).json()).toMatchObject({ enabled: true, time: '07:45' })
+  })
+
+  it('refuses a time that is not HH:MM, a missing switch and an unknown key, and writes nothing', async () => {
+    const r = await rig()
+    for (const body of [{ enabled: true, time: '25:00' }, { enabled: true, time: '9:00' }, { time: '09:00' }, { enabled: true, time: '09:00', every: 2 }]) expect((await post(r, '/api/status-review:save', body)).status).toBe(400)
+    expect(await records(r)).toEqual({})
+  })
+
+  it('lists the newest reports, newest first', async () => {
+    const mk = (dueAt: string, value: object): AutomationRecord => ({ threadId: 'status-review', rule: 'status-review', key: dueAt, value: JSON.stringify(value), at: dueAt })
+    const hooks = {
+      syncs: [] as string[],
+      records: [
+        mk('2026-12-20T09:00:00.000Z', { kind: 'report', stalls: [] }),
+        mk('2026-12-21T09:00:00.000Z', { kind: 'report', stalls: [{ kind: 'ready-no-thread', subject: 'story:acme/app#5', detail: 'acme/app#5 has been ready with no thread for 30 hours', clears: 'press Start on story:acme/app#5' }] }),
+        mk('2026-12-19T09:00:00.000Z', { kind: 'skipped', error: 'gh: HTTP 502' }),
+      ],
+    }
+    const r = await rig({ statusReview: hooks })
+    const body = (await (await get(r, '/api/status-review')).json()) as { reports: Array<{ dueAt: string; kind: string }> }
+    expect(body.reports.map((x) => [x.dueAt, x.kind])).toEqual([['2026-12-21T09:00:00.000Z', 'report'], ['2026-12-20T09:00:00.000Z', 'report'], ['2026-12-19T09:00:00.000Z', 'skipped']])
   })
 })

@@ -40,6 +40,13 @@ function requireHubBudget(): HubSettings {
   return hub
 }
 
+/** The hub settings client, or a rejection the Daily status review card shows when the page shell names no hub. */
+function requireHubStatusReview(): HubSettings {
+  const hub = pageHubSettings()
+  if (hub === null) throw new Error('The daily status review is kept by the hub, and this page names none.')
+  return hub
+}
+
 /** The hub settings client, or a rejection the sessions card shows when the page shell names no hub. */
 function requireHubSessions(): HubSettings {
   const hub = pageHubSettings()
@@ -112,6 +119,9 @@ export const settingsApi: SettingsApi = {
   storyBudget: async () => requireHubBudget().storyBudget(),
   saveStoryBudget: async (limits) => requireHubBudget().saveStoryBudget(limits),
   resetStoryBudget: async () => requireHubBudget().resetStoryBudget(),
+  // docketship#303: the daily status review runs in the hub; the bridge serves no route for it.
+  statusReview: async () => requireHubStatusReview().statusReview(),
+  saveStatusReview: async (setting) => requireHubStatusReview().saveStatusReview(setting),
   // docketship#2362: with a hub, the repo switches come from its `GET /api/repo-settings` (the switch writes `POST /api/repo-settings:switch`); with none, from the bridge's `/api/repos`.
   repos: async () => (pageHubConfig() === null ? ((await call('/api/repos', 'GET')).json() as ReturnType<SettingsApi['repos']>) : (await hub().repoSettings()).map(({ repo, enabled }) => ({ repo, enabled }))),
   setRepoEnabled: async (repo, enabled) => pageHubSettings()?.setRepoEnabled(repo, enabled) ?? ((await call(`/api/repos/${repo}`, 'PUT', { enabled })).json() as ReturnType<SettingsApi['setRepoEnabled']>),
