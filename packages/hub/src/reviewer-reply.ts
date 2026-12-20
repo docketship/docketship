@@ -1,5 +1,6 @@
 // reqts/approvals-reviewer-reply.md (docketship#306): a reply from a reviewer named in an `approvals:` gate removes that reviewer's waiting label, adds `needs-review`,
-// and wakes the story's thread. The reply is a webhook delivery (`onReviewerReply` of the hub's github), which already leaves out bots, docketship's own comments and closed PRs.
+// and wakes the story's thread. A reply from the login the story's ended thread waits on (`WAITING ON PERSON @<login>`) wakes that thread too, with no label write.
+// The reply is a webhook delivery (`onReviewerReply` of the hub's github), which already leaves out bots, docketship's own comments and closed PRs.
 import { isLiveRun, prKeyOf, storyKeyOf, type ThreadFacts } from '../../../src/core/model.ts'
 import type { ApprovalGate } from '../../../src/core/approvals.ts'
 import { namesReviewer, reviewerReplyPlan, type ReviewerReplyPlan } from '../../../src/core/reviewer-reply.ts'
@@ -34,6 +35,8 @@ export interface ReviewerReplyHookOptions {
   writeLabels: (repo: string, number: number, plan: ReviewerReplyPlan) => Promise<void>
   /** The live (not archived, not deleted) threads bound to the story row `key`. */
   threadsOf: (key: string) => Promise<readonly ThreadFacts[]>
+  /** The login the ended `thread` of story `story` in `repo` waits on (a person wait); null for a live run or any other ending. */
+  personWaitOf: (repo: string, story: number, thread: ThreadFacts) => Promise<string | null>
   /** Sends `text` to the story row's thread as a message (the row's Reply). */
   reply: (key: string, text: string) => Promise<unknown>
   /** Starts an Answer launch on the story row `key` with `text` as the owner's instruction. */
@@ -55,9 +58,20 @@ const ms = (iso: string): number => {
   return Number.isNaN(t) ? 0 : t
 }
 
+const whereOf = (reply: ReviewerReply): string => (reply.kind === 'issue-comment' ? `issue #${reply.number}` : `PR #${reply.number}`)
+
+/** The message a thread that waited on the replier gets when no label moved. */
+function personWakeMessage(reply: ReviewerReply): string {
+  return [
+    `@${reply.login} replied on ${whereOf(reply)} (${reply.url}). This thread ended waiting on @${reply.login}.`,
+    '',
+    'Read the reply, then act on it: change the code and push, answer where the reply was written, or both.',
+  ].join('\n')
+}
+
 /** The message the story's thread gets: who replied, where, and what to do with it. */
 function wakeMessage(reply: ReviewerReply, plan: ReviewerReplyPlan): string {
-  const where = reply.kind === 'issue-comment' ? `issue #${reply.number}` : `PR #${reply.number}`
+  const where = whereOf(reply)
   return [
     `@${reply.login} replied on ${where} (${reply.url}).`,
     '',
@@ -74,36 +88,60 @@ export function createReviewerReplyHook(options: ReviewerReplyHookOptions): Revi
       const tag = `${reply.repo}#${reply.number} ${reply.replyId}`
       try {
         const gates = options.gatesOf(reply.repo)
-        if (!namesReviewer(gates, reply.login)) return
+        const reviewer = namesReviewer(gates, reply.login)
         if (seen.has(`${reply.repo}\n${reply.replyId}`)) return
         seen.add(`${reply.repo}\n${reply.replyId}`)
         if (options.now() - ms(reply.createdAt) > FRESH_MS) return log(`hub reviewer-reply: ${tag} is older than 15 min; not acted on`)
         if (!(await options.holds())) return
+        const prs = await options.prsFor(reply)
+        // The story the reply concerns: the issue it was written on, or the single issue the PR it was written on closes.
+        const storyOf = (pr: { closes: readonly number[] }): number | null => (reply.kind === 'issue-comment' ? reply.number : pr.closes.length === 1 ? (pr.closes[0] ?? null) : null)
         const stories = new Set<number>()
         let woken: ReviewerReplyPlan | null = null
-        for (const pr of await options.prsFor(reply)) {
+        for (const pr of reviewer ? prs : []) {
           const plan = reviewerReplyPlan(gates, reply.login, pr.labels)
           if (plan === null) continue
           await options.writeLabels(reply.repo, pr.number, plan)
           log(`hub reviewer-reply: ${tag} moved PR #${pr.number}: ${plan.remove.join(', ')} off, ${plan.add.join(', ')} on`)
           woken = plan
-          if (reply.kind === 'issue-comment') stories.add(reply.number)
-          else if (pr.closes.length === 1 && pr.closes[0] !== undefined) stories.add(pr.closes[0])
+          const story = storyOf(pr)
+          if (story !== null) stories.add(story)
         }
-        if (woken === null) return
-        for (const story of stories) await wake(reply, story, woken)
-        if (stories.size === 0) log(`hub reviewer-reply: ${tag} names no single story to wake (PR ${prKeyOf(reply.repo, reply.number)})`)
+        if (woken !== null) {
+          for (const story of stories) await wake(reply, story, wakeMessage(reply, woken), true)
+          if (stories.size === 0) log(`hub reviewer-reply: ${tag} names no single story to wake (PR ${prKeyOf(reply.repo, reply.number)})`)
+        }
+        // A reply from the login a story's ended thread waits on wakes that thread; a story the label move already woke gets no second message.
+        const waitedOn = new Set<number>(reply.kind === 'issue-comment' ? [reply.number] : [])
+        for (const pr of reply.kind === 'issue-comment' ? [] : prs) {
+          const story = storyOf(pr)
+          if (story !== null) waitedOn.add(story)
+        }
+        for (const story of waitedOn) if (!stories.has(story)) await wakePerson(reply, story)
       } catch (error) {
         log(`hub reviewer-reply: ${tag} failed: ${error instanceof Error ? error.message : String(error)}`)
       }
     },
   }
 
-  async function wake(reply: ReviewerReply, story: number, plan: ReviewerReplyPlan): Promise<void> {
+  async function newestThread(key: string): Promise<ThreadFacts | undefined> {
+    return [...(await options.threadsOf(key))].sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt))[0]
+  }
+
+  async function wakePerson(reply: ReviewerReply, story: number): Promise<void> {
     const key = storyKeyOf(reply.repo, story)
-    const text = wakeMessage(reply, plan)
-    const thread = [...(await options.threadsOf(key))].sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt))[0]
+    const thread = await newestThread(key)
+    if (thread === undefined) return
+    const login = await options.personWaitOf(reply.repo, story, thread)
+    if (login === null || login.toLowerCase() !== reply.login.toLowerCase()) return
+    await wake(reply, story, personWakeMessage(reply), false, thread)
+  }
+
+  async function wake(reply: ReviewerReply, story: number, text: string, launchWhenNone: boolean, known?: ThreadFacts): Promise<void> {
+    const key = storyKeyOf(reply.repo, story)
+    const thread = known ?? (await newestThread(key))
     if (thread === undefined) {
+      if (!launchWhenNone) return
       await options.launch(key, text)
       return log(`hub reviewer-reply: ${reply.replyId} started an Answer launch on ${key}`)
     }

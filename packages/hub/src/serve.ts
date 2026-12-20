@@ -155,6 +155,8 @@ import { createEnvFeeds, developHeadOf } from './env-feeds.ts'
 import { threadFactsOf } from './rows-service.ts'
 import { createPrCommentHook, type PrComment } from './pr-comment.ts'
 import { createReviewerReplyHook, reviewerLabelWriter, type ReviewerReply } from './reviewer-reply.ts'
+import { personWaitLogin } from '../../../src/core/reviewer-reply.ts'
+import { reportOf } from '../../../src/producer/issue-graph/comment-facts.ts'
 import { createFrameSamples } from './frame-samples.ts'
 import type { StoredAccountUsage } from '../../../src/usage/store.ts'
 import { machinesDownOf } from './env-service.ts'
@@ -1712,6 +1714,11 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
         },
         writeLabels: reviewerLabelWriter(appWriter(options.gh)),
         threadsOf: async (key) => (bind((await link.list()).map(threadFactsOf), ledger.ledger()).get(key) ?? []).filter((t) => t.archivedAt === null && t.deletedAt === null),
+        // The story's typed report wins over the thread's prose, as it does for the row.
+        personWaitOf: async (repo, story, thread) => {
+          const issue = github.snapshotRead.issue?.(repo, story) ?? (await github.snapshotRead.issues(repo)).find((i) => i.number === story)
+          return personWaitLogin(thread, issue === undefined ? null : reportOf(issue.body, issue.comments.map((c) => c.body)), repo)
+        },
         reply: (key, text) => callRow('reply', key, { text }),
         launch: (key, text) => callRow('answer-with-text', key, { text }),
         now: options.now ?? Date.now,
