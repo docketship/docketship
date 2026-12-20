@@ -6,7 +6,8 @@ import { cellProblem } from '../../model-select/cell-problem.js'
 import { ANY_ACCOUNT } from '../../model-select/lane.js'
 import { CATEGORIES, LANES, type Category, type ModelSelectConfig } from '../../model-select/types.js'
 import { errorText } from '../error-text.js'
-import type { HubStoryBudgetView } from '../hub-setup-types.js'
+import { statusReviewTimeProblem } from '../../core/status-review-setting.js'
+import type { HubStatusReviewView, HubStoryBudgetView } from '../hub-setup-types.js'
 import { REPO_MISSING, formatLocalTime, resetAhead } from '../rows-model.js'
 import { fromLimitsDraft, toLimitsDraft, clockText, type LimitsDraft } from '../settings-limits-card.js'
 import { catalogModel, draftFor, fromDraft as cellFromDraft, NOT_IN_T3, ROW_LABELS, toDraft as cellToDraft, type CellDraft } from '../settings-model-select-card.js'
@@ -626,6 +627,70 @@ export function AutostartReposCard({ api, refresh = 0, discuss }: { api: Pick<Se
                 </Sel>
                 <Act busyText="ADDING…" doneText="Added" disabled={saving || pick === ''} task={async () => { await save([...names, pick]); setPick('') }}>Add</Act>
               </div>
+            )}
+          </div>
+        </>
+      )}
+    </Panel>
+  )
+}
+
+/** docketship#303: the hub's optional daily status review. The switch and the time of day save together through `POST /api/status-review:save`; the hub re-arms its deadline when they change. */
+export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'statusReview' | 'saveStatusReview'>; discuss: Discuss }): JSX.Element {
+  const ids = useId()
+  const [view, setView] = useState<HubStatusReviewView | null>(null)
+  const [time, setTime] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const apply = useCallback((next: HubStatusReviewView) => {
+    setView(next)
+    setTime(next.time)
+    setProblem(null)
+  }, [])
+  const load = useCallback(async (): Promise<void> => {
+    apply(await api.statusReview())
+    setError(null)
+  }, [api, apply])
+  useEffect(() => void load().catch((e: unknown) => setError(errorText(e))), [load])
+  const save = async (enabled: boolean): Promise<void> => {
+    const found = statusReviewTimeProblem(time)
+    setProblem(found)
+    if (found !== null) throw new Error(found)
+    apply(await api.saveStatusReview({ enabled, time }))
+  }
+  const newest = view?.reports[0]
+  return (
+    <Panel id="status-review" label="Daily status review" title="Daily status review" style={CARD} onDiscuss={discuss}>
+      {(bubble) => (
+        <>
+          <Head bubble={bubble} title="DAILY STATUS REVIEW" />
+          <div style={st('margin-top: 8px')}>
+            <div style={st(NOTE)}>Once a day the hub steps back across every tracked repo and writes one report of stalls no single row shows. It files nothing and repairs nothing. Off by default.</div>
+            <ReadFail error={error} what="the daily status review" retry={() => { setError(null); void load().catch((e: unknown) => setError(errorText(e))) }} />
+            {view === null && error === null ? <Skeleton label="daily status review" rows={2} rowHeight={20} gap={20} /> : null}
+            {view === null ? null : (
+              <>
+                <div style={st('display: flex; align-items: center; gap: 12px; min-height: 40px; border-top: 1px solid var(--v2-hairline)')}>
+                  <label htmlFor={`${ids}-time`} style={st('font-weight: 600; min-width: 180px')}>Time of day (UTC)</label>
+                  <input id={`${ids}-time`} className="v2-set-in" type="time" aria-label="Daily status review time (UTC)" aria-invalid={problem === null ? undefined : 'true'} value={time} onChange={(e) => setTime(e.target.value)} />
+                  <span className="v2-cap" style={st('letter-spacing: 0.04em')}>{`DEFAULT ${view.defaults.time}`}</span>
+                </div>
+                {problem === null ? null : <Warn>{problem}</Warn>}
+                <div style={st('display: flex; align-items: center; gap: 12px; min-height: 40px; border-top: 1px solid var(--v2-hairline)')}>
+                  <span style={st('font-weight: 600; min-width: 180px')}>Daily status review</span>
+                  <Toggle checked={view.enabled} label="Daily status review" onToggle={(next) => save(next)} />
+                </div>
+                {newest === undefined ? null : (
+                  <div style={st(`${MUTED}; border-top: 1px solid var(--v2-hairline); padding-top: 8px`)}>
+                    {newest.kind === 'report'
+                      ? `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC: ${newest.stalls.length === 0 ? 'no stalls' : `${newest.stalls.length} ${newest.stalls.length === 1 ? 'stall' : 'stalls'}`}`
+                      : `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC was skipped: ${newest.error}`}
+                  </div>
+                )}
+                <Foot>
+                  <Act kind="pill" busyText="SAVING…" doneText="Saved" task={() => save(view.enabled)}>Save time</Act>
+                </Foot>
+              </>
             )}
           </div>
         </>

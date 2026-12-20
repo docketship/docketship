@@ -1,0 +1,131 @@
+// docketship#303: the daily status review. It reads state the hub already holds (issues, PRs, derived rows) and lists the stalls that no single row shows: an owner-waiting story that holds other stories,
+// a red PR whose MoSCoW review names an older head, a row that reads "checks failing" while GitHub reports every check on the head passing, and a ready story no thread has started in a day.
+// It repairs nothing; each stall names the hub verb or owner step that clears it. Pure: no clock, no I/O.
+import type { IssueFacts, PrSnapshot, Row, SubjectKey } from './model.js'
+import { failsMoscowReview } from './process-checks.js'
+
+export { DEFAULT_STATUS_REVIEW, readStatusReviewSetting, STATUS_REVIEW_KEY, statusReviewCron, type StatusReviewSetting } from './status-review-setting.js'
+
+/** The record rule and the effect-claim subject of the review. */
+export const STATUS_REVIEW_RULE = 'status-review'
+
+/** A blocker reports only when it holds at least this many open stories; one story waiting on one blocker is the ordinary case. */
+export const STATUS_REVIEW_DEPENDENTS_MIN = 2
+
+/** A ready story reports once it has sat idle (no change to its issue) for more than this long. */
+const STATUS_REVIEW_READY_IDLE_MS = 24 * 60 * 60_000
+
+type StallKind = 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread'
+
+export interface Stall {
+  kind: StallKind
+  /** The subject key of the story or PR the stall sits on. */
+  subject: SubjectKey
+  /** How many open stories an `owner-blocker` holds; absent on every other kind. */
+  held?: number
+  /** One sentence naming what is stuck. */
+  detail: string
+  /** The hub verb or owner step that clears it. */
+  clears: string
+}
+
+/** The part of a derived row the review reads. */
+export type StatusReviewRow = Pick<Row, 'key' | 'kind' | 'state'> & { presentation: Pick<Row['presentation'], 'section'> }
+
+export interface StatusReviewInput {
+  now: Date
+  issues: readonly IssueFacts[]
+  prs: readonly PrSnapshot[]
+  rows: readonly StatusReviewRow[]
+}
+
+const PASSING = new Set(['success', 'neutral', 'skipped'])
+
+/** True when every context of the head rollup passes; without a read of the contexts, GitHub's own rollup decides. */
+function everyCheckPasses(pr: PrSnapshot): boolean {
+  const contexts = pr.checkContexts
+  if (contexts !== undefined && contexts.length > 0) return contexts.every((c) => PASSING.has((c.conclusion ?? c.state ?? '').toLowerCase()))
+  return pr.checks === 'success' && (pr.failingChecks ?? []).length === 0
+}
+
+const refOf = (issue: IssueFacts): string => `${issue.repo.toLowerCase()}#${issue.number}`
+
+function ownerBlockers(input: StatusReviewInput): Stall[] {
+  const byRef = new Map(input.issues.map((issue) => [refOf(issue), issue]))
+  const rowOf = new Map(input.rows.map((row) => [row.key, row]))
+  const held = new Map<string, IssueFacts[]>()
+  for (const issue of input.issues) {
+    if (issue.state !== 'open' || issue.kind !== 'story') continue
+    for (const blocker of issue.blockedBy) if (blocker.state === 'open') held.set(blocker.ref, [...(held.get(blocker.ref) ?? []), issue])
+  }
+  const stalls: Stall[] = []
+  for (const [ref, dependents] of held) {
+    const blocker = byRef.get(ref)
+    if (blocker === undefined || blocker.state !== 'open' || dependents.length < STATUS_REVIEW_DEPENDENTS_MIN) continue
+    const waiting = blocker.labels.includes('needs-decision') || blocker.parked.length > 0 || rowOf.get(blocker.key)?.presentation.section === 'needs-you'
+    if (!waiting) continue
+    const names = dependents.map((d) => refOf(d)).join(', ')
+    stalls.push({
+      kind: 'owner-blocker',
+      subject: blocker.key,
+      held: dependents.length,
+      detail: `${ref} waits on the owner and holds ${dependents.length} stories: ${names}`,
+      clears: `answer the parked question on ${blocker.url}`,
+    })
+  }
+  return stalls.sort((a, b) => (b.held ?? 0) - (a.held ?? 0) || a.subject.localeCompare(b.subject))
+}
+
+function staleReviews(input: StatusReviewInput): Stall[] {
+  return input.prs
+    .filter((pr) => pr.headSha !== null && pr.reviewedSha !== null && pr.reviewedSha !== pr.headSha && failsMoscowReview(pr))
+    .map((pr) => ({
+      kind: 'stale-review' as const,
+      subject: pr.key,
+      detail: `${pr.repo}#${pr.number} fails moscow-review, and its newest review names ${pr.reviewedSha?.slice(0, 7)} while the head is ${pr.headSha?.slice(0, 7)}`,
+      clears: `press Review on ${pr.key} to review the current head`,
+    }))
+}
+
+function checksDisagree(input: StatusReviewInput): Stall[] {
+  const prOf = new Map(input.prs.map((pr) => [pr.key, pr]))
+  const stalls: Stall[] = []
+  for (const row of input.rows) {
+    const facts = row.state.facts
+    if (row.kind !== 'pr' || facts.kind !== 'red' || !facts.why.includes('checks')) continue
+    const pr = prOf.get(row.key)
+    if (pr === undefined || !everyCheckPasses(pr)) continue
+    stalls.push({
+      kind: 'checks-disagree',
+      subject: row.key,
+      detail: `${pr.repo}#${pr.number} reads "checks failing" while every check on its head passes on GitHub`,
+      clears: `press rerun-checks on ${row.key}; the row reason is docketship#95`,
+    })
+  }
+  return stalls
+}
+
+function readyNoThread(input: StatusReviewInput): Stall[] {
+  const issueOf = new Map(input.issues.map((issue) => [issue.key, issue]))
+  const stalls: Stall[] = []
+  for (const row of input.rows) {
+    if (row.kind !== 'story' || row.presentation.section !== 'ready' || row.state.kind !== 'idle') continue
+    const issue = issueOf.get(row.key)
+    if (issue === undefined || issue.state !== 'open') continue
+    const idleMs = input.now.getTime() - Date.parse(issue.updatedAt)
+    if (!(idleMs > STATUS_REVIEW_READY_IDLE_MS)) continue
+    stalls.push({
+      kind: 'ready-no-thread',
+      subject: row.key,
+      detail: `${refOf(issue)} has been ready with no thread for ${Math.floor(idleMs / 3_600_000)} hours`,
+      clears: `press Start on ${row.key}`,
+    })
+  }
+  return stalls
+}
+
+/** Every stall in the state, grouped by kind in the order of {@link StallKind}, each group in subject order. */
+export function reviewStalls(input: StatusReviewInput): Stall[] {
+  const bySubject = (a: Stall, b: Stall): number => a.subject.localeCompare(b.subject)
+  return [...ownerBlockers(input), ...staleReviews(input).sort(bySubject), ...checksDisagree(input).sort(bySubject), ...readyNoThread(input).sort(bySubject)]
+}

@@ -780,6 +780,24 @@ const StoryBudgetViewSchema = z.object({
   problems: z.array(z.string()).describe('Why a saved value is not used'),
 })
 const StoryBudgetSaveDataSchema = StoryBudgetSaveSchema
+/** docketship#303: the daily status review's setting and its newest reports. */
+const StatusReviewSettingSchema = z.object({ enabled: z.boolean().describe('True when the hub runs the review each day'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('The UTC time of day the review runs, HH:MM') })
+const StatusReviewSaveSchema = z.strictObject(StatusReviewSettingSchema.shape)
+const StallSchema = z.object({
+  kind: z.enum(['owner-blocker', 'stale-review', 'checks-disagree', 'ready-no-thread']),
+  subject: z.string().describe('The subject key of the story or PR the stall sits on'),
+  held: z.number().int().optional().describe('How many open stories an owner-blocker holds'),
+  detail: z.string(),
+  clears: z.string().describe('The hub verb or owner step that clears the stall'),
+})
+const StatusReviewReportSchema = z.discriminatedUnion('kind', [
+  z.object({ dueAt: z.string(), kind: z.literal('report'), stalls: z.array(StallSchema) }),
+  z.object({ dueAt: z.string(), kind: z.literal('skipped'), error: z.string() }),
+])
+const StatusReviewViewSchema = StatusReviewSettingSchema.extend({
+  defaults: StatusReviewSettingSchema,
+  reports: z.array(StatusReviewReportSchema).describe('The newest reports, newest first'),
+})
 /** docketship#2347: what the setup page shows. */
 const SetupViewSchema = z.object({
   github: z.object({ ok: z.boolean(), login: z.string().nullable(), problem: z.string().nullable() }).describe('Whether the hub machine is signed in to GitHub, and as whom'),
@@ -1530,6 +1548,10 @@ export const serviceSchemas = {
     find: { query: z.strictObject({}), result: WalkthroughViewSchema, summary: 'Whether to offer the first-run walkthrough, the repos it may file on, and where the sample story stands (filed, ready, running, pr-open, done)' },
     file: { data: WalkthroughFileDataSchema, result: WalkthroughFileResultSchema, summary: 'File one sample epic and one sample story on a repo the setup page watches, and record the story; with a story already recorded it files nothing and answers that story; a repo the setup page does not watch answers 400' },
     dismiss: { data: z.strictObject({}), result: OkSchema, summary: 'Stop offering the first-run walkthrough (`walkthrough:dismissed-at`)' },
+  },
+  'status-review': {
+    find: { query: z.strictObject({}), result: StatusReviewViewSchema, summary: 'The daily status review setting (on or off, UTC time of day), its defaults and the newest reports' },
+    save: { data: StatusReviewSaveSchema, result: StatusReviewViewSchema, summary: 'Save the daily status review setting into `settings:status-review` and re-arm its deadline' },
   },
   'story-budget': {
     find: { query: z.strictObject({}), result: StoryBudgetViewSchema, summary: 'The story budget in force (launches, turns, hours per story window), its defaults and whether a saved override applies' },

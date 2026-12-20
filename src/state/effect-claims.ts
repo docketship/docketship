@@ -6,7 +6,7 @@ import type { FencedClaim, KeyValue, Leases } from './state-store.js'
 
 import { errorMessage } from '../util/errors.js'
 /** `check` is a done-check run (docketship#1083), which posts a commit status. `file` is a recurring entry's story filing (docketship#4090). */
-type EffectKind = 'launch' | 'wake' | 'merge' | 'fix' | 'settle' | 'check' | 'file'
+type EffectKind = 'launch' | 'wake' | 'merge' | 'fix' | 'settle' | 'check' | 'file' | 'report'
 
 /** One run of an effect: `instance` tells two runs of one kind on one subject apart (a press id, a head sha, a thread and its event). */
 export interface EffectRef {
