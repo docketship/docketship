@@ -14,6 +14,8 @@ const ApprovalGateSchema = z
       .strict()
       .refine((when) => when.paths !== undefined || when.labels !== undefined, 'when needs paths or labels'),
     reviewers: z.array(z.string().min(1)).optional(),
+    /** reqts/approvals-reviewer-reply.md: the label in `when.labels` that waits on each reviewer; a reply from that reviewer removes it. */
+    reviewer_labels: z.record(z.string().min(1), z.string().min(1)).optional(),
     /** `approval` (default): a PR review approval, or the `approved` label on a story. `label:<name>`: that label on the subject. */
     cleared_by: z.union([z.literal('approval'), z.templateLiteral(['label:', z.string().min(1)])]).optional(),
     nudge_after: Duration.optional(),
@@ -23,6 +25,14 @@ const ApprovalGateSchema = z
     blocks_merge: z.boolean().optional(),
   })
   .strict()
+  .superRefine((gate, ctx) => {
+    const reviewers = (gate.reviewers ?? []).map((login) => login.toLowerCase())
+    const labels = (gate.when.labels ?? []).map((label) => label.toLowerCase())
+    for (const [login, label] of Object.entries(gate.reviewer_labels ?? {})) {
+      if (!reviewers.includes(login.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['reviewer_labels', login], message: `${login} is not in reviewers` })
+      if (!labels.includes(label.toLowerCase())) ctx.addIssue({ code: 'custom', path: ['reviewer_labels', login], message: `${label} is not in when.labels` })
+    }
+  })
 export type ApprovalGateValues = z.infer<typeof ApprovalGateSchema>
 
 /** The gates of one layer; two gates with one id in a layer are a mistake. */
@@ -44,6 +54,7 @@ export function approvalGatesOf(values: readonly ApprovalGateValues[] | undefine
     paths: [...(gate.when.paths ?? [])],
     labels: [...(gate.when.labels ?? [])],
     reviewers: [...(gate.reviewers ?? [])],
+    ...(gate.reviewer_labels === undefined ? {} : { reviewerLabels: Object.entries(gate.reviewer_labels).map(([login, label]) => ({ login, label })) }),
     clearedBy: gate.cleared_by ?? 'approval',
     nudgeAfterMs: gate.nudge_after === undefined ? null : Number(gate.nudge_after.slice(0, -1)) * (gate.nudge_after.endsWith('d') ? 24 : 1) * 3_600_000,
     blocksStart: gate.blocks_start ?? gate.when.stage !== 'pr',

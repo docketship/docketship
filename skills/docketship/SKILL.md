@@ -138,6 +138,7 @@ A gate names a group that must approve before a story starts or a pull request m
 | `when.labels` | Exact labels, or a prefix ending in `/*`, matched in any case. |
 | `reviewers` | GitHub logins or `@org/team` handles to tag. |
 | `cleared_by` | `approval` (default: a pull request review approval, or the `approved` label on a story) or `label:<name>`. |
+| `reviewer_labels` | Map from a login in `reviewers` to the label in `when.labels` that waits on it. A reply from that login on the pull request, or on the story it closes, removes that label and adds `needs-review` (reqts/approvals-reviewer-reply.md). |
 | `nudge_after` | `<n>d` or `<n>h`. |
 | `blocks_start`, `blocks_merge` | Default true for stage `story` or `both` (start) and `pr` or `both` (merge). |
 

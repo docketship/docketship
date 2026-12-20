@@ -33,6 +33,7 @@ import { readCheckRuns, type CheckRun } from './github-read/check-runs.ts'
 import { readCommitStatuses, type CommitStatus } from './github-read/commit-statuses.ts'
 import { IssuesQuerySchema, MirrorIssueSchema, MirrorPullSchema, PullChecksSchema, PullsQuerySchema } from './schemas.ts'
 import type { PrComment } from './pr-comment.ts'
+import type { ReviewerReply } from './reviewer-reply.ts'
 
 const DEFAULT_LIMIT = 10
 const MAX_LIMIT = 100
@@ -91,6 +92,11 @@ export interface HubGithubOptions {
    * (`pr-comment.ts`). Like `onMerged` it is not awaited, and a throw or a rejection is logged and never fails the delivery.
    */
   onPrComment?: (comment: PrComment) => void | Promise<void>
+  /**
+   * docketship#306 (reqts/approvals-reviewer-reply.md): called after the mirror applies a delivery that is a person's reply on a held PR or its story: a `pull_request_review` of state `commented`,
+   * or an `issue_comment` created on an open PR or an open issue. The hub moves the reviewer's waiting label and wakes the story (`reviewer-reply.ts`). Like `onMerged` it is not awaited, and a throw or a rejection is logged and never fails the delivery.
+   */
+  onReviewerReply?: (reply: ReviewerReply) => void | Promise<void>
   /**
    * reqts/self-healing.md `ci-startup-failure`: called after the mirror applies a `check_suite` delivery whose action is `completed`. Like `onMerged` it is not awaited, and a throw or a rejection is
    * logged and never fails the delivery.
@@ -366,6 +372,33 @@ const commentedPrOf = (repo: string, payload: unknown): PrComment | null => {
   if (user?.type !== 'User' || typeof user.login !== 'string' || typeof id !== 'number' || typeof body !== 'string' || typeof createdAt !== 'string') return null
   if (DOCKETSHIP_COMMENT.test(body)) return null
   return { repo, number: issue.number, commentId: id, login: user.login, body, createdAt, url: typeof url === 'string' ? url : `https://github.com/${repo}/pull/${issue.number}` }
+}
+
+/**
+ * docketship#306: the reply a `pull_request_review` or `issue_comment` payload says a person wrote: a submitted review of state `commented` on an open PR, or a created comment on an open PR or an open issue.
+ * Null for any other action or state, a bot author, a closed subject, or a docketship comment.
+ */
+const reviewerReplyOf = (repo: string, event: string, payload: unknown): ReviewerReply | null => {
+  if (!isRecord(payload)) return null
+  const { action } = payload
+  if (event === 'pull_request_review') {
+    const { review, pull_request: pr } = payload
+    if (action !== 'submitted' || !isRecord(review) || !isRecord(pr) || pr.state !== 'open' || typeof pr.number !== 'number') return null
+    const user = review.user
+    if (typeof review.state !== 'string' || review.state.toLowerCase() !== 'commented') return null
+    if (!isRecord(user) || user.type !== 'User' || typeof user.login !== 'string' || typeof review.id !== 'number' || typeof review.submitted_at !== 'string') return null
+    const url = typeof review.html_url === 'string' ? review.html_url : `https://github.com/${repo}/pull/${pr.number}`
+    return { repo, kind: 'pr-review', number: pr.number, replyId: `review:${review.id}`, login: user.login, createdAt: review.submitted_at, url }
+  }
+  if (event !== 'issue_comment') return null
+  const { issue, comment } = payload
+  if (action !== 'created' || !isRecord(issue) || !isRecord(comment) || issue.state !== 'open' || typeof issue.number !== 'number') return null
+  const user = comment.user
+  if (!isRecord(user) || user.type !== 'User' || typeof user.login !== 'string' || typeof comment.id !== 'number' || typeof comment.body !== 'string' || typeof comment.created_at !== 'string') return null
+  if (DOCKETSHIP_COMMENT.test(comment.body)) return null
+  const onPr = issue.pull_request !== undefined && issue.pull_request !== null
+  const url = typeof comment.html_url === 'string' ? comment.html_url : `https://github.com/${repo}/${onPr ? 'pull' : 'issues'}/${issue.number}`
+  return { repo, kind: onPr ? 'pr-comment' : 'issue-comment', number: issue.number, replyId: `comment:${comment.id}`, login: user.login, createdAt: comment.created_at, url }
 }
 
 /** The issue an `issues` payload says was closed (`action: closed`); null for any other payload, and for a pull request GitHub reports as an issue. */
@@ -904,6 +937,14 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
         void Promise.resolve(options.onPrComment?.(prComment)).catch((error: unknown) => options.log?.(`hub github: onPrComment for ${canonical}#${prComment.number} failed: ${error instanceof Error ? error.message : String(error)}`))
       } catch (error) {
         options.log?.(`hub github: onPrComment for ${canonical}#${prComment.number} failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    const reviewerReply = options.onReviewerReply === undefined ? null : reviewerReplyOf(canonical, event, state)
+    if (reviewerReply !== null) {
+      try {
+        void Promise.resolve(options.onReviewerReply?.(reviewerReply)).catch((error: unknown) => options.log?.(`hub github: onReviewerReply for ${canonical}#${reviewerReply.number} failed: ${error instanceof Error ? error.message : String(error)}`))
+      } catch (error) {
+        options.log?.(`hub github: onReviewerReply for ${canonical}#${reviewerReply.number} failed: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
     const finishedSuite = options.onCheckSuiteCompleted === undefined || event !== 'check_suite' ? null : completedSuiteOf(canonical, state)

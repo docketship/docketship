@@ -15,7 +15,8 @@ import { createRelayHealth } from '../../../src/github-app/relay-health.ts'
 import type { TokenBroker } from '../../../src/github-app/token-broker.ts'
 import { tokenWriteGh } from '../../../src/github-app/app-write-gh.ts'
 import { deployWaitKeeper } from '../../../src/core/deploy-wait.ts'
-import type { MirrorIssue } from '../../../src/github-mirror/types.ts'
+import type { MirrorIssue, MirrorPr } from '../../../src/github-mirror/types.ts'
+import { closingIssuesFromBody } from '../../../src/github-mirror/closing-keywords.ts'
 import { createHealth, type Health } from '../../../src/core/health.ts'
 import type { PolicySnapshot, RepoPolicy, Row } from '../../../src/core/model.ts'
 import type { PolicyValues } from '../../../src/policy/keys.ts'
@@ -153,6 +154,7 @@ import { ghMergedPrs } from './bug-service.ts'
 import { createEnvFeeds, developHeadOf } from './env-feeds.ts'
 import { threadFactsOf } from './rows-service.ts'
 import { createPrCommentHook, type PrComment } from './pr-comment.ts'
+import { createReviewerReplyHook, reviewerLabelWriter, type ReviewerReply } from './reviewer-reply.ts'
 import { createFrameSamples } from './frame-samples.ts'
 import type { StoredAccountUsage } from '../../../src/usage/store.ts'
 import { machinesDownOf } from './env-service.ts'
@@ -626,6 +628,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   let onPrOpened: ((pr: OpenedPr) => Promise<void>) | undefined
   // A webhook `issue_comment created` delivery on an open PR, from a person, goes to the PR's thread or starts a Thread on this; built below, once `callRow` exists.
   let onPrComment: ((comment: PrComment) => Promise<void>) | undefined
+  // docketship#306 (reqts/approvals-reviewer-reply.md): a webhook reply from a reviewer an `approvals:` gate names moves the PR's labels and wakes the story; built below, once `callRow` exists.
+  let onReviewerReply: ((reply: ReviewerReply) => Promise<void>) | undefined
   // docketship#140: a webhook `issues`, `pull_request`, `issue_comment`, `pull_request_review_comment` or `pull_request_review` delivery on the own repo has its private terms masked; built below with the App-token writer.
   let onDeliveredText: ((delivery: DeliveredText) => Promise<void>) | undefined
   // docketship#154: the issues a backfill read wrote to the mirror have their bodies and comments masked the same way; built below with the same writer.
@@ -665,6 +669,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     },
     onPrOpened: (pr) => onPrOpened?.(pr),
     onPrComment: (comment) => onPrComment?.(comment),
+    onReviewerReply: (reply) => onReviewerReply?.(reply),
     onDeliveredText: (delivery) => onDeliveredText?.(delivery),
     onIssuesRead: (read) => onIssuesRead?.(read),
     // A repo switched off in Settings leaves no banner and marks nothing down.
@@ -1691,6 +1696,29 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       log: options.log ?? (() => undefined),
     })
     onPrComment = (comment) => prComments.onComment(comment)
+    if (options.gh !== undefined) {
+      const reviewerReplies = createReviewerReplyHook({
+        holds: () => options.automationOwner?.holds('launch') ?? Promise.resolve(false),
+        gatesOf: (repo) => rows.policy?.().repos[repo.toLowerCase()]?.approvals ?? [],
+        prsFor: async (reply) => {
+          const open = (await github.snapshotRead.prs(reply.repo)).filter((pr) => pr.state === 'open')
+          const closes = (pr: MirrorPr): number[] => {
+            const listed: unknown = pr.ext?.closingIssues
+            return Array.isArray(listed) ? listed.filter((n): n is number => typeof n === 'number') : closingIssuesFromBody(pr.body ?? '', reply.repo)
+          }
+          return open
+            .filter((pr) => (reply.kind === 'issue-comment' ? closes(pr).includes(reply.number) : pr.number === reply.number))
+            .map((pr) => ({ number: pr.number, labels: pr.labels.map((label) => label.name), closes: closes(pr) }))
+        },
+        writeLabels: reviewerLabelWriter(appWriter(options.gh)),
+        threadsOf: async (key) => (bind((await link.list()).map(threadFactsOf), ledger.ledger()).get(key) ?? []).filter((t) => t.archivedAt === null && t.deletedAt === null),
+        reply: (key, text) => callRow('reply', key, { text }),
+        launch: (key, text) => callRow('answer-with-text', key, { text }),
+        now: options.now ?? Date.now,
+        log: options.log ?? (() => undefined),
+      })
+      onReviewerReply = (reply) => reviewerReplies.onReply(reply)
+    }
   }
   // docketship#4620: read as the pulls `checks` route reads statuses, on the App installation token. A thread's `:token` is narrowed and has no `statuses: read`.
   const proofGh = github.readGh ?? options.gh
