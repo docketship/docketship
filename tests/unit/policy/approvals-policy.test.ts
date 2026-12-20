@@ -113,3 +113,29 @@ describe('approvals layering', () => {
     expect(resolvePolicy(defaults({})).approvals).toEqual({ value: undefined, layer: 'unset' })
   })
 })
+
+describe('approvals reviewer_labels (reqts/approvals-reviewer-reply.md)', () => {
+  const gate = { id: 'domain', when: { stage: 'pr', labels: ['needs-a', 'needs-b'] }, reviewers: ['reviewer-a', 'Reviewer-B'], cleared_by: 'label:release-ok' }
+
+  it('accepts a login-to-label map and hands it to the core as reviewerLabels', () => {
+    const withLabels = { ...gate, reviewer_labels: { 'reviewer-a': 'needs-a', 'Reviewer-B': 'needs-b' } }
+    expect(parse({ approvals: [withLabels] }).success).toBe(true)
+    expect(approvalGatesOf([withLabels as never])[0]?.reviewerLabels).toEqual([{ login: 'reviewer-a', label: 'needs-a' }, { login: 'Reviewer-B', label: 'needs-b' }])
+  })
+
+  it('leaves reviewerLabels off a gate that has none', () => {
+    expect(approvalGatesOf([gate as never])[0]).not.toHaveProperty('reviewerLabels')
+  })
+
+  it.each([
+    ['a login that is not in reviewers', { 'someone-else': 'needs-a' }],
+    ['a label that is not in when.labels', { 'reviewer-a': 'needs-z' }],
+    ['an empty label', { 'reviewer-a': '' }],
+  ])('rejects %s', (_name, reviewer_labels) => {
+    expect(parse({ approvals: [{ ...gate, reviewer_labels }] }).success).toBe(false)
+  })
+
+  it('matches the login and the label in any case', () => {
+    expect(parse({ approvals: [{ ...gate, reviewer_labels: { 'REVIEWER-b': 'NEEDS-B' } }] }).success).toBe(true)
+  })
+})

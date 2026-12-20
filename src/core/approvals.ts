@@ -10,6 +10,8 @@ export interface ApprovalGate {
   /** Exact labels, or a prefix ending in `/*`; matched in any case. */
   labels: string[]
   reviewers: string[]
+  /** reqts/approvals-reviewer-reply.md: the label of `labels` that waits on each reviewer. Absent: the gate maps no reviewer to a label. */
+  reviewerLabels?: ReadonlyArray<{ login: string; label: string }>
   clearedBy: 'approval' | `label:${string}`
   nudgeAfterMs: number | null
   blocksStart: boolean
