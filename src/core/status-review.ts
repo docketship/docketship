@@ -17,7 +17,7 @@ const STATUS_REVIEW_READY_IDLE_MS = 24 * 60 * 60_000
 
 type StallKind = 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread'
 
-export interface Stall {
+interface Stall {
   kind: StallKind
   /** The subject key of the story or PR the stall sits on. */
   subject: SubjectKey
