@@ -348,6 +348,37 @@ describe('merge-stalled (docketship#2610)', () => {
       expect(staleNoteOf(r.heal.heal.all(), PR_SUBJECT)).toBe('merge stalled: it stacks on #8, which has not merged')
     })
 
+    // docketship#299: a hub restart empties `registered`, so `sync` re-arms the passed deadline and the check runs at once. prediction#3868 got `it stacks on #3863, which has not merged` at
+    // 2026-12-19T01:42Z and again at 2026-12-20T18:25Z, once the 24 h cap had lapsed, and two records of one subject in 7 days filed a self-heal story for one unchanged hold.
+    it('writes no second record when the check runs again 25 h later on the same hold and the same merge time, and files no story', async () => {
+      const r = await rig({ prs: [parent, pr({ baseRef: 'story/6', checks: 'success', createdAt: iso(-2 * 60 * MIN) })] })
+      r.sync()
+      r.clock.at = r.mergesAt() + HOLD_MS
+      await r.stalled.check(PR_SUBJECT)
+      expect(await r.heal.heals('merge-stalled')).toHaveLength(1)
+      r.clock.at += 25 * 60 * MIN
+      r.heal.clock.now = new Date(r.heal.clock.now.getTime() + 25 * 60 * MIN)
+      await r.stalled.check(PR_SUBJECT)
+      expect(await r.heal.heals('merge-stalled')).toHaveLength(1)
+      expect(r.heal.gh.issues).toEqual([])
+      expect(staleNoteOf(r.heal.heal.all(), PR_SUBJECT)).toBe('merge stalled: it stacks on #8, which has not merged')
+    })
+
+    it('writes a new record when the blocker changes within the same merge time', async () => {
+      const stacked = pr({ baseRef: 'story/6', checks: 'success', createdAt: iso(-2 * 60 * MIN) })
+      const r = await rig({ prs: [parent, stacked] })
+      r.sync()
+      r.clock.at = r.mergesAt() + HOLD_MS
+      await r.stalled.check(PR_SUBJECT)
+      r.setPrs([parent, { ...stacked, mergeable: 'CONFLICTING' }])
+      r.clock.at += 25 * 60 * MIN
+      r.heal.clock.now = new Date(r.heal.clock.now.getTime() + 25 * 60 * MIN)
+      await r.stalled.check(PR_SUBJECT)
+      r.clock.at += 5 * MIN
+      await r.stalled.check(PR_SUBJECT)
+      expect((await r.heal.heals('merge-stalled')).map((x) => x.key)).toEqual(['it stacks on #8, which has not merged', 'the PR conflicts with story/6'])
+    })
+
     it('lists the stalled row with its hold reason for the readiness run, and drops it once the row leaves auto or the record predates its merge time', async () => {
       const r = await rig({ prs: [parent, pr({ baseRef: 'story/6', checks: 'success', createdAt: iso(-2 * 60 * MIN) })] })
       r.sync()
