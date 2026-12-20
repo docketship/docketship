@@ -584,7 +584,7 @@ export interface WorkInput {
   foreignThreads?: Pick<ReadonlySet<string>, 'has'>
   now: Date
   /** The story issue the subject is, when it is one; `classifyEnding` reads its `## Parked` bullets and labels (#751). */
-  issue?: Pick<IssueFacts, 'parked' | 'labels'> & Partial<Pick<IssueFacts, 'kind' | 'epicChildren' | 'children' | 'report' | 'closingPrs'>> | null
+  issue?: Pick<IssueFacts, 'parked' | 'labels'> & Partial<Pick<IssueFacts, 'kind' | 'epicChildren' | 'children' | 'report' | 'closingPrs' | 'parkedAnswered'>> | null
   /** The open PRs. `createdAt` lets `work()` tell a failed launch older than a closing PR from a newer one (docketship#1933). */
   prs?: readonly (Pick<PrSnapshot, 'repo' | 'number' | 'headRef'> & Partial<Pick<PrSnapshot, 'createdAt'>>)[]
   /** docketship#2941: the same PRs by repo and number, for a caller that holds an index and would not build the list. Wins over `prs`. */
@@ -665,6 +665,8 @@ function currentWork(thread: ThreadFacts, input: WorkInput): Work {
   // 3.5 and 3.6
   const nudgeCapReached = nudgeCount(thread, input.automation) >= budgets.nudgeCap || nudgeDropped(thread, input.automation) || input.foreignThreads?.has(thread.threadId) === true
   let ending = classifyEnding(thread, run, { nudgeCapReached, ...parkedInput(input.issue), report: input.issue?.report ?? null, repo: input.subject.slice(input.subject.indexOf(':') + 1, input.subject.lastIndexOf('#')), ...(input.prs === undefined ? {} : { prs: input.prs }), ...(input.prOf === undefined ? {} : { prOf: input.prOf }) })
+  // docketship#308: the owner answered every `## Parked` bullet in the issue body, so a thread whose last line still waits on the owner is stale: the body outranks that line (packages/core/src/thread-rows.ts `endable` does the same).
+  if (ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && ending.source === 'prose' && input.issue?.parkedAnswered === true) return { kind: 'none', last: ref }
   if (ending.kind === 'waiting-on' && ending.wait.kind === 'children') {
     const issue = input.issue
     // docketship#1941: a missing ## Stories heading does not stop the pick, and (#4615) it does not end the wait either: a real child problem still does.

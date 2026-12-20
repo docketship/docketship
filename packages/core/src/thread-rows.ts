@@ -40,7 +40,7 @@ export interface ThreadFactsInput {
   /** Threads on a remote environment this bridge did not launch; the runtime never nudges them (#1311). */
   foreignThreads?: ReadonlySet<string>;
   /** The story issue the subject is, when it is one. The typed report (#1075), `## Parked` bullets and labels (#751) and the epic's children are read from it. */
-  issue?: Pick<IssueFacts, 'parked' | 'labels'> & Partial<Pick<IssueFacts, 'kind' | 'epicChildren' | 'children' | 'report'>> | null;
+  issue?: Pick<IssueFacts, 'parked' | 'labels'> & Partial<Pick<IssueFacts, 'kind' | 'epicChildren' | 'children' | 'report' | 'parkedAnswered'>> | null;
   prs?: readonly Pick<PrSnapshot, 'repo' | 'number' | 'headRef'>[];
 }
 
@@ -112,6 +112,8 @@ function endable(f: ThreadFactsInput): Settled | null {
   if (s === null || s.run.status === 'running') return null
   if (finished(s.run) && openSubagents(s.thread).length > 0) return null
   if (s.thread.lastGoodAt !== undefined) return null
+  // docketship#308: the owner answered every `## Parked` bullet in the issue body, so a thread whose last line still waits on the owner is stale: the body outranks that line, and no ended row reads it.
+  if (f.issue?.parkedAnswered === true && proseWait(f, s.thread)?.wait.kind === 'james') return null
   return s
 }
 

@@ -683,9 +683,11 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   // carries that text. Same gates as the untyped nudge: once per assistant message id, under the cap, and only when the story's progress fingerprint moved.
   // A thread waiting on the owner that was nudged once and then answered gets no further limit or brief nudge: the ask stands, and a nudge only makes the thread repeat it.
   const ownerAnswered = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && threadFacts !== undefined && ownerRepliedSinceNudge(threadFacts, ownOf(input, threadId))
-  const limitText = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT ? ending.limit : undefined
+  // docketship#308: a story whose parked bullets all carry an answer needs no rewrite of the question: the body already holds the owner's answer, and a reworded question would be the thread's last line again.
+  const bodyAnswered = issue?.parkedAnswered === true
+  const limitText = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && !bodyAnswered ? ending.limit : undefined
   // docketship#55: an owner wait whose message wrote no recommendation gets the same one nudge, after any limit nudge (one nudge goes out per assistant message id).
-  const unrecommended = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && ending.unrecommended === true
+  const unrecommended = ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && ending.unrecommended === true && !bodyAnswered
   const nudgeBody = limitText !== undefined
     ? `Your last reply ended with a WAITING ON OWNER line, and ${limitText} Keep commands, paths, and links in the message body above the line, so the rewrite cuts none of them. Send the rewritten line as this turn's last line.`
     : unrecommended ? RECOMMENDATION_NUDGE : undefined

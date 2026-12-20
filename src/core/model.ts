@@ -93,6 +93,8 @@ export interface IssueFacts {
   parked: string[]; /** docketship#4512: the unanswered post-merge bullets of a closed story's `## Parked` (a closed issue's `parked` stays empty). Absent: none. */ closedAsks?: string[];
   /** docketship#2744: the top-level entries of the body's `## Answered` section, each with its nested answer as one line of text. Absent: the body has no such section or no entry. A brief whose questions all sit here is answered. */
   answered?: string[];
+  /** docketship#308: the body's `## Parked` section holds at least one bullet with an `Answer` child and no unanswered bullet, and no unanswered `**Parked:**` comment stands. Absent: some question is open or the section answers nothing. */
+  parkedAnswered?: true;
   /** #952: a comment opening with `**Repro:**` exists on the issue, so a defect's repro thread has posted its failing test. Absent: no such comment. */
   reproPosted?: boolean;
   /** Open questions (`## Questions for James`, `needs:`). */

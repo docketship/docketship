@@ -1103,3 +1103,51 @@ describe('deriveRows decided (STL-2)', () => {
     expect(decidedOf({ key, kind: 'epic', children: [{ ref: `${REPO}#3602`, state: 'closed' }] })).toEqual({ by: 'verify-close', state: 'Verify' });
   });
 });
+
+// docketship#308: an owner's answer in the story's issue body outranks the ended thread's last line, and a story whose parked bullets are all answered gets no headline nudge.
+describe('a story whose ended thread waits on the owner after the body answered the parked question (docketship#308)', () => {
+  const KEY = `story:${REPO}#308`;
+  const LONG = 'Should the hub send the story thread a nudge that rewords a question the owner has already answered in the issue body, given that the thread cannot read the issue?';
+  const OPEN_QUESTION = 'Which of the two options should the story build?';
+  const ended = (question: string): ThreadFacts =>
+    thread(threadIdFor(KEY, 'u1'), {
+      createdAt: iso(-40 * MIN),
+      runs: [{ status: 'completed', ordinal: 1, requestedAt: iso(-40 * MIN), runId: null }],
+      messages: [
+        { id: 'm1', role: 'assistant', createdAt: iso(-30 * MIN), text: 'Claude recommends: option A.\nWAITING ON OWNER: ' + question + ' (Claude cannot pick)', streaming: false, createdBy: null },
+        { id: 'm2', role: 'assistant', createdAt: iso(-5 * MIN), text: 'WAITING ON OWNER: ' + question + ' (Claude cannot pick)', streaming: false, createdBy: null },
+      ],
+    });
+  const read = (question: string, over: Partial<IssueFacts>) => {
+    const t = ended(question);
+    const issues = [issue(308, over)];
+    const launches = [launch(KEY, { createdAt: iso(-40 * MIN), threadId: t.threadId })];
+    const rows = deriveRows(sources({ issues, threads: [t], launches }), NOW).rows;
+    const actions = due({ rows, bound: new Map([[KEY, [t]]]), allThreads: new Map([[t.threadId, t]]), launches, automation: [], prs: [], issues, budgets: DEFAULT_BUDGETS, now: NOW });
+    const row = byKey(rows, KEY);
+    return { row, actions };
+  };
+  const answered: Partial<IssueFacts> = { parked: [], parkedAnswered: true };
+
+  it('sends no headline-limits nudge when every parked bullet carries an Answer child', () => {
+    const { actions } = read(LONG, answered);
+    expect(actions.filter((a) => a.rule === 'nudge')).toEqual([]);
+  });
+
+  it('still sends the headline-limits nudge while a parked bullet is unanswered', () => {
+    const { actions } = read(LONG, { parked: [LONG], labels: ['needs-decision'] });
+    expect(actions.filter((a) => a.rule === 'nudge')).toHaveLength(1);
+  });
+
+  it('keeps the row out of needs-you with the thread question as its label when every parked bullet is answered', () => {
+    const { row } = read(OPEN_QUESTION, answered);
+    expect(row.presentation.label).not.toContain(OPEN_QUESTION);
+    expect(row.presentation.section).not.toBe('needs-you');
+  });
+
+  it('shows the open question in needs-you while one parked bullet is unanswered', () => {
+    const { row } = read(OPEN_QUESTION, { parked: [OPEN_QUESTION], labels: ['needs-decision'] });
+    expect(row.presentation.section).toBe('needs-you');
+    expect(JSON.stringify(row.presentation)).toContain(OPEN_QUESTION);
+  });
+});

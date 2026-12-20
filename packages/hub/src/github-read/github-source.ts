@@ -26,6 +26,7 @@ import { markerOf, briefOf, runOf, reportOf, REPRO_HEADER } from '../../../../sr
 import { doneWhenLineOf, doneWhenUnrunnableOnly } from '../../../../src/core/done-when-line.js'
 import { doneWhenCmdLint, doneWhenRunnabilityLint } from '../../../../src/core/done-when-items.js'
 import { postMergeAsked } from '../../../../src/core/park-question.js'
+import { parkedAllAnswered } from '../../../../src/core/parked-bullets.js'
 import { answeredEntries, blockedByCycle, classify, mergedPullRequest, parkedQuestions, unacceptedReviewItems } from '../../../../src/producer/issue-graph/classify.js'
 import { doneCheckDigest, hasDoneWhenSection } from '../../../../src/core/done-when-items.js'; import { doneWhenPaths } from '../../../../src/core/looks-done.js'; import { ownerInputFacts } from '../../../../src/core/owner-inputs.js'; import { storyAskFacts } from '../../../../src/core/story-ask.js'; import type { StoryAsk } from '../../../../src/core/model.js'
 import { issuesByNumber } from '../../../../src/producer/issue-graph/issue-index.js'
@@ -192,6 +193,8 @@ export function issueFactsFromGraph(graph: Graph, ctx: IssueFactsContext, only?:
     // Epics and closed issues carry no parked or question entries, as classifier-rows.ts reads them.
     const parked = epic || closed ? [] : (parkedQuestions(issue) ?? [])
     const answered = epic || closed ? [] : answeredEntries(issue.body)
+    // docketship#308: every `## Parked` bullet carries an Answer child and no `**Parked:**` comment stands, so the owner has answered what the thread last asked.
+    const parkedAnswered = !epic && !closed && parked.length === 0 && parkedAllAnswered(issue.body)
     // docketship#4512: a closed story keeps the post-merge questions it was parked with, so a card can ask them.
     const closedAsks = closed && !epic ? (parkedQuestions(issue) ?? []).filter((bullet) => postMergeAsked(bullet) !== null) : []
     const findings: DataFinding[] = (c?.reasons ?? []).flatMap((r) => {
@@ -226,6 +229,7 @@ export function issueFactsFromGraph(graph: Graph, ctx: IssueFactsContext, only?:
       blockedBy,
       ...(issue.blockedBy.unlisted ? { unlistedBlockers: issue.blockedBy.unlisted } : {}),
       markerRefs: markerRefsOf(marker, graph),
+      ...(parkedAnswered ? { parkedAnswered: true as const } : {}),
       hasDoneWhen: hasDoneWhenSection(issue.body), ...(epic || closed ? {} : { ...ownerInputFacts(issue.body, issue.comments), ...askFactsOf(issue.body) }),
       ...(issue.bodyEdit === undefined ? {} : { bodyEdit: issue.bodyEdit }), ...(closed ? {} : { doneCheckDigest: doneCheckDigest(issue.body), doneWhenPaths: doneWhenPaths(issue.body) }),
       lint: [...(bold === null ? [] : [bold]), ...(related === null ? [] : [related]), ...cmdLint, ...(ctx.lint?.get(issue.number) ?? [])],
