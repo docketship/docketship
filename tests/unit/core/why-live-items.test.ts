@@ -128,7 +128,8 @@ describe('whyLiveInput', () => {
 
     it('keeps a red PR stalled when its thread errored: nothing is working on it', () => {
       const work = { kind: 'ended', thread, ending: { kind: 'errored', status: 'failed' }, draining: false }
-      expect(lineFor({ kind: 'busy', work, facts: red })).toMatchObject({ tone: 'stuck', cause: 'ci-red' })
+      // The fixture's only failing check is moscow-review, which a review clears, so the cause is `review` rather than `ci-red`.
+      expect(lineFor({ kind: 'busy', work, facts: red })).toMatchObject({ tone: 'stuck', cause: 'review' })
     })
   })
 

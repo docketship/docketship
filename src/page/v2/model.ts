@@ -1,6 +1,8 @@
 import type { EnvChip, EnvCi, EnvView } from '../../../packages/hub/src/env-service.ts'
 import type { AttentionRow } from '../../core/attention.js'
 import { stopsSomething, type ListedBug } from '../../core/bug-budget.js'
+import { DEVELOP_CI_RUNNING, DEVELOP_NO_CI } from '../../core/release-ready.js'
+import { firstStep, kickstartOf, type KickstartChoice, type KickstartOp, type KickstartRow } from '../../core/kickstart.js'
 import type { StalledCause, WhyLine } from '../../core/why-live.js'
 import { needsMatrixOf } from '../../core/needs-board.js'
 import { needsSelect } from '../../core/needs-counts.js'
@@ -431,24 +433,22 @@ export function byRepoView(env: EnvView): ByRepoRow[] {
 }
 
 type KickstartPress =
-  | { kind: 'row'; key: string; op: 'rerun-checks' | 'fix' | 'start' }
+  /** `text` goes with the verb; `confirm` is asked before it; `headSha` is the head a merge is bound to. */
+  | { kind: 'row'; key: string; op: KickstartOp; text?: string; confirm?: string; headSha?: string }
   | { kind: 'release'; repo: string; check: 'ci' | 'smoke' }
   | { kind: 'discuss' }
   /** The rows read do not offer the op: the button stays and greys, and its tooltip carries `reason` (docketship#5155). */
   | { kind: 'unavailable'; reason: string }
 
-/** A row as the Stalled panel checks it before a press: the key and the ops its buttons offer (`WhyHubRow.presentation.actions`). */
-export interface StalledPressRow {
-  key: string
-  actions: ReadonlyArray<{ op: string; disabled?: string }>
-}
+/** A row as the Stalled panel checks it before a press (`WhyHubRow`). */
+export type StalledPressRow = KickstartRow
 
 export interface StalledRow {
   key: string
   name: string
   /** docketship#5083: the row's cause, which sets its tag and its kickstart button. A held release row carries `held`. */
   cause: StalledCause
-  tag: 'CI RED' | 'CONFLICT' | 'WAITING' | 'HELD'
+  tag: 'CI RED' | 'CONFLICT' | 'WAITING' | 'HELD' | 'REVIEW'
   tone: 'red' | 'amber'
   /** The text after the tag: `PR #4522 · test-app failing`. */
   detail: string
@@ -473,12 +473,13 @@ export const prUrl = (ref: string): string => `https://github.com/${ref.slice(0,
 
 const trimDot = (text: string): string => text.replace(/\.$/, '')
 
-/** The tag, tone and kickstart button of each cause (`WhyLine.cause`, read from the PR's facts by `causeOf`). */
-const CAUSES: Record<StalledCause, Pick<StalledRow, 'tag' | 'tone' | 'button'>> = {
-  'ci-red': { tag: 'CI RED', tone: 'red', button: 'Retry CI' },
-  conflict: { tag: 'CONFLICT', tone: 'red', button: 'Fix conflict' },
-  waiting: { tag: 'WAITING', tone: 'amber', button: 'Second look' },
-  held: { tag: 'HELD', tone: 'amber', button: 'Second look' },
+/** The tag and tone of each cause (`WhyLine.cause`, read from the PR's facts by `causeOf`). */
+const CAUSES: Record<StalledCause, Pick<StalledRow, 'tag' | 'tone'>> = {
+  'ci-red': { tag: 'CI RED', tone: 'red' },
+  conflict: { tag: 'CONFLICT', tone: 'red' },
+  waiting: { tag: 'WAITING', tone: 'amber' },
+  held: { tag: 'HELD', tone: 'amber' },
+  review: { tag: 'REVIEW', tone: 'amber' },
 }
 
 /** The hub's 409 for an op its fresh row does not list, in words the owner can act on. */
@@ -492,31 +493,23 @@ export function pressFailure(message: string): { message: string; retryable: boo
   return { message, retryable: true, stale: false }
 }
 
-/** Why `op` cannot be pressed on `key` from the rows read: no such row, no such op, or the op's own disabled text. Null when the press is available. `rows` undefined means the page read none, so availability is unknown. */
-function pressRefusal(rows: readonly StalledPressRow[] | undefined, key: string, label: string, op: string): string | null {
-  if (rows === undefined) return null
-  const row = rows.find((r) => r.key.toLowerCase() === key.toLowerCase())
-  if (row === undefined) return `The hub has no row for PR ${key.slice('pr:'.length)}.`
-  const action = row.actions.find((a) => a.op === op)
-  if (action === undefined) return `${label} is not available on PR ${key.slice('pr:'.length)} right now.`
-  return action.disabled ?? null
+function rowPress({ label: _label, ...press }: Extract<KickstartChoice, { kind: 'press' }>): KickstartPress {
+  return { ...press, kind: 'row' }
 }
 
 function epicRow(line: WhyLine, rows?: readonly StalledPressRow[]): StalledRow {
   const pr = PR_TOKEN.exec(line.chain ?? line.pr ?? '')?.[0] ?? null
   const join = (...parts: Array<string | null>): string => parts.filter((p): p is string => p !== null).join(' · ')
   const cause = line.cause ?? 'held'
-  // Retry CI and Fix conflict act on the PR the line waits on (`pr:<ref>`); a line with no PR row has nothing to press on, so it starts a thread.
   const prKey = line.targets.find((t) => t.startsWith('pr:'))
-  const rowPress = (key: string, op: 'rerun-checks' | 'fix', label: string): KickstartPress => {
-    const reason = pressRefusal(rows, key, label, op)
-    return reason === null ? { kind: 'row', key, op } : { kind: 'unavailable', reason }
-  }
-  const press: KickstartPress = prKey !== undefined && cause === 'ci-red' ? rowPress(prKey, 'rerun-checks', CAUSES['ci-red'].button) : prKey !== undefined && cause === 'conflict' ? rowPress(prKey, 'fix', CAUSES.conflict.button) : { kind: 'discuss' }
+  // The button is the first step of the cause that a target row offers (`src/core/kickstart.ts`). With no rows read, availability is unknown, so a line with a PR keeps its first step and any other starts a thread.
+  const choice = rows !== undefined ? kickstartOf(line, rows) : prKey !== undefined && (cause === 'ci-red' || cause === 'conflict' || cause === 'review') ? firstStep(line) : null
+  const press: KickstartPress = choice === null ? { kind: 'discuss' } : choice.kind === 'none' ? { kind: 'unavailable', reason: choice.reason } : rowPress(choice)
+  const button = choice?.label ?? 'Second look'
   const prRef = pr === null ? null : (prKey?.slice('pr:'.length) ?? null)
-  const base = { key: line.epic.ref, name: line.epic.name, line, cause, press, prRef, ...CAUSES[cause] }
+  const base = { key: line.epic.ref, name: line.epic.name, line, cause, button, press, prRef, ...CAUSES[cause] }
   if (cause === 'waiting') return { ...base, detail: join(pr, (line.chain ?? '').replace(/ → PR .*$/, '')) }
-  if (cause === 'ci-red') return { ...base, detail: join(pr, `${/^(.+?) red\b/.exec(line.sentence)?.[1] ?? 'CI'} failing`) }
+  if (cause === 'ci-red' || cause === 'review') return { ...base, detail: join(pr, `${/^(.+?) red\b/.exec(line.sentence)?.[1] ?? 'CI'} failing`) }
   if (cause === 'conflict') return { ...base, detail: join(pr, `conflicts with ${/onflicts with ([^.]+)/.exec(line.sentence)?.[1] ?? 'its base'}`) }
   return { ...base, detail: trimDot(line.sentence) }
 }
@@ -543,13 +536,15 @@ export const namesBug = (blocker: string): boolean => bugBlockers.some(([pattern
 export function stalledView(lines: readonly WhyLine[], releases: ReadonlyArray<{ repo: string; blocker: string }>, bugs: Readonly<Record<string, readonly ListedBug[]>> = {}, rows?: readonly StalledPressRow[]): { rows: StalledRow[]; epics: number } {
   const epics = lines.filter((l) => l.tone === 'stuck').map((line) => epicRow(line, rows))
   const bugsOf = (repo: string): readonly ListedBug[] => Object.entries(bugs).find(([name]) => name.toLowerCase() === repo.toLowerCase())?.[1] ?? []
-  const held = releases.map((r): StalledRow => {
+  // A release whose CI still runs waits on nothing the owner can press, so it is no stall.
+  const held = releases.filter((r) => r.blocker !== DEVELOP_CI_RUNNING).map((r): StalledRow => {
     const bug = releaseBugOf(r.blocker, bugsOf(r.repo))
     const base = { key: `release:${r.repo}`, name: `${r.repo.split('/').pop() ?? r.repo} release`, cause: 'held', tag: 'HELD', tone: 'amber', detail: r.blocker } as const
     // A release held by the smoke test reruns it; one held by develop CI reruns the failed jobs; one held by a bug presses Start on the first bug the blocker names (docketship#5109; a ready story row lists `start`, not `fix`, `src/core/present.ts` `story-ready`, and the Start thread is the bug's fix);
     // any other hold, or a bug hold whose bugs the page has not read, has no action of its own, so it starts a thread.
     if (/smoke/i.test(r.blocker)) return { ...base, button: 'Rerun smoke', press: { kind: 'release', repo: r.repo, check: 'smoke' } }
     if (bug !== null) return { ...base, button: `Fix #${bug.number}`, press: { kind: 'row', key: bug.key, op: 'start' } }
+    if (r.blocker === DEVELOP_NO_CI) return { ...base, button: 'Set up CI', press: { kind: 'discuss' } }
     if (/\bCI\b/.test(r.blocker)) return { ...base, button: 'Retry CI', press: { kind: 'release', repo: r.repo, check: 'ci' } }
     return { ...base, button: 'Second look', press: { kind: 'discuss' } }
   })

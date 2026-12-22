@@ -324,32 +324,33 @@ const SENT_HELD_MS = 120_000
 const NO_LINES: readonly WhyLine[] = []
 const NO_ROWS: readonly WhyHubRow[] = []
 
-/** docketship#5163: a hub verb's refusal reads like the other presses', except that the stale 409 of a Discuss or a Second look names the row, which may not be a PR. */
+/** docketship#5163: a hub verb's refusal reads like the other presses', except that the stale 409 of a Discuss names the row, which may not be a PR. */
 const ROW_CHANGED = 'This row changed since the page read it.'
 
 const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null && key in value ? (value as Record<string, unknown>)[key] : undefined)
 
 /**
- * One Stalled row: its press button and Discuss each show their own busy, done and failure state. A button the rows do not offer greys with its reason, and `reload` reads
- * the rows again after a press. A `held` row is the snapshot a sent press keeps on screen after the read dropped it. docketship#5163: on an epic row, Discuss and Second look
- * send the hub's row verbs, and a Discuss, Second look or Fix conflict the hub took stays marked sent until the epic's line reads something else.
+ * One Stalled row: its press button and Discuss each show their own busy, done and failure state, and `reload` reads the rows again after a press. The press is a step the row offers
+ * (`src/core/kickstart.ts`); a row with none opens its thread or its PR. Discuss sends the hub's verb, else opens the live thread, else starts one, so it is never greyed for want of an op.
+ * A `held` row is the snapshot a sent press keeps on screen after the read dropped it. `sent`: the hub took this row's press within `SENT_HELD_MS`, so the button takes no second one.
  */
-function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = false, onSent }: { row: StalledRowView; kickstart: Kickstart | undefined; verbs: StalledVerbs; hubRows: readonly WhyHubRow[]; discuss: (brief: string) => unknown; reload?: () => void; held?: boolean; onSent?: () => void }): JSX.Element {
+function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = false, sent = false, onSent }: { row: StalledRowView; kickstart: Kickstart | undefined; verbs: StalledVerbs; hubRows: readonly WhyHubRow[]; discuss: (brief: string) => unknown; reload?: () => void; held?: boolean; sent?: boolean; onSent?: () => void }): JSX.Element {
   const pressBusy = useBusy()
   const discussBusy = useBusy()
   const [retryable, setRetryable] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   // What the Discuss button's busy word is about: a thread the page starts (a row click, or a row with no hub verb), the hub's `discuss`, or a live thread it brought forward.
   const [talking, setTalking] = useState<'starting' | 'sending' | 'opened'>('starting')
   const brief = `${row.name}: ${row.tag} · ${row.detail}`
   const press = row.press
-  const second = press.kind === 'discuss' && row.button === 'Second look' ? verbs.verb(row, 'Second look') : null
-  const talk = verbs.verb(row, 'Discuss')
-  const refusal = press.kind === 'unavailable' ? press.reason : (second?.reason ?? null)
+  const talk = verbs.discuss(row)
+  const refusal = press.kind === 'unavailable' ? press.reason : null
+  const confirm = press.kind === 'row' ? press.confirm : undefined
   const unavailable = refusal !== null
-  const acts = !unavailable && (second !== null || (press.kind !== 'discuss' && kickstart !== undefined))
-  const marked = verbs.sent(row, row.button)
+  const acts = !unavailable && press.kind !== 'discuss' && kickstart !== undefined
+  const marked = sent || verbs.sent(row, row.button)
   const talkMarked = verbs.sent(row, 'Discuss')
-  const working = held || pressBusy.phase === 'busy' || discussBusy.phase === 'busy'
+  const working = pressBusy.phase === 'busy' || discussBusy.phase === 'busy'
   // A refusal lands in this row: the stale 409 becomes one plain sentence and reads the rows again; any other failure keeps the hub's words.
   const refused = (message: string, stale?: string): { ok: false; message: string } => {
     const failure = pressFailure(message)
@@ -374,17 +375,17 @@ function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = fa
   const kick = async (): Promise<unknown> => {
     if (held) return { ok: false, message: `The press on ${row.name} already went to the hub.` }
     if (refusal !== null) return { ok: false, message: refusal }
-    if (second !== null && second.reason === null) return throughHub(second.send, ROW_CHANGED, () => verbs.keep(row, row.button))
     if (press.kind === 'discuss' || press.kind === 'unavailable' || kickstart === undefined) return discuss(`Kickstart: ${row.button}. ${brief}`)
-    // A rerun that fails again can read exactly as before, so only Fix conflict keeps a mark.
-    const fixes = press.kind === 'row' && press.op === 'fix'
-    return throughHub(() => (press.kind === 'row' ? kickstart.act(press.key, press.op) : kickstart.rerunRelease(press.repo, press.check)), undefined, () => {
-      if (fixes) verbs.keep(row, row.button)
+    // A rerun or a merge ends within minutes and can fail exactly as before, so neither keeps a mark past `SENT_HELD_MS`. The other steps hand the PR to a thread.
+    const handsOff = press.kind === 'row' && press.op !== 'rerun-checks' && press.op !== 'merge' && press.op !== 'merge-now'
+    const args = press.kind !== 'row' || (press.text === undefined && press.headSha === undefined) ? undefined : { ...(press.text === undefined ? {} : { text: press.text }), ...(press.headSha === undefined ? {} : { headSha: press.headSha }) }
+    return throughHub(() => (press.kind === 'row' ? (args === undefined ? kickstart.act(press.key, press.op) : kickstart.act(press.key, press.op, args)) : kickstart.rerunRelease(press.repo, press.check)), undefined, () => {
+      if (handsOff) verbs.keep(row, row.button)
       onSent?.()
     })
   }
   // docketship#5024: a Discuss on a row that has a thread launches nothing, and the page brings that thread forward. A busy row can answer with no address, so the one the page read on the row stands in.
-  const sendDiscuss = (verb: Extract<RowVerb, { reason: null }>): Promise<unknown> => throughHub(verb.send, ROW_CHANGED, (answer) => {
+  const sendDiscuss = (verb: RowVerb): Promise<unknown> => throughHub(verb.send, ROW_CHANGED, (answer) => {
     const url = field(field(answer, 'result') ?? answer, 'threadUrl') ?? verb.thread
     const live = typeof url === 'string' && url !== ''
     if (!live) return verbs.keep(row, 'Discuss')
@@ -396,7 +397,7 @@ function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = fa
     void discussBusy.run(async () => discuss(brief))
   }
   const pressDiscuss = (): void => {
-    if (talk === null || talk.reason !== null) return startThreadHere()
+    if (talk === null) return thread === null ? startThreadHere() : openThreadLink(thread)
     setTalking('sending')
     void discussBusy.run(async () => sendDiscuss(talk))
   }
@@ -406,23 +407,25 @@ function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = fa
   }
   const error = pressBusy.error ?? discussBusy.error
   const title = refusal ?? (marked ? `Sent for ${row.name}; the button opens again when the row reads something else.` : held ? `Sent for ${row.name}; the row updates when the new run starts.` : acts ? `${row.button} for ${row.name}, through the hub.` : `Starts a thread to ${row.button.toLowerCase()} for ${row.name}.`)
-  const talkRefusal = talk?.reason ?? null
-  const talkTitle = talkRefusal ?? (talkMarked ? `Sent for ${row.name}; the button opens again when the row reads something else.` : `Talk through ${row.name}'s blocker in a thread.`)
-  // The titles above hold the same reasons; a touch or keyboard user sees this line (#5474).
-  const whys = Array.from(new Set([refusal, talkRefusal].filter((why): why is string => why !== null)))
+  const talkTitle = talkMarked ? `Sent for ${row.name}; the button opens again when the row reads something else.` : `Talk through ${row.name}'s blocker in a thread.`
+  const opensInstead = unavailable && !working && !marked && !held && (thread !== null || row.prRef != null)
+  // The title holds the same reason; a touch or keyboard user sees this line (#5474). A button that opens the thread or the PR instead works, so it needs no reason under it.
+  const why = opensInstead ? null : refusal
   return (
     <div data-testid="v2-stalled-row" {...(held ? { 'data-settled': 'true' } : {})} title={thread === null ? undefined : 'Click to open its live thread.'} onClick={rowClick} className="v2-st" style={st(`border-top: 1px solid var(--v2-hairline)${thread === null ? '' : '; cursor: pointer'}${held ? '; opacity: 0.52' : ''}`)}>
       <StalledText row={row} />
       {/* Live, 2026-12-04: a press the row cannot take is no dead end. A thread already on the PR opens; else the PR opens on GitHub; only a row with neither greys. */}
-      {unavailable && !working && !marked && thread !== null ? (
+      {opensInstead && thread !== null ? (
         <button type="button" title={`${refusal ?? ''} This opens the live thread.`.trim()} onClick={(e) => { e.stopPropagation(); openThreadLink(thread) }} className="v2-btn" style={st('font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px; background: var(--v2-text); color: var(--v2-on-fill)')}>Open thread</button>
-      ) : unavailable && !working && !marked && row.prRef != null ? (
+      ) : opensInstead && row.prRef != null ? (
         <a href={prUrl(row.prRef)} target="_blank" rel="noreferrer" title={refusal ?? undefined} onClick={(e) => e.stopPropagation()} className="v2-btn" style={st('font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px; background: var(--v2-text); color: var(--v2-on-fill); text-decoration: none; text-align: center')}>Open PR ↗</a>
+      ) : confirming && confirm !== undefined && !working && !marked && !held ? (
+        <button type="button" title={confirm} autoFocus onClick={(e) => { e.stopPropagation(); setConfirming(false); void pressBusy.run(kick) }} className="v2-btn" style={st('font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px; background: var(--v2-text); color: var(--v2-on-fill)')}>{`Confirm ${row.button.toLowerCase()}`}</button>
       ) : (
-        <button type="button" title={title} disabled={working || unavailable || marked} aria-busy={pressBusy.phase === 'busy' ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); void pressBusy.run(kick) }} className="v2-btn" style={st(`font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px${unavailable ? '; background: var(--v2-track); color: var(--v2-muted); cursor: not-allowed' : '; background: var(--v2-text); color: var(--v2-on-fill)'}`)}><BusyLabel phase={held || marked ? 'done' : pressBusy.phase} busyText={acts ? 'Sending…' : 'Starting…'} doneText={acts || marked || held ? 'Sent' : 'Started'}>{row.button}</BusyLabel></button>
+        <button type="button" title={title} disabled={working || unavailable || marked || held} aria-busy={pressBusy.phase === 'busy' ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); if (confirm === undefined) void pressBusy.run(kick); else setConfirming(true) }} className="v2-btn" style={st(`font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px${unavailable ? '; background: var(--v2-track); color: var(--v2-muted); cursor: not-allowed' : '; background: var(--v2-text); color: var(--v2-on-fill)'}`)}><BusyLabel phase={held || marked ? 'done' : pressBusy.phase} busyText={acts ? 'Sending…' : 'Starting…'} doneText={acts || marked || held ? 'Sent' : 'Started'}>{row.button}</BusyLabel></button>
       )}
-      <button type="button" title={talkTitle} disabled={working || talkRefusal !== null || talkMarked} aria-busy={discussBusy.phase === 'busy' ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); pressDiscuss() }} className="v2-btn2" style={st(`font: inherit; color: inherit; font-size: 12px; background: none; border: 1px solid var(--v2-text); border-radius: 999px${talkRefusal === null ? '' : '; border-color: var(--v2-hairline); color: var(--v2-muted); cursor: not-allowed'}`)}><BusyLabel phase={talkMarked ? 'done' : discussBusy.phase} busyText={talking === 'starting' ? 'Starting…' : 'Sending…'} doneText={talkMarked ? 'Sent' : talking === 'starting' ? 'Started' : talking === 'opened' ? 'Opened' : 'Sent'}>Discuss</BusyLabel></button>
-      {whys.length === 0 ? null : <span className="v2-cap" data-testid="v2-stalled-why" style={st('grid-column: 1 / -1')}>{whys.join(' ')}</span>}
+      {confirming && confirm !== undefined && !working && !marked && !held ? <button type="button" onClick={(e) => { e.stopPropagation(); setConfirming(false) }} className="v2-btn2" style={st('font: inherit; color: inherit; font-size: 12px; background: none; border: 1px solid var(--v2-text); border-radius: 999px')}>Cancel</button> : <button type="button" title={talkTitle} disabled={working || talkMarked} aria-busy={discussBusy.phase === 'busy' ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); pressDiscuss() }} className="v2-btn2" style={st('font: inherit; color: inherit; font-size: 12px; background: none; border: 1px solid var(--v2-text); border-radius: 999px')}><BusyLabel phase={talkMarked ? 'done' : discussBusy.phase} busyText={talking === 'starting' ? 'Starting…' : 'Sending…'} doneText={talkMarked ? 'Sent' : talking === 'starting' ? 'Started' : talking === 'opened' ? 'Opened' : 'Sent'}>Discuss</BusyLabel></button>}
+      {why === null ? null : <span className="v2-cap" data-testid="v2-stalled-why" style={st('grid-column: 1 / -1')}>{why}</span>}
       {error === null ? null : (
         <span className="v2-err" role="alert" data-testid="v2-stalled-error" style={st('grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px')}>
           {error}
@@ -505,12 +508,13 @@ export function StalledRows({ rows, kickstart, discuss, reload, onHeld, hubRows,
   const [held, setHeld] = useState<Array<{ row: StalledRowView; at: number; index: number }>>([])
   const [now, setNow] = useState(() => browserNow())
   const live = new Set(rows.map((row) => row.key.toLowerCase()))
-  const kept = held.filter((h) => !live.has(h.row.key.toLowerCase()) && now - h.at < SENT_HELD_MS)
+  const recent = held.filter((h) => now - h.at < SENT_HELD_MS)
+  const kept = recent.filter((h) => !live.has(h.row.key.toLowerCase()))
   useEffect(() => {
-    if (kept.length === 0) return undefined
+    if (recent.length === 0) return undefined
     const timer = window.setInterval(() => setNow(browserNow()), 1000)
     return () => window.clearInterval(timer)
-  }, [kept.length])
+  }, [recent.length])
   // The header's number counts epics; a held release row stays on screen but is no epic (docketship#5465).
   const keptEpics = kept.filter((h) => !h.row.key.startsWith('release:')).length
   useEffect(() => {
@@ -523,7 +527,7 @@ export function StalledRows({ rows, kickstart, discuss, reload, onHeld, hubRows,
     shown.splice(at, 0, item.row)
   }
   if (shown.length === 0) return <div style={st(EMPTY)}>{empty}</div>
-  return <>{shown.map((row, index) => <StalledRow key={row.key} row={row} kickstart={kickstart} verbs={verbs} hubRows={hubRows ?? NO_ROWS} discuss={discuss} reload={reload} held={!live.has(row.key.toLowerCase())} onSent={() => setHeld((at) => [...at.filter((h) => h.row.key !== row.key), { row, at: browserNow(), index }])} />)}</>
+  return <>{shown.map((row, index) => <StalledRow key={row.key} row={row} kickstart={kickstart} verbs={verbs} hubRows={hubRows ?? NO_ROWS} discuss={discuss} reload={reload} held={!live.has(row.key.toLowerCase())} sent={recent.some((h) => h.row.key === row.key && h.row.button === row.button)} onSent={() => setHeld((at) => [...at.filter((h) => h.row.key !== row.key), { row, at: browserNow(), index }])} />)}</>
 }
 
 
@@ -636,7 +640,7 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
   const whyInput = useMemo(() => whyLiveInput(viewOrders, viewRows ?? []), [viewOrders, viewRows])
   const whyLines = useMemo(() => whyLive(whyInput.epics, whyInput.items), [whyInput])
   // A held release comes from the environment read, so it shows even while no epic order has been read.
-  const stalled = useMemo(() => (viewRows === null || env === null ? null : stalledView(whyLines, env.releases.filter((r) => repoFilter.includes(r.repo)), bugsRead.data ?? {}, kickstart === undefined ? undefined : viewRows.map((r) => ({ key: r.key, actions: r.presentation.actions })))), [whyLines, viewRows, env, repoFilter, bugsRead.data, kickstart])
+  const stalled = useMemo(() => (viewRows === null || env === null ? null : stalledView(whyLines, env.releases.filter((r) => repoFilter.includes(r.repo)), bugsRead.data ?? {}, kickstart === undefined ? undefined : viewRows.map((r) => ({ key: r.key, headSha: r.headSha, actions: r.presentation.actions })))), [whyLines, viewRows, env, repoFilter, bugsRead.data, kickstart])
   // reqts/page-read-cache.md: a press that lands drops the home's cached reads, so the next draw reads the state after it.
   const rowsReload = rowsRead.reload
   const envReload = envRead.reload
