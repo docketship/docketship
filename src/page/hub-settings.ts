@@ -5,7 +5,7 @@ import type { PageHealth } from '../core/page-rows-types.js'
 import type { AskAnswerResult, AskCardData } from './asks-api.js'
 import type { StoryBudgetLimits } from '../budget/story-budget-limits.js'
 import type { ProjectSummary } from '../config/project-path.js'
-import type { HubSetupView, HubStatusReviewSetting, HubStatusReviewView, HubStoryBudgetView } from './hub-setup-types.js'
+import type { HubSetupView, HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from './hub-setup-types.js'
 import type { HubConfig } from './hub-reads.js'
 import { readHubConfig } from './hub-reads.js'
 import { failureText } from './hub-writes.js'
@@ -68,7 +68,7 @@ export interface HubSettings {
   /** docketship#303: `GET /api/status-review`. */
   statusReview(): Promise<HubStatusReviewView>
   /** docketship#303: `POST /api/status-review:save`; rejects with the hub's message on a time that is not HH:MM. */
-  saveStatusReview(setting: HubStatusReviewSetting): Promise<HubStatusReviewView>
+  saveStatusReview(setting: HubStatusReviewSave): Promise<HubStatusReviewView>
   resetStoryBudget(): Promise<void>
   listViews(): Promise<ListedView[]>
   saveView(name: string, snapshot: ViewSnapshot): Promise<void>

@@ -265,6 +265,59 @@ describe('SettingsV2 Autostart controls', () => {
     expect(api.saveStatusReview).not.toHaveBeenCalled()
   })
 
+  it('shows a switch for each nightly repair kind, reads it from the view, and saves only the kind clicked (docketship#323)', async () => {
+    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
+    let held = { enabled: true, time: '09:00', repairs: { ...off, settleReplaced: true }, defaults: { enabled: false, time: '09:00', repairs: off }, reports: [] as never[] }
+    const statusReview = vi.fn(async () => held)
+    const saveStatusReview = vi.fn(async (setting: { enabled: boolean; time: string; repairs?: Partial<typeof off> }) => { held = { ...held, ...setting, repairs: { ...held.repairs, ...setting.repairs } }; return held })
+    mountOpen({ statusReview, saveStatusReview })
+    const panel = await card('Daily status review')
+    const finished = await within(panel).findByRole('switch', { name: 'Settle finished threads' })
+    const replaced = within(panel).getByRole('switch', { name: 'Settle replaced threads' })
+    const restart = within(panel).getByRole('switch', { name: 'Restart outdated reviews' })
+    expect([finished, replaced, restart].map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
+    fireEvent.click(restart)
+    await waitFor(() => expect(saveStatusReview).toHaveBeenCalledWith({ enabled: true, time: '09:00', repairs: { restartReview: true } }))
+    await waitFor(() => expect(within(panel).getByRole('switch', { name: 'Restart outdated reviews' }).getAttribute('aria-checked')).toBe('true'))
+    fireEvent.click(within(panel).getByRole('switch', { name: 'Settle replaced threads' }))
+    await waitFor(() => expect(saveStatusReview).toHaveBeenLastCalledWith({ enabled: true, time: '09:00', repairs: { settleReplaced: false } }))
+  })
+
+  it('says each repair kind is off until the owner turns it on, and no longer says the review repairs nothing (docketship#323)', async () => {
+    mountOpen()
+    const panel = await card('Daily status review')
+    await within(panel).findByRole('switch', { name: 'Settle finished threads' })
+    expect(panel.textContent).toContain('Each repair kind is off until you turn it on.')
+    expect(panel.textContent).not.toContain('It files nothing and repairs nothing.')
+  })
+
+  it('counts the repairs made, skipped, failed and left from the newest report only (docketship#323)', async () => {
+    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
+    const repair = (result: 'repaired' | 'skipped' | 'failed' | 'capped' | 'left', n: number) => ({ repair: 'settleFinished' as const, subject: `thread:t${n}`, result, detail: 'd' })
+    const statusReview = vi.fn(async () => ({
+      enabled: true, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off },
+      reports: [
+        { dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [], repairs: [repair('repaired', 1), repair('repaired', 2), repair('skipped', 3), repair('capped', 4), repair('failed', 5), repair('left', 6), repair('left', 7), repair('left', 8)] },
+        { dueAt: '2026-12-20T09:00:00.000Z', kind: 'report' as const, stalls: [], repairs: [repair('failed', 9)] },
+      ],
+    }))
+    mountOpen({ statusReview })
+    const panel = await card('Daily status review')
+    const line = await within(panel).findByText(/Last report/)
+    expect(line.textContent).toBe('Last report 2026-12-21 09:00 UTC: no stalls; repairs: 2 made, 2 skipped, 1 failed, 3 left')
+  })
+
+  it('counts zero repairs for a report that carries none (docketship#323)', async () => {
+    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
+    const statusReview = vi.fn(async () => ({
+      enabled: true, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off },
+      reports: [{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [{ kind: 'owner-blocker' as const, subject: 'story:acme/app#10', held: 3, detail: 'x', clears: 'y' }] }],
+    }))
+    mountOpen({ statusReview })
+    const panel = await card('Daily status review')
+    expect((await within(panel).findByText(/Last report/)).textContent).toBe('Last report 2026-12-21 09:00 UTC: 1 stall; repairs: 0 made, 0 skipped, 0 failed, 0 left')
+  })
+
   it('saves the model table with the threshold, and resets it', async () => {
     const saveModelSelect = vi.fn(async (_config: ModelSelectConfig) => ({ warnings: [] as string[] }))
     const { api } = mountOpen({ saveModelSelect })

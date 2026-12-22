@@ -18,10 +18,15 @@ export interface HubSetupView {
 }
 
 /** docketship#303: the daily status review's setting, and its newest reports as the hub's `status-review` service answers them. */
-export interface HubStatusReviewSetting {
+interface HubStatusReviewSetting {
   enabled: boolean
   /** The UTC time of day, `HH:MM`. */
   time: string
+}
+
+/** docketship#323: the body of `POST /api/status-review:save`; `repairs` names only the kinds the save changes, and a kind left out keeps its stored value. */
+export interface HubStatusReviewSave extends HubStatusReviewSetting {
+  repairs?: Partial<HubStatusReviewRepairs>
 }
 
 /** docketship#317: which repairs the review makes; each kind is off until the owner turns it on. */
