@@ -635,7 +635,20 @@ export function AutostartReposCard({ api, refresh = 0, discuss }: { api: Pick<Se
   )
 }
 
-/** docketship#303: the hub's optional daily status review. The switch and the time of day save together through `POST /api/status-review:save`; the hub re-arms its deadline when they change. */
+/** docketship#323: the repair kinds the card has a switch for, in the order the hub lists them, with the switch's label. */
+const REPAIR_SWITCHES = [
+  { kind: 'settleFinished', label: 'Settle finished threads' },
+  { kind: 'settleReplaced', label: 'Settle replaced threads' },
+  { kind: 'restartReview', label: 'Restart outdated reviews' },
+] as const
+
+/** docketship#323: the repairs of one report, counted as the card words them. A `capped` repair sent nothing, so it counts as skipped; `left` counts the settles the cap held for the next run. */
+function repairCounts(repairs: readonly { result: 'repaired' | 'skipped' | 'failed' | 'capped' | 'left' }[]): string {
+  const count = (...results: string[]): number => repairs.filter((r) => results.includes(r.result)).length
+  return `${count('repaired')} made, ${count('skipped', 'capped')} skipped, ${count('failed')} failed, ${count('left')} left`
+}
+
+/** docketship#303: the hub's optional daily status review. The switch and the time of day save together through `POST /api/status-review:save`; the hub re-arms its deadline when they change. docketship#323: each repair kind has its own switch, and a click saves only that kind. */
 export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'statusReview' | 'saveStatusReview'>; discuss: Discuss }): JSX.Element {
   const ids = useId()
   const [view, setView] = useState<HubStatusReviewView | null>(null)
@@ -658,6 +671,9 @@ export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'sta
     if (found !== null) throw new Error(found)
     apply(await api.saveStatusReview({ enabled, time }))
   }
+  const saveRepair = async (current: HubStatusReviewView, kind: (typeof REPAIR_SWITCHES)[number]['kind'], on: boolean): Promise<void> => {
+    apply(await api.saveStatusReview({ enabled: current.enabled, time: current.time, repairs: { [kind]: on } }))
+  }
   const newest = view?.reports[0]
   return (
     <Panel id="status-review" label="Daily status review" title="Daily status review" style={CARD} onDiscuss={discuss}>
@@ -665,7 +681,7 @@ export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'sta
         <>
           <Head bubble={bubble} title="DAILY STATUS REVIEW" />
           <div style={st('margin-top: 8px')}>
-            <div style={st(NOTE)}>Once a day the hub steps back across every tracked repo and writes one report of stalls no single row shows. It files nothing and repairs nothing. Off by default.</div>
+            <div style={st(NOTE)}>Once a day the hub steps back across every tracked repo and writes one report of stalls no single row shows. Each repair kind is off until you turn it on. Off by default.</div>
             <ReadFail error={error} what="the daily status review" retry={() => { setError(null); void load().catch((e: unknown) => setError(errorText(e))) }} />
             {view === null && error === null ? <Skeleton label="daily status review" rows={2} rowHeight={20} gap={20} /> : null}
             {view === null ? null : (
@@ -680,10 +696,16 @@ export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'sta
                   <span style={st('font-weight: 600; min-width: 180px')}>Daily status review</span>
                   <Toggle checked={view.enabled} label="Daily status review" onToggle={(next) => save(next)} />
                 </div>
+                {REPAIR_SWITCHES.map(({ kind, label }) => (
+                  <div key={kind} style={st('display: flex; align-items: center; gap: 12px; min-height: 40px; border-top: 1px solid var(--v2-hairline)')}>
+                    <span style={st('font-weight: 600; min-width: 180px')}>{label}</span>
+                    <Toggle checked={view.repairs[kind]} label={label} onToggle={(next) => saveRepair(view, kind, next)} />
+                  </div>
+                ))}
                 {newest === undefined ? null : (
                   <div style={st(`${MUTED}; border-top: 1px solid var(--v2-hairline); padding-top: 8px`)}>
                     {newest.kind === 'report'
-                      ? `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC: ${newest.stalls.length === 0 ? 'no stalls' : `${newest.stalls.length} ${newest.stalls.length === 1 ? 'stall' : 'stalls'}`}`
+                      ? `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC: ${newest.stalls.length === 0 ? 'no stalls' : `${newest.stalls.length} ${newest.stalls.length === 1 ? 'stall' : 'stalls'}`}; repairs: ${repairCounts(newest.repairs ?? [])}`
                       : `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC was skipped: ${newest.error}`}
                   </div>
                 )}
