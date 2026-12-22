@@ -166,26 +166,31 @@ export function retryEligibilitySkip(state: RowState, ctx: RetryContext): string
   return null
 }
 
+/** A retry that has brought no new launch or thread this long after its record is spent: the start it asked for is not coming. A retry waiting for a slot reads `Queued`, which is drawn over this. */
+const RETRY_LIMIT_MS = 30 * 60_000
+
 /** What the page reads of a story's retry: `retry` is the annotation (null: none); `retryAfter` is set with `retrying` when the bridge waits out a config-fault pause; `retrySkip` says why the bridge will not retry a row waiting on that pause. */
 interface RetryRead {
   retry: PresentAnnotations['retry'] | null
   retryAfter?: string
   retrySkip?: string
+  /** Set with a `retrying` that names no instant: when it reads `exhausted` if nothing changes (ISO). */
+  retryUntil?: string
 }
 
 /**
  * `retrying`: the bridge has started a retry and the stuck state it retried is still the row's. `exhausted`: the retry is spent
- * (its Start threw, or the row is stuck on a different thread, or the same launch failed after it) and the owner decides. Null: no retry yet.
+ * (its Start threw, the row is stuck on a different thread, the same launch failed after it, or `RETRY_LIMIT_MS` passed with no new launch) and the owner decides. Null: no retry yet, or the story is closed.
  * docketship#1694: a launch that failed on a config fault waits out its pause. docketship#1935: it reads `retrying` with the retry instant only when {@link decideRetry} acts at that instant;
  * otherwise it reads no retry and carries the skip reason.
  */
-export function retryStateOf(records: readonly AutomationRecord[], subject: SubjectKey, state: RowState, ctx: Omit<RetryContext, 'nowMs'>): RetryRead {
+export function retryStateOf(records: readonly AutomationRecord[], subject: SubjectKey, state: RowState, ctx: RetryContext): RetryRead {
   const own = retryRecordsOf(records, subject)
   const newest = own[own.length - 1]
   // docketship#4856: the card of a cut-off run waits for the relaunch while `decideRetry` would send it.
   if (newest === undefined) return { retry: isCutOff(state) && decideRetry(own, state, { ...ctx, nowMs: 0 }).act ? 'due' : null }
   const stuck = stuckOf(state)
-  if (stuck === null) return { retry: null }
+  if (stuck === null || ctx.issue.state !== 'open') return { retry: null }
   const failedAt = configFaultFailedAt(state, own)
   if (failedAt !== null) {
     const retryAt = failedAt + CONFIG_FAULT_PAUSE_MS
@@ -195,7 +200,8 @@ export function retryStateOf(records: readonly AutomationRecord[], subject: Subj
   // A settled story is stuck again after a retry, so the retried thread failed too.
   if (own.some((r) => r.value === 'failed') || stuck.kind === 'no-thread' || stuck.kind === 'settled' || stuck.threadId !== newest.threadId) return { retry: 'exhausted' }
   if (stuck.since !== undefined && Date.parse(stuck.since) > Date.parse(newest.at)) return { retry: 'exhausted' }
-  return { retry: 'retrying' }
+  const until = Date.parse(newest.at) + RETRY_LIMIT_MS
+  return ctx.nowMs >= until ? { retry: 'exhausted' } : { retry: 'retrying', retryUntil: new Date(until).toISOString() }
 }
 
 /** docketship#1609: a `restore` record's value is `failed: <why>` when the bridge's one restore of a missing worktree threw. */

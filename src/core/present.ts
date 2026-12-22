@@ -261,6 +261,16 @@ function isDoneUnseen(state: Extract<RowState, { kind: 'busy' }>): boolean {
   return state.facts.kind === 'closed' && state.work.kind === 'ended' && state.work.unseen === true
 }
 
+/** A closed story whose thread ended with no outcome, and which the owner has already opened: the work is over, so no nudge or restart is offered. */
+function isDoneSilent(state: Extract<RowState, { kind: 'busy' }>): boolean {
+  return state.facts.kind === 'closed' && state.work.kind === 'ended' && !isDoneUnseen(state) && (state.work.ending.kind === 'silent' || state.work.ending.kind === 'missing')
+}
+
+function doneSilentPresentation(work: BusyWork): Presentation {
+  const draining = work.kind === 'ended' && work.draining
+  return { section: 'done', primary: 'open', label: 'Done, thread still open', actions: [act('open'), act('reply'), draining ? act('settle', { disabled: DRAINING }) : act('settle')] }
+}
+
 function doneUnseenPresentation(work: BusyWork): Presentation {
   const draining = work.kind === 'ended' && work.draining
   return {
@@ -666,7 +676,7 @@ export function present(
   }
   // docketship#4089: a failed verify gate leaves the thread ended and open; the row asks the owner instead of reading the thread's done claim.
   const verifyFailed = state.kind === 'busy' && state.facts.kind === 'needs-owner' && state.facts.need === 'verify-failed'
-  let p = state.kind === 'busy' && !verifyFailed ? (isDoneUnseen(state) ? doneUnseenPresentation(state.work) : workPresentation(state.work)) : factsPresentation(state.facts, subject)
+  let p = state.kind === 'busy' && !verifyFailed ? (isDoneUnseen(state) ? doneUnseenPresentation(state.work) : isDoneSilent(state) ? doneSilentPresentation(state.work) : workPresentation(state.work)) : factsPresentation(state.facts, subject)
   // docketship#5286: `settle-blocked` settles a merge wait on a story or epic row and a children wait on an epic row; no other row reads "settling".
   if (state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'waiting-on' && !settlesWait(state.work.ending.wait.kind, subject.kind)) p = { ...p, label: p.label.replace(/, settling$/, '') }
   // docketship#4791: Settle anyway waits out a draining run, as every Settle does.
@@ -712,7 +722,7 @@ export function present(
   // #677: a closed story's unseen done thread already says the work is finished; a missing GOAL line adds nothing to it.
   // #817: a thread that died on a quota error has no GOAL line to miss; its row already says it waits on the quota.
   const quotaEnded = state.kind === 'busy' && state.work.kind === 'ended' && state.work.ending.kind === 'errored' && state.work.ending.reason === 'quota'
-  if (state.kind === 'busy' && annotations.goalMissed && !isDoneUnseen(state) && !quotaEnded) {
+  if (state.kind === 'busy' && annotations.goalMissed && !isDoneUnseen(state) && !isDoneSilent(state) && !quotaEnded) {
     if (p.section === 'needs-you') {
       // The row already asks the owner something (a thread question, a the owner wait): its own label is the question, so keep it and only make Reply available.
       p = { ...p, actions: withReply(p.actions) }
