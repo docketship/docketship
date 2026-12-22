@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { stopRigs, rig, threadOf, keyOf, auth, REPO, type Rig, type AgentThread } from '../../helpers/hub-rig.js'
 import { DEFAULT_REPO_POLICY } from '../../../src/core/model.ts'
 import { threadIdFor } from '../../../src/launch/ids.ts'
+import { HUB_ANSWER_MARKS } from '@docketship/contracts'
 import type { AnswerContext, AnswerDecision } from '../../../src/core/answer-pass.ts'
 import type { StateStore } from '../../../src/state/state-store.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
@@ -107,6 +108,8 @@ describe('a story thread opens a question', () => {
     expect(gh.body).toContain('1 s: the retry already waits 1 s.')
     // The rest of the issue stays.
     expect(gh.body).toContain('## Done when\n- test: it works')
+    // docketship#315: the agent tells this answer from the owner's by the note it carries.
+    expect(HUB_ANSWER_MARKS.some((mark) => String((sentTo(r, 'answer')[0] as { text?: string }).text).includes(mark))).toBe(true)
   })
 
   it('keeps an owner-only question in needs-you and never starts the pass', async () => {

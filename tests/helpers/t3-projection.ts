@@ -8,6 +8,8 @@ export interface T3ProjectionShape {
   turnItemRunId?: boolean
   /** `orchestration_v2_projection_runtime_requests` ends with `created_at` and `resolved_at`. */
   runtimeRequestTimes?: boolean
+  /** `orchestration_v2_projection_runtime_requests` also carries a `payload_json` column, where T3 keeps a resolved request's `answers`. */
+  runtimeRequestPayload?: boolean
 }
 
 /** Creates the six tables the bridge reads (threads, runs, messages, runtime_requests, turn_items, subagents). A test inserts by position, so a column list here is a contract with those inserts. */
@@ -15,7 +17,7 @@ export function createT3Projection(db: DatabaseSync, shape: T3ProjectionShape = 
   db.exec('CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT PRIMARY KEY, created_at TEXT, updated_at TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT)')
   db.exec(`CREATE TABLE orchestration_v2_projection_runs (${shape.runId === true ? 'run_id TEXT, ' : ''}thread_id TEXT, status TEXT, ordinal INTEGER, requested_at TEXT)`)
   db.exec('CREATE TABLE orchestration_v2_projection_messages (message_id TEXT PRIMARY KEY, thread_id TEXT, role TEXT, streaming INTEGER, created_at TEXT, payload_json TEXT)')
-  db.exec(`CREATE TABLE orchestration_v2_projection_runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, node_id TEXT, kind TEXT, status TEXT${shape.runtimeRequestTimes === true ? ', created_at TEXT, resolved_at TEXT' : ''})`)
+  db.exec(`CREATE TABLE orchestration_v2_projection_runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, node_id TEXT, kind TEXT, status TEXT${shape.runtimeRequestTimes === true ? ', created_at TEXT, resolved_at TEXT' : ''}${shape.runtimeRequestPayload === true ? ', payload_json TEXT' : ''})`)
   db.exec(`CREATE TABLE orchestration_v2_projection_turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT, ${shape.turnItemRunId === true ? 'run_id TEXT, ' : ''}node_id TEXT, type TEXT, ordinal INTEGER, payload_json TEXT, status TEXT, updated_at TEXT)`)
   db.exec('CREATE TABLE orchestration_v2_projection_subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, child_thread_id TEXT)')
 }

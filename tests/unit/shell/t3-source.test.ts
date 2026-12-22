@@ -19,14 +19,14 @@ interface ThreadSeed {
   payload?: Record<string, unknown>
 }
 
-function fixture(opts: { runIdColumn?: boolean } = {}) {
+function fixture(opts: { runIdColumn?: boolean; requestPayload?: boolean } = {}) {
   const dir = tmpDir('t3-source-')
   const dbPath = join(dir, 'statev2.sqlite')
   const db = new DatabaseSync(dbPath)
   db.exec('PRAGMA journal_mode=WAL')
   const runIdColumn = opts.runIdColumn ?? true
   // #366: a database built before T3 projected `run_id` has no such column.
-  createT3Projection(db, { runId: runIdColumn, runtimeRequestTimes: true })
+  createT3Projection(db, { runId: runIdColumn, runtimeRequestTimes: true, runtimeRequestPayload: opts.requestPayload ?? false })
   let seq = 0
   const next = (): string => `id-${++seq}`
   return {
@@ -51,8 +51,10 @@ function fixture(opts: { runIdColumn?: boolean } = {}) {
     message(threadId: string, role: string, createdAt: string, payload: Record<string, unknown>, streaming = 0, id = next()) {
       db.prepare('INSERT INTO orchestration_v2_projection_messages VALUES (?, ?, ?, ?, ?, ?)').run(id, threadId, role, streaming, createdAt, JSON.stringify(payload))
     },
-    request(threadId: string, kind: string, status: string, nodeId = next(), at: { createdAt?: string; resolvedAt?: string } = {}) {
-      db.prepare('INSERT INTO orchestration_v2_projection_runtime_requests (runtime_request_id, thread_id, node_id, kind, status, created_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(next(), threadId, nodeId, kind, status, at.createdAt ?? null, at.resolvedAt ?? null)
+    request(threadId: string, kind: string, status: string, nodeId = next(), at: { createdAt?: string; resolvedAt?: string; answers?: unknown } = {}) {
+      const requestId = next()
+      db.prepare('INSERT INTO orchestration_v2_projection_runtime_requests (runtime_request_id, thread_id, node_id, kind, status, created_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(requestId, threadId, nodeId, kind, status, at.createdAt ?? null, at.resolvedAt ?? null)
+      if (at.answers !== undefined) db.prepare('UPDATE orchestration_v2_projection_runtime_requests SET payload_json = ? WHERE runtime_request_id = ?').run(JSON.stringify({ answers: at.answers }), requestId)
       return nodeId
     },
     questions(threadId: string, nodeId: string, questions: Array<string | Record<string, unknown>>) {
@@ -104,6 +106,41 @@ describe('createT3Source', () => {
       'dk.reply': [false, ['picker-reply']], 'dk.answered': [true, undefined], 'dk.cancelled': [false, []], 'dk.approved': [true, undefined], 'dk.silent': [undefined, undefined], T1: [undefined, undefined],
     })
     expect(read.get('dk.machine')?.snoozedUntil).toBe('2026-10-10T00:00:00.000Z')
+  })
+  it('(docketship#315) does not read an answer the hub gave as the owner typing, and reads every answer it cannot trace to the hub as his', () => {
+    const f = fixture({ requestPayload: true })
+    const applied = 'Wait for L2L CFD\n\n(Applied by the hub: this question is not on the owner-only list, so the option the thread marked (Recommended) is the answer, and the owner was not asked. Reply here to change it.)'
+    const modeled = 'Keep the queue table.\n\n(Answered by the answer pass from the story, its PRs and the repo, not by the owner. Reply here to change it.)'
+    const ids = ['dk.applied', 'dk.modeled', 'dk.owner', 'dk.mixed', 'dk.hub-then-owner', 'dk.hub-and-typed', 'dk.no-answers', 'dk.garbled', 'dk.approved', 'dk.hub-twice']
+    for (const id of ids) {
+      f.thread({ id })
+      f.message(id, 'user', OLD, { text: 'x', createdBy: 'user', creationSource: 'server' }, 0, `brief-${id}`)
+    }
+    f.message('dk.hub-and-typed', 'user', RECENT, { text: 'x', createdBy: 'user', creationSource: 'web' })
+    f.request('dk.applied', 'user_input', 'resolved', undefined, { answers: { q1: applied } })
+    f.request('dk.modeled', 'user_input', 'resolved', undefined, { answers: { q1: modeled } })
+    f.request('dk.owner', 'user_input', 'resolved', undefined, { answers: { q1: 'Wait for L2L CFD' } })
+    f.request('dk.mixed', 'user_input', 'resolved', undefined, { answers: { q1: applied, q2: 'Ship it' } })
+    f.request('dk.hub-then-owner', 'user_input', 'resolved', undefined, { answers: { q1: applied } })
+    f.request('dk.hub-then-owner', 'user_input', 'resolved', undefined, { answers: { q1: 'No, stop' } })
+    f.request('dk.hub-and-typed', 'user_input', 'resolved', undefined, { answers: { q1: applied } })
+    f.request('dk.no-answers', 'user_input', 'resolved')
+    f.request('dk.garbled', 'user_input', 'resolved', undefined, { answers: ['(Applied by the hub: yes)'] })
+    f.request('dk.approved', 'command_execution_approval', 'resolved')
+    f.request('dk.hub-twice', 'user_input', 'resolved', undefined, { answers: { q1: applied } })
+    f.request('dk.hub-twice', 'user_input', 'resolved', undefined, { answers: { q1: modeled } })
+    const read = new Map(source(f).snapshot().threads.map((t) => [t.threadId, t]))
+    expect(Object.fromEntries(ids.map((id) => [id, [read.get(id)?.ownerTyped, read.get(id)?.serverUserMessages]]))).toEqual({
+      'dk.applied': [false, []], 'dk.modeled': [false, []], 'dk.owner': [true, undefined], 'dk.mixed': [true, undefined], 'dk.hub-then-owner': [true, undefined],
+      'dk.hub-and-typed': [true, undefined], 'dk.no-answers': [true, undefined], 'dk.garbled': [true, undefined], 'dk.approved': [true, undefined], 'dk.hub-twice': [false, []],
+    })
+  })
+  it('(docketship#315) reads every answer as the owner\'s on a T3 whose request table holds no payload to trace it by', () => {
+    const f = fixture()
+    f.thread({ id: 'dk.applied' })
+    f.message('dk.applied', 'user', OLD, { text: 'x', createdBy: 'user', creationSource: 'server' })
+    f.request('dk.applied', 'user_input', 'resolved')
+    expect(source(f).snapshot().threads.find((t) => t.threadId === 'dk.applied')?.ownerTyped).toBe(true)
   })
   it('(docketship#5398) reports when the owner last opened a dk. thread: null when never, and nothing when it cannot tell', () => {
     const f = fixture()

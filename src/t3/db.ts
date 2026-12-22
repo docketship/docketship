@@ -338,11 +338,19 @@ export function userMessageSourcesQuery(threadIds: string[]): T3Query {
   }
 }
 
-/** docketship#5286: the threads of `threadIds` with a runtime request of any kind that is neither pending nor cancelled: someone answered or approved it, and that writes no message. */
-export function answeredRequestQuery(threadIds: string[]): T3Query {
+/**
+ * docketship#5286: the threads of `threadIds` with a runtime request of any kind that is neither pending nor cancelled: someone answered or approved it, and that writes no message.
+ * docketship#315: with `hubMarks`, a request whose `answers` payload is a non-empty object of text values that each carry one of the marks is left out, because the hub gave it. Anything
+ * else still counts: no answers, an answer that is not text, one text without a mark, and a payload that is not JSON.
+ */
+export function answeredRequestQuery(threadIds: string[], hubMarks: readonly string[] = []): T3Query {
+  const hubGave = hubMarks.length === 0 ? '' : ` AND NOT (CASE WHEN json_valid(payload_json) AND json_type(payload_json, '$.answers') = 'object' THEN
+        EXISTS (SELECT 1 FROM json_each(payload_json, '$.answers'))
+        AND NOT EXISTS (SELECT 1 FROM json_each(payload_json, '$.answers') a WHERE a.type != 'text' OR NOT (${hubMarks.map(() => 'a.value LIKE ?').join(' OR ')}))
+        ELSE 0 END)`
   return {
-    sql: `SELECT DISTINCT thread_id FROM orchestration_v2_projection_runtime_requests WHERE status NOT IN ('pending', 'cancelled') AND thread_id IN (${marks(threadIds.length)})`,
-    params: threadIds,
+    sql: `SELECT DISTINCT thread_id FROM orchestration_v2_projection_runtime_requests WHERE status NOT IN ('pending', 'cancelled') AND thread_id IN (${marks(threadIds.length)})${hubGave}`,
+    params: [...threadIds, ...hubMarks.map((mark) => `%${mark}%`)],
   }
 }
 

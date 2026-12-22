@@ -6,7 +6,7 @@ import { answerDone, appendGuess, askSubjectOf, firstCommentAllowed, keptWithOwn
 import type { RepoPolicy } from '../../../src/core/model.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
 import { subjectOf } from '../../../src/launch/ids.ts'
-import type { AgentLinkThread } from '@docketship/contracts'
+import { HUB_ANSWERED_MARK, HUB_APPLIED_MARK, type AgentLinkThread } from '@docketship/contracts'
 type Questions = NonNullable<AgentLinkThread['openUserInput']>['questions']
 import { ownerName } from '../../../src/core/owner.ts'
 
@@ -75,10 +75,10 @@ export interface AnswerPass {
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 /** The reply the thread reads. It says where the answer came from, so a thread (and the owner, reading it later) can tell it from the owner's own reply. */
-const replyText = (answer: string, kind: AskSubject['kind']): string => `${answer}\n\n(Answered by the answer pass from the ${kind === 'pr' ? 'PR, the PRs that name it' : 'story, its PRs'} and the repo, not by ${ownerName()}. The answer and the alternative it turned down sit under ## Guesses in ${kind === 'pr' ? "the PR's body" : "the story's issue"}. Reply here to change it.)`
+const replyText = (answer: string, kind: AskSubject['kind']): string => `${answer}\n\n${HUB_ANSWERED_MARK} from the ${kind === 'pr' ? 'PR, the PRs that name it' : 'story, its PRs'} and the repo, not by ${ownerName()}. The answer and the alternative it turned down sit under ## Guesses in ${kind === 'pr' ? "the PR's body" : "the story's issue"}. Reply here to change it.)`
 
 /** docketship#3834: the reply for a recommended option the pass applied. It says whose answer this is, so the thread (and the owner, reading it later) can tell it from the owner's own reply. */
-const tierZeroText = (answer: string): string => `${answer}\n\n(Applied by the hub: this question is not on the owner-only list, so the option the thread marked (Recommended) is the answer, and ${ownerName()} was not asked. Decide questions like this one yourself and record them under ## Guesses; ask ${ownerName()} only for a class on the owner-only list. Reply here to change it.)`
+const tierZeroText = (answer: string): string => `${answer}\n\n${HUB_APPLIED_MARK} this question is not on the owner-only list, so the option the thread marked (Recommended) is the answer, and ${ownerName()} was not asked. Decide questions like this one yourself and record them under ## Guesses; ask ${ownerName()} only for a class on the owner-only list. Reply here to change it.)`
 
 export function createAnswerPass(options: AnswerPassOptions): AnswerPass {
   const { log } = options
