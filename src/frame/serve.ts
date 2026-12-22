@@ -414,8 +414,11 @@ export function createFrameApp(deps: FrameAppDeps): Hono {
   app.get('/frame.json', async (c) => {
     const frame = deps.latest()
     if (frame === null) return c.json({ error: 'no frame yet: the first hub poll has not succeeded' }, 503, { 'Cache-Control': 'no-store' })
-    const index = await readFileOrNull(join(deps.assetsDir, 'index.html'))
-    const bundle = index === null ? undefined : createHash('sha256').update(index).digest('hex').slice(0, 16)
+    // The page reloads when this id changes. index.html is the same in every build, so the id covers the script and the stylesheet too.
+    const files = await Promise.all(['index.html', 'assets/app.js', 'assets/app.css'].map((file) => readFileOrNull(join(deps.assetsDir, file))))
+    const hash = createHash('sha256')
+    for (const file of files) hash.update(file ?? '').update('\0')
+    const bundle = files[0] === null ? undefined : hash.digest('hex').slice(0, 16)
     return c.json(bundle === undefined ? frame : { ...frame, bundle }, 200, { 'Cache-Control': 'no-store' })
   })
 

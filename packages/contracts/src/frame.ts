@@ -126,17 +126,20 @@ export const FrameHomeSchema = z.object({
 /** reqts/frame-summary-screen.md: one machine's tile in the board's System health card. */
 const FrameBoardMachineSchema = z.object({
   name: z.string().describe('`Studio-2`: the machine name without its domain'),
+  machine: z.string().describe('`Studio-2.local`: the full name the hub knows the machine by; the health check probes it'),
   hot: z.boolean(),
   fillPct: z.number().describe('The load meter\'s fill, 0 to 100'),
   tickPct: z.number().nullable().describe('The limit tick on the meter, 0 to 100; null when the machine has no max load'),
   read: z.string().describe('`0.2/core · 15% CPU · 33% mem free`'),
+  cpuPct: z.number().nullable().describe('CPU busy, 0 to 100; null when the machine reports none'),
+  memPct: z.number().nullable().describe('Memory in use, 0 to 100; null when the machine reports none'),
 })
 
 /** docketship#5091: the four numbers of the frame's strip, computed with the functions the /v2 home runs (`fleetView`, `needsYouTotal`, `capacityView`). */
 const FrameBoardHeadlineSchema = z.object({
   busy: z.number().describe('Threads busy: the busy slots over every machine that reports slots; 0 when none does'),
   total: z.number().describe('Every slot of those machines; 0 when none reports slots'),
-  waiting: z.number().describe('The needs-you count: the rows that wait on the owner'),
+  waiting: z.number().describe('The needs-you count: the rows that wait on the owner; the matrix adds up to it'),
   daysLeft: z.number().nullable().describe('Backlog\'s days of work left; null while the hub has no days yet'),
   capacity: z.object({ text: z.string().describe('`-3D` or `+2.3D`: the margin before the weekly reset, as /v2 words it'), negative: z.boolean() }).nullable().describe('Runway\'s head figure; null while /api/runway has not answered or no account has a 7-day window'),
 })
@@ -208,6 +211,7 @@ export const FrameBoardSchema = z.object({
     machines: z.array(FrameBoardMachineSchema),
     slots: z.object({ busy: z.number(), open: z.number(), reserved: z.number(), waiting: z.number(), note: z.string() }).nullable(),
     releaseLine: z.string().nullable().describe('`3 releases held: bitty-city, careers-ops, prediction`, or the one held release in full; null when none is held'),
+    releasesHeld: z.number().describe('How many releases are held'),
   }),
   headline: FrameBoardHeadlineSchema,
   moving: z.object({ rows: z.array(FrameBoardMovingRowSchema), quality: FrameBoardQualitySchema.nullable().describe('Null while the hub sent no scorecard, or it holds no fix or merge rows') }),
@@ -222,6 +226,7 @@ export const FrameBoardSchema = z.object({
   runway: z.object({ head: z.string(), hot: z.boolean(), rows: z.array(FrameBoardRunwayRowSchema) }).nullable(),
   needs: z.object({
     summary: z.string(),
+    bugs: z.number().describe('Open bugs across every repo'),
     counts: z.array(z.object({ need: z.string(), n: z.number(), text: z.string() })),
     matrix: z.object({ ages: z.array(z.string()), rows: z.array(FrameBoardMatrixRowSchema) }).nullable(),
   }),

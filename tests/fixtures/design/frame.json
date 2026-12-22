@@ -2670,14 +2670,20 @@
             "hot": false,
             "fillPct": 21.73913043478261,
             "tickPct": 86.95652173913044,
-            "read": "0.3/core · 20% CPU · 45% mem free"
+            "read": "0.3/core · 20% CPU · 45% mem free",
+            "cpuPct": 20,
+            "memPct": 55,
+            "machine": "Alpha.local"
           },
           {
             "name": "Beta",
             "hot": true,
             "fillPct": 86.95652173913044,
             "tickPct": 77.29468599033817,
-            "read": "1.1/core · 20% CPU · 45% mem free"
+            "read": "1.1/core · 20% CPU · 45% mem free",
+            "cpuPct": 20,
+            "memPct": 55,
+            "machine": "Beta.local"
           }
         ],
         "slots": {
@@ -2687,7 +2693,8 @@
           "waiting": 7,
           "note": "8 busy · 5 open · 1 kept for you · 7 waiting on you"
         },
-        "releaseLine": "Release held: acme/app, develop CI is not green"
+        "releaseLine": "Release held: acme/app, develop CI is not green",
+        "releasesHeld": 1
       },
       "headline": {
         "busy": 8,
@@ -2955,7 +2962,8 @@
               ]
             }
           ]
-        }
+        },
+        "bugs": 0
       }
     }
   }

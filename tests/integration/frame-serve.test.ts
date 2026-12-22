@@ -804,6 +804,18 @@ describe('the kiosk credential on every frame route (#3322)', () => {
   })
 
   // An open page compares `bundle` across polls and reloads when it changes, so a rebuilt or restarted server reaches the wall frame.
+  it.each(['app.js', 'app.css'])('changes the bundle id when a build changes only assets/%s, since index.html is the same in every build', async (file) => {
+    const assetsDir = tmpDir('frame-bundle-id-')
+    mkdirSync(join(assetsDir, 'assets'))
+    for (const name of ['index.html', 'assets/app.js', 'assets/app.css']) writeFileSync(join(assetsDir, name), 'one')
+    const app = createFrameApp({ latest: () => ({}) as never, assetsDir, token: 'kiosk-token-0123456789' })
+    const bundleOf = async (): Promise<unknown> => ((await (await app.request('/frame.json', { headers: { cookie: 'docketship-frame=kiosk-token-0123456789' } })).json()) as { bundle?: unknown }).bundle
+    const first = await bundleOf()
+    expect(await bundleOf()).toBe(first)
+    writeFileSync(join(assetsDir, 'assets', file), 'two')
+    expect(await bundleOf()).not.toBe(first)
+  })
+
   it('carries the served bundle id in /frame.json, the same on every poll until index.html changes', async () => {
     const assets = assetsFixture()
     const bridge = await startFakeBridge()

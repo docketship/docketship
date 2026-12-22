@@ -4,13 +4,14 @@ The wall frame is an optional status page for a spare screen: a tablet on a shel
 
 ## Display
 
-The frame reads the hub every 15 seconds and draws one page:
+The frame reads the hub every 15 seconds and draws one page at 1280 by 800:
 
-- A status word and color: calm when nothing needs you.
-- Each machine: alive or not, and how many threads it runs.
-- Problems: threads waiting on you, stalled threads, green pull requests waiting for merge approval, and failing CI.
-- Supply: whether autostart is full, how many hours of queued stories remain, and how much of each Claude account's five-hour window is left.
-- Progress: stories closed today against a daily target and the rolling seven-day median (default target is 45 a day; pass `--pace-target <n>` to match your own pace).
+- Header: a status word and color (calm when nothing needs you), the held releases and open bugs, and autostart with one button. The button reads Pause while autostart runs and Resume while it is paused.
+- Your queue: how many items wait on you, then a bar per effort (Hands-on, Quick, Deep, and Do now when it holds any). A bar's length is how many; its colors are under 2 days, 2 to 7, and over 7. Items that wait on someone else are counted in small text only. Tap it to open the first item with a QR code of its thread.
+- Machines: each machine's name, OK or Hot, CPU and memory in use. With more than two machines the page turns every 15 seconds. Tap it to run the health check.
+- Threads: active threads and free slots above the threads waiting on you, one square each.
+- Account limits: the days to spare before the weekly reset, amber when the accounts would run out first.
+- Today: stories closed as a multiple of a normal day.
 
 ## Writes
 

@@ -1,25 +1,24 @@
-// reqts/frame-summary-screen.md (epic #3320), docketship#5091 (the v2 look): turns a `frame.json` payload into the frame's DOM: a header (the docketship mark, the status word and line, the heartbeat),
-// a strip of four numbers, System health and Runway on the left beside Needs you on the right, Moving across the bottom, then the control bar. The cards are the `board` block the frame server
-// computed with the /v2 home's own functions, so this file only paints.
+// reqts/frame-one-grid.md: turns a `frame.json` payload into the frame's DOM: a header (mark, status word, what is held up, autostart and its one button), the owner's queue, the machines and their
+// threads, then two numbers (account limits and today). Every row shares one set of columns: subject, label, bar, value. The numbers are the `board` block the frame server computed with the /v2
+// home's own functions, so this file only paints.
 // Runs in the frame's Chrome 44 WebView: plain DOM calls and ES5 library methods only (no Array.from, includes, Object.assign, Object.entries, padStart, URLSearchParams
 // or find). Text goes in through textContent, so a label or ref in the payload cannot inject markup.
 import type { Frame } from '../build-frame.js'
-import { environmentIdOf } from '../environment-id.js'
 import { MARK_PATH } from '../../page/v2/logo-mark-path.js'
-import { drawHeadroom, drawSpark } from './spark.js'
-import { bandOf, hhmm, utc } from './status.js'
+import { bandOf, hhmm, ownCount, utc } from './status.js'
 
 export { hhmm }
 
 type Environment = Frame['environments'][number]
 type Autostart = NonNullable<Frame['autostart']>
 type Board = NonNullable<Frame['board']>
+type MatrixRow = NonNullable<Board['needs']['matrix']>['rows'][number]
 /** One of `home.needs.top`: a needs-you row's title, repo, question and T3 thread URL. */
 export type NeedItem = NonNullable<Frame['home']>['needs']['top'][number]
 
 /** Page state the renderers draw but the payload does not carry. */
 export interface Ui {
-  /** A failed pause or resume ("pause failed"), shown in the control bar until the next tap. */
+  /** A failed pause or resume ("pause failed"), shown in the header until the next tap. */
   notice: string | null
 }
 
@@ -30,10 +29,17 @@ export function el(tag: string, className: string, text?: string): HTMLElement {
   return node
 }
 
-var DASH = '\u2013'
+var DASH = '–'
+/** The bar column's width in px (app.css: 1192 inside a panel, less the subject, label and value columns). */
+var BAR_PX = 702
+/** The machines one page holds, and how long it shows. */
+var MACHINES_PER_PAGE = 2
+var PAGE_MS = 15000
+/** More threads than this draw as plain bars: a square would be too small to count. */
+var MAX_UNITS = 40
 
-function pct(n: number): string {
-  return Math.max(0, Math.min(100, n)) + '%'
+function plural(n: number, one: string, many: string): string {
+  return n + ' ' + (n === 1 ? one : many)
 }
 
 /** The docketship mark and wordmark, as the /v2 header draws them (`LogoMark`): the mark's path in a 52 x 76 viewBox, filled with the text colour. */
@@ -51,344 +57,236 @@ function brand(): HTMLElement {
   return node
 }
 
-/** The header: the mark and wordmark, dot (the heartbeat), word, reason, "stale since" after a failed poll, and the bridge heartbeat's age. */
-export function renderBand(frame: Frame, staleSince: string | null, nowMs: number, lastPollMs: number | null, ui?: Ui): HTMLElement {
+/** `3 releases held · 8 bugs`; a count of zero is left out. */
+function heldUp(board: Board): string {
+  var parts: string[] = []
+  if (board.health.releasesHeld > 0) parts.push(plural(board.health.releasesHeld, 'release', 'releases') + ' held')
+  if (board.needs.bugs > 0) parts.push(plural(board.needs.bugs, 'bug', 'bugs'))
+  return parts.join(' · ')
+}
+
+/** The header: the mark, the dot (the heartbeat), the status word, what is held up, "stale since" after a failed poll, then autostart. An opened view passes `controls` false: it has its own buttons. */
+export function renderBand(frame: Frame, staleSince: string | null, nowMs: number, lastPollMs: number | null, ui?: Ui, controls?: boolean): HTMLElement {
   var band = bandOf(frame, nowMs, lastPollMs)
   var bucket = band.kind === 'healthy' ? 'ok' : band.kind === 'needs' ? 'warn' : 'bad'
   var node = el('div', 'band topbar b-' + bucket)
   node.setAttribute('data-zone', 'band')
   node.appendChild(brand())
-  var main = el('div', 'band-main')
-  main.appendChild(el('span', 'dot heartbeat'))
-  main.appendChild(el('span', 'band-label', band.label))
-  node.appendChild(main)
-  node.appendChild(el('span', 'band-sub', band.sub))
+  node.appendChild(el('span', 'dot heartbeat'))
+  node.appendChild(el('span', 'band-label', band.label))
+  node.appendChild(el('span', 'band-sub', band.kind === 'stopped' || frame.board === null || frame.board === undefined ? band.sub : heldUp(frame.board)))
   if (staleSince !== null) node.appendChild(el('span', 'stale', 'stale since ' + staleSince))
   if (ui !== undefined && ui.notice !== null) node.appendChild(el('span', 'notice', ui.notice))
-  node.appendChild(el('span', 'band-beat', band.heartbeat))
+  if (controls !== false) addAutostart(node, frame)
   return node
 }
 
-/** The sparklines' canvas sizes and line colours, from /v2's Forest dark palette: the text colour for a machine's activity, the muted colour for an account's headroom, the outline for the baseline. */
-var SPARK_WIDTH = 240
-var SPARK_HEIGHT = 28
-var HEADROOM_WIDTH = 100
-var HEADROOM_HEIGHT = 20
-var SPARK_BORDER = '#38443B'
-var SPARK_ACTIVITY = '#E3EADF'
-var SPARK_HEADROOM = '#A9B2A3'
-
-function sparkCanvas(kind: string, width: number, height: number): HTMLCanvasElement {
-  var canvas = document.createElement('canvas')
-  canvas.className = 'spark spark-' + kind
-  canvas.setAttribute('data-spark', kind)
-  canvas.width = width
-  canvas.height = height
-  return canvas
-}
-
-/** A picker home card: a title and a one-line summary in the head, then a body. `bucket` is `hot` or `calm` for the Runway card, which takes a coloured head band. */
-function card(id: string, title: string, summary: string, summaryClass?: string, bucket?: string): { node: HTMLElement; body: HTMLElement } {
-  var node = el('section', 'card card-' + id + (bucket === undefined ? '' : ' card-' + bucket))
-  node.setAttribute('data-card', id)
-  var head = el('div', 'card-head')
-  head.appendChild(el('h2', 'card-title', title))
-  head.appendChild(el('span', 'card-sum' + (summaryClass === undefined ? '' : ' ' + summaryClass), summary))
-  node.appendChild(head)
-  var body = el('div', 'card-body')
-  node.appendChild(body)
-  return { node: node, body: body }
-}
-
-function repeat(cls: string, n: number, into: HTMLElement): void {
-  for (var i = 0; i < n; i++) into.appendChild(el('span', cls))
-}
-
-function environmentFor(environments: Environment[], machineName: string): Environment | null {
-  var id = environmentIdOf(machineName)
-  for (var i = 0; i < environments.length; i++) if ((environments[i] as Environment).id === id) return environments[i] as Environment
-  return null
-}
-
-/** System health: a tile per machine, the slot squares (busy, open, the kept reserve dashed, then one amber square per thread waiting on the owner), and the held releases. */
-function renderHealth(health: Board['health'], environments: Environment[]): HTMLElement {
-  var c = card('system-health', 'System health', health.summary, health.hot ? 'sum-hot' : undefined)
-  var tiles = el('div', 'tiles')
-  for (var i = 0; i < health.machines.length; i++) {
-    var m = health.machines[i] as Board['health']['machines'][number]
-    var tile = el('div', 'tile' + (m.hot ? ' tile-hot' : ''))
-    tile.appendChild(el('span', 'tile-name', m.name))
-    tile.appendChild(el('span', 'tile-state', m.hot ? 'Hot' : 'OK'))
-    var meter = el('div', 'meter')
-    var fill = el('span', 'meter-fill')
-    fill.style.width = pct(m.fillPct)
-    meter.appendChild(fill)
-    if (m.tickPct !== null) {
-      var tick = el('span', 'meter-tick')
-      tick.style.left = pct(m.tickPct)
-      meter.appendChild(tick)
-    }
-    tile.appendChild(meter)
-    tile.appendChild(el('div', 'tile-read', m.read))
-    // #3876: the tile's name reads the same environment id as the series' environment (`Alpha-2` and `Alpha` are both `alpha`); no environment or an empty series draws nothing.
-    var env = environmentFor(environments, m.name)
-    if (env !== null && env.series.length > 0) {
-      var activity = sparkCanvas('activity', SPARK_WIDTH, SPARK_HEIGHT)
-      tile.appendChild(activity)
-      drawSpark(activity, env.series, SPARK_ACTIVITY, SPARK_BORDER)
-    }
-    tiles.appendChild(tile)
+/** Autostart in a few words and one button: Pause while it runs, Resume while every machine or the frame's own is paused. Pause opens its confirm first; Resume acts on the tap. */
+function addAutostart(into: HTMLElement, frame: Frame): void {
+  var auto = frame.autostart
+  if (auto === null) {
+    into.appendChild(el('span', 'ctl-line', 'Autostart unknown'))
+    return
   }
-  c.body.appendChild(tiles)
-  if (health.slots !== null) {
-    var slots = el('div', 'slots')
-    repeat('slot slot-busy', health.slots.busy, slots)
-    repeat('slot slot-open', health.slots.open, slots)
-    if (health.slots.reserved > 0) {
-      var reserve = el('span', 'slots-reserve')
-      repeat('slot slot-reserved', health.slots.reserved, reserve)
-      slots.appendChild(reserve)
-    }
-    if (health.slots.waiting > 0) {
-      var waiting = el('span', 'slots-waiting')
-      repeat('slot slot-waiting', health.slots.waiting, waiting)
-      slots.appendChild(waiting)
-    }
-    c.body.appendChild(slots)
-    c.body.appendChild(el('div', 'slots-note', health.slots.note))
-  }
-  if (health.releaseLine !== null) c.body.appendChild(el('p', 'release', health.releaseLine))
-  return c.node
+  var line = 'Autostart on'
+  var paused = pausedMachines(frame, auto)
+  if (auto.totalSince !== null) line = 'Paused since ' + utc(auto.totalSince)
+  else if (paused.length === 1) line = (paused[0] as Paused).label + ' paused since ' + utc((paused[0] as Paused).since)
+  else if (paused.length > 1) line = paused.map((p) => p.label).join(', ') + ' paused'
+  into.appendChild(el('span', 'ctl-line', line))
+  if (auto.totalSince !== null) into.appendChild(tapButton('Resume', 'resume', 'all'))
+  else if (auto.machineSince !== null) into.appendChild(tapButton('Resume', 'resume', auto.localEnvId))
+  else into.appendChild(tapButton('Pause', 'pause', 'all'))
 }
 
-/** Needs you: the counts line and the age matrix (Do now, Quick, Deep, not yours against how long each has waited). Nothing here opens a list; the frame answers nothing. */
-function renderNeeds(needs: Board['needs']): HTMLElement {
-  var c = card('needs-you', 'Needs you', needs.summary)
-  if (needs.counts.length > 0) {
-    var texts: string[] = []
-    for (var i = 0; i < needs.counts.length; i++) texts.push((needs.counts[i] as Board['needs']['counts'][number]).text)
-    c.body.appendChild(el('p', 'needs-counts', texts.join(' · ')))
-  }
-  if (needs.matrix !== null) {
-    var heat = el('div', 'heat')
-    var header = el('div', 'heat-row heat-head')
-    header.appendChild(el('span', 'heat-name'))
-    for (var a = 0; a < needs.matrix.ages.length; a++) header.appendChild(el('span', 'heat-cell heat-age', needs.matrix.ages[a] as string))
-    heat.appendChild(header)
-    for (var r = 0; r < needs.matrix.rows.length; r++) {
-      var row = needs.matrix.rows[r] as NonNullable<Board['needs']['matrix']>['rows'][number]
-      var line = el('div', 'heat-row')
-      var name = el('span', 'heat-name heat-name-' + row.bucket, row.name + ' ')
-      name.appendChild(el('span', 'heat-total', String(row.total)))
-      line.appendChild(name)
-      for (var k = 0; k < row.cells.length; k++) {
-        var cell = row.cells[k] as NonNullable<Board['needs']['matrix']>['rows'][number]['cells'][number]
-        line.appendChild(el('span', 'heat-cell heat-' + cell.tone, cell.n === 0 ? '·' : String(cell.n)))
-      }
-      heat.appendChild(line)
-    }
-    c.body.appendChild(heat)
-  }
-  return c.node
+/** A header button inside a taller tap target. */
+function tapButton(label: string, action: string, scope: string): HTMLElement {
+  var tap = el('div', 'tap')
+  tap.setAttribute('data-box', 'button-' + action)
+  tap.setAttribute('data-action', action)
+  tap.setAttribute('data-scope', scope)
+  tap.appendChild(el('div', 'btn', label))
+  return tap
 }
 
-function track(kind: string, usedPct: number | null, tick: number | null, state: string): HTMLElement {
-  var node = el('span', 'rw-track rw-track-' + kind)
-  if (usedPct !== null) {
-    var fill = el('span', 'rw-fill rw-' + state)
-    fill.style.width = pct(usedPct)
-    node.appendChild(fill)
-  }
-  if (tick !== null) {
-    var mark = el('span', 'rw-tick')
-    mark.style.left = pct(tick)
-    node.appendChild(mark)
-  }
-  return node
+interface Paused {
+  label: string
+  since: string
 }
 
-function headroomOf(series: NonNullable<Frame['runway']> | null, name: string): Array<[number, number]> | null {
-  if (series === null) return null
-  for (var i = 0; i < series.accounts.length; i++) {
-    var account = series.accounts[i] as NonNullable<Frame['runway']>['accounts'][number]
-    if (account.label === name && account.series.length > 0) return account.series
-  }
-  return null
-}
-
-/** Runway: a row per account with the week over the 5 h window, each with a tick at the time gone, the week's percent and a login dot per machine; API keys in blue with dollars left. */
-function renderRunway(runway: NonNullable<Board['runway']>, series: NonNullable<Frame['runway']> | null, asOfMs: number): HTMLElement {
-  var c = card('runway', 'Runway', runway.head, undefined, runway.hot ? 'hot' : 'calm')
-  var key = el('p', 'rw-key')
-  key.appendChild(el('span', '', 'top week · bottom 5 h'))
-  var timeGone = el('span', '')
-  timeGone.appendChild(el('i', 'rw-key-tick'))
-  timeGone.appendChild(document.createTextNode('time gone'))
-  key.appendChild(timeGone)
-  var login = el('span', '')
-  login.appendChild(el('i', 'rw-dot rw-key-dot'))
-  login.appendChild(document.createTextNode('login per machine'))
-  key.appendChild(login)
-  c.body.appendChild(key)
-  var hasHeadroom = series !== null && series.accounts.length > 0
-  for (var i = 0; i < runway.rows.length; i++) {
-    var r = runway.rows[i] as NonNullable<Board['runway']>['rows'][number]
-    var row = el('div', 'rw-row' + (r.kind === 'api' ? ' rw-row-api' : ''))
-    row.appendChild(el('span', 'rw-name', r.name))
-    var split = el('span', 'rw-split')
-    if (r.kind === 'api') split.appendChild(track('allowance', r.weekPct, r.weekTick, 'api'))
-    else {
-      split.appendChild(track('7d', r.weekPct, r.weekTick, r.weekAhead ? 'ahead' : 'ok'))
-      split.appendChild(track('5h', r.fivePct, r.fiveTick, r.fiveAhead ? 'ahead' : 'ok'))
-    }
-    row.appendChild(split)
-    // #3876: a subscription row's 24 h headroom, joined to `frame.runway` by the board row's name (`buildFrame` labels each series with it); a row with no series keeps an empty slot so the columns line up.
-    if (hasHeadroom) {
-      var slot = el('span', 'rw-spark')
-      var points = r.kind === 'api' ? null : headroomOf(series, r.name)
-      if (points !== null) {
-        var line = sparkCanvas('headroom', HEADROOM_WIDTH, HEADROOM_HEIGHT)
-        slot.appendChild(line)
-        drawHeadroom(line, points, asOfMs, SPARK_HEADROOM, SPARK_BORDER)
-      }
-      row.appendChild(slot)
-    }
-    row.appendChild(el('span', 'rw-pct', r.pctText))
-    var dots = el('span', 'rw-dots')
-    for (var d = 0; d < r.dots.length; d++) dots.appendChild(el('span', 'rw-dot' + (r.dots[d] === true ? '' : ' rw-dot-off')))
-    row.appendChild(dots)
-    c.body.appendChild(row)
-  }
-  return c.node
-}
-
-/** One number of the strip: a label, the big number, and the words after it. `hot` paints the number amber. */
-function stat(id: string, label: string, num: string, of: string, hot: boolean): HTMLElement {
-  var node = el('div', 'stat' + (hot ? ' stat-hot' : ''))
-  node.setAttribute('data-stat', id)
-  node.appendChild(el('span', 'stat-label', label))
-  var line = el('div', 'stat-line')
-  line.appendChild(el('span', 'stat-num', num))
-  if (of !== '') line.appendChild(el('span', 'stat-of', of))
-  node.appendChild(line)
-  return node
-}
-
-/** The strip: threads busy of the total slots, how many wait on the owner, the days of work left, and the capacity margin before the weekly reset (amber when negative). A number the hub has not sent reads a dash. */
-function renderStrip(board: Board): HTMLElement {
-  var h = board.headline
-  var strip = el('div', 'strip')
-  strip.setAttribute('data-zone', 'strip')
-  strip.appendChild(stat('threads', 'Threads busy', String(h.busy), 'of ' + h.total, false))
-  strip.appendChild(stat('waiting', 'Waiting on you', String(h.waiting), h.waiting === 1 ? 'needs you' : 'need you', false))
-  strip.appendChild(stat('work-left', 'Work left', h.daysLeft === null ? DASH : String(h.daysLeft), h.daysLeft === null ? '' : h.daysLeft === 1 ? 'day' : 'days', board.backlog.hot))
-  strip.appendChild(stat('capacity', 'Capacity vs reset', h.capacity === null ? DASH : h.capacity.text, '', h.capacity !== null && h.capacity.negative))
-  return strip
-}
-
-/** The bar and the normal tick of a Moving row: the fill is today as a multiple of the normal (up to 4 times), and the tick marks 1 times, a quarter of the way along. */
-function movingTrack(bar: number, tone: string): HTMLElement {
-  var track = el('span', 'mv-track')
-  var fill = el('span', 'mv-fill mv-' + tone)
-  fill.style.width = bar * 100 + '%'
-  track.appendChild(fill)
-  var tick = el('span', 'mv-tick')
-  tick.style.left = '25%'
-  track.appendChild(tick)
-  return track
-}
-
-function movingRow(id: string, label: string, count: string, value: string, tone: string, bar: number | null, note: string, vs: string): HTMLElement {
-  var row = el('div', 'mv-row')
-  row.setAttribute('data-row', id)
-  row.appendChild(el('span', 'mv-label', label))
-  var line = el('div', 'mv-line')
-  line.appendChild(el('span', 'mv-count', count))
-  if (value !== '') line.appendChild(el('span', 'mv-value mv-' + tone, value))
-  row.appendChild(line)
-  if (bar !== null) row.appendChild(movingTrack(bar, tone))
-  if (vs !== '') row.appendChild(el('span', 'mv-vs', vs))
-  if (note !== '') row.appendChild(el('span', 'mv-note', note))
-  return row
-}
-
-/** Moving, full width: PRs landed, stories closed and epics closed against the 14-day normal, each with a bar and a tick at the normal, then the first-try fix share and the reverts when the hub has scorecard data. */
-function renderMoving(moving: Board['moving']): HTMLElement {
-  var c = card('moving', 'Moving', 'against the 14-day normal')
-  var rows = el('div', 'mv-rows')
-  for (var i = 0; i < moving.rows.length; i++) {
-    var r = moving.rows[i] as Board['moving']['rows'][number]
-    rows.appendChild(movingRow(r.id, r.label, r.today === null ? DASH : String(r.today), r.arrow === '' ? r.value : r.arrow + ' ' + r.value, r.tone, r.bar, '', r.normal === null ? '' : 'normal ' + Number(r.normal.toFixed(1))))
-  }
-  var q = moving.quality
-  if (q === null) {
-    rows.appendChild(movingRow('fixed', 'Fixed 1st try', DASH, '', 'ink', 0, '', ''))
-    rows.appendChild(movingRow('reverted', 'Reverted', DASH, '', 'ink', null, '', ''))
-  } else {
-    var points = q.fixPoints === null ? '' : (q.fixPoints > 0 ? '+' : '') + q.fixPoints + ' pts'
-    rows.appendChild(movingRow('fixed', 'Fixed 1st try', q.fixed, points, q.tone, q.bar, '', 'normal ' + q.normal))
-    rows.appendChild(movingRow('reverted', 'Reverted', String(q.reverted), '', q.reverted > 0 ? 'red' : 'ink', null, 'of ' + q.merged + ' merged \u00b7 normal ' + q.revertedNormal + ' of ' + q.mergedNormal, ''))
-  }
-  c.body.appendChild(rows)
-  return c.node
-}
-
-/** A touch target in the control bar; a button with no action is dim and inert. */
-function button(label: string, primary: boolean, action: string | null, scope: string): HTMLElement {
-  var node = el('div', 'btn ' + (action === null ? 'btn-off' : primary ? 'btn-primary' : 'btn-on'))
-  node.setAttribute('data-box', 'button-' + label.toLowerCase().replace(/\s+/g, '-'))
-  node.textContent = label
-  if (action !== null) {
-    node.setAttribute('data-action', action)
-    node.setAttribute('data-scope', scope)
-  }
-  return node
-}
-
-/** The control bar: the autostart state, then Pause, Resume, Review and Health check. Every control acts on one tap; Pause opens its confirm first. */
-function renderControls(frame: Frame, ui: Ui | undefined): HTMLElement {
-  var auto: Autostart | null = frame.autostart
-  var zone = el('div', 'controls')
-  zone.setAttribute('data-zone', 'controls')
-  var total = auto === null ? null : auto.totalSince
-  var machine = auto === null ? null : auto.machineSince
-  var state: string
-  var paused = auto === null ? [] : pausedMachines(frame, auto)
-  if (auto === null) state = 'Autostart state not reported'
-  else if (total !== null) state = 'Autostart paused on every machine since ' + utc(total)
-  else if (paused.length > 0) state = 'Autostart paused on ' + paused.join(', ')
-  else state = 'Autostart is running on every machine'
-  var text = el('div', 'ctl-state')
-  text.appendChild(el('span', 'ctl-line', state))
-  if (frame.supply !== null && frame.supply !== undefined) text.appendChild(el('span', 'ctl-sub', frame.supply.startsToday.auto + ' auto · ' + frame.supply.startsToday.manual + ' manual starts today'))
-  if (ui !== undefined && ui.notice !== null) text.appendChild(el('span', 'notice', ui.notice))
-  zone.appendChild(text)
-  var buttons = el('div', 'ctl-buttons')
-  var running = auto !== null && total === null && machine === null
-  buttons.appendChild(button('Pause', true, running ? 'pause' : null, 'all'))
-  var resumable = auto !== null && (total !== null || machine !== null)
-  buttons.appendChild(button('Resume', false, resumable ? 'resume' : null, total !== null || auto === null ? 'all' : auto.localEnvId))
-  var reviewable = frame.home !== null && frame.home !== undefined && frame.home.needs.top.length > 0
-  buttons.appendChild(button('Review', false, reviewable ? 'review' : null, ''))
-  buttons.appendChild(button('Health check', false, frame.environments.length > 0 ? 'health' : null, ''))
-  zone.appendChild(buttons)
-  return zone
-}
-
-/** `Alpha since 08:20 UTC` for each machine whose own pause is set, in the order the frame lists its machines. The frame machine's time is `machineSince`, which the page overrides on an accepted pause. */
-function pausedMachines(frame: Frame, auto: Autostart): string[] {
+/** Each machine whose own pause is set, in the order the frame lists its machines. The frame machine's time is `machineSince`, which the page overrides on an accepted pause. */
+function pausedMachines(frame: Frame, auto: Autostart): Paused[] {
   var since: Record<string, string | null | undefined> = {}
   var reported = auto.machines === undefined ? {} : auto.machines
   for (var id in reported) since[id] = reported[id]
   since[auto.localEnvId] = auto.machineSince
-  var out: string[] = []
+  var out: Paused[] = []
   for (var i = 0; i < frame.environments.length; i++) {
     var env = frame.environments[i] as Environment
     var at = since[env.id]
-    if (typeof at === 'string') out.push(env.label + ' since ' + utc(at))
+    if (typeof at === 'string') out.push({ label: env.label, since: at })
   }
-  if (typeof since[auto.localEnvId] === 'string' && frame.environments.every((e) => e.id !== auto.localEnvId)) out.unshift(auto.localEnvId + ' since ' + utc(since[auto.localEnvId] as string))
+  if (auto.machineSince !== null && frame.environments.every((e) => e.id !== auto.localEnvId)) out.unshift({ label: auto.localEnvId, since: auto.machineSince })
   return out
+}
+
+function panel(id: string, className: string): HTMLElement {
+  var node = el('section', 'panel ' + className)
+  node.setAttribute('data-card', id)
+  return node
+}
+
+/** One subject and its rows: the subject column on the left, the rows on the right. */
+function group(subject: HTMLElement, rows: HTMLElement[]): HTMLElement {
+  var node = el('div', 'group')
+  node.appendChild(subject)
+  var body = el('div', 'group-rows')
+  for (var i = 0; i < rows.length; i++) body.appendChild(rows[i] as HTMLElement)
+  node.appendChild(body)
+  return node
+}
+
+function subjectOf(name: string, className: string, under: HTMLElement): HTMLElement {
+  var node = el('div', 'subject')
+  node.appendChild(el('span', 'subject-name ' + className, name))
+  node.appendChild(under)
+  return node
+}
+
+/** One row of the grid: a label, a bar in the shared column, and a value at the right edge. */
+function line(label: string, bar: HTMLElement, value: string, className?: string): HTMLElement {
+  var node = el('div', 'ln' + (className === undefined ? '' : ' ' + className))
+  node.appendChild(el('span', 'ln-label', label))
+  node.appendChild(bar)
+  node.appendChild(el('span', 'ln-value', value))
+  return node
+}
+
+function fillBar(percent: number, className: string): HTMLElement {
+  var bar = el('div', 'bar track')
+  var fill = el('span', 'fill ' + className)
+  fill.style.width = Math.max(0, Math.min(100, percent)) + '%'
+  bar.appendChild(fill)
+  return bar
+}
+
+/** A queue row's bar on the scale of the longest row: under 2 days, 2 to 7, over 7. A part writes its count when its digits fit. */
+function ageBar(row: MatrixRow, most: number): HTMLElement {
+  var bar = el('div', 'bar')
+  var n = row.cells.map((c) => c.n)
+  var parts: Array<[string, number]> = [['new', (n[0] || 0) + (n[1] || 0)], ['mid', n[2] || 0], ['old', n[3] || 0]]
+  for (var i = 0; i < parts.length; i++) {
+    var part = parts[i] as [string, number]
+    if (part[1] === 0) continue
+    var digits = String(part[1])
+    var share = part[1] / most
+    var node = el('span', 'age age-' + part[0], share * BAR_PX >= 20 + 14 * digits.length ? digits : '')
+    node.style.width = share * 100 + '%'
+    bar.appendChild(node)
+  }
+  return bar
+}
+
+function legend(): HTMLElement {
+  var node = el('div', 'legend')
+  var keys: Array<[string, string]> = [['new', 'under 2 days'], ['mid', '2 to 7 days'], ['old', 'over 7 days']]
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i] as [string, string]
+    node.appendChild(el('i', 'key age-' + key[0]))
+    node.appendChild(el('span', 'key-text', key[1]))
+  }
+  return node
+}
+
+/** The owner's queue: how many items wait on the owner, then a bar per effort, longest first (Do now leads when it holds any). A tap opens the first item's QR. */
+function renderQueue(frame: Frame, needs: Board['needs']): HTMLElement {
+  var rows = needs.matrix === null ? [] : needs.matrix.rows
+  var others = 0
+  var mine: MatrixRow[] = []
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i] as MatrixRow
+    if (row.bucket === 'others') others = row.total
+    else if (row.bucket !== 'now' || row.total > 0) mine.push(row)
+  }
+  mine.sort((a, b) => (a.bucket === 'now' ? -1 : b.bucket === 'now' ? 1 : b.total - a.total))
+  var most = mine.reduce((n, r) => Math.max(n, r.total), 1)
+  var count = ownCount(frame)
+  var node = panel('needs-you', 'queue' + (mine.length > 3 ? ' queue-tight' : ''))
+  var subject = el('div', 'subject')
+  subject.appendChild(el('span', 'big ' + (count > 0 ? 'big-amber' : 'big-green'), String(count)))
+  subject.appendChild(el('span', 'big-words', count === 1 ? 'waits on you' : 'wait on you'))
+  if (others > 0) subject.appendChild(el('span', 'big-more', others + ' more on others'))
+  var lines = count === 0 ? [el('div', 'queue-empty', 'Nothing waits on you')] : mine.map((r) => line(r.name, ageBar(r, most), String(r.total)))
+  if (count > 0) lines.push(legend())
+  node.appendChild(group(subject, lines))
+  if (frame.home !== null && frame.home !== undefined && frame.home.needs.top.length > 0) node.setAttribute('data-action', 'review')
+  return node
+}
+
+function usage(label: string, percent: number | null, hot: boolean): HTMLElement {
+  return line(label, percent === null ? el('div', 'bar track') : fillBar(percent, hot ? 'fill-amber' : 'fill-green'), percent === null ? DASH : percent + '%')
+}
+
+/** `n` squares out of `units`; the rest of the row stays empty so both thread rows share one scale. */
+function unitBar(units: number, busy: number, free: number, waiting: number): HTMLElement {
+  var bar = el('div', 'bar')
+  for (var i = 0; i < units; i++) bar.appendChild(el('span', 'unit' + (i < busy ? ' unit-busy' : i < busy + free ? ' unit-free' : i < waiting ? ' unit-waiting' : '')))
+  return bar
+}
+
+/** Threads: the active ones above the ones that wait on the owner. A free slot is an outline. */
+function threadsOf(slots: NonNullable<Board['health']['slots']>): HTMLElement {
+  var free = slots.open + slots.reserved
+  var units = Math.max(slots.busy + free, slots.waiting, 1)
+  var few = units <= MAX_UNITS
+  var node = group(subjectOf('Threads', '', el('span', 'subject-under', free + ' free')), [
+    line('Active', few ? unitBar(units, slots.busy, free, 0) : fillBar((slots.busy / units) * 100, 'fill-ink'), String(slots.busy)),
+    line('Waiting', few ? unitBar(units, 0, 0, slots.waiting) : fillBar((slots.waiting / units) * 100, 'fill-amber'), String(slots.waiting), 'ln-amber'),
+  ])
+  node.setAttribute('data-threads', '')
+  return node
+}
+
+/** The machines, two to a page, each with its state in words and its CPU and memory; then the threads. More than two machines turn the page every 15 s by the clock. A tap runs the health check. */
+function renderMachines(frame: Frame, health: Board['health'], nowMs: number): HTMLElement {
+  var node = panel('machines', 'machines')
+  var all = health.machines
+  var pages = Math.max(1, Math.ceil(all.length / MACHINES_PER_PAGE))
+  var first = (Math.floor(nowMs / PAGE_MS) % pages) * MACHINES_PER_PAGE
+  for (var i = first; i < Math.min(all.length, first + MACHINES_PER_PAGE); i++) {
+    var m = all[i] as Board['health']['machines'][number]
+    var under = el('span', 'subject-under')
+    under.appendChild(el('span', 'subject-state ' + (m.hot ? 'state-hot' : 'state-ok'), m.hot ? 'Hot' : 'OK'))
+    if (pages > 1) under.appendChild(el('span', 'subject-page', i + 1 + ' of ' + all.length))
+    var machine = group(subjectOf(m.name, 'subject-machine', under), [usage('CPU', m.cpuPct, m.hot), usage('Memory', m.memPct, m.hot)])
+    machine.setAttribute('data-machine', m.name)
+    node.appendChild(machine)
+  }
+  if (health.slots !== null) node.appendChild(threadsOf(health.slots))
+  if (frame.environments.length > 0) node.setAttribute('data-action', 'health')
+  return node
+}
+
+function numberPanel(id: string, value: string, tone: string, words: string, under: string): HTMLElement {
+  var node = panel(id, 'number')
+  node.appendChild(el('span', 'num num-' + tone, value))
+  var text = el('span', 'num-text')
+  text.appendChild(el('span', 'num-words', words))
+  text.appendChild(el('span', 'num-under', under))
+  node.appendChild(text)
+  return node
+}
+
+/** The two numbers: the days to spare before the weekly reset, and today's closed stories as a multiple of a normal day. */
+function renderNumbers(board: Board): HTMLElement {
+  var node = el('div', 'numbers')
+  node.setAttribute('data-zone', 'numbers')
+  var spare = board.headline.capacity
+  node.appendChild(numberPanel('limits', spare === null ? DASH : spare.text.replace(/D$/, ''), spare === null ? 'ink' : spare.negative ? 'amber' : 'green', 'days to spare', 'on account limits'))
+  var stories = board.moving.rows.filter((r) => r.id === 'stories')[0]
+  var today = stories === undefined ? null : stories.today
+  node.appendChild(numberPanel('today', stories === undefined ? DASH : stories.value, stories === undefined ? 'ink' : stories.tone, 'a normal day', today === null ? 'no count yet' : plural(today, 'story', 'stories') + ' closed'))
+  return node
 }
 
 /** The Back control every opened view starts with: a 56 px target. */
@@ -400,29 +298,16 @@ export function backControl(): HTMLElement {
 
 /** Replaces the root's children with the whole page. `staleSince` is `HH:MM` after a failed poll, or null. */
 export function renderFrame(root: HTMLElement, frame: Frame, staleSince: string | null, nowMs: number, lastPollMs: number | null, ui?: Ui): void {
-  var board = el('div', 'board')
+  root.innerHTML = ''
+  root.appendChild(renderBand(frame, staleSince, nowMs, lastPollMs, ui))
   var b = frame.board
   if (b === null || b === undefined) {
-    board.appendChild(el('div', 'board-empty', "Waiting for the hub's environment read"))
+    root.appendChild(el('div', 'board-empty', "Waiting for the hub's environment read"))
+    return
   }
-  root.innerHTML = ''
-  root.appendChild(renderBand(frame, staleSince, nowMs, lastPollMs))
-  if (b === null || b === undefined) root.appendChild(board)
-  else {
-    root.appendChild(renderStrip(b))
-    var cols = el('div', 'cols')
-    cols.setAttribute('data-zone', 'cols')
-    var left = el('div', 'col col-left')
-    left.appendChild(renderHealth(b.health, frame.environments))
-    if (b.runway !== null) left.appendChild(renderRunway(b.runway, frame.runway === undefined ? null : frame.runway, Date.parse(frame.asOf)))
-    var right = el('div', 'col col-right')
-    right.appendChild(renderNeeds(b.needs))
-    cols.appendChild(left)
-    cols.appendChild(right)
-    root.appendChild(cols)
-    root.appendChild(renderMoving(b.moving))
-  }
-  root.appendChild(renderControls(frame, ui))
+  root.appendChild(renderQueue(frame, b.needs))
+  root.appendChild(renderMachines(frame, b.health, nowMs))
+  root.appendChild(renderNumbers(b))
 }
 
 /** The page before any poll has succeeded. */

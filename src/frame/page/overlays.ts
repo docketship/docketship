@@ -10,7 +10,7 @@ var QUIET_MODULES = 4
 
 function frameOf(root: HTMLElement, frame: Frame, staleSince: string | null, nowMs: number, lastPollMs: number | null, ui: Ui, panel: HTMLElement): void {
   root.innerHTML = ''
-  root.appendChild(renderBand(frame, staleSince, nowMs, lastPollMs, ui))
+  root.appendChild(renderBand(frame, staleSince, nowMs, lastPollMs, ui, false))
   root.appendChild(panel)
 }
 
@@ -54,6 +54,8 @@ export function renderConfirm(root: HTMLElement, frame: Frame, scope: string, st
     }
   }
   if (!found) return false
+  // The board's Active count, so the question and the page behind it agree.
+  if (scope === 'all' && frame.board !== null && frame.board !== undefined && frame.board.health.slots !== null) running = frame.board.health.slots.busy
   var view = viewPanel('confirm', 'Pause autostart')
   view.panel.appendChild(el('div', 'confirm-text', 'Pause autostart on ' + name + '? The ' + running + ' running threads keep going. No new thread starts until Resume.'))
   var buttons = el('div', 'confirm-buttons')

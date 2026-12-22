@@ -97,3 +97,32 @@ describe('boardOf: the Moving block (#5091)', () => {
     expect('pace' in boardOf({ env, runway, needsRows, bugs: 0, asks: 0, scorecard: null, now: NOW })).toBe(false)
   })
 })
+
+describe('boardOf: what the one-grid page reads', () => {
+  const board = (rows: AttentionRow[] = needsRows, over: Partial<typeof env> = {}, bugs = 0) => boardOf({ env: { ...env, ...over }, runway, needsRows: rows, bugs, asks: 0, scorecard: null, now: NOW })
+
+  it('gives each machine its CPU and used memory as whole percents', () => {
+    expect(board().health.machines.map((m) => [m.name, m.cpuPct, m.memPct])).toEqual([['Alpha', 99, 75], ['Beta', 55, 50]])
+  })
+
+  it('carries each machine\'s full name, which the hub\'s probe route takes', () => {
+    const machines = env.machines.map((m) => ({ ...m, machine: `${m.machine}-2.local` }))
+    expect(board(needsRows, { machines }).health.machines.map((m) => [m.name, m.machine])).toEqual([['Alpha-2', 'alpha-2.local'], ['Beta-2', 'beta-2.local']])
+  })
+
+  it('reads null, not 0, for a machine that reports no CPU or memory', () => {
+    const machines = env.machines.map((m) => ({ ...m, cpuBusy: null, freeMemoryPct: null }))
+    expect(board(needsRows, { machines }).health.machines.map((m) => [m.cpuPct, m.memPct])).toEqual([[null, null], [null, null]])
+  })
+
+  it('counts the held releases and the bugs', () => {
+    expect(board(needsRows, {}, 8).needs.bugs).toBe(8)
+    expect(board().health.releasesHeld).toBe(0)
+  })
+
+  it('counts a question once in the matrix when two rows ask it, so the bars add up to the headline count', () => {
+    const story: AttentionRow = { repo: 'acme/app', key: 'story:acme/app#7', kind: 'story', title: 'Story 7', updatedAt: '2026-11-30T00:00:00Z', presentation: { need: 'answer' } }
+    const { needs, headline } = board([story, { ...story }])
+    expect(needs.matrix?.rows.reduce((n, r) => n + r.total, 0)).toBe(headline.waiting)
+  })
+})

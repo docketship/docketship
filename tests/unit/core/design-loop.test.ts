@@ -80,7 +80,7 @@ describe('changePrompt', () => {
     const brief = changePrompt(FRAME_TARGET, reports, 7)
     expect(brief).toContain('src/frame/page/')
     expect(brief).toContain('500')
-    expect(brief).toContain('14 px')
+    expect(brief).toContain('22 px')
     expect(brief).toContain('24 px')
     expect(brief).toMatch(/Chrome 44/)
     expect(brief).toMatch(/data/)
