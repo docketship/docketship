@@ -25,8 +25,10 @@ export interface HubStatusReviewSetting {
 }
 
 interface HubStatusReviewStall {
-  kind: 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread'
+  kind: 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | 'thread-outlives-subject' | 'thread-superseded' | 'thread-ended-silent' | 'owner-step-waiting' | 'after-merge-step'
   subject: string
+  threadId?: string
+  repair?: 'settle' | 'restart'
   held?: number
   detail: string
   clears: string

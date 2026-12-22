@@ -78,6 +78,16 @@ function threadHeld(thread: ThreadFacts, now: Date): boolean {
     || thread.openUserInput !== null || thread.openTool != null || openSubagents(thread).length > 0
 }
 
+/**
+ * docketship#316: true when no repair may touch the thread, whatever its subject reads. The thread's own conditions (`threadHeld`) hold it, and so does any sign that the owner started it
+ * or typed in it: no launch record, a cleanup launch, a launch autostart did not press, or a user message the server sent that no record of `sent` names. No quiet period lifts the hold.
+ */
+export function ownerHoldsThread(thread: ThreadFacts, launches: readonly LaunchRecord[], sent: ReadonlySet<string>, now: Date): boolean {
+  if (threadHeld(thread, now)) return true
+  const own = launches.filter((l) => l.threadId === thread.threadId)
+  return own.length === 0 || own.some((l) => l.kind === 'cleanup' || l.autostart !== true) || !(thread.serverUserMessages ?? []).every((id) => sent.has(id))
+}
+
 /** Each repo's spellings, by its lower case, as the snapshot, the launches and the snoozes write it. */
 function spellingsOf(keys: Iterable<string>): (subject: SubjectKey) => SubjectKey[] {
   const spellings = new Map<string, Set<string>>()

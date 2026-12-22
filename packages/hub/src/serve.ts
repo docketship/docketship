@@ -1663,7 +1663,10 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       const now = new Date((options.now ?? Date.now)())
       const { github: held } = await readGithubSnapshot(github, rows, now)
       const rowLists = await Promise.all(github.repos().map((repo) => statusRowsOf(repo)))
-      return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat() }
+      // docketship#316: the threads the hub holds, read once with the rows; the review lists mismatches with them and sends nothing.
+      const threads = (await link.list()).map(threadFactsOf)
+      const { launches, automation } = ledger.ledger()
+      return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches, automation }
     },
     now: () => (options.now ?? Date.now)(),
     newId: randomUUID,

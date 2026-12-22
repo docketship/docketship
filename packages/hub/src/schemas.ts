@@ -784,8 +784,10 @@ const StoryBudgetSaveDataSchema = StoryBudgetSaveSchema
 const StatusReviewSettingSchema = z.object({ enabled: z.boolean().describe('True when the hub runs the review each day'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('The UTC time of day the review runs, HH:MM') })
 const StatusReviewSaveSchema = z.strictObject(StatusReviewSettingSchema.shape)
 const StallSchema = z.object({
-  kind: z.enum(['owner-blocker', 'stale-review', 'checks-disagree', 'ready-no-thread']),
+  kind: z.enum(['owner-blocker', 'stale-review', 'checks-disagree', 'ready-no-thread', 'thread-outlives-subject', 'thread-superseded', 'thread-ended-silent', 'owner-step-waiting', 'after-merge-step']),
   subject: z.string().describe('The subject key of the story or PR the stall sits on'),
+  threadId: z.string().optional().describe('The thread a thread kind is about; absent on an owner step no thread carries'),
+  repair: z.enum(['settle', 'restart']).optional().describe('The repair the hub would make for a thread kind; the review makes none'),
   held: z.number().int().optional().describe('How many open stories an owner-blocker holds'),
   detail: z.string(),
   clears: z.string().describe('The hub verb or owner step that clears the stall'),
