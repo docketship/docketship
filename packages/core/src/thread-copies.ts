@@ -106,6 +106,9 @@ function newestMessageAt(thread: ThreadFacts): number | null {
   return newest
 }
 
+/** `SILENT_LIMIT_MS` of src/core/model.ts. */
+export const SILENT_LIMIT_MS = 2 * 60 * 60_000
+
 export function lastActivityAt(thread: ThreadFacts, byId: ReadonlyMap<string, ThreadFacts>): string {
   let newest = newestMessageAt(thread)
   for (const sub of openSubagents(thread)) {

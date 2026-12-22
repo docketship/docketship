@@ -13,6 +13,7 @@ import {
   type AttemptRow,
   type PrSnapshot,
   DEFAULT_BUDGETS,
+  SILENT_LIMIT_MS,
   DEFAULT_REPO_POLICY,
   GOAL_LINE,
   listedDeadlineMs,
@@ -44,7 +45,7 @@ import { present } from './present.js';
 import { createFullLookup, type SourceLookup } from './source-lookup.js';
 import { cleanupCoversOfSubject, isCutOff, retryStateOf } from './retry.js';
 import { closedPostMergeAsk } from './closed-post-merge-ask.js';
-import { activeRun, bind, claimsStoryDone, currentThread, newestAssistantMessage, nudgeCountOf, settledClaimsDone, work } from './work.js';
+import { activeRun, bind, claimsStoryDone, currentThread, lastActivityAt, newestAssistantMessage, nudgeCountOf, settledClaimsDone, work } from './work.js';
 import { ownerName } from './owner.js'
 import { briefActivityOf } from './brief-activity.js'
 import { VERIFY_NOT_RUN_HOLD, noRunComesFor, uncheckedClaimThreads, verifyArmedSubject, verifyCloseHold, verifyFailureDetail, verifyFailureOf, verifyMergeHold, workingBuildThreadUntil } from './verify-gate.js'
@@ -376,6 +377,10 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
       else timer(Date.parse(w.since) + budgets.firstReplyMs);
     }
     if (w.kind === 'working' || w.kind === 'delegating') timer(Date.parse(w.lastActivityAt) + repoPolicy.stallLimitMs);
+    if (w.kind === 'ended' && w.ending.kind === 'silent') {
+      const silent = allThreads.get(w.thread.threadId);
+      if (silent !== undefined) timer(Date.parse(lastActivityAt(silent, allThreads)) + SILENT_LIMIT_MS);
+    }
     // A running run or open subagents are still working toward the GOAL line, so the budget applies from the other kinds.
     if (w.kind === 'starting' || w.kind === 'asking' || w.kind === 'ended' || w.kind === 'stalled') {
       const current = currentThread([...threads]);

@@ -12,7 +12,7 @@ import {
   SETTLE_NOW, EXIT_DONE, lastParagraph, messageSteps, parseWait, type WaitingOn,
   activeRun, configBlockOf, currentThread, internalStepOf, isConfigFault, iso, lastActivityAt, listedDeadlineMs, ms, newestAssistantMessage, newestFirst, newestLaunch, nudgeCount, nudgeDropped,
   NO_STORIES_HEADING,
-  openSubagents, parkedDecision, quotaOf, resumedSince, unseenSinceReply,
+  openSubagents, parkedDecision, quotaOf, resumedSince, SILENT_LIMIT_MS, unseenSinceReply,
 } from './thread-copies.ts'
 
 export const THREAD_STATES = [
@@ -143,8 +143,10 @@ const worktreeMissing = (thread: ThreadFacts): Ending | null => {
   return gone == null ? null : { kind: 'worktree-missing', path: gone.path, branch: thread.branch, checkedOutAt: gone.checkedOutAt, ...(gone.repoDir == null ? {} : { repoDir: gone.repoDir }) }
 }
 
-function nudgeCapReached(f: ThreadFactsInput, thread: ThreadFacts): boolean {
+/** No nudge is coming: the cap is spent, one was dropped, the thread is never nudged, or (docketship#314) it has been quiet past `SILENT_LIMIT_MS`. */
+function nudgesOver(f: ThreadFactsInput, thread: ThreadFacts, now: Date): boolean {
   return nudgeCount(thread, f.automation) >= f.budgets.nudgeCap || nudgeDropped(thread, f.automation) || f.foreignThreads?.has(thread.threadId) === true
+    || now.getTime() - ms(lastActivityAt(thread, f.allThreads)) >= SILENT_LIMIT_MS
 }
 
 /** #1705: a launch failure newer than every bound thread outranks a stuck ending (errored, not quota; or missing), unless T3 lists the launch's own thread or the failure is a config fault. */
@@ -427,10 +429,10 @@ export const THREAD_ROWS: readonly ThreadRow[] = [
   {
     id: 'ended-missing', trigger: 'ending', to: 'Missing',
     event: 'The nudge cap is reached with no ending',
-    guard: 'no ending and the nudge cap is reached or the nudge was dropped',
-    when: (f) => {
+    guard: 'no ending and the nudge cap is reached, the nudge was dropped or the thread has been quiet for two hours',
+    when: (f, now) => {
       const s = endable(f)
-      if (s === null || failedRun(s) || !nudgeCapReached(f, s.thread) || superseded(f)) return null
+      if (s === null || failedRun(s) || !nudgesOver(f, s.thread, now) || superseded(f)) return null
       return endedWork(s, { kind: 'missing' })
     },
   },
@@ -438,9 +440,9 @@ export const THREAD_ROWS: readonly ThreadRow[] = [
     id: 'ended-silent', trigger: 'tick', to: 'Silent',
     event: 'The thread ends with no ending and nudges remain',
     guard: 'no ending and nudges remain',
-    when: (f) => {
+    when: (f, now) => {
       const s = endable(f)
-      if (s === null || failedRun(s) || nudgeCapReached(f, s.thread)) return null
+      if (s === null || failedRun(s) || nudgesOver(f, s.thread, now)) return null
       return endedWork(s, { kind: 'silent' })
     },
   },

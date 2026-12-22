@@ -134,9 +134,11 @@ export function reviewThreadStalls(input: ThreadReviewInput): ThreadStall[] {
     }
   }
 
+  // `missing` is a `silent` ending no nudge will follow (docketship#314), so both are a thread that ended with no outcome.
+  const NO_OUTCOME: ReadonlySet<string> = new Set(['silent', 'missing'])
   const silent: ThreadStall[] = []
   for (const row of input.rows) {
-    if (row.kind !== 'story' || row.state.kind !== 'busy' || row.state.work.kind !== 'ended' || row.state.work.ending.kind !== 'silent' || row.state.facts.kind === 'closed') continue
+    if (row.kind !== 'story' || row.state.kind !== 'busy' || row.state.work.kind !== 'ended' || !NO_OUTCOME.has(row.state.work.ending.kind) || row.state.facts.kind === 'closed') continue
     const issue = issueOf.get(lower(row.key))
     const thread = threadOf.get(row.state.work.thread.threadId)
     if (issue?.state !== 'open' || thread === undefined || held(thread)) continue
