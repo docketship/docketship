@@ -375,7 +375,12 @@ function StalledRow({ row, kickstart, verbs, hubRows, discuss, reload, held = fa
   const kick = async (): Promise<unknown> => {
     if (held) return { ok: false, message: `The press on ${row.name} already went to the hub.` }
     if (refusal !== null) return { ok: false, message: refusal }
-    if (press.kind === 'discuss' || press.kind === 'unavailable' || kickstart === undefined) return discuss(`Kickstart: ${row.button}. ${brief}`)
+    if (press.kind === 'discuss' || press.kind === 'unavailable' || kickstart === undefined) {
+      const answer = await discuss(`Kickstart: ${row.button}. ${brief}`)
+      // Live, 2026-12-22: a second Set up CI press started a second thread on the same release.
+      if (failureOf(answer) === null) verbs.keep(row, row.button)
+      return answer
+    }
     // A rerun or a merge ends within minutes and can fail exactly as before, so neither keeps a mark past `SENT_HELD_MS`. The other steps hand the PR to a thread.
     const handsOff = press.kind === 'row' && press.op !== 'rerun-checks' && press.op !== 'merge' && press.op !== 'merge-now'
     const args = press.kind !== 'row' || (press.text === undefined && press.headSha === undefined) ? undefined : { ...(press.text === undefined ? {} : { text: press.text }), ...(press.headSha === undefined ? {} : { headSha: press.headSha }) }

@@ -116,6 +116,31 @@ describe('a press the hub took', () => {
     expect(presses.map((p) => p.op)).toEqual([op])
   })
 
+  // Live, 2026-12-22: Set up CI on one release started a second thread five minutes after the first.
+  it('keeps Set up CI marked sent across a reload, so one release gets one thread, and opens it again when the blocker changes', async () => {
+    const briefs: string[] = []
+    const props = (blocker: string): HomeV2Props => v2Props({ kickstart: hub().kickstart, loadRows: async () => [], loadEnv: async () => ({ ...v2Env, releases: [{ repo: 'acme/app', blocker }] }), askWhy: async (brief) => (briefs.push(brief), { threadId: 't1' }) })
+    const first = render(<HomeV2 {...props('develop has no CI checks')} />)
+    fireEvent.click(button(await row(), 'Set up CI'))
+    await waitFor(() => expect(briefs).toHaveLength(1))
+    first.unmount()
+    const second = render(<HomeV2 {...props('develop has no CI checks')} />)
+    const marked = pair(await row())[0]
+    expect(marked.textContent).toBe('Sent ✓')
+    expect(marked.disabled).toBe(true)
+    second.unmount()
+    forgetReads()
+    render(<HomeV2 {...props('a hold nobody named')} />)
+    expect(button(await row(), 'Second look').disabled).toBe(false)
+  })
+
+  it('leaves Set up CI pressable when the thread did not start', async () => {
+    render(<HomeV2 {...v2Props({ kickstart: hub().kickstart, loadRows: async () => [], loadEnv: async () => ({ ...v2Env, releases: [{ repo: 'acme/app', blocker: 'develop has no CI checks' }] }), askWhy: async () => { throw new Error('no agent') } })} />)
+    fireEvent.click(button(await row(), 'Set up CI'))
+    await waitFor(() => expect(within(stalled()).getByTestId('v2-stalled-error').textContent).toContain('no agent'))
+    expect(button(await row(), /Set up CI|Failed/).disabled).toBe(false)
+  })
+
   // A rerun that fails again can read exactly as before, so a kept mark would lock Retry CI for good.
   it('keeps Retry CI pressable after a reload', async () => {
     const { kickstart } = hub()

@@ -29,6 +29,11 @@ const issue = (number: number): MirrorIssue => ({
   parent: { number: 1, state: 'open', labels: ['epic'] },
 })
 const redPr: MirrorPr = { number: 91, title: 'feat: widgets', state: 'open', draft: false, headSha: 'a'.repeat(40), headRef: 'feature/widgets', baseRef: 'develop', updatedAt: '2026-11-04T09:00:00Z', labels: [], checks: 'failure' }
+/** docketship#4303: a PR red only on `moscow-review`, whose row waits on a reviewer and lists Review. */
+const unreviewedPr: MirrorPr = {
+  ...redPr,
+  ext: { url: `https://github.com/${REPO}/pull/91`, mergeable: 'MERGEABLE', closingIssues: [], body: '', reviewDecision: null, files: ['src/a.ts'], filesTruncated: false, author: 'example-owner', authorIsBot: false, failingCheckContexts: [{ name: 'moscow-review', conclusion: null, state: 'FAILURE' }] },
+}
 const META: MirrorMeta = { repo: REPO, defaultBranch: 'develop', etag: null }
 const ghFake = { run: async (args: readonly string[]): Promise<{ stdout: string; stderr: string }> => ({ stdout: args.join(' ').includes('/check-runs') ? JSON.stringify({ check_runs: [] }) : JSON.stringify({ head: { sha: 'prheadsha' } }), stderr: '' }) }
 
@@ -92,12 +97,12 @@ async function connect(hub: RunningHub, threads: AgentThread[]): Promise<Machine
 interface Rig { hub: RunningHub; raw: StateStore; beta: Machine; pass(): Promise<{ launched: string[]; drained: string[] }> }
 
 /** A hub that holds the launch lease with autostart off, and a beta agent that reports `threads`. */
-async function rig(options: { maxThreads: number; threads: AgentThread[]; withPr?: boolean; rowsNow?: () => Date }): Promise<Rig> {
+async function rig(options: { maxThreads: number; threads: AgentThread[]; withPr?: boolean | MirrorPr; autostart?: { max: number }; rowsNow?: () => Date }): Promise<Rig> {
   const raw = createMemoryStateStore()
   const hubStore = openHubStore({ path: ':memory:' })
   const mirror = createHubMirrorStore(hubStore, () => undefined)
   const issues = [7, 8, 9, 10, 11].map(issue)
-  const prs = options.withPr === true ? [redPr] : []
+  const prs = options.withPr === undefined || options.withPr === false ? [] : [options.withPr === true ? redPr : options.withPr]
   await mirror.saveIssues(REPO, issues, issues.map((i) => i.number), [])
   await mirror.savePrs(REPO, prs, prs.map((p) => p.number), [])
   await mirror.saveMeta(REPO, META)
@@ -107,7 +112,7 @@ async function rig(options: { maxThreads: number; threads: AgentThread[]; withPr
     // docketship#2703: the launch runner takes its rows from the hub store's row feed.
     hubStore,
     port: 0, token: TOKEN, version: 'test', store: raw, repos: () => [REPO], log: () => undefined, ledgerPollMs: 20, allowCommands: true, now: () => (hubClock += 1),
-    rows: { now: options.rowsNow ?? (() => new Date(NOW)), policy: () => ({ repos: { [REPO]: { ...DEFAULT_REPO_POLICY, autostart: null } } }) },
+    rows: { now: options.rowsNow ?? (() => new Date(NOW)), policy: () => ({ repos: { [REPO]: { ...DEFAULT_REPO_POLICY, autostart: options.autostart ?? null } } }) },
     automationOwner: { holds: async () => true },
     automationTickMs: 3_600_000,
     gh: ghFake,
@@ -239,6 +244,19 @@ describe('the hub drains the shared start queue (docketship#537, docketship#2259
     await end(r, [threadOf(8), threadOf(9, 'completed')], 9)
     expect((await r.pass()).drained).toEqual([keyOf(7)])
     expect(r.beta.launches.map((l) => l.launch)).toEqual([{ subjectKey: keyOf(7), kind: 'start' }])
+    expect(await queueOf(r)).toEqual([])
+  })
+
+  // Live, 2026-12-22: four Start review presses queued at the cap, and the drain dropped each one with 409 "review is not available on this row". The page row lists Review; the core row the drain admits on does not.
+  it('a queued Review press on a PR red only on moscow-review launches once when a slot frees', async () => {
+    const r = await rig({ maxThreads: 1, threads: [threadOf(8)], withPr: unreviewedPr, autostart: { max: 1 } })
+    const waiting = await until(r, PR_KEY, (row) => row.presentation.actions.some((a) => a.op === 'review'))
+    expect(waiting.presentation.actions.map((a) => a.op)).toContain('review')
+    expect((await post(r, PR_KEY, 'review')).status).toBe(200)
+    expect(await queueOf(r)).toEqual([PR_KEY])
+    await end(r, [threadOf(8, 'completed')], 8)
+    expect((await r.pass()).drained).toEqual([PR_KEY])
+    expect(r.beta.launches.map((l) => l.launch)).toEqual([{ subjectKey: PR_KEY, kind: 'review' }])
     expect(await queueOf(r)).toEqual([])
   })
 })

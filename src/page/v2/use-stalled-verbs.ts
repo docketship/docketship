@@ -21,7 +21,7 @@ export interface StalledVerbs {
   discuss(row: StalledRow): RowVerb | null
   /** True while the hub took this button's press, the epic's line still reads as it did then, and the mark is younger than `SENT_MARK_MS`. */
   sent(row: StalledRow, label: string): boolean
-  /** Keeps the button marked sent across a reload. A release row has no line, so it keeps no mark: a rerun that fails again reads the same. */
+  /** Keeps the button marked sent across a reload. A release row has no line, so its mark holds while its blocker reads the same; the caller keeps none for a rerun, which can fail again word for word. */
   keep(row: StalledRow, label: string): void
 }
 
@@ -64,6 +64,9 @@ export function threadOf(line: WhyLine | undefined, rows: readonly WhyHubRow[]):
 
 const markKey = (ref: string, label: string): string => `${ref}|${label}`
 
+/** What a row's mark is filed under and the words it holds for: an epic row's line, or a release row's key and blocker. */
+const markOf = (row: StalledRow): { ref: string; sentence: string } => row.line ?? { ref: row.key, sentence: row.detail }
+
 /** `hubRows` is the open rows the page read. `lines` is every line the page holds, moving ones too: a line whose sentence moved on drops its marks, so a check that fails again can be pressed. */
 export function useStalledVerbs(kickstart: Kickstart | undefined, hubRows: readonly WhyHubRow[] | undefined, lines: readonly WhyLine[]): StalledVerbs {
   const [sent, setSent] = useState<Record<string, SentMark>>(readSent)
@@ -87,19 +90,19 @@ export function useStalledVerbs(kickstart: Kickstart | undefined, hubRows: reado
   }
 
   const keep = useCallback((row: StalledRow, label: string): void => {
-    const line = row.line
-    if (line === undefined) return
-    const id = markKey(line.ref, label)
+    const { ref, sentence } = markOf(row)
+    const id = markKey(ref, label)
     setSent((held) => {
-      const next = { ...Object.fromEntries(Object.entries(held).filter(([key]) => key !== id)), [id]: { sentence: line.sentence, at: browserNow() } }
+      const next = { ...Object.fromEntries(Object.entries(held).filter(([key]) => key !== id)), [id]: { sentence, at: browserNow() } }
       writeSent(next)
       return next
     })
   }, [])
 
   const marked = (row: StalledRow, label: string): boolean => {
-    const mark = row.line === undefined ? undefined : sent[markKey(row.line.ref, label)]
-    return mark !== undefined && mark.sentence === row.line?.sentence && fresh(mark)
+    const { ref, sentence } = markOf(row)
+    const mark = sent[markKey(ref, label)]
+    return mark !== undefined && mark.sentence === sentence && fresh(mark)
   }
   return { discuss, keep, sent: marked }
 }
