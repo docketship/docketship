@@ -26,7 +26,7 @@ import { configBlockOf, isConfigFault } from './config-block.js'
 import { firstParagraph, reportsWriteFailure } from './context-paragraph.js'
 import { internalStepOf } from './internal-failure.js'
 import { messageSteps, type MessageSteps } from './message-steps.js'
-import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT } from './model.js'
+import { isSubagentDone, listedDeadlineMs, NO_STORIES_HEADING, OWNER_WAIT, SILENT_LIMIT_MS } from './model.js'
 import { questionLimitViolation } from './question-limits.js'
 import { claudeRecommendsLine, writtenRecommendation } from './recommendation-line.js'
 import { quotaOf } from './quota-error.js'
@@ -664,6 +664,7 @@ function currentWork(thread: ThreadFacts, input: WorkInput): Work {
 
   // 3.5 and 3.6
   const nudgeCapReached = nudgeCount(thread, input.automation) >= budgets.nudgeCap || nudgeDropped(thread, input.automation) || input.foreignThreads?.has(thread.threadId) === true
+    || now.getTime() - ms(lastActivityAt(thread, allThreads)) >= SILENT_LIMIT_MS
   let ending = classifyEnding(thread, run, { nudgeCapReached, ...parkedInput(input.issue), report: input.issue?.report ?? null, repo: input.subject.slice(input.subject.indexOf(':') + 1, input.subject.lastIndexOf('#')), ...(input.prs === undefined ? {} : { prs: input.prs }), ...(input.prOf === undefined ? {} : { prOf: input.prOf }) })
   // docketship#308: the owner answered every `## Parked` bullet in the issue body, so a thread whose last line still waits on the owner is stale: the body outranks that line (packages/core/src/thread-rows.ts `endable` does the same).
   if (ending.kind === 'waiting-on' && ending.wait.kind === OWNER_WAIT && ending.source === 'prose' && input.issue?.parkedAnswered === true) return { kind: 'none', last: ref }

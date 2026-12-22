@@ -490,6 +490,9 @@ export const DEFAULT_BUDGETS: Budgets = {
   nudgeCap: 2,
 };
 
+/** docketship#314: a thread that ended with no outcome reads `missing` once it has been quiet this long, whatever its nudge records hold: a nudge that was coming has gone out by then. Before it, a nudge can still be due (a PR's checks hold one back). */
+export const SILENT_LIMIT_MS = 2 * 60 * 60_000;
+
 /** The instant a launch with no thread in T3 turns `failed: not-listed` (#530): `listedMs` after the send, or `unsentMs` after the attempt began while `launchThread` has not gone out. */
 export function listedDeadlineMs(record: Pick<LaunchRecord, 'attemptedAt' | 'sentAt'>, budgets: Pick<Budgets, 'listedMs' | 'unsentMs'>): number {
   return record.sentAt === null ? Date.parse(record.attemptedAt) + budgets.unsentMs : Date.parse(record.sentAt) + budgets.listedMs;

@@ -88,6 +88,12 @@ describe('reviewStalls: threads against rows', () => {
     expect(byKind['after-merge-step']?.clears).toContain('https://github.com/acme/app/issues/90')
   })
 
+  it('lists a thread whose row reads "Stopped without an ending" (missing) the same as a silent one (#314)', () => {
+    const f = fixture()
+    const rows = f.input.rows.map((r) => (r.key === storyKey(60) ? busyRow(storyKey(60), { kind: 'ended', thread: { threadId: f.threads.cThread.threadId }, ending: { kind: 'missing' }, draining: false }, 'needs-you') : r))
+    expect(reviewStalls({ ...f.input, rows }).filter((s) => s.kind === 'thread-ended-silent').map((s) => s.subject)).toEqual([storyKey(60)])
+  })
+
   it('lists the owner step only after it has waited more than 3 days', () => {
     const f = fixture()
     const waits = reviewStalls(f.input).filter((s) => s.kind === 'owner-step-waiting').map((s) => s.subject)

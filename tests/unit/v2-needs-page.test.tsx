@@ -259,7 +259,7 @@ describe('NeedsV2 (docketship#5082)', () => {
     expect(prev.disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }))
     expect(await screen.findByText('PR 2600 is the second card.')).toBeTruthy()
-    expect(prev.disabled).toBe(false)
+    await waitFor(() => expect(prev.disabled).toBe(false))
     fireEvent.click(prev)
     expect(await screen.findByText(HEAD)).toBeTruthy()
   })
