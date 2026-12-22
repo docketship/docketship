@@ -6,7 +6,7 @@
 // to any other path answers 404. #3322: every route except `/probe` needs the kiosk token (read from
 // `--token-file`): the first `GET /?k=<token>` sets an HttpOnly cookie and redirects to `/`, so the page URL no longer carries the token, and a later request
 // holds the cookie (or sends `k`). `/frame.json` carries the needs-you titles of `home.needs.top`, so a request on the LAN without the token reads nothing.
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir, hostname as osHostname } from 'node:os'
@@ -16,7 +16,7 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { AddressInfo } from 'node:net'
-import { DEFAULT_CONFIG_DIR } from '../config/config.js'
+import { DEFAULT_CONFIG_DIR, DEFAULT_STATE_DIR } from '../config/config.js'
 import { hubSettings } from '../config/env-file.js'
 import { ports } from '../ports/index.js'
 import { errorMessage } from '../util/errors.js'
@@ -27,9 +27,11 @@ import { boardOf } from './board.js'
 import { homeOf } from './home.js'
 import type { EnvView } from '../../packages/hub/src/env-service.js'
 import { buildFrame, DEFAULT_PACE_TARGET, environmentIdOf, type Frame, type FrameSources, type RunwayBody } from './build-frame.js'
+import { previewMain } from './preview.js'
 import { createProbeApp } from './probe.js'
 import type { FrameTokens } from '../tokens/outlook.js'
 import type { FrameSupply } from './supply.js'
+import { createFrameVersions } from './versions.js'
 
 const FRAME_PORT = 8975
 export const FRAME_POLL_MS = 15_000
@@ -42,6 +44,10 @@ const READ_ONLY = 'GET, HEAD'
 const AUTOSTART_PATH = '/autostart'
 const MACHINES_PREFIX = '/api/machines/'
 const PROBE_SUFFIX = ':probe'
+const PREVIEW_PATH = '/preview'
+const PREVIEW_MAX_BYTES = 2 * 1024 * 1024
+/** The builds a frame can go back to (reqts/frame-loader.md). */
+const DEFAULT_KEEP_DIR = join(DEFAULT_STATE_DIR, 'frame-builds')
 /** #3322: the cookie the first `/?k=<token>` load sets; its value is the kiosk token. */
 const COOKIE_NAME = 'docketship-frame'
 const COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60
@@ -327,6 +333,10 @@ async function readFileOrNull(file: string): Promise<Buffer | null> {
 interface FrameAppDeps {
   latest(): Frame | null
   assetsDir: string
+  /** Where the last few builds stay for a fallback; absent: only the current one is served. */
+  keepDir?: string
+  /** Epoch ms; default the ports clock. */
+  now?: () => number
   /** The kiosk token; unset or empty rejects every POST with 403. */
   token?: string
   /** The hub `POST /autostart` forwards to. */
@@ -337,9 +347,11 @@ interface FrameAppDeps {
 
 export function createFrameApp(deps: FrameAppDeps): Hono {
   const app = new Hono()
-  // Every path is read-only except the two forwarded verbs, so a write verb is refused before routing: a POST to any other path answers 404 (#3325), any other write verb 405.
+  const versions = createFrameVersions({ assetsDir: deps.assetsDir, ...(deps.keepDir === undefined ? {} : { keepDir: deps.keepDir }), now: deps.now ?? (() => ports().clock.now()), log: (line) => console.warn(line) })
+  // Every path is read-only except the two forwarded verbs and the preview, so a write verb is refused before routing: a POST to any other path answers 404 (#3325), any other write verb 405.
   // Hono answers HEAD from the GET handler and drops the body.
   app.use('*', async (c, next) => {
+    if (c.req.path === PREVIEW_PATH && (c.req.method === 'POST' || c.req.method === 'DELETE')) return next()
     if (c.req.method === 'POST') {
       if (c.req.path === AUTOSTART_PATH || probeTarget(c.req.path) !== null) return next()
       return c.text('not found', 404)
@@ -414,11 +426,8 @@ export function createFrameApp(deps: FrameAppDeps): Hono {
   app.get('/frame.json', async (c) => {
     const frame = deps.latest()
     if (frame === null) return c.json({ error: 'no frame yet: the first hub poll has not succeeded' }, 503, { 'Cache-Control': 'no-store' })
-    // The page reloads when this id changes. index.html is the same in every build, so the id covers the script and the stylesheet too.
-    const files = await Promise.all(['index.html', 'assets/app.js', 'assets/app.css'].map((file) => readFileOrNull(join(deps.assetsDir, file))))
-    const hash = createHash('sha256')
-    for (const file of files) hash.update(file ?? '').update('\0')
-    const bundle = files[0] === null ? undefined : hash.digest('hex').slice(0, 16)
+    // A page from before the loader reloads when this id changes; the loader reads /version.
+    const bundle = (await versions.live()) ?? undefined
     return c.json(bundle === undefined ? frame : { ...frame, bundle }, 200, { 'Cache-Control': 'no-store' })
   })
 
@@ -428,8 +437,36 @@ export function createFrameApp(deps: FrameAppDeps): Hono {
     return new Response(new Uint8Array(body), { headers: { 'Content-Type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' } })
   }
 
-  app.get('/', () => serveFile(join(deps.assetsDir, 'index.html')))
+  // reqts/frame-loader.md: `/` holds the loader, which asks /version which build to run and loads it from the build's own address.
+  app.get('/', async () => {
+    const res = await serveFile(join(deps.assetsDir, 'index.html'))
+    res.headers.set('Cache-Control', 'no-store')
+    return res
+  })
   app.get('/assets/*', (c) => serveFile(assetPath(deps.assetsDir, c.req.path.slice('/assets/'.length))))
+  app.get('/version', async (c) => c.json({ bundle: await versions.current() }, 200, { 'Cache-Control': 'no-store' }))
+  app.get('/b/:id/:file{app\\.(?:js|css)}', async (c) => {
+    const build = await versions.build(c.req.param('id'))
+    if (build === null) return c.text('not found', 404, { 'Cache-Control': 'no-store' })
+    const file = c.req.param('file')
+    return c.body(file === 'app.js' ? build.js : build.css, 200, { 'Content-Type': CONTENT_TYPES[extname(file)] ?? 'text/plain', 'Cache-Control': 'public, max-age=31536000, immutable' })
+  })
+  app.post(PREVIEW_PATH, async (c) => {
+    const raw = await c.req.text()
+    if (Buffer.byteLength(raw) > PREVIEW_MAX_BYTES) return c.json({ error: 'a preview holds at most 2 MB' }, 413)
+    let body: unknown
+    try {
+      body = JSON.parse(raw)
+    } catch {
+      body = null
+    }
+    if (!isRecord(body) || typeof body.js !== 'string' || body.js === '' || typeof body.css !== 'string') return c.json({ error: 'body needs js and css (strings)' }, 400)
+    return c.json({ bundle: versions.preview({ js: body.js, css: body.css }) })
+  })
+  app.delete(PREVIEW_PATH, (c) => {
+    versions.endPreview()
+    return c.json({ ok: true })
+  })
   return app
 }
 
@@ -444,6 +481,7 @@ interface FrameServerOptions {
   paceTarget?: number
   tzOffsetMin?: number
   token?: string
+  keepDir?: string
   /** The poller's clock; default the ports clock. A test moves it instead of waiting on the wall clock. */
   now?: () => Date
 }
@@ -457,7 +495,7 @@ interface FrameServer {
 export async function startFrameServer(opts: FrameServerOptions): Promise<FrameServer> {
   const poller = createFramePoller({ hub: opts.hub, localLabel: opts.localLabel, pollMs: opts.pollMs ?? FRAME_POLL_MS, ...(opts.paceTarget === undefined ? {} : { paceTarget: opts.paceTarget }), ...(opts.tzOffsetMin === undefined ? {} : { tzOffsetMin: opts.tzOffsetMin }), ...(opts.now === undefined ? {} : { now: opts.now }) })
   await poller.start()
-  const app = createFrameApp({ latest: poller.latest, assetsDir: opts.assetsDir, hub: opts.hub, localEnvId: environmentIdOf(opts.localLabel), ...(opts.token === undefined ? {} : { token: opts.token }) })
+  const app = createFrameApp({ latest: poller.latest, assetsDir: opts.assetsDir, hub: opts.hub, localEnvId: environmentIdOf(opts.localLabel), ...(opts.token === undefined ? {} : { token: opts.token }), ...(opts.keepDir === undefined ? {} : { keepDir: opts.keepDir }) })
   return new Promise((resolveServer) => {
     const server = serve({ fetch: app.fetch, port: opts.port, hostname: opts.hostname }, (info: AddressInfo) => {
       resolveServer({
@@ -471,7 +509,7 @@ export async function startFrameServer(opts: FrameServerOptions): Promise<FrameS
   })
 }
 
-const USAGE = 'usage: docketship frame [--port <n>] [--hub <url>] [--hub-token-file <path>] [--assets <dir>] [--pace-target <n>] [--token-file <path>]\n'
+const USAGE = 'usage: docketship frame [--port <n>] [--hub <url>] [--hub-token-file <path>] [--assets <dir>] [--pace-target <n>] [--token-file <path>]\n       docketship frame preview [--to <http://host:8975>] [--token-file <path>]\n'
 
 function flagValue(argv: string[], flag: string): string | undefined | null {
   const at = argv.indexOf(flag)
@@ -498,6 +536,10 @@ export function resolveFrameHub(opts: { hubArg: string | undefined; hubTokenFile
 
 /** The `frame` subcommand: binds 0.0.0.0 so the frame reaches it over the LAN, and runs until killed. */
 export async function frameMain(argv: string[], io: { out(text: string): void; err(text: string): void; envFile?: string }): Promise<number> {
+  if (argv[0] === 'preview') {
+    const hub = hubSettings(ports().env.all(), io.envFile ?? join(DEFAULT_CONFIG_DIR, 'env'))
+    return previewMain(argv.slice(1), { ...io, fetch: ports().env.fetch, hubUrl: hub?.url ?? null, port: FRAME_PORT, cwd: process.cwd() })
+  }
   const known = new Set(['--port', '--hub', '--hub-token-file', '--assets', '--pace-target', '--token-file'])
   const stray = argv.filter((arg, i) => !known.has(arg) && !known.has(argv[i - 1] ?? ''))
   const portArg = flagValue(argv, '--port')
@@ -527,7 +569,7 @@ export async function frameMain(argv: string[], io: { out(text: string): void; e
   const hubUrl = resolved.hub.url
   const hubToken = resolved.hub.token
   const localLabel = osHostname().split('.')[0] ?? osHostname()
-  const server = await startFrameServer({ port, hostname: '0.0.0.0', hub: { url: hubUrl, token: hubToken }, assetsDir: assetsArg ?? DEFAULT_ASSETS_DIR, localLabel, paceTarget, token })
+  const server = await startFrameServer({ port, hostname: '0.0.0.0', hub: { url: hubUrl, token: hubToken }, assetsDir: assetsArg ?? DEFAULT_ASSETS_DIR, localLabel, paceTarget, token, keepDir: DEFAULT_KEEP_DIR })
   io.out(`frame on http://0.0.0.0:${server.port}/ (GET and HEAD, plus POST /autostart; every route but /probe needs the kiosk token), polling the hub at ${hubUrl} every ${FRAME_POLL_MS / 1000} s; open http://<this machine's LAN address>:${server.port}/?k=<the kiosk token>\n`)
   await new Promise<void>(() => {})
   return 0

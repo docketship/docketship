@@ -120,7 +120,7 @@ export const COMMANDS: CliCommand[] = [
   },
   {
     name: 'frame',
-    usage: 'frame [--port <n>] [--hub <url>] [--hub-token-file <path>] [--assets <dir>]',
+    usage: 'frame [--port <n>] [--hub <url>] [--hub-token-file <path>] [--assets <dir>] | frame preview [--to <url>] [--token-file <path>]',
     run: async (argv) => (await import('../frame/serve.js')).frameMain(argv, { out: (text) => void process.stdout.write(text), err: (text) => void process.stderr.write(text) }),
   },
   {

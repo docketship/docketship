@@ -22,8 +22,8 @@ interface FramePageOptions {
   now: () => Date
   /** FRAME-16 (#1730): sends a JSON body to the frame listener and resolves with the HTTP status (and, for a probe, the parsed answer); rejects when the listener cannot be reached. */
   postJson?: (path: string, body: unknown) => Promise<{ status: number; body?: unknown }>
-  /** Reloads the page; called once when a good poll's `bundle` differs from the first poll's, so a rebuilt frame server reaches an open page. */
-  reload?: () => void
+  /** Called each time the page has drawn; the loader goes back to an earlier version when it never comes (reqts/frame-loader.md). */
+  drawn?: () => void
 }
 
 interface FramePage {
@@ -56,9 +56,6 @@ export function createFramePage(opts: FramePageOptions): FramePage {
   /** docketship#3325: each machine's Check health answer, by environment id; reset by each new check, and a late answer from an older check is dropped. */
   var probes: { [envId: string]: ProbeState } = {}
   var probeRun = 0
-  /** The `bundle` of the first good poll that carried one; a later different id means the server now serves other code. */
-  var firstBundle: string | null = null
-  var reloading = false
 
   /** The payload as the page shows it: an accepted pause is applied until a newer payload carries the bridge's own state. */
   function shown(frame: Frame): Frame {
@@ -83,6 +80,10 @@ export function createFramePage(opts: FramePageOptions): FramePage {
     }
   }
 
+  function drawn(): void {
+    if (opts.drawn !== undefined) opts.drawn()
+  }
+
   function paint(): void {
     if (lastGood === null) return
     var frame = shown(lastGood)
@@ -92,6 +93,7 @@ export function createFramePage(opts: FramePageOptions): FramePage {
       disarm()
       renderFrame(opts.root, frame, shownStale, at, lastGoodAt, ui)
     }
+    drawn()
   }
   function disarm(): void {
     if (timer !== null) window.clearTimeout(timer)
@@ -215,13 +217,6 @@ export function createFramePage(opts: FramePageOptions): FramePage {
         .fetchJson()
         .then((body) => {
           if (!isFrame(body)) throw new Error('frame.json has no environments array')
-          var bundle = typeof body.bundle === 'string' ? body.bundle : null
-          if (bundle !== null && firstBundle === null) firstBundle = bundle
-          if (bundle !== null && bundle !== firstBundle && opts.reload !== undefined && !reloading) {
-            reloading = true
-            opts.reload()
-            return
-          }
           repeats = lastGood !== null && lastGood.asOf === body.asOf ? repeats + 1 : 0
           lastGood = body
           lastGoodAt = now().getTime()
@@ -233,6 +228,7 @@ export function createFramePage(opts: FramePageOptions): FramePage {
           // #3399: a 401 never clears by retrying; the screen names the fix in place of a stale frame.
           if (typeof error === 'object' && error !== null && 'status' in error && error.status === 401) {
             renderTokenMissing(opts.root)
+            drawn()
             return
           }
           if (lastGood !== null) {
@@ -242,6 +238,7 @@ export function createFramePage(opts: FramePageOptions): FramePage {
           }
           if (firstFailureAt === null) firstFailureAt = now().getTime()
           renderNoData(opts.root, hhmm(firstFailureAt))
+          drawn()
         }),
   }
 }

@@ -36,6 +36,20 @@ Open `http://<this machine's address>:8975/?k=<the token in frame-token>` on the
 
 Every route except `/probe` answers 401 without the kiosk token, and `POST /autostart` answers 403 without it. The token lives in `~/.config/docketship/frame-token` (`--token-file <path>` moves it). The listener binds every interface, unlike the hub, which stays on your tailnet. Run it on a machine on a trusted local network, or leave it off.
 
+## Updates
+
+The screen updates itself. It asks the frame server for the current version every 15 seconds and switches to a new one when it appears. If a new version fails to draw within 30 seconds, the screen goes back to the last one that worked and tries again 10 minutes later.
+
+## Try a change on the real screen
+
+From a docketship checkout, with `~/.config/docketship/frame-token` copied from the machine that runs `docketship frame`:
+
+```bash
+docketship frame preview
+```
+
+The screen shows your checkout's page with live data and follows each save. Ctrl-C puts the live page back; so does an hour without a save. The command looks for the frame server on the hub's machine, and `--to http://<host>:8975` names another.
+
 ## Keep it running
 
 Run `docketship frame` in a terminal, or wrap it in a macOS `launchd` agent or Linux `systemd` user unit so it restarts automatically.

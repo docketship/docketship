@@ -331,18 +331,20 @@ describe('a frame page that outlives its server (#3399)', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     return document.getElementById('app') as HTMLElement
   }
-  const withBundle = (bundle: string): Frame => ({ ...twoEnvironmentFrame(), bundle })
 
-  it('reloads once when a good poll carries a bundle id that differs from the first poll, and never while the id repeats', async () => {
+  it('tells the loader each time it has drawn: a frame, a repaint, no data yet, and a missing token', async () => {
     const root = mountRoot()
-    const frames = [withBundle('a'), withBundle('a'), withBundle('b')]
-    const reload = vi.fn()
-    const page = createFramePage({ root, now: () => FRAME_NOW, reload, fetchJson: () => Promise.resolve(frames.shift()) })
+    const drawn = vi.fn()
+    const answers: Array<() => Promise<unknown>> = [() => Promise.reject(new Error('offline')), () => Promise.resolve(twoEnvironmentFrame()), () => Promise.reject(Object.assign(new Error('401'), { status: 401 }))]
+    const page = createFramePage({ root, now: () => FRAME_NOW, drawn, fetchJson: () => (answers.shift() as () => Promise<unknown>)() })
     await page.poll()
+    expect(drawn).toHaveBeenCalledTimes(1)
     await page.poll()
-    expect(reload).not.toHaveBeenCalled()
+    expect(drawn).toHaveBeenCalledTimes(2)
+    page.repaint()
+    expect(drawn).toHaveBeenCalledTimes(3)
     await page.poll()
-    expect(reload).toHaveBeenCalledTimes(1)
+    expect(drawn).toHaveBeenCalledTimes(4)
   })
 
   it('draws "Kiosk token missing" when a poll answers 401, even with an earlier good frame on screen', async () => {
