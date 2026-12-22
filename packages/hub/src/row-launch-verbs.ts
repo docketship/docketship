@@ -422,7 +422,9 @@ export const createRowLaunchVerbs = (deps: RowLaunchDeps) => {
     // docketship#821: autostart presses Start on a Draft row whose Done-when is missing; the row lists Define, and the Start brief writes the Done-when (src/app/launch.ts, the bridge's admission).
     const admitOp = effective.op === 'start' && 'autostart' in effective && effective.autostart === true && isMissingDoneWhen(row.state.facts) ? 'define' : effective.op === 'start-now' ? (queued?.op ?? 'start') : effective.op
     // docketship#2288: a Fix on a PR row busy with an unsettled `missing` story thread lists no Fix action; the Fix pick already checked what that action would, as the bridge's tick does.
-    const result = bypassAdmit ? { ok: true as const } : admit(effective.op === 'start-now' ? await deps.freshCore(encodeURIComponent(key)) : row, { subject: row.key, op: admitOp })
+    // The page row of a PR red on `moscow-review` lists Review (`waitingOnProcess`), and the core row the drain admits on does not, so a Review that queued at the cap is admitted on the same facts.
+    const queuedMoscowReview = effective.op === 'start-now' && queued?.op === 'review' && option.moscowReview === true
+    const result = bypassAdmit || queuedMoscowReview ? { ok: true as const } : admit(effective.op === 'start-now' ? await deps.freshCore(encodeURIComponent(key)) : row, { subject: row.key, op: admitOp })
     if (!result.ok) throw new Conflict(result.reason)
     return { row, option, body: effective, sources }
   }
