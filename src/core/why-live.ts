@@ -46,7 +46,7 @@ export interface WhyEpic {
 type WhyTone = 'stuck' | 'you' | 'moving'
 
 /** docketship#5083: why a stuck epic is stalled, one cause per epic, read from the PR's facts: a failing check (`ci-red`), a conflict with its base, a blocker the first story waits on, or a hold (the hub stopped its merge, or a hold label). */
-export type StalledCause = 'ci-red' | 'conflict' | 'waiting' | 'held'
+export type StalledCause = 'ci-red' | 'conflict' | 'waiting' | 'held' | 'review'
 
 export interface WhyLine {
   epic: { ref: string; name: string }
@@ -62,7 +62,7 @@ export interface WhyLine {
   targets: string[]
   /** The line's first choice; the button the page shows when it has not read the rows. */
   button: { op: ActionOp; label: string } | null
-  /** Every op that fits the line, best first; `whyLiveButton` presses the first one a target row offers. Absent: `button` alone. */
+  /** Every op that fits the line, best first. The Stalled panel's own steps are in `src/core/kickstart.ts`. */
   choices?: WhyChoice[]
   /** docketship#5024: the buttons a stuck line shows beside its own, Discuss and Second look, each pressed on the first target row that offers its op. Absent: none. */
   extras?: WhyExtra[]
@@ -193,11 +193,13 @@ function read(facts: Exclude<WhyFacts, { kind: 'idle' }>): Reading {
 
 /**
  * docketship#5083: the one cause of a stalled (tone `stuck`) epic, read from the facts of the item it waits on. A first story that waits on another item is `waiting`, whatever the blocker's PR shows;
- * else a red PR is `ci-red` when a check fails (a red PR with no named check too) and `conflict` when only a merge conflict is left, and a merge the hub stopped is `held`. Any other fact stalls nothing.
+ * else a red PR whose only failing check is `moscow-review` is `review`; any other red PR is `ci-red` when a check fails (a red PR with no named check too) and `conflict` when only a merge conflict is left, and a merge the hub stopped is `held`. Any other fact stalls nothing.
  */
 export function causeOf(facts: WhyFacts, waits: boolean): StalledCause | null {
   if (facts.kind !== 'red' && facts.kind !== 'merge-refused') return null
   if (waits) return 'waiting'
+  // A red PR whose only failing check is `moscow-review` waits on a review of its head. A rerun pushes an empty commit, which moves the head and makes any review stale again (live, 2026-12-22).
+  if (facts.kind === 'red' && facts.conflict === null && facts.checks.length > 0 && facts.checks.every((check) => check.name.toLowerCase() === 'moscow-review')) return 'review'
   return facts.kind === 'merge-refused' ? 'held' : facts.checks.length === 0 && facts.conflict !== null ? 'conflict' : 'ci-red'
 }
 
@@ -256,7 +258,7 @@ function discussContext(line: WhyLine): string {
 }
 
 /** The brief Second look sends to the blocker's thread: recheck the question as posed, answer with one WAITING ON OWNER line, hold no conversation. */
-function secondLookBrief(line: WhyLine): string {
+export function secondLookBrief(line: WhyLine): string {
   const { issue, pr } = blockerOf(line)
   return [
     'Second look. The owner does not trust the question below as posed and wants it rechecked. Hold no conversation: do the recheck and end your turn.',
@@ -271,7 +273,7 @@ function secondLookBrief(line: WhyLine): string {
 }
 
 /** A row key as the owner reads it: `pr:acme/app#91` is `PR acme/app#91`, `story:acme/app#7` is `story acme/app#7`. */
-const rowName = (key: string): string => {
+export const rowName = (key: string): string => {
   const at = key.indexOf(':')
   if (at < 0) return key
   const kind = key.slice(0, at)

@@ -32,6 +32,15 @@ describe('held release button by blocker', () => {
     expect(rowFor(CI, listed)).toMatchObject({ button: 'Retry CI', press: { kind: 'release', repo: REPO, check: 'ci' } })
   })
 
+  // Live, 2026-12-22: Retry CI failed on both held releases, one with its CI still running and one in a repo with no workflow.
+  it('a release whose develop CI is still running is not stalled, so it draws no row', () => {
+    expect(stalledView([], [{ repo: 'acme/app', blocker: 'develop CI is still running' }]).rows).toEqual([])
+  })
+
+  it('a release whose repo has no CI starts a thread, since there is nothing to retry', () => {
+    expect(stalledView([], [{ repo: 'acme/app', blocker: 'develop has no CI checks' }]).rows[0]).toMatchObject({ button: 'Set up CI', press: { kind: 'discuss' } })
+  })
+
   it('the smoke blocker keeps Rerun smoke', () => {
     expect(rowFor(SMOKE, listed)).toMatchObject({ button: 'Rerun smoke', press: { kind: 'release', repo: REPO, check: 'smoke' } })
   })

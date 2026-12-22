@@ -80,11 +80,11 @@ describe('hub release sources', () => {
     expect((await sourcesOver(fakeGh({ checks: [green('ci'), stale] })).facts())[0]?.smokePassedAfterLastMerge).toBe(false)
     const running: CheckRun = { name: 'smoke', status: 'in_progress', conclusion: null, startedAt: '2026-11-10T12:30:00Z' }
     const [facts] = await sourcesOver(fakeGh({ checks: [green('ci'), running] })).facts()
-    expect(facts).toMatchObject({ smokePassedAfterLastMerge: false, ciGreen: false })
+    expect(facts).toMatchObject({ smokePassedAfterLastMerge: false, ciGreen: false, ciGap: 'running' })
   })
 
   it('reads ciGreen false for a develop head with no check runs at all', async () => {
-    expect((await sourcesOver(fakeGh({ checks: [] })).facts())[0]?.ciGreen).toBe(false)
+    expect((await sourcesOver(fakeGh({ checks: [] })).facts())[0]).toMatchObject({ ciGreen: false, ciGap: 'none' })
   })
 
   it('compares against the production branch the repo\'s .pipecraftrc names as finalBranch', async () => {

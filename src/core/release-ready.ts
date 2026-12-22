@@ -7,12 +7,18 @@ import { ownerName } from './owner.js'
 /** The blocker `releaseReady` returns when no merge waits on develop. Callers show nothing for it: no card, no held line. */
 export const NOTHING_TO_RELEASE = 'nothing to release'
 
+/** The blockers of a develop head that is not green for want of a result: its checks still run, or it has none. */
+export const DEVELOP_CI_RUNNING = 'develop CI is still running'
+export const DEVELOP_NO_CI = 'develop has no CI checks'
+
 /** The release class on the owner-only list: the same class the answer pass gives a `develop -> main` question. */
 const RELEASE_CLASS = 'production-merge'
 
 export interface ReleaseInput {
   /** The develop head's checks all passed. */
   ciGreen: boolean
+  /** Why a head that is not green has no failed check: checks still run, or none exist. Absent: a check failed. */
+  ciGap?: 'running' | 'none' | undefined
   /** Open bugs past their time budget. */
   bugsPastBudget: number
   /** Open bugs in a tier that stops a project or everything (`stops-project`, `stops-all`). */
@@ -28,7 +34,7 @@ export type ReleaseVerdict = { ready: true } | { ready: false; blocker: string }
 /** The first failing check names the blocker. Nothing ahead of main reads as {@link NOTHING_TO_RELEASE}, whatever the checks say. */
 export function releaseReady(input: ReleaseInput): ReleaseVerdict {
   if (input.mergesAhead <= 0) return { ready: false, blocker: NOTHING_TO_RELEASE }
-  if (!input.ciGreen) return { ready: false, blocker: 'develop CI is not green' }
+  if (!input.ciGreen) return { ready: false, blocker: input.ciGap === 'running' ? DEVELOP_CI_RUNNING : input.ciGap === 'none' ? DEVELOP_NO_CI : 'develop CI is not green' }
   if (input.bugsPastBudget > 0) return { ready: false, blocker: 'bug past budget' }
   if (input.stopsProject > 0) return { ready: false, blocker: 'a bug stops the project' }
   if (!input.smokePassedAfterLastMerge) return { ready: false, blocker: 'staging smoke test has not passed since the last merge' }
@@ -45,6 +51,7 @@ interface ReleaseBug {
 export interface ReleaseFacts {
   repo: string
   ciGreen: boolean
+  ciGap?: ReleaseInput['ciGap']
   smokePassedAfterLastMerge: boolean
   mergesAhead: number
   /** When the repo last released (ISO), or null when it never has. */
@@ -66,6 +73,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 export function releaseInputOf(facts: ReleaseFacts, now: number): ReleaseInput {
   return {
     ciGreen: facts.ciGreen,
+    ...(facts.ciGap === undefined ? {} : { ciGap: facts.ciGap }),
     bugsPastBudget: facts.bugs.filter((bug) => pastBudget(bug, now)).length,
     stopsProject: facts.bugs.filter((bug) => bug.tier !== null && stopsSomething(bug.tier)).length,
     smokePassedAfterLastMerge: facts.smokePassedAfterLastMerge,

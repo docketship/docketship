@@ -37,8 +37,10 @@ export async function loadRow(key: string): Promise<Pick<AttentionRow, 'threadUr
 export interface WhyHubRow extends WhyRow {
   /** docketship#5038: the URL of the row's live thread; null (or absent) for a row with none. */
   threadUrl?: string | null
+  /** The PR head the row was read at; a merge press is bound to it. */
+  headSha?: string | null
   /** `decision`: what the row asks of the owner (the owner, 2026-11-24: the Why-isn't-it-live reply box shows it). */
-  presentation: { actions: Array<{ op: string; disabled?: string }>; decision?: { question: string; why: string; recommendation?: string } }
+  presentation: { actions: Array<{ op: string; disabled?: string; confirm?: string }>; decision?: { question: string; why: string; recommendation?: string } }
 }
 
 /** `GET /api/rows` for every open row (not `done`), up to the hub's limit. Throws when the hub does not answer ok. */

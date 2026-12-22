@@ -21,6 +21,8 @@ describe('releaseReady', () => {
 
   it('names a failing develop CI, a bug that stops the project, and a smoke test that did not pass', () => {
     expect(releaseReady({ ...green, ciGreen: false })).toEqual({ ready: false, blocker: 'develop CI is not green' })
+    expect(releaseReady({ ...green, ciGreen: false, ciGap: 'running' })).toEqual({ ready: false, blocker: 'develop CI is still running' })
+    expect(releaseReady({ ...green, ciGreen: false, ciGap: 'none' })).toEqual({ ready: false, blocker: 'develop has no CI checks' })
     expect(releaseReady({ ...green, stopsProject: 1 })).toEqual({ ready: false, blocker: 'a bug stops the project' })
     expect(releaseReady({ ...green, smokePassedAfterLastMerge: false })).toEqual({ ready: false, blocker: 'staging smoke test has not passed since the last merge' })
   })

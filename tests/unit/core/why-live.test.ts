@@ -131,6 +131,13 @@ describe('the cause of a stalled line', () => {
     expect(causeOf({ kind: 'red', checks: [{ name: 'test-app', line: null }], conflict: { base: 'develop' } }, false)).toBe('ci-red')
     expect(causeOf({ kind: 'red', checks: [], conflict: null }, false)).toBe('ci-red')
   })
+  // Live, 2026-12-22: Retry CI on a PR red only on `moscow-review` pushed an empty commit, which moved the head and made the review stale again.
+  it('is review for a red PR whose only failing check is moscow-review, since a rerun cannot clear a review', () => {
+    expect(causeOf({ kind: 'red', checks: [{ name: 'moscow-review', line: null }], conflict: null }, false)).toBe('review')
+    expect(causeOf({ kind: 'red', checks: [{ name: 'MoSCoW-Review', line: null }], conflict: null }, false)).toBe('review')
+    expect(causeOf({ kind: 'red', checks: [{ name: 'moscow-review', line: null }, { name: 'test-app', line: null }], conflict: null }, false)).toBe('ci-red')
+    expect(causeOf({ kind: 'red', checks: [{ name: 'moscow-review', line: null }], conflict: { base: 'develop' } }, false)).toBe('ci-red')
+  })
   it('is held for a merge the hub stopped, and waiting when the first story waits on another item', () => {
     expect(causeOf({ kind: 'merge-refused', sha: 'abc1234', tries: 3, reason: 'floor' }, false)).toBe('held')
     expect(causeOf(red, true)).toBe('waiting')

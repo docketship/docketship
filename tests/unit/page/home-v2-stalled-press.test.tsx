@@ -139,13 +139,25 @@ describe('a press the hub took', () => {
     expect(screen.queryByTestId('v2-note')).toBeNull()
   })
 
-  it('greys Discuss with the reason on a row that offers no discuss, and sends nothing', async () => {
+  it('Discuss starts a thread itself on a row that offers no discuss and has no thread', async () => {
     const { presses, kickstart } = hub()
-    render(<HomeV2 {...v2Props({ kickstart, loadRows: async () => v2Rows({ prActions: [{ op: 'rerun-checks' }] }) })} />)
+    const briefs: string[] = []
+    render(<HomeV2 {...v2Props({ kickstart, askWhy: async (brief) => (briefs.push(brief), { threadId: 't1' }), loadRows: async () => v2Rows({ prActions: [{ op: 'rerun-checks' }] }) })} />)
     const discuss = button(await row(), 'Discuss')
-    expect(discuss.disabled).toBe(true)
-    expect(discuss.title).toBe('Discuss is not available on PR acme/app#91 or story acme/app#7 right now.')
+    expect(discuss.disabled).toBe(false)
     fireEvent.click(discuss)
+    await waitFor(() => expect(briefs).toHaveLength(1))
+    expect(presses).toEqual([])
+    expect(within(stalled()).queryByTestId('v2-stalled-why')).toBeNull()
+  })
+
+  // Live, 2026-12-22: 17 red PRs had an ended thread and offered only `open` and `reply`, so Discuss was refused on each.
+  it('Discuss opens the live thread of a row that offers no discuss', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { presses, kickstart } = hub()
+    render(<HomeV2 {...v2Props({ kickstart, loadRows: async () => v2Rows({ prActions: [{ op: 'open' }, { op: 'reply' }], threadUrl: 'https://t3.example/thread/9' }) })} />)
+    fireEvent.click(button(await row(), 'Discuss'))
+    await waitFor(() => expect(open).toHaveBeenCalledWith('https://t3.example/thread/9', '_blank', 'noreferrer'))
     expect(presses).toEqual([])
   })
 })
@@ -155,9 +167,9 @@ describe('a press the row cannot take', () => {
   it('opens the live thread already working on the PR, and sends nothing', async () => {
     const { presses, kickstart } = hub()
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
-    render(<HomeV2 {...v2Props({ kickstart, loadRows: async () => v2Rows({ prActions: [{ op: 'open' }, { op: 'reply' }], threadUrl: 'https://t3.example/thread/abc' }) })} />)
+    render(<HomeV2 {...v2Props({ kickstart, loadRows: async () => v2Rows({ prActions: [{ op: 'open' }], threadUrl: 'https://t3.example/thread/abc' }) })} />)
     const thread = button(await row(), 'Open thread')
-    expect(thread.title).toBe('Retry CI is not available on PR acme/app#91 right now. This opens the live thread.')
+    expect(thread.title).toBe('PR acme/app#91 or story acme/app#7 offers no action that restarts it right now. This opens the live thread.')
     fireEvent.click(thread)
     expect(presses).toEqual([])
     expect(open.mock.calls[0]?.[0]).toBe('https://t3.example/thread/abc')
@@ -168,7 +180,7 @@ describe('a press the row cannot take', () => {
     render(<HomeV2 {...v2Props({ kickstart, loadRows: async () => v2Rows({ prActions: [{ op: 'open-pr' }] }) })} />)
     const link = within(await row()).getByRole('link', { name: 'Open PR ↗' }) as HTMLAnchorElement
     expect(link.href).toBe('https://github.com/acme/app/pull/91')
-    expect(link.title).toBe('Retry CI is not available on PR acme/app#91 right now.')
+    expect(link.title).toBe('PR acme/app#91 or story acme/app#7 offers no action that restarts it right now.')
   })
 
   it('clears a refused press with Dismiss and offers the PR', async () => {
@@ -180,6 +192,45 @@ describe('a press the row cannot take', () => {
     fireEvent.click(within(error).getByRole('button', { name: 'Dismiss' }))
     expect(within(stalled()).queryByTestId('v2-stalled-error')).toBeNull()
     expect(button(await row(), 'Retry CI').disabled).toBe(false)
+  })
+})
+
+describe('a merge the hub gave up on', () => {
+  const props = (kickstart: NonNullable<HomeV2Props['kickstart']>): HomeV2Props => v2Props({ kickstart, loadRows: async () => v2Rows({ pr: 'refused', prActions: [{ op: 'merge', confirm: 'Merge this PR? It is held: x' }, { op: 'discuss' }] as never }) })
+  it('asks once, then merges on the second click', async () => {
+    const { presses, kickstart } = hub()
+    render(<HomeV2 {...props(kickstart)} />)
+    fireEvent.click(button(await row(), 'Merge'))
+    expect(presses).toEqual([])
+    const confirm = button(stalled(), 'Confirm merge')
+    expect(confirm.title).toBe('Merge this PR? It is held: x')
+    fireEvent.click(confirm)
+    await waitFor(() => expect(presses.map((p) => p.op)).toEqual(['merge']))
+  })
+
+  it('Cancel puts the button back and sends nothing', async () => {
+    const { presses, kickstart } = hub()
+    render(<HomeV2 {...props(kickstart)} />)
+    fireEvent.click(button(await row(), 'Merge'))
+    fireEvent.click(button(stalled(), 'Cancel'))
+    expect(button(stalled(), 'Merge').disabled).toBe(false)
+    expect(presses).toEqual([])
+  })
+})
+
+describe('a sent mark', () => {
+  // The same check can fail again word for word, so a mark with no end locks the button for good.
+  it('expires, so a failure that reads the same can be pressed again', async () => {
+    const { kickstart } = hub({ ok: true, status: 200, result: {} })
+    const props = v2Props({ kickstart, loadRows: async () => v2Rows({ pr: 'conflict' }) })
+    const first = render(<HomeV2 {...props} />)
+    fireEvent.click(button(await row(), 'Fix conflict'))
+    await waitFor(() => expect(button(stalled(), 'Sent ✓').disabled).toBe(true))
+    first.unmount()
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + 16 * 60_000)
+    render(<HomeV2 {...props} />)
+    expect(button(await row(), 'Fix conflict').disabled).toBe(false)
   })
 })
 

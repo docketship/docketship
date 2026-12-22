@@ -32,7 +32,15 @@ export function ciRerunWith(gh: Pick<GitHubPort, 'run'>): { rerunFailed(repo: st
       const chosen = kind === 'smoke'
         ? finished.filter((run) => /smoke/i.test(run.name)).map((run) => ({ id: run.id, whole: true }))
         : finished.filter((run) => RERUNNABLE.has(run.conclusion) || run.conclusion === CANCELLED).map((run) => ({ id: run.id, whole: run.conclusion === CANCELLED }))
-      if (chosen.length === 0) throw new Conflict(kind === 'smoke' ? `no finished smoke run on ${headSha.slice(0, 7)} of ${repo} to rerun` : `no finished workflow run on ${headSha.slice(0, 7)} of ${repo} failed`)
+      if (chosen.length === 0) {
+        const at = `${headSha.slice(0, 7)} of ${repo}`
+        if (kind === 'smoke') throw new Conflict(`no finished smoke run on ${at} to rerun`)
+        // Live, 2026-12-22: a press while develop's Pipeline was running, and on a repo with no workflow, both read "no failed run"; each now names its own cause.
+        const going = [...new Set(runs.filter((run) => run.status !== 'completed').map((run) => run.workflowName ?? run.name ?? 'a run'))]
+        if (runs.length === 0) throw new Conflict(`${at} has no workflow run, so there is nothing to rerun`)
+        if (going.length > 0) throw new Conflict(`CI on ${at} is still running (${going.join(', ')}), so there is no failed run to rerun yet`)
+        throw new Conflict(`no finished workflow run on ${at} failed`)
+      }
       for (const run of chosen) await gh.run(['run', 'rerun', String(run.id), ...(run.whole ? [] : ['--failed']), '--repo', repo])
       return chosen.length
     },

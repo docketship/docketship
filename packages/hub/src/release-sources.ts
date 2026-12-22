@@ -98,7 +98,9 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
       deps.bugs(repo),
     ])
     // A missing check is not a passing check: no run at all, or one still running, is not green.
-    const ciGreen = runs.length > 0 && runs.every((run) => run.status === 'completed' && run.conclusion !== null && PASSING.has(run.conclusion))
+    const passed = (run: CheckRun): boolean => run.status === 'completed' && run.conclusion !== null && PASSING.has(run.conclusion)
+    const ciGreen = runs.length > 0 && runs.every(passed)
+    const ciGap = runs.length === 0 ? 'none' : !ciGreen && runs.every((run) => run.status !== 'completed' || passed(run)) ? 'running' : undefined
     const lastMerge = ahead.lastMergeAt === null ? Number.NaN : Date.parse(ahead.lastMergeAt)
     const smokes = runs.filter((run) => SMOKE_CHECK.test(run.name))
     // A repo whose workflows hold no smoke test has nothing that can run one, so the check cannot be missing: two watched repos sat held on "staging smoke test has not passed" for that reason.
@@ -106,7 +108,7 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
     const smokePassedAfterLastMerge = smokes.length > 0
       ? smokes.every((run) => run.status === 'completed' && run.conclusion === 'success' && run.startedAt !== null && Date.parse(run.startedAt) >= lastMerge)
       : (await definesSmoke(repo)) === false
-    return { ...base, ciGreen, smokePassedAfterLastMerge, lastReleaseAt, headSha, bugs }
+    return { ...base, ciGreen, ...(ciGap === undefined ? {} : { ciGap }), smokePassedAfterLastMerge, lastReleaseAt, headSha, bugs }
   }
 
   const held = new Map<string, { at: number; value: Promise<ReleaseFacts | null> }>()

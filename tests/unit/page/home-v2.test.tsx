@@ -468,12 +468,12 @@ describe('HomeV2 button feedback', () => {
     const rows = stalledView([{
       epic: { ref: 'acme/app#1', name: 'Epic one' }, ref: 'acme/app#7', title: 't', pr: 'PR #91', chain: null, sentence: 'test-app red.',
       targets: ['pr:acme/app#91', 'story:acme/app#7'], button: null, tone: 'stuck', track: [], cause: 'ci-red',
-    }], [], {}, [{ key: 'pr:acme/app#91', actions: [{ op: 'fix' }] }]).rows
+    }], [], {}, [{ key: 'pr:acme/app#91', actions: [{ op: 'open-pr' }] }]).rows
     render(<StalledRows rows={rows} kickstart={kickstart} discuss={() => undefined} />)
     expect(screen.queryByRole('button', { name: 'Retry CI' })).toBeNull()
     const link = screen.getByRole('link', { name: 'Open PR ↗' })
     expect(link.getAttribute('href')).toBe('https://github.com/acme/app/pull/91')
-    expect(link.getAttribute('title')).toBe('Retry CI is not available on PR acme/app#91 right now.')
+    expect(link.getAttribute('title')).toBe('PR acme/app#91 offers no action that restarts it right now.')
     fireEvent.click(link)
     expect(act).not.toHaveBeenCalled()
   })
