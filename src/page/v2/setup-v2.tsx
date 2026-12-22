@@ -981,7 +981,7 @@ export function SetupV2({ hub, steps, navigate, copy = defaultCopy, hubUrl = glo
   return (
     <div className="v2-root v2s" data-testid="v2-root" data-v2-theme={choice} data-v2-variant="sub" style={st("width: 100%; min-height: 100vh; box-sizing: border-box; background: var(--v2-ground); color: var(--v2-text); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; line-height: 18px; display: flex; flex-direction: column")}>
       <style>{v2ThemeCss()}</style>
-      <div role="banner" style={st('display: flex; align-items: baseline; gap: 28px')}>
+      <div role="banner" className="v2s-head" style={st('display: flex; align-items: baseline; gap: 28px')}>
         <span style={st('font-size: 26px; font-weight: 500')}>docketship</span>
         <span className="v2s-cap" style={st('letter-spacing: 0.06em; font-size: 12px; color: var(--v2-muted)')}>FIRST-RUN SETUP</span>
         <span style={st('flex-grow: 1')} />

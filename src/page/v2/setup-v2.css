@@ -49,5 +49,7 @@
 }
 @media (max-width: 700px) {
   .v2-root.v2s { padding: 24px 16px 40px !important; }
+  /* docketship#333: the header row (wordmark, caption, two links, Theme group) is 600 px wide on one line; at phone width it wraps. */
+  .v2-root .v2s-head { flex-wrap: wrap; gap: 8px 16px !important; }
   .v2-root .v2s-input, .v2-root .v2s-search { width: 100% !important; }
 }
