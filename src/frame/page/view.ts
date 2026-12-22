@@ -30,6 +30,8 @@ export function el(tag: string, className: string, text?: string): HTMLElement {
 }
 
 var DASH = '–'
+/** A machine's state as the page words it. */
+var STATE_WORDS = { ok: 'OK', hot: 'Hot', silent: 'No reading', offline: 'Offline' }
 /** The bar column's width in px (app.css: 1192 inside a panel, less the subject, label and value columns). */
 var BAR_PX = 702
 /** The machines one page holds, and how long it shows. */
@@ -256,7 +258,7 @@ function renderMachines(frame: Frame, health: Board['health'], nowMs: number): H
   for (var i = first; i < Math.min(all.length, first + MACHINES_PER_PAGE); i++) {
     var m = all[i] as Board['health']['machines'][number]
     var under = el('span', 'subject-under')
-    under.appendChild(el('span', 'subject-state ' + (m.hot ? 'state-hot' : 'state-ok'), m.hot ? 'Hot' : 'OK'))
+    under.appendChild(el('span', 'subject-state state-' + m.state, STATE_WORDS[m.state]))
     if (pages > 1) under.appendChild(el('span', 'subject-page', i + 1 + ' of ' + all.length))
     var machine = group(subjectOf(m.name, 'subject-machine', under), [usage('CPU', m.cpuPct, m.hot), usage('Memory', m.memPct, m.hot)])
     machine.setAttribute('data-machine', m.name)

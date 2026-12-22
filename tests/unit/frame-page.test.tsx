@@ -114,6 +114,14 @@ describe('the board on one grid', () => {
     expect(card(root, 'machines').querySelector('.ln .fill')).toBe(all(card(root, 'machines'), '.ln')[1]?.querySelector('.fill'))
   })
 
+  it('says No reading or Offline for a machine the hub hears no load from, and never leaves the block blank', () => {
+    const b = boardFixture()
+    b.health.machines = b.health.machines.map((m, i) => ({ ...m, hot: false, state: i === 0 ? ('silent' as const) : ('offline' as const), cpuPct: null, memPct: null }))
+    const root = mount(withBoard(twoEnvironmentFrame(), b))
+    expect(all(root, '.subject-state').map((n) => [text(n), n.className])).toEqual([['No reading', 'subject-state state-silent'], ['Offline', 'subject-state state-offline']])
+    expect(rowsOf(root, 'machines').slice(0, 2)).toEqual(['CPU \u2013', 'Memory \u2013'])
+  })
+
   it('turns the page every 15 s when there are more than two machines, and says which one shows', () => {
     const names = (at: number): string[] => all(mount(withBoard(twoEnvironmentFrame(), withMachines(['A', 'B', 'C'])), null, null, at), '[data-machine]').map((g) => `${text(g.querySelector('.subject-name'))} ${text(g.querySelector('.subject-page'))}`)
     const start = Math.floor(NOW / 30_000) * 30_000

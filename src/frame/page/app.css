@@ -31,7 +31,7 @@ html,body{width:1280px;height:800px;overflow:hidden;background:#131915;color:#F1
 .subject-name{display:block;height:44px;font-size:30px;font-weight:600;line-height:44px;overflow:hidden;text-overflow:ellipsis}
 .subject-under{display:block;height:44px;line-height:44px;color:#C6CFC1}
 .subject-page{margin-left:16px}
-.state-ok{color:#6DD39A}.state-hot{color:#E8B04E}
+.state-ok{color:#6DD39A}.state-hot,.state-silent{color:#E8B04E}.state-offline{color:#FF8B7B}
 .ln{display:flex;flex-direction:row;align-items:center;height:44px;white-space:nowrap}
 .ln-label{flex:none;width:136px}
 .ln-value{flex:none;width:84px;text-align:right;font-weight:600;font-feature-settings:"tnum"}

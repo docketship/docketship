@@ -26,6 +26,7 @@ The earlier page cut 28 px off its account table while 112 px beside the table s
 - **Text** is 22 px or larger.
 - **The count** leaves out the `others` row of the needs matrix. The matrix reads `ownerQueue`, so the bars add up to the count. The status word reads calm when everything that waits is on someone else.
 - **Threads** draw one square each on a scale both rows share; past 40 they draw as plain bars.
+- **A machine with no load reading** keeps its place with empty bars: `No reading` while its agent is connected, `Offline` when it is not.
 - **More than two machines** turn the page every 15 s by the clock, and each machine says `1 of 3`.
 - **Taps:** the queue opens the first item's QR, the machines run the health check, Pause asks first, Resume acts at once.
 

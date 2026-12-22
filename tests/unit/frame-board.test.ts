@@ -110,6 +110,13 @@ describe('boardOf: what the one-grid page reads', () => {
     expect(board(needsRows, { machines }).health.machines.map((m) => [m.name, m.machine])).toEqual([['Alpha-2', 'alpha-2.local'], ['Beta-2', 'beta-2.local']])
   })
 
+  it('lists a machine with no reading after the ones that report, as silent when its agent is connected and offline when it is not', () => {
+    const machinesDown = [{ machine: 'gamma.local', reason: 'agent connected \u00b7 no load reading yet' }, { machine: 'delta', reason: 'agent not connected \u00b7 last seen 20 min ago' }]
+    const { machines } = boardOf({ env: { ...env, machinesDown }, runway, needsRows, bugs: 0, asks: 0, scorecard: null, now: NOW }).health
+    expect(machines.map((m) => [m.name, m.state])).toEqual([['Alpha', 'hot'], ['Beta', 'ok'], ['Gamma', 'silent'], ['Delta', 'offline']])
+    expect(machines[2]).toMatchObject({ machine: 'gamma.local', hot: false, cpuPct: null, memPct: null })
+  })
+
   it('reads null, not 0, for a machine that reports no CPU or memory', () => {
     const machines = env.machines.map((m) => ({ ...m, cpuBusy: null, freeMemoryPct: null }))
     expect(board(needsRows, { machines }).health.machines.map((m) => [m.cpuPct, m.memPct])).toEqual([[null, null], [null, null]])

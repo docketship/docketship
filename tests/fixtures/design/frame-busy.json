@@ -6620,7 +6620,8 @@
             "read": "0.3/core · 20% CPU · 45% mem free",
             "cpuPct": 20,
             "memPct": 55,
-            "machine": "Alpha.local"
+            "machine": "Alpha.local",
+            "state": "ok"
           },
           {
             "name": "Beta",
@@ -6630,7 +6631,8 @@
             "read": "1.1/core · 20% CPU · 45% mem free",
             "cpuPct": 20,
             "memPct": 55,
-            "machine": "Beta.local"
+            "machine": "Beta.local",
+            "state": "hot"
           }
         ],
         "slots": {
