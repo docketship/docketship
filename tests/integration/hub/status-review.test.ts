@@ -9,7 +9,7 @@ import type { StatusReviewInput, StatusReviewSetting } from '../../../src/core/s
 import { createEffectClaims } from '../../../src/state/effect-claims.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
 import { threadIdFor } from '../../../src/core/work.ts'
-import { closedIssue, issue, iso, pr, thread, MIN, STORY } from '../../helpers/runtime-fixtures.ts'
+import { closedIssue, issue, iso, pr, run, thread, MIN, STORY } from '../../helpers/runtime-fixtures.ts'
 
 const NINE = Date.parse('2026-12-21T09:00:00.000Z')
 const DAY = 24 * 60 * MIN
@@ -307,6 +307,58 @@ describe('daily status review repairs (docketship#317)', () => {
     expect(w.sent.calls).toEqual([`recheck ${prKey}`, `review ${prKey}`])
     expect(repairsOf(w)).toEqual([expect.objectContaining({ repair: 'restartReview', subject: prKey, result: 'repaired' })])
     expect(heals(w)).toEqual([expect.objectContaining({ rule: 'heal:status-review-restart-review', threadId: prKey, key: 'b'.repeat(40) })])
+  })
+})
+
+/** docketship#337: one nightly run with all three repair switches on, over one hub state that holds a stall of each repairable kind. */
+describe('daily status review with all three repair kinds on (docketship#337)', () => {
+  const REPLACED = 'story:acme/app#50' as SubjectKey
+
+  function stageAll() {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00', repairs: { settleFinished: true, settleReplaced: true, restartReview: true } })
+    // (a) a closed story with an unsettled thread
+    const closed = closedStories(1)
+    // (b) an open story whose row carries a newer thread than an unsettled older one
+    const quiet = (tag: string, over: Partial<ThreadFacts>) => thread({ threadId: threadIdFor(REPLACED, `${tag}-bbbb-4bbb-8bbb-bbbbbbbbbbbb`), ownerTyped: false, serverUserMessages: [], openedAt: null, lastVisitedAt: iso(-2 * DAY), ...over })
+    const older = quiet('00000050', { createdAt: iso(-3 * DAY) })
+    const newer = quiet('00000051', { createdAt: iso(-60 * MIN), runs: [run('running')] })
+    const launchOf = (t: ThreadFacts): LaunchRecord => ({ threadId: t.threadId, subjectKey: REPLACED, kind: 'start', commandId: `c-${t.threadId}`, attempts: 1, branch: null, createdAt: t.createdAt, attemptedAt: t.createdAt, sentAt: t.createdAt, step: 'thread', errorCode: null, errorText: null, dismissedAt: null, autostart: true })
+    const row: StatusReviewInput['rows'][number] = {
+      key: REPLACED, kind: 'story', presentation: { section: 'running' },
+      state: { kind: 'busy', work: { kind: 'working', thread: { threadId: newer.threadId }, lastActivityAt: iso(-MIN) }, facts: { kind: 'ready' } },
+    }
+    // (c) the PR the world already holds: its newest review names an older head.
+    w.input.issues = [...closed.issues, issue({ key: REPLACED, number: 50, url: 'https://github.com/acme/app/issues/50' })]
+    w.input.threads = [...closed.threads, older, newer]
+    w.input.launches = [...closed.launches, launchOf(older), launchOf(newer)]
+    w.input.rows = [row]
+    return { w, closedThread: closed.threads[0]?.threadId ?? '', older: older.threadId, newer: newer.threadId }
+  }
+
+  it('settles the closed story thread and the replaced thread and starts a review on the PR head in one run, and the report names each', async () => {
+    const { w, closedThread, older, newer } = stageAll()
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const prKey = w.input.prs[0]?.key ?? ''
+    // Each repair rechecks its case, then sends: two settles with their rules and one review. The newer thread is never touched.
+    expect(w.sent.calls).toEqual(expect.arrayContaining([`settle ${closedThread} settle-closed`, `settle ${older} settle-superseded`, `review ${prKey}`]))
+    expect(w.sent.calls.filter((c) => c.startsWith('settle '))).toHaveLength(2)
+    expect(w.sent.calls.filter((c) => c.startsWith('review '))).toHaveLength(1)
+    expect(w.sent.calls.some((c) => c.includes(newer))).toBe(false)
+    expect(reports(w)).toHaveLength(1)
+    const repairs = repairsOf(w)
+    expect(repairs).toHaveLength(3)
+    expect(repairs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ repair: 'settleFinished', subject: 'story:acme/app#100', threadId: closedThread, result: 'repaired' }),
+      expect.objectContaining({ repair: 'settleReplaced', subject: REPLACED, threadId: older, result: 'repaired' }),
+      expect.objectContaining({ repair: 'restartReview', subject: prKey, result: 'repaired' }),
+    ]))
+    expect(heals(w)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ rule: 'heal:status-review-settle-replaced', threadId: REPLACED, key: older }),
+      expect.objectContaining({ rule: 'heal:status-review-settle-finished', threadId: 'story:acme/app#100', key: closedThread }),
+      expect.objectContaining({ rule: 'heal:status-review-restart-review', threadId: prKey, key: 'b'.repeat(40) }),
+    ]))
   })
 })
 
