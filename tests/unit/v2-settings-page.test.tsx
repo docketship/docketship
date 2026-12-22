@@ -229,7 +229,8 @@ describe('SettingsV2 Autostart controls', () => {
   })
 
   it('shows the Daily status review toggle and time field, saves them, and shows the saved values after a reload (docketship#303)', async () => {
-    let held = { enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] as never[] }
+    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
+    let held = { enabled: false, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off }, reports: [] as never[] }
     const statusReview = vi.fn(async () => held)
     const saveStatusReview = vi.fn(async (setting: { enabled: boolean; time: string }) => { held = { ...held, ...setting }; return held })
     const first = mountOpen({ statusReview, saveStatusReview })
@@ -251,7 +252,7 @@ describe('SettingsV2 Autostart controls', () => {
 
   it('refuses a time that is not HH:MM before it calls the hub, and lists the newest report (docketship#303)', async () => {
     const statusReview = vi.fn(async () => ({
-      enabled: true, time: '09:00', defaults: { enabled: false, time: '09:00' },
+      enabled: true, time: '09:00', repairs: { settleFinished: false, settleReplaced: false, restartReview: false }, defaults: { enabled: false, time: '09:00', repairs: { settleFinished: false, settleReplaced: false, restartReview: false } },
       reports: [{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [{ kind: 'owner-blocker' as const, subject: 'story:acme/app#10', held: 3, detail: 'acme/app#10 waits on the owner and holds 3 stories', clears: 'answer the parked question' }] }],
     }))
     const { api } = mountOpen({ statusReview })

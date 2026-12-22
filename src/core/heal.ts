@@ -158,6 +158,21 @@ export const HEAL_INVARIANTS: Readonly<Record<string, HealInvariantInfo>> = {
     reversal: 'Cancel the rerun with `gh run cancel <run id>`; the first attempt had no jobs, so it holds nothing to restore',
     test: 'tests/integration/hub/heal-ci-startup-failure.test.ts',
   },
+  'status-review-settle-finished': {
+    repair: 'Settled a thread whose story or PR had closed or merged, from the nightly status review',
+    reversal: 'Reply in the thread to run it again; the settle ended a thread whose subject was closed',
+    test: 'tests/integration/hub/status-review.test.ts',
+  },
+  'status-review-settle-replaced': {
+    repair: 'Settled a thread that a newer thread on the same story replaced, from the nightly status review',
+    reversal: 'Reply in the thread to run it again; the row carries the newer thread',
+    test: 'tests/integration/hub/status-review.test.ts',
+  },
+  'status-review-restart-review': {
+    repair: 'Started a review on the current head of a PR whose newest review named an older head, from the nightly status review',
+    reversal: 'Stop the review thread from its row; the PR keeps its earlier review and reads as before',
+    test: 'tests/integration/hub/status-review.test.ts',
+  },
   'hub-resource': {
     repair: 'Wrote a CPU profile or heap snapshot to the hub state dir',
     reversal: 'Delete the file under heal/ in the hub state dir; no hub state changed',

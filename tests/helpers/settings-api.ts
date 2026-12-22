@@ -28,7 +28,8 @@ const LIMITS_VIEW: LimitsView = {
   file: '/x/limits.json',
 }
 
-const STATUS_REVIEW_VIEW: HubStatusReviewView = { enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] }
+const NO_REPAIRS = { settleFinished: false, settleReplaced: false, restartReview: false }
+const STATUS_REVIEW_VIEW: HubStatusReviewView = { enabled: false, time: '09:00', repairs: NO_REPAIRS, defaults: { enabled: false, time: '09:00', repairs: NO_REPAIRS }, reports: [] }
 const BUDGET_VIEW: HubStoryBudgetView = { limits: { launches: 6, turns: 40, hours: 8 }, defaults: { launches: 6, turns: 40, hours: 8 }, overridden: false, problems: [] }
 
 const CEILING: PolicyCeilingView = {
