@@ -1,6 +1,6 @@
 // docketship#3795: which needs-you cards the hub serves. A card reaches the owner with a pick or a recommendation, and while the question it asks still holds. Pure.
 import { cardQuestions, cardRecommendation, choicesPicked } from './card-contract.js'
-import { namedNumbers } from './card-refs.js'
+import { mergeAskedNumbers } from './card-refs.js'
 import { closedInText } from './needs-dedupe.js'
 import type { Presentation, Row } from './model.js'
 
@@ -65,8 +65,8 @@ function staleReason(row: ServedRow, siblings: SiblingIndex): string | null {
   const repo = row.repo.toLowerCase()
   if (!siblings.repos.has(repo)) return null
   const open = siblings.byNumber.get(repo)
-  const text = [decision.question, decision.recommendation ?? '', decision.brief?.recommendation ?? ''].join(' ')
-  for (const n of new Set(namedNumbers(text))) {
+  // Only a ref the question asks to merge can end the question. A merged PR named as evidence, or a PR that is red until the owner answers, leaves it open.
+  for (const n of new Set(mergeAskedNumbers(decision.question))) {
     if (n === own) continue
     const rows = open?.get(n) ?? []
     const red = rows.find((s) => s.key.startsWith('pr:') && /^Red\b/.test(s.presentation.label))
@@ -109,7 +109,7 @@ function goneReason(row: ServedRow, live: LiveCardState | undefined): string | n
 }
 
 /**
- * The rows the hub serves: a needs-you card that names a PR now Red, an issue with no row at all, or a closed question leaves needs-you for `waiting` with the reason as its label.
+ * The rows the hub serves: a needs-you card that asks to merge a PR now Red or a number with no row at all, or whose question is closed, leaves needs-you for `waiting` with the reason as its label.
  * A card with no pick and no recommendation stays: the rewrite pass and the recommendation-write rule still start a thread to write one, but a card those rules never reach (a spent budget, a full slot cap) stayed hidden for up to 60 days.
  * `siblings` is every row of the derive, so a row listed alone (`only`) reads the same siblings. A row that stays is returned as it came.
  */

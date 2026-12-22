@@ -38,8 +38,8 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     const red = row('pr:o/r#50', 'pr', { section: 'needs-you', label: 'Red: checks failing' })
     const closedText = card('story:o/r#1', '(Answered by the owner) Is this resolved?')
     const namesRed = card('story:o/r#2', 'Merge PR #50 first?')
-    const namesNothing = card('story:o/r#3', 'Does #777 change this?')
-    const namesOtherRepo = row('story:o/r#4', 'story', { section: 'needs-you', need: 'answer', decision: { question: 'Does #60 change this?', why: 'w', options: [], pick: 'answer' } as unknown as Presentation['decision'] })
+    const namesNothing = card('story:o/r#3', 'Should the team merge #777 now?')
+    const namesOtherRepo = row('story:o/r#4', 'story', { section: 'needs-you', need: 'answer', decision: { question: 'Merge #60 now?', why: 'w', options: [], pick: 'answer' } as unknown as Presentation['decision'] })
     const elsewhere = row('story:x/y#60', 'story', { section: 'waiting' }, 'x/y')
     const kept = card('story:o/r#5', 'Is #6 still needed?')
     const six = row('story:o/r#6', 'story', { section: 'waiting' })
@@ -51,5 +51,24 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     expect(labels[1]).toMatch(/names PR #50, which now reads Red/)
     expect(labels[2]).toMatch(/names #777, which has no open row/)
     expect(labels[3]).toMatch(/names #60, which has no open row/)
+  })
+
+  // 2026-12-22: 15 open questions had left needs-you because their text named a merged PR, a red PR, a comment id or another repo's PR.
+  it.each([
+    ['a merged PR as evidence', 'Story #2 looks done after PR #161: close it?'],
+    ['a PR that already merged', 'PR 1701 already merged. Close the story now?'],
+    ['a red PR that waits on the answer', 'Approve the source? Until then the check on PR #50 fails.'],
+    ['a comment id', 'Will the reviewer answer Q1 to Q6 in PR comment #7892612543?'],
+    ['another repo\'s PR', 'Merge x/y PR 3810 now?'],
+    ['another repo\'s ref', 'Merge x/y#3810 now?'],
+  ])('keeps a card whose question names %s', (_what, question) => {
+    const red = row('pr:o/r#50', 'pr', { section: 'needs-you', label: 'Red: checks failing' })
+    const asked = card('story:o/r#2', question)
+    expect(withServedNeeds([asked], [asked, red])).toEqual([asked])
+  })
+
+  it('keeps a card whose recommendation alone names a merged PR', () => {
+    const asked = row('story:o/r#2', 'story', { section: 'needs-you', need: 'answer', decision: { question: 'Close the story?', why: 'w', options: [], recommendation: 'yes, PR #161 merged' } as unknown as Presentation['decision'] })
+    expect(withServedNeeds([asked], [asked])).toEqual([asked])
   })
 })
