@@ -46,10 +46,18 @@ describe('buildFrameBundle', () => {
     expect(() => transformSync(css, { target: 'chrome44', loader: 'css' })).not.toThrow()
   })
 
-  it('references only /assets/ files that exist', () => {
+  // reqts/frame-loader.md: the loader has to run when nothing else on the server does, so it travels inside index.html.
+  it('writes the loader inside index.html, which links no other file', () => {
     const html = readFileSync(join(frameDir(), 'index.html'), 'utf8')
-    const urls = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), (m) => m[1] as string)
-    expect(urls.sort()).toEqual(['/assets/app.css', '/assets/app.js'])
+    expect(html).toContain('/version')
+    expect(html).toContain('frameDrawn')
+    expect(html).not.toContain('/* loader */')
+    expect(html).not.toMatch(/<(?:script|link)[^>]* (?:src|href)=/)
+    expect(html.match(/<\/script>/g)).toHaveLength(1)
+  })
+
+  it.each(['includes(', 'Object.assign', 'padStart', 'Array.from', 'Object.entries', 'URLSearchParams', '.find(', 'fetch(', '=>', 'const ', 'let '])('keeps "%s" out of the loader, which has to run on Chrome 44', (banned) => {
+    expect(readFileSync(join(frameDir(), 'index.html'), 'utf8')).not.toContain(banned)
   })
 })
 
@@ -65,13 +73,6 @@ describe('createFrameApp over the built bundle', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/html')
     expect(await res.text()).toContain('<div id="app">')
-  })
-
-  it.each(['GET', 'HEAD'])('answers %s with 200 for every /assets/ URL that index.html references', async (method) => {
-    const html = await (await app().request('/')).text()
-    const urls = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), (m) => m[1] as string)
-    expect(urls.length).toBeGreaterThan(0)
-    for (const url of urls) expect((await app().request(url, { method })).status, `${method} ${url}`).toBe(200)
   })
 
   it('serves the script and stylesheet with their own content types', async () => {

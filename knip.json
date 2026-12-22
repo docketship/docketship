@@ -9,6 +9,7 @@
       "entry": [
         "relay/src/index.ts",
         "src/frame/page/main.ts",
+        "src/frame/page/loader-main.ts",
         "src/frame/page/app.css",
         "launchd/*.ts",
         "scripts/*.ts",

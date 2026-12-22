@@ -13,8 +13,8 @@ if (root !== null) {
   var page = createFramePage({
     root,
     now: () => new window.Date(),
-    reload: () => {
-      window.location.reload()
+    drawn: () => {
+      if (window.frameDrawn !== undefined) window.frameDrawn()
     },
     postJson: (path, body) =>
       window.fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((res) =>

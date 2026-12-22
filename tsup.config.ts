@@ -16,6 +16,8 @@ export default defineConfig((options) => {
   return {
     entry: ['src/cli.ts'],
     format: ['esm'],
+    // `docketship frame preview` builds the wall page inside a checkout, whose node_modules holds esbuild; bundled, esbuild cannot start its binary.
+    external: ['esbuild'],
     // tsup strips node: by default; node:sqlite has no unprefixed form.
     removeNodeProtocol: false,
     // #3340: the live hub keeps 10.2 MB of module source on its heap; whitespace is about 20% of it.

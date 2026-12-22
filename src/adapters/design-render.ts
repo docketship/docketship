@@ -166,7 +166,8 @@ async function shootFrame(page: Page, shot: Shot, scene: FrameScene, paths: Rend
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname === '/frame.json') return failPolls ? json(route, { error: 'no frame yet' }, 503) : json(route, scene.frame)
-    const file = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '')
+    if (url.pathname === '/version') return json(route, { bundle: 'shot' })
+    const file = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '').replace(/^b\/shot\//, 'assets/')
     const path = join(paths.frameDir, file)
     if (!path.startsWith(paths.frameDir) || !existsSync(path)) return route.fulfill({ status: 404, body: 'not found' })
     return text(route, await readFile(path), typeOf(path))
