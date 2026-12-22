@@ -7,7 +7,8 @@ import type { AutomationRecord } from '../../../src/core/model.ts'
 import type { StatusReviewInput, StatusReviewSetting } from '../../../src/core/status-review.ts'
 import { createEffectClaims } from '../../../src/state/effect-claims.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
-import { issue, pr, MIN } from '../../helpers/runtime-fixtures.ts'
+import { threadIdFor } from '../../../src/core/work.ts'
+import { closedIssue, issue, iso, pr, thread, MIN, STORY } from '../../helpers/runtime-fixtures.ts'
 
 const NINE = Date.parse('2026-12-21T09:00:00.000Z')
 const DAY = 24 * 60 * MIN
@@ -21,7 +22,7 @@ function world(start: number, setting: StatusReviewSetting) {
   const held = { setting }
   const collected = { calls: 0, failing: false }
   // A PR whose review names an old head: one stall, so a report has something to list.
-  const input: StatusReviewInput = {
+  const input: { -readonly [K in keyof StatusReviewInput]: StatusReviewInput[K] } = {
     now: new Date(start),
     issues: [issue()],
     prs: [pr({ headSha: 'b'.repeat(40), reviewedSha: 'a'.repeat(40), failingChecks: [{ name: 'moscow-review', signature: 'FAILURE' }] })],
@@ -58,8 +59,11 @@ function world(start: number, setting: StatusReviewSetting) {
       },
     }
   }
-  return { clock, automation, held, collected, hub }
+  return { clock, automation, held, collected, hub, input }
 }
+
+/** docketship#316: a thread the hub launched on a story that has since closed. */
+const closedStoryThread = () => thread({ threadId: threadIdFor(STORY, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), ownerTyped: false, serverUserMessages: [], openedAt: null, lastVisitedAt: iso(-2 * DAY) })
 
 const reports = (w: ReturnType<typeof world>) => w.automation.filter((r) => r.rule === 'status-review')
 
@@ -92,6 +96,23 @@ describe('daily status review', () => {
     // the next day is armed
     expect(hub.live()).toHaveLength(1)
     expect(hub.live()[0]?.ms).toBe(DAY)
+  })
+
+  it('writes the thread entries of a report with the thread id and the repair it would make, and writes only its own record', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    const t = closedStoryThread()
+    w.input.issues = [closedIssue()]
+    w.input.prs = []
+    w.input.threads = [t]
+    w.input.launches = [{ threadId: t.threadId, subjectKey: STORY, kind: 'start', commandId: 'c1', attempts: 1, branch: null, createdAt: t.createdAt, attemptedAt: t.createdAt, sentAt: t.createdAt, step: 'thread', errorCode: null, errorText: null, dismissedAt: null, autostart: true }]
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const [record] = reports(w)
+    const value = JSON.parse(record?.value ?? '{}') as { kind: string; stalls: Array<{ kind: string; subject: string; threadId?: string; repair?: string }> }
+    expect(value.stalls).toEqual([expect.objectContaining({ kind: 'thread-outlives-subject', subject: STORY, threadId: t.threadId, repair: 'settle' })])
+    // The review's only write is its own `status-review` record; nothing else reaches the automation log, the launch ledger or GitHub.
+    expect(w.automation.map((r) => r.rule)).toEqual(['status-review'])
   })
 
   it('cancels the deadline when the owner turns the setting off, and re-arms when the time changes', async () => {

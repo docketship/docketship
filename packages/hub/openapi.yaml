@@ -15462,9 +15462,23 @@ paths:
                                       - stale-review
                                       - checks-disagree
                                       - ready-no-thread
+                                      - thread-outlives-subject
+                                      - thread-superseded
+                                      - thread-ended-silent
+                                      - owner-step-waiting
+                                      - after-merge-step
                                   subject:
                                     type: string
                                     description: The subject key of the story or PR the stall sits on
+                                  threadId:
+                                    description: The thread a thread kind is about; absent on an owner step no thread carries
+                                    type: string
+                                  repair:
+                                    description: The repair the hub would make for a thread kind; the review makes none
+                                    type: string
+                                    enum:
+                                      - settle
+                                      - restart
                                   held:
                                     description: How many open stories an owner-blocker holds
                                     type: integer
@@ -15617,9 +15631,23 @@ paths:
                                       - stale-review
                                       - checks-disagree
                                       - ready-no-thread
+                                      - thread-outlives-subject
+                                      - thread-superseded
+                                      - thread-ended-silent
+                                      - owner-step-waiting
+                                      - after-merge-step
                                   subject:
                                     type: string
                                     description: The subject key of the story or PR the stall sits on
+                                  threadId:
+                                    description: The thread a thread kind is about; absent on an owner step no thread carries
+                                    type: string
+                                  repair:
+                                    description: The repair the hub would make for a thread kind; the review makes none
+                                    type: string
+                                    enum:
+                                      - settle
+                                      - restart
                                   held:
                                     description: How many open stories an owner-blocker holds
                                     type: integer
