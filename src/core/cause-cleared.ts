@@ -74,7 +74,8 @@ export function pickCauseClearedRetries(input: CauseClearedInput): CauseClearedP
     if (ctx.queued || retryEligibilitySkip(row.state, { ...ctx, nowMs: input.nowMs }) !== null) continue
     // A config fault is retried as soon as its cause clears, whatever the ordinary retry says: its 30-minute pause is the pause `reachableRows` already applies. Any other failure
     // waits for the ordinary retry (docketship#839), and acts only once the same launch has failed again after it.
-    if (!isConfigFault(cause) && retryStateOf(input.automation, row.key, row.state, ctx).retry !== 'exhausted') continue
+    // `nowMs: 0` leaves out the 30-minute limit (docketship#339): a retry that brought no launch goes to the owner, and earns no second automatic retry here.
+    if (!isConfigFault(cause) && retryStateOf(input.automation, row.key, row.state, { ...ctx, nowMs: 0 }).retry !== 'exhausted') continue
     if (!causeCleared(cause, launch, row.repo, input.probes)) continue
     picks.push({ key: row.key, threadId: launch.threadId, cause, createdAt: issue.createdAt })
   }

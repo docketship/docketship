@@ -574,9 +574,10 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
       const stopRequested = cutRun !== null && automationOf(threads).some((r) => r.rule === 'stop-request' && r.threadId === cut && r.key === cutRun && r.status !== 'dropped');
       const onCleanup = cut !== null && launches.some((l) => l.kind === 'cleanup' && l.threadId === cut);
       const notBuild = cutThread !== undefined && !claimsStoryDone(launches.find((l) => l.threadId === cut)?.kind, cutThread, issue.number);
-      const read = issue.kind === 'story' ? retryStateOf(retryRecords, issue.key, state, { issue, autostart: repoPolicy.autostart, stopRequested, notBuild }) : null;
+      const read = issue.kind === 'story' ? retryStateOf(retryRecords, issue.key, state, { issue, autostart: repoPolicy.autostart, nowMs, stopRequested, notBuild }) : null;
       const { retry = null, retryAfter = null, retrySkip = null } = read === null || (read.retry === 'due' && (onCleanup || grouped !== null)) ? {} : read;
       if (retryAfter !== null) timer(Date.parse(retryAfter));
+      if (read?.retryUntil !== undefined) timer(Date.parse(read.retryUntil));
       const annotations = { ...annotationsFor(facts, ann, issue.key, goalMissed, parkedReason(issue, threads)), ...(retry === null ? {} : { retry }), ...(retryAfter === null ? {} : { retryAfter }), ...(retrySkip === null ? {} : { retrySkip }), ...(restoreFailure === null ? {} : { restoreFailure }), ...(cleanupCovers.length === 0 ? {} : { cleanupCovers, issueUpdatedAt: issue.updatedAt }) };
       if (annotations.snoozed?.until != null) timer(Date.parse(annotations.snoozed.until));
       const openChildren = issue.children.filter((c) => c.state === 'open').length;
