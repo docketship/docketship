@@ -284,6 +284,26 @@ describe('issueFactsFromGraph', () => {
     expect(f.get(3)?.parked).toEqual(['may I delete the table?'])
   })
 
+  // docketship#308: the owner's answer in the body reaches the row as `parkedAnswered`, so a thread's stale WAITING ON OWNER line does not outrank it.
+  it('sets parkedAnswered when every ## Parked bullet carries an Answer child, and not while one is open or when the section answers nothing', () => {
+    const parked = (section: string, change: Partial<GraphIssue> = {}) => under(2, 1, { body: `${DONE_WHEN}\n## Parked\n${section}`, ...change })
+    const f = facts(
+      graphOf(
+        epic(1),
+        parked('- which database?\n  - Answer: postgres\n'),
+        under(3, 1, { body: `${DONE_WHEN}\n## Parked\n- which database?\n  - Answer: postgres\n- which region?\n` }),
+        under(4, 1, { body: `${DONE_WHEN}\n## Parked\n- None\n` }),
+        under(5, 1, { body: `${DONE_WHEN}\n## Parked\n- which database?\n  - Answer: postgres\n`, comments: ['**Parked:** may I delete the table?'] }),
+        under(6, 1, { state: 'CLOSED', body: `${DONE_WHEN}\n## Parked\n- which database?\n  - Answer: postgres\n` }),
+      ),
+    )
+    expect(f.get(2)?.parkedAnswered).toBe(true)
+    expect(f.get(3)).not.toHaveProperty('parkedAnswered')
+    expect(f.get(4)).not.toHaveProperty('parkedAnswered')
+    expect(f.get(5)).not.toHaveProperty('parkedAnswered')
+    expect(f.get(6)).not.toHaveProperty('parkedAnswered')
+  })
+
   // docketship#2744: a brief's question is answered when the story body holds it under `## Answered`; core reads no markdown, so the facts carry each entry of that section as text.
   it('collects the top-level entries of ## Answered, each with its nested answer, into answered', () => {
     const body = `${DONE_WHEN}\n## Parked\n- still open?\n\n## Answered\n- Which backoff?\n  - Answer: 2 s\n- Cache on disk?\n  - Answer: no\n\n## Related\n- #2: agrees\n`

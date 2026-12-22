@@ -10,6 +10,7 @@ import { cutUntrusted } from '../core/trust.js'
 import type { TrackerPort } from '../ports/tracker.js'
 import { parseStatusComment } from '../producer/common/status-comment.js'
 import { answeredEntries, parkedQuestions, unacceptedReviewItems } from '../producer/issue-graph/classify.js'
+import { parkedAllAnswered } from '../core/parked-bullets.js'
 import { briefOf, markerOf, REPRO_HEADER, reportOf, runOf } from '../producer/issue-graph/comment-facts.js'
 import { blockerRefsOf } from '../producer/issue-graph/marker-refs.js'
 import { isRepoName } from '../producer/picker/tracker.js'
@@ -168,6 +169,8 @@ function factsOf(issue: z.infer<typeof Issue>, mapping: Mapping): IssueFacts {
     lint: [],
     parked: quiet ? [] : (parkedQuestions({ body, comments: texts }) ?? []),
     ...(answered.length === 0 ? {} : { answered }),
+    // docketship#308: the same fact the GitHub reader sets, so an answered `## Parked` section outranks a thread's stale owner wait here too.
+    ...(!quiet && parkedQuestions({ body, comments: texts }) === null && parkedAllAnswered(body) ? { parkedAnswered: true as const } : {}),
     questions: [],
     // A review item needs a merged PR, and Linear reads no PR.
     reviewItems: [],

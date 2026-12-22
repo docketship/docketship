@@ -19,6 +19,12 @@ const OPTION_LINE = /^\s+(?:[-*]\s+(?!(?:options?|claude|default|recommend\w*|qu
  *  options and `Claude recommends:` lines, for `parseParkedQuestion`; absent when the bullet has no line past its question. */
 export interface ParkedBullet { text: string; answered: boolean; detail?: string }
 
+/** docketship#308: true when the body's `## Parked` section has at least one bullet answered by an `Answer` child (not a `- None` bullet) and no unanswered bullet. */
+export function parkedAllAnswered(body: string): boolean {
+  const bullets = parkedBullets(body)
+  return bullets !== null && bullets.some((b) => b.answered && !NONE_BULLET.test(b.text)) && bullets.every((b) => b.answered)
+}
+
 /** docketship#820: the top-level bullets of the body's `## Parked` section, or null when the body has none. */
 export function parkedBullets(body: string): ParkedBullet[] | null {
   const lines = body.split('\n')

@@ -1366,6 +1366,15 @@ describe('nudge', () => {
         expect((out[0] as { text?: string }).text).toContain('Keep commands, paths, and links in the message body above the line')
       })
 
+      // docketship#308: every `## Parked` bullet carries an Answer child, so the ended thread's WAITING ON OWNER question is stale and no nudge asks the thread to reword it.
+      it('sends no limit nudge for a story whose parked bullets are all answered, and still sends it for the same ending without that fact', () => {
+        const t = twoReplies()
+        const ending: Ending = { ...waitingOnJames, limit: 'its first sentence is 400 characters; the limit is 100.' }
+        const base = { threads: [t], rows: [row(STORY, readyStory, ended(t, ending))], prs: [closing] }
+        expect(run_({ ...base, issues: [issueFacts('o/r', 1, { parkedAnswered: true })] })).toEqual([])
+        expect(run_({ ...base, issues: [issueFacts('o/r', 1, {})] }).map((a) => a.rule)).toEqual(['nudge'])
+      })
+
       it('blocks the next brief nudge at the same fingerprint, and sends it once the fingerprint moves', () => {
         const t = twoReplies()
         const issue = issueFacts('o/r', 1, { brief: BAD })

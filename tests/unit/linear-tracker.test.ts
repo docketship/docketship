@@ -75,6 +75,19 @@ describe('linearTracker.listIssues', () => {
     expect(heldForUntrustedAuthor(await byNumber(2), [])).toBe(true)
   })
 
+  // docketship#308: the same parkedAnswered fact the GitHub reader sets, so a thread's stale owner wait does not outrank an answered `## Parked` section here either.
+  it('sets parkedAnswered on an issue whose ## Parked bullets all carry an Answer child, and on no other', async () => {
+    const pages = fixture().pages
+    const set = (number: number, description: string): void => {
+      for (const page of pages) for (const node of page.data.issues.nodes) if (node.number === number) node.description = description
+    }
+    set(2, '## Done when\n\n- test: a reload keeps the cart\n\n## Parked\n\n- Which cart store?\n  - Answer: local storage\n')
+    set(6, '## Done when\n\n- test: a queued order posts once\n\n## Parked\n\n- Which cart store?\n  - Answer: local storage\n- Which region?\n')
+    const issues = (await tracker(replay(pages).fetch).listIssues(null)).issues
+    expect(issues.find((issue) => issue.number === 2)?.parkedAnswered).toBe(true)
+    expect(issues.filter((issue) => issue.number !== 2).filter((issue) => issue.parkedAnswered !== undefined)).toEqual([])
+  })
+
   it('reads the owner inputs and the ask facts from the description', async () => {
     // Issue 10 holds an `**Answer:**` comment for STRIPE_KEY (docketship#4200), so its input reads answered.
     await expect(byNumber(10)).resolves.toMatchObject({ ownerInputs: [{ text: 'STRIPE_KEY: the live key', answered: true }] })
