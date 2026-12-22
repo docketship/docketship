@@ -308,7 +308,7 @@ recurring:
 
 The hub can run one review a day across every registered repo and write a report of stalls that no single row shows. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00" }`, and `POST /api/status-review:save` writes it.
 
-The report lists four kinds of stall, each by subject key with the hub verb or owner step that clears it:
+The report lists nine kinds of stall, each by subject key with the hub verb or owner step that clears it. The last five compare agent threads with rows and issues; a thread entry also carries the `threadId` and the `repair` the hub would make (`settle` or `restart`):
 
 | Kind | What it reports |
 |---|---|
@@ -316,8 +316,15 @@ The report lists four kinds of stall, each by subject key with the hub verb or o
 | `stale-review` | An open PR that fails `moscow-review` while its newest `<!-- docketship:reviewed <sha> -->` comment names a sha other than its head. |
 | `checks-disagree` | A PR row that reads "checks failing" while every check on its head passes on GitHub. |
 | `ready-no-thread` | A ready story with no thread whose issue has not changed for more than 24 hours. |
+| `thread-outlives-subject` | An unsettled thread whose story is closed, or whose PR is merged. Repair: `settle`. |
+| `thread-superseded` | An unsettled thread on an open story whose row now carries a newer thread. Repair: `settle`. |
+| `thread-ended-silent` | An open story row whose thread ended with no outcome (no report, no `WAITING ON` line, no question). Repair: `restart`. |
+| `owner-step-waiting` | A needs-you story row that has waited on the owner for more than 3 days, counted from the thread's last word when the wait ended in one, else from the issue's last change. No repair; the owner step clears it. |
+| `after-merge-step` | A story whose merged PR left an after-merge step: an unanswered post-merge question in a closed story's `## Parked`, an unaccepted `owner:` item after the merge, or a thread whose newest message names the step. No repair; the owner step clears it, and the story's threads are not listed for settling. |
 
-The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review files nothing on GitHub and repairs nothing; the existing verbs and the owner clear each stall.
+A thread entry never lists a thread the owner may hold: a pinned thread, a "Do not settle" thread, a thread with a run, a streaming message, an open subagent or an open question, a thread the owner started (no launch record, or a launch autostart did not press) or typed in (including a server-sent user message that no hub record names), a thread opened or visited in the last 24 hours, and a thread whose facts the hub could not read (owner typing unknown, server-sent messages not listed, or a failed environment read). A thread of a story with an open PR that names it is not listed either.
+
+The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review files nothing on GitHub, sends no settle or launch, and repairs nothing; the existing verbs and the owner clear each stall.
 
 ## local.json
 

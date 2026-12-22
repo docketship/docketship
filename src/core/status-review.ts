@@ -1,8 +1,12 @@
 // docketship#303: the daily status review. It reads state the hub already holds (issues, PRs, derived rows) and lists the stalls that no single row shows: an owner-waiting story that holds other stories,
 // a red PR whose MoSCoW review names an older head, a row that reads "checks failing" while GitHub reports every check on the head passing, and a ready story no thread has started in a day.
-// It repairs nothing; each stall names the hub verb or owner step that clears it. Pure: no clock, no I/O.
-import type { IssueFacts, PrSnapshot, Row, SubjectKey } from './model.js'
+// docketship#316 adds the thread kinds (`status-review-threads.ts`): a thread that outlives its subject, one its row no longer carries, a row whose thread ended with no outcome, an owner step
+// that waited over 3 days, and an after-merge step a merged PR left. It repairs nothing; each stall names the hub verb or owner step that clears it. Pure: no clock, no I/O.
+import type { AutomationRecord, IssueFacts, LaunchRecord, PrSnapshot, SubjectKey, ThreadFacts } from './model.js'
 import { failsMoscowReview } from './process-checks.js'
+import { reviewThreadStalls, type StatusReviewRow, type ThreadStallKind } from './status-review-threads.js'
+
+export type { StatusReviewRow }
 
 export { DEFAULT_STATUS_REVIEW, readStatusReviewSetting, STATUS_REVIEW_KEY, statusReviewCron, type StatusReviewSetting } from './status-review-setting.js'
 
@@ -15,12 +19,16 @@ export const STATUS_REVIEW_DEPENDENTS_MIN = 2
 /** A ready story reports once it has sat idle (no change to its issue) for more than this long. */
 const STATUS_REVIEW_READY_IDLE_MS = 24 * 60 * 60_000
 
-type StallKind = 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread'
+type StallKind = 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | ThreadStallKind
 
 interface Stall {
   kind: StallKind
   /** The subject key of the story or PR the stall sits on. */
   subject: SubjectKey
+  /** The thread a thread kind is about; absent on every other kind and on an owner step no thread carries. */
+  threadId?: string
+  /** The repair the hub would make for a thread kind, which this review does not make. Absent on every other kind and on an owner step. */
+  repair?: 'settle' | 'restart'
   /** How many open stories an `owner-blocker` holds; absent on every other kind. */
   held?: number
   /** One sentence naming what is stuck. */
@@ -29,14 +37,15 @@ interface Stall {
   clears: string
 }
 
-/** The part of a derived row the review reads. */
-export type StatusReviewRow = Pick<Row, 'key' | 'kind' | 'state'> & { presentation: Pick<Row['presentation'], 'section'> }
-
 export interface StatusReviewInput {
   now: Date
   issues: readonly IssueFacts[]
   prs: readonly PrSnapshot[]
   rows: readonly StatusReviewRow[]
+  /** docketship#316: every thread the hub holds, its launch records and its automation records. Absent: the thread kinds list nothing. */
+  threads?: readonly ThreadFacts[]
+  launches?: readonly LaunchRecord[]
+  automation?: readonly AutomationRecord[]
 }
 
 const PASSING = new Set(['success', 'neutral', 'skipped'])
@@ -127,5 +136,5 @@ function readyNoThread(input: StatusReviewInput): Stall[] {
 /** Every stall in the state, grouped by kind in the order of {@link StallKind}, each group in subject order. */
 export function reviewStalls(input: StatusReviewInput): Stall[] {
   const bySubject = (a: Stall, b: Stall): number => a.subject.localeCompare(b.subject)
-  return [...ownerBlockers(input), ...staleReviews(input).sort(bySubject), ...checksDisagree(input).sort(bySubject), ...readyNoThread(input).sort(bySubject)]
+  return [...ownerBlockers(input), ...staleReviews(input).sort(bySubject), ...checksDisagree(input).sort(bySubject), ...readyNoThread(input).sort(bySubject), ...reviewThreadStalls(input)]
 }

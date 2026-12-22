@@ -258,14 +258,14 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
   // #1311: the runtime's `foreignThread` test (a remote environment's thread with no launch record here), so a silent ending there reads as missing.
   const foreignThreads: Pick<ReadonlySet<string>, 'has'> = { has: (id) => lookup.thread(id)?.environmentId !== undefined && !lookup.launchedHere(id) };
   const boundAll: Pick<ReadonlyMap<SubjectKey, readonly ThreadFacts[]>, 'get'> = boundOf === undefined ? bind(t3.threads, ledger) : { get: boundOf };
-  // A thing cannot be about an issue or PR that did not exist yet. A hub store that holds a retired tracker's threads, launches and records under `repo#N` keeps them from a new issue that reuses the number: anything stamped before the issue's or PR's `createdAt` is not read for its row. A thread the owner bound to the subject by hand (`ledger.adopted`) is the owner's own word, so it stays.
+  // A thing cannot be about an issue or PR that did not exist yet. A hub store that holds a retired tracker's threads, launches and records under `repo#N` keeps them from a new issue that reuses the number: anything stamped before the issue's or PR's `createdAt` is not read for its row. A thread in `ledger.adopted` can be one the owner bound by hand, so it stays when it was still open once the issue existed. One that settled before the issue was filed is dropped too: `ledger.adopted` also holds every launched thread (its `thread_subject` row), and a retired tracker's finished threads closed new stories.
   // A PR row is left out: the mirror stores no PR creation time and fills `createdAt` from `updatedAt` (`adapters/picker.ts`), so the instant cannot bound its threads.
   const bornAtOf = (subject: SubjectKey): number => Date.parse(subject.startsWith('pr:') ? '' : (lookup.issue(subject)?.createdAt ?? ''));
   const notBefore = <T>(subject: SubjectKey, list: readonly T[], at: (item: T) => string): T[] => {
     const born = bornAtOf(subject);
     return Number.isNaN(born) ? [...list] : list.filter((item) => !(Date.parse(at(item)) < born));
   };
-  const bound: Pick<ReadonlyMap<SubjectKey, readonly ThreadFacts[]>, 'get'> = { get: (subject) => { const all = boundAll.get(subject); return all === undefined ? undefined : notBefore(subject, all, (t) => (ledger.adopted[t.threadId] === subject ? '' : t.createdAt)); } };
+  const bound: Pick<ReadonlyMap<SubjectKey, readonly ThreadFacts[]>, 'get'> = { get: (subject) => { const all = boundAll.get(subject); return all === undefined ? undefined : notBefore(subject, all, (t) => (ledger.adopted[t.threadId] === subject ? (t.settledAt ?? '') : t.createdAt)); } };
   const launchRecordsOf = (subject: SubjectKey): LaunchRecord[] => notBefore(subject, lookup.launchesOf(subject), (l) => l.createdAt);
   const recordsOfSubject = (subject: SubjectKey): AutomationRecord[] => notBefore(subject, lookup.automationOfThreads([subject]), (r) => r.at);
   // #838: a cleanup launch also counts for every story it covers, so each one reads starting until T3 lists the thread. A launch that failed
