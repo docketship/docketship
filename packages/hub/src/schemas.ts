@@ -781,19 +781,33 @@ const StoryBudgetViewSchema = z.object({
 })
 const StoryBudgetSaveDataSchema = StoryBudgetSaveSchema
 /** docketship#303: the daily status review's setting and its newest reports. */
-const StatusReviewSettingSchema = z.object({ enabled: z.boolean().describe('True when the hub runs the review each day'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('The UTC time of day the review runs, HH:MM') })
-const StatusReviewSaveSchema = z.strictObject(StatusReviewSettingSchema.shape)
+const StatusReviewRepairsSchema = z.strictObject({
+  settleFinished: z.boolean().describe('True when the review settles a thread whose story or PR closed or merged'),
+  settleReplaced: z.boolean().describe('True when the review settles a thread a newer thread on the same story replaced'),
+  restartReview: z.boolean().describe('True when the review starts a review on the current head of a PR whose newest review names an older head'),
+})
+const StatusReviewSettingSchema = z.object({ enabled: z.boolean().describe('True when the hub runs the review each day'), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('The UTC time of day the review runs, HH:MM'), repairs: StatusReviewRepairsSchema.describe('Which repairs the review makes; each kind is off until the owner turns it on') })
+/** docketship#317: a save may leave `repairs` out, or name only the kinds it changes; the kinds it leaves out keep their stored value. */
+const StatusReviewSaveSchema = z.strictObject({ enabled: StatusReviewSettingSchema.shape.enabled, time: StatusReviewSettingSchema.shape.time, repairs: StatusReviewRepairsSchema.partial().optional().describe('The kinds to change; a kind left out keeps its stored value') })
 const StallSchema = z.object({
   kind: z.enum(['owner-blocker', 'stale-review', 'checks-disagree', 'ready-no-thread', 'thread-outlives-subject', 'thread-superseded', 'thread-ended-silent', 'owner-step-waiting', 'after-merge-step']),
   subject: z.string().describe('The subject key of the story or PR the stall sits on'),
   threadId: z.string().optional().describe('The thread a thread kind is about; absent on an owner step no thread carries'),
-  repair: z.enum(['settle', 'restart']).optional().describe('The repair the hub would make for a thread kind; the review makes none'),
+  repair: z.enum(['settle', 'restart', 'review']).optional().describe('The repair the hub would make; the review makes `settle` and `review` when the owner turned that kind on'),
+  headSha: z.string().optional().describe('The PR head a stale-review stall names'),
   held: z.number().int().optional().describe('How many open stories an owner-blocker holds'),
   detail: z.string(),
   clears: z.string().describe('The hub verb or owner step that clears the stall'),
 })
+const RepairResultSchema = z.object({
+  repair: z.enum(['settleFinished', 'settleReplaced', 'restartReview']),
+  subject: z.string(),
+  threadId: z.string().optional(),
+  result: z.enum(['repaired', 'skipped', 'failed', 'capped', 'left']).describe('`left` is a settle the 25-thread cap left for the next run'),
+  detail: z.string(),
+})
 const StatusReviewReportSchema = z.discriminatedUnion('kind', [
-  z.object({ dueAt: z.string(), kind: z.literal('report'), stalls: z.array(StallSchema) }),
+  z.object({ dueAt: z.string(), kind: z.literal('report'), stalls: z.array(StallSchema), repairs: z.array(RepairResultSchema).default([]).describe('Each repair the run made or left, with its result') }),
   z.object({ dueAt: z.string(), kind: z.literal('skipped'), error: z.string() }),
 ])
 const StatusReviewViewSchema = StatusReviewSettingSchema.extend({

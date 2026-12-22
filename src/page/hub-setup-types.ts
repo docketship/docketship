@@ -24,20 +24,37 @@ export interface HubStatusReviewSetting {
   time: string
 }
 
+/** docketship#317: which repairs the review makes; each kind is off until the owner turns it on. */
+interface HubStatusReviewRepairs {
+  settleFinished: boolean
+  settleReplaced: boolean
+  restartReview: boolean
+}
+
+interface HubStatusReviewRepairResult {
+  repair: keyof HubStatusReviewRepairs
+  subject: string
+  threadId?: string
+  result: 'repaired' | 'skipped' | 'failed' | 'capped' | 'left'
+  detail: string
+}
+
 interface HubStatusReviewStall {
   kind: 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | 'thread-outlives-subject' | 'thread-superseded' | 'thread-ended-silent' | 'owner-step-waiting' | 'after-merge-step'
   subject: string
   threadId?: string
-  repair?: 'settle' | 'restart'
+  repair?: 'settle' | 'restart' | 'review'
+  headSha?: string
   held?: number
   detail: string
   clears: string
 }
 
-type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[] } | { dueAt: string; kind: 'skipped'; error: string }
+type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[]; repairs?: HubStatusReviewRepairResult[] } | { dueAt: string; kind: 'skipped'; error: string }
 
 export interface HubStatusReviewView extends HubStatusReviewSetting {
-  defaults: HubStatusReviewSetting
+  repairs: HubStatusReviewRepairs
+  defaults: HubStatusReviewSetting & { repairs: HubStatusReviewRepairs }
   reports: HubStatusReviewReport[]
 }
 

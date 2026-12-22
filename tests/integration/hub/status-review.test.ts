@@ -1,9 +1,10 @@
 // docketship#303: the hub arms one `RowDeadlines` key for the daily status review while the owner's setting is on. When it fires, the hub claims `effect:status-review:report:<dueAt>` in the shared store,
 // so two hubs write one report per due day. The test drives a manual scheduler, a fake clock and the memory state store, so no timer runs.
 import { describe, expect, it } from 'vitest'
+import { createHubHeal } from '../../../packages/hub/src/heal.ts'
 import { createStatusReview } from '../../../packages/hub/src/status-review.ts'
 import { createRowDeadlines } from '../../../packages/hub/src/row-deadlines.ts'
-import type { AutomationRecord } from '../../../src/core/model.ts'
+import type { AutomationRecord, IssueFacts, LaunchRecord, SubjectKey, ThreadFacts } from '../../../src/core/model.ts'
 import type { StatusReviewInput, StatusReviewSetting } from '../../../src/core/status-review.ts'
 import { createEffectClaims } from '../../../src/state/effect-claims.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
@@ -15,11 +16,17 @@ const DAY = 24 * 60 * MIN
 
 interface Timer { fire: () => void; ms: number; cancelled: boolean }
 
-function world(start: number, setting: StatusReviewSetting) {
+const NO_REPAIRS: StatusReviewSetting['repairs'] = { settleFinished: false, settleReplaced: false, restartReview: false }
+type Setting = Omit<StatusReviewSetting, 'repairs'> & { repairs?: Partial<StatusReviewSetting['repairs']> }
+const full = (setting: Setting): StatusReviewSetting => ({ ...setting, repairs: { ...NO_REPAIRS, ...setting.repairs } })
+
+function world(start: number, setting: Setting) {
   const clock = { at: start }
+  // What the repairs sent, in order, and what a fresh read of the thread, the row and the PR answers.
+  const sent = { calls: [] as string[], still: true, holds: true, failSettle: new Set<string>() }
   const store = createMemoryStateStore(() => clock.at)
   const automation: AutomationRecord[] = []
-  const held = { setting }
+  const held = { setting: full(setting) }
   const collected = { calls: 0, failing: false }
   // A PR whose review names an old head: one stall, so a report has something to list.
   const input: { -readonly [K in keyof StatusReviewInput]: StatusReviewInput[K] } = {
@@ -38,8 +45,20 @@ function world(start: number, setting: StatusReviewSetting) {
         return () => { timer.cancelled = true }
       },
     })
+    let healIds = 0
+    const heal = createHubHeal({ automation: { record: async (_id, rec) => void automation.push(rec), mark: async () => undefined }, records: () => automation, now: () => new Date(clock.at), newId: () => `${name}-heal-${(healIds += 1)}` })
     const review = createStatusReview({
       deadlines,
+      repairs: {
+        heal,
+        holds: async () => sent.holds,
+        recheck: async (stall) => { sent.calls.push(`recheck ${stall.threadId ?? stall.subject}`); return sent.still },
+        settle: async (threadId, rule) => {
+          if (sent.failSettle.has(threadId)) throw new Error('the agent refused the settle')
+          sent.calls.push(`settle ${threadId} ${rule}`)
+        },
+        review: async (key) => void sent.calls.push(`review ${key}`),
+      },
       claims: createEffectClaims({ store, holder: name, warn: () => undefined, now: () => new Date(clock.at) }),
       setting: async () => held.setting,
       recordsOf: (subject) => automation.filter((r) => r.threadId === subject),
@@ -59,7 +78,7 @@ function world(start: number, setting: StatusReviewSetting) {
       },
     }
   }
-  return { clock, automation, held, collected, hub, input }
+  return { clock, automation, held, collected, hub, input, sent }
 }
 
 /** docketship#316: a thread the hub launched on a story that has since closed. */
@@ -119,11 +138,11 @@ describe('daily status review', () => {
     const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
     const hub = w.hub('hub-a')
     await hub.review.sync()
-    w.held.setting = { enabled: true, time: '10:30' }
+    w.held.setting = full({ enabled: true, time: '10:30' })
     await hub.review.sync()
     expect(hub.live()).toHaveLength(1)
     expect(hub.live()[0]?.ms).toBe(150 * MIN)
-    w.held.setting = { enabled: false, time: '10:30' }
+    w.held.setting = full({ enabled: false, time: '10:30' })
     await hub.review.sync()
     expect(hub.live()).toHaveLength(0)
     await hub.advance(NINE + DAY)
@@ -171,3 +190,123 @@ describe('daily status review', () => {
     expect(hub.live()[0]?.ms).toBe(DAY - 15 * MIN)
   })
 })
+
+/** docketship#317: a thread no owner touched, launched on a story that has since closed. */
+function closedStories(count: number) {
+  const issues: IssueFacts[] = []
+  const threads: ThreadFacts[] = []
+  const launches: LaunchRecord[] = []
+  for (let i = 0; i < count; i += 1) {
+    const key = `story:acme/app#${100 + i}` as SubjectKey
+    issues.push(issue({ key, number: 100 + i, url: `https://github.com/acme/app/issues/${100 + i}`, state: 'closed', stateReason: 'completed', closedAt: iso(-10 * MIN) }))
+    const t = thread({ threadId: threadIdFor(key, `${String(i).padStart(8, '0')}-bbbb-4bbb-8bbb-bbbbbbbbbbbb`), ownerTyped: false, serverUserMessages: [], openedAt: null, lastVisitedAt: iso(-2 * DAY) })
+    threads.push(t)
+    launches.push({ threadId: t.threadId, subjectKey: key, kind: 'start', commandId: `c${i}`, attempts: 1, branch: null, createdAt: t.createdAt, attemptedAt: t.createdAt, sentAt: t.createdAt, step: 'thread', errorCode: null, errorText: null, dismissedAt: null, autostart: true })
+  }
+  return { issues, threads, launches }
+}
+
+interface Repair { repair: string; subject: string; threadId?: string; result: string; detail: string }
+const repairsOf = (w: ReturnType<typeof world>): Repair[] => (JSON.parse(reports(w)[0]?.value ?? '{}') as { repairs?: Repair[] }).repairs ?? []
+const heals = (w: ReturnType<typeof world>) => w.automation.filter((r) => r.rule.startsWith('heal:'))
+
+describe('daily status review repairs (docketship#317)', () => {
+  function stage(count: number, repairs: Setting['repairs']) {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00', repairs })
+    const closed = closedStories(count)
+    w.input.issues = closed.issues
+    w.input.prs = []
+    w.input.threads = closed.threads
+    w.input.launches = closed.launches
+    return { w, ...closed }
+  }
+
+  it('lists a finished thread and sends nothing while its kind is off', async () => {
+    const { w, threads } = stage(1, {})
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const value = JSON.parse(reports(w)[0]?.value ?? '{}') as { stalls: Array<{ kind: string; threadId?: string }> }
+    expect(value.stalls).toEqual([expect.objectContaining({ kind: 'thread-outlives-subject', threadId: threads[0]?.threadId })])
+    expect(w.sent.calls).toEqual([])
+    expect(repairsOf(w)).toEqual([])
+    expect(heals(w)).toEqual([])
+  })
+
+  it('settles a finished thread through the heal path with its kind on, and the report names the action and its result', async () => {
+    const { w, threads } = stage(1, { settleFinished: true })
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const id = threads[0]?.threadId ?? ''
+    expect(w.sent.calls).toEqual([`recheck ${id}`, `settle ${id} settle-closed`])
+    expect(repairsOf(w)).toEqual([expect.objectContaining({ repair: 'settleFinished', subject: 'story:acme/app#100', threadId: id, result: 'repaired' })])
+    // The repair wrote the hub's heal record before it settled: rule `heal:<invariant>`, the story as subject, the thread as cause.
+    expect(heals(w)).toEqual([expect.objectContaining({ rule: 'heal:status-review-settle-finished', threadId: 'story:acme/app#100', key: id })])
+  })
+
+  it('leaves the other kinds off when one is on', async () => {
+    const { w } = stage(1, { settleReplaced: true, restartReview: true })
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(w.sent.calls).toEqual([])
+  })
+
+  it('reads the case again right before the repair and skips it when it changed since the report', async () => {
+    const { w, threads } = stage(1, { settleFinished: true })
+    w.sent.still = false
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(w.sent.calls).toEqual([`recheck ${threads[0]?.threadId}`])
+    expect(repairsOf(w)).toEqual([expect.objectContaining({ repair: 'settleFinished', result: 'skipped', detail: expect.stringContaining('changed since the report') })])
+    expect(heals(w)).toEqual([])
+  })
+
+  it('sends nothing and reports each case skipped while this hub does not hold the class that sends it', async () => {
+    const { w } = stage(2, { settleFinished: true })
+    w.sent.holds = false
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(w.sent.calls).toEqual([])
+    expect(repairsOf(w).map((r) => r.result)).toEqual(['skipped', 'skipped'])
+  })
+
+  it('settles at most 25 threads in one run and lists the rest as left for the next run', async () => {
+    const { w, threads } = stage(30, { settleFinished: true })
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(w.sent.calls.filter((c) => c.startsWith('settle '))).toHaveLength(25)
+    const repairs = repairsOf(w)
+    expect(repairs.filter((r) => r.result === 'repaired')).toHaveLength(25)
+    const left = repairs.filter((r) => r.result === 'left')
+    expect(left.map((r) => r.threadId)).toEqual(threads.slice(25).map((t) => t.threadId))
+    expect(left.every((r) => r.detail.includes('next run'))).toBe(true)
+    expect(w.sent.calls.some((c) => c.includes(threads[29]?.threadId ?? 'none'))).toBe(false)
+  })
+
+  it('records a settle the agent refused as failed and goes on to the next case', async () => {
+    const { w, threads } = stage(2, { settleFinished: true })
+    w.sent.failSettle.add(threads[0]?.threadId ?? '')
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(repairsOf(w).map((r) => r.result)).toEqual(['failed', 'repaired'])
+    expect(repairsOf(w)[0]?.detail).toContain('the agent refused the settle')
+  })
+
+  it('starts a review on the current head of a PR whose newest review names an older head, once that kind is on', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00', repairs: { restartReview: true } })
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const prKey = w.input.prs[0]?.key ?? ''
+    expect(w.sent.calls).toEqual([`recheck ${prKey}`, `review ${prKey}`])
+    expect(repairsOf(w)).toEqual([expect.objectContaining({ repair: 'restartReview', subject: prKey, result: 'repaired' })])
+    expect(heals(w)).toEqual([expect.objectContaining({ rule: 'heal:status-review-restart-review', threadId: prKey, key: 'b'.repeat(40) })])
+  })
+})
+

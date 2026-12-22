@@ -67,7 +67,7 @@ import { createMergeLanding } from './merge-landing.ts'
 import { createRecurring, createRecurringFiler } from './recurring.ts'
 import { createStatusReview } from './status-review.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
-import { readStatusReviewSetting, STATUS_REVIEW_KEY, STATUS_REVIEW_RULE, type StatusReviewRow } from '../../../src/core/status-review.ts'
+import { readStatusReviewSetting, reviewStalls, STATUS_REVIEW_KEY, STATUS_REVIEW_RULE, type ReviewStall, type StatusReviewInput, type StatusReviewRow } from '../../../src/core/status-review.ts'
 import { createQueueEjected } from './queue-ejected.ts'
 import { createMergeFreeze } from './merge-freeze.ts'
 import { readAutoMergeAllowed, readQueueState, readWorkflowChange } from './github-read/github-reads.ts'
@@ -1643,6 +1643,29 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   const readinessProbes: Pick<LiveProbes, 'stalledMerges'> = { stalledMerges: async () => stalledMergesOf(mergeRows, ledger.ledger().automation) }
   // docketship#303: the optional daily status review. One deadline while the owner's setting is on; it reads the held issues, PRs and every registered repo's rows once per due day, under an effect claim.
   let statusRowsOf: (repo: string) => Promise<StatusReviewRow[]> = async () => []
+  // docketship#317: the Review press of a PR row, bound once `callRow` exists below.
+  let statusReviewPress: (prKey: string) => Promise<void> = async () => { throw new Error('the hub is not serving rows yet') }
+  /** The held issues, PRs, rows and threads of every registered repo, or of `only`. The review reads every repo; a repair's fresh read names the one repo of its case. */
+  const collectStatus = async (only?: string): Promise<StatusReviewInput> => {
+    const now = new Date((options.now ?? Date.now)())
+    const { github: held } = await readGithubSnapshot(github, rows, now)
+    const rowLists = await Promise.all((only === undefined ? github.repos() : [only]).map((repo) => statusRowsOf(repo)))
+    // docketship#316: the threads the hub holds, read once with the rows; the review lists mismatches with them.
+    const threads = (await link.list()).map(threadFactsOf)
+    const { launches, automation } = ledger.ledger()
+    return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches, automation }
+  }
+  const statusRepairs = options.allowCommands !== true || options.automationOwner === undefined ? undefined : {
+    heal,
+    holds: (automationClass: 'settle' | 'launch') => options.automationOwner?.holds(automationClass) ?? Promise.resolve(false),
+    // The thread, the row and the PR are read again from the held state, for the one repo of the case, and the same review that listed the case must list it again.
+    recheck: async (stall: ReviewStall) => {
+      const repo = github.repos().find((name) => stall.subject.toLowerCase().includes(`:${name.toLowerCase()}#`))
+      return reviewStalls(await collectStatus(repo)).some((again) => again.kind === stall.kind && again.subject.toLowerCase() === stall.subject.toLowerCase() && again.threadId === stall.threadId && again.headSha === stall.headSha)
+    },
+    settle: async (threadId: string, rule: 'settle-closed' | 'settle-superseded') => void (await link.command(threadId, 'settle', undefined, undefined, undefined, undefined, rule)),
+    review: (prKey: string) => statusReviewPress(prKey),
+  }
   const statusReview = options.allowCommands !== true ? undefined : createStatusReview({
     deadlines: createRowDeadlines({
       now: () => (options.now ?? Date.now)(),
@@ -1659,15 +1682,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       await automationWriter().record(commandId, record)
       await ledger.settle()
     },
-    collect: async () => {
-      const now = new Date((options.now ?? Date.now)())
-      const { github: held } = await readGithubSnapshot(github, rows, now)
-      const rowLists = await Promise.all(github.repos().map((repo) => statusRowsOf(repo)))
-      // docketship#316: the threads the hub holds, read once with the rows; the review lists mismatches with them and sends nothing.
-      const threads = (await link.list()).map(threadFactsOf)
-      const { launches, automation } = ledger.ledger()
-      return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches, automation }
-    },
+    collect: () => collectStatus(),
+    ...(statusRepairs === undefined ? {} : { repairs: statusRepairs }),
     now: () => (options.now ?? Date.now)(),
     newId: randomUUID,
     warn: options.log,
@@ -1688,6 +1704,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     if (index !== null) return rowsService[op]({ ...data, index }, { recordId: encodeURIComponent(storyOfSubject(key)), ...flags })
     return rowsService[op](data, { recordId: encodeURIComponent(key), ...flags })
   }
+  statusReviewPress = async (prKey) => void (await callRow('review', prKey, { autostart: true }))
   if (options.allowCommands === true && options.automationOwner !== undefined) {
     const prComments = createPrCommentHook({
       holds: () => options.automationOwner?.holds('launch') ?? Promise.resolve(false),

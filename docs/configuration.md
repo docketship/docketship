@@ -306,9 +306,9 @@ recurring:
 
 ## Daily status review
 
-The hub can run one review a day across every registered repo and write a report of stalls that no single row shows. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00" }`, and `POST /api/status-review:save` writes it.
+The hub can run one review a day across every registered repo and write a report of stalls that no single row shows. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00", "repairs": { "settleFinished": false, "settleReplaced": false, "restartReview": false } }`, and `POST /api/status-review:save` writes it. A save that leaves `repairs` out, or names only some kinds, keeps the stored value of every kind it leaves out.
 
-The report lists nine kinds of stall, each by subject key with the hub verb or owner step that clears it. The last five compare agent threads with rows and issues; a thread entry also carries the `threadId` and the `repair` the hub would make (`settle` or `restart`):
+The report lists nine kinds of stall, each by subject key with the hub verb or owner step that clears it. The last five compare agent threads with rows and issues; a thread entry also carries the `threadId` and the `repair` the hub would make (`settle` or `restart`); a `stale-review` entry carries `repair: review` and the `headSha` it names:
 
 | Kind | What it reports |
 |---|---|
@@ -324,7 +324,19 @@ The report lists nine kinds of stall, each by subject key with the hub verb or o
 
 A thread entry never lists a thread the owner may hold: a pinned thread, a "Do not settle" thread, a thread with a run, a streaming message, an open subagent or an open question, a thread the owner started (no launch record, or a launch autostart did not press) or typed in (including a server-sent user message that no hub record names), a thread opened or visited in the last 24 hours, and a thread whose facts the hub could not read (owner typing unknown, server-sent messages not listed, or a failed environment read). A thread of a story with an open PR that names it is not listed either.
 
-The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review files nothing on GitHub, sends no settle or launch, and repairs nothing; the existing verbs and the owner clear each stall.
+The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review files nothing on GitHub, restarts no story, closes no issue and merges no PR.
+
+### Repairs
+
+Three repair kinds each have a switch in `repairs`, and all three are off until the owner turns them on after reading the reports. A kind that is off lists its cases and sends nothing.
+
+| Switch | Case it repairs | What the hub sends |
+|---|---|---|
+| `settleFinished` | A `thread-outlives-subject` entry. | A `settle` of the thread under the `settle-closed` rule, which the agent refuses for a thread the owner opened in the last day. |
+| `settleReplaced` | A `thread-superseded` entry. | A `settle` of the older thread under the `settle-superseded` rule. |
+| `restartReview` | A `stale-review` entry. | The Review press of the PR row, which starts a review on the current head. |
+
+Each repair runs through the hub's heal path (`packages/hub/src/heal.ts`): one repair per subject and cause per 24 hours, with a `heal:status-review-settle-finished`, `heal:status-review-settle-replaced` or `heal:status-review-restart-review` record written before the send. The cause is the thread id for a settle and the head sha for a review. The hub reads the thread, the row and the PR again right before each repair and skips a case that no longer reads the same. A hub that does not hold the `settle` class (a settle) or the `launch` class (a review) sends nothing. One run settles at most 25 threads; the rest are listed as `left` for the next run. The report's `repairs` list names each action with its `result`: `repaired`, `skipped`, `failed`, `capped` (the 24-hour cap held) or `left`.
 
 ## local.json
 

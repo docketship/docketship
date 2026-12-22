@@ -8,7 +8,9 @@ import { reviewThreadStalls, type StatusReviewRow, type ThreadStallKind } from '
 
 export type { StatusReviewRow }
 
-export { DEFAULT_STATUS_REVIEW, readStatusReviewSetting, STATUS_REVIEW_KEY, statusReviewCron, type StatusReviewSetting } from './status-review-setting.js'
+export type { Stall as ReviewStall }
+
+export { DEFAULT_STATUS_REVIEW, readStatusReviewSetting, STATUS_REVIEW_KEY, statusReviewCron, type StatusReviewRepairKind, type StatusReviewSetting } from './status-review-setting.js'
 
 /** The record rule and the effect-claim subject of the review. */
 export const STATUS_REVIEW_RULE = 'status-review'
@@ -27,8 +29,10 @@ interface Stall {
   subject: SubjectKey
   /** The thread a thread kind is about; absent on every other kind and on an owner step no thread carries. */
   threadId?: string
-  /** The repair the hub would make for a thread kind, which this review does not make. Absent on every other kind and on an owner step. */
-  repair?: 'settle' | 'restart'
+  /** The repair the hub would make: `settle` or `restart` a thread, or start a `review` on a stale one. docketship#317 makes `settle` and `review` once the owner turns the kind on; `restart` stays a list entry. Absent on every other kind and on an owner step. */
+  repair?: 'settle' | 'restart' | 'review'
+  /** The PR head a `stale-review` stall names; absent on every other kind. */
+  headSha?: string
   /** How many open stories an `owner-blocker` holds; absent on every other kind. */
   held?: number
   /** One sentence naming what is stuck. */
@@ -91,6 +95,8 @@ function staleReviews(input: StatusReviewInput): Stall[] {
     .map((pr) => ({
       kind: 'stale-review' as const,
       subject: pr.key,
+      repair: 'review' as const,
+      ...(pr.headSha === null ? {} : { headSha: pr.headSha }),
       detail: `${pr.repo}#${pr.number} fails moscow-review, and its newest review names ${pr.reviewedSha?.slice(0, 7)} while the head is ${pr.headSha?.slice(0, 7)}`,
       clears: `press Review on ${pr.key} to review the current head`,
     }))
