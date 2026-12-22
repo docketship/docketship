@@ -30,7 +30,7 @@ const launchOf = (thread: ThreadFacts): LaunchRecord => ({
   step: 'worktree', errorCode: null, errorText: null, dismissedAt: null,
 })
 
-function storyRow(thread: ThreadFacts, withLaunch: boolean) {
+function storyRow(thread: ThreadFacts, withLaunch: boolean, adopted = false) {
   const graph: Graph = {
     repo: REPO, defaultBranch: 'develop',
     issues: [issue(1, { labels: ['epic'] }), issue(5, { body: `## Done when\n\n- [x] \`test:\` it works\n\n## Won't\n\n- no more\n\n${RELATED}`, parent: { number: 1, state: 'OPEN', labels: ['epic'] } })],
@@ -38,7 +38,7 @@ function storyRow(thread: ThreadFacts, withLaunch: boolean) {
   const sources: Sources = {
     github: { issues: issueFactsFromGraph(graph, { now: NOW }), prs: [], envs: [], problem: null },
     t3: { threads: [thread], problem: null },
-    ledger: { launches: withLaunch ? [launchOf(thread)] : [], adopted: {}, snoozes: [], automation: [] },
+    ledger: { launches: withLaunch ? [launchOf(thread)] : [], adopted: adopted ? { [thread.threadId]: KEY } : {}, snoozes: [], automation: [] },
     policy: { repos: { [REPO]: { ...DEFAULT_REPO_POLICY } } },
   }
   const row = deriveRows(sources, NOW).rows.find((r) => r.key === KEY)
@@ -50,6 +50,17 @@ describe('a thread older than its issue', () => {
   it.each([[true], [false]])('does not make the story done-claimed (launch record: %s)', (withLaunch) => {
     const facts = storyRow(finishedThread('2026-10-09T08:00:00.000Z', 'old'), withLaunch).state.facts
     expect(facts).not.toMatchObject({ need: 'done-claimed' })
+  })
+
+  // The agent reports every launched thread's `thread_subject` row as adopted, so on 2026-12-22 October threads of a retired tracker closed two stories a minute after they were filed.
+  it.each([[true], [false]])('does not make the story done-claimed when the ledger lists it as adopted and it settled before the issue (launch record: %s)', (withLaunch) => {
+    const facts = storyRow({ ...finishedThread('2026-10-09T08:00:00.000Z', 'old'), branch: 'story/E308-5-an-old-story' }, withLaunch, true).state.facts
+    expect(facts).not.toMatchObject({ need: 'done-claimed' })
+  })
+
+  it('still attaches when the owner bound an older thread that settled after the issue was created', () => {
+    const thread = { ...finishedThread('2026-12-13T06:00:00.000Z', 'hand'), branch: 'story/E308-5-this-story', settledAt: '2026-12-14T06:00:00.000Z' }
+    expect(storyRow(thread, false, true).state.facts).toMatchObject({ kind: 'needs-owner', need: 'done-claimed' })
   })
 
   it('still attaches when the thread was created after the issue', () => {
