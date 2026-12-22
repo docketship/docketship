@@ -411,6 +411,17 @@ describe('the hub serves a Needs card only with a recommendation and a live ques
     expect((await sectionOf(base, `story:${REPO}#14`)).section).toBe('needs-you')
   })
 
+  it('keeps a card on needs-you when its question names a merged or red PR it does not ask to merge', async () => {
+    const done = parked(15, 'Done after merge', 'Story #15 looks done after PR #999: close it? Claude recommends yes, because the dry run passed.')
+    const gate = parked(16, 'Source approval', 'Does the owner approve the source? The check on PR 40 fails until then. Claude recommends yes, because the data matches.')
+    const base = await hub({ checks: 'failure', extraIssues: [done, gate], rows: AUTOSTART })
+    for (const n of [15, 16]) {
+      const shown = await sectionOf(base, `story:${REPO}#${n}`)
+      expect(shown.section).toBe('needs-you')
+      expect(shown.decision?.question).toBeTruthy()
+    }
+  })
+
   // James, 2026-11-24: docketship#3875 (approve three merged code changes) and #4017 (names #3871 as background) vanished from Needs me while the Epics card still read "needs you".
   it('keeps a card on needs-you when its question names a closed story that still has a row', async () => {
     const merged: MirrorIssue = { ...issue(20, 'Merged change', ['story', 'approved']), state: 'closed', stateReason: 'completed' }
