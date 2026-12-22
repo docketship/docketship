@@ -71,7 +71,7 @@ export const FRAME_TARGET: LoopTarget = {
   guard: ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', 'tests/unit/frame-page.test.tsx', 'tests/integration/frame-bundle.test.ts'],
   limits: [
     'The page is drawn at 1280x800 and must render under 500 DOM nodes.',
-    'No text may be under 14 px, and nothing may sit in the outer 24 px of the page.',
+    'No text may be under 22 px, and nothing may sit in the outer 24 px of the page.',
     "The wall frame's WebView is Chrome 44: no CSS grid, no `var(--x)` and no flex `gap`.",
     'Keep the heartbeat dot (`.topbar .heartbeat`) visible: no `display: none`, `visibility: hidden`, `opacity: 0` or zero size on it or its top bar.',
     'Do not change what data the frame shows: leave the data readers, the shape of `frame.json` and every shown text and number as they are. Change layout, size, colour, spacing, weight and emphasis only.',

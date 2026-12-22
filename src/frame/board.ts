@@ -88,8 +88,11 @@ function movingOf(env: BoardEnv, scorecard: readonly ScorecardDay[] | null, now:
   }
 }
 
+const pctOf = (part: number | null | undefined): number | null => (part === null || part === undefined || !Number.isFinite(part) ? null : Math.min(100, Math.max(0, Math.round(part))))
+
 export function boardOf({ env, runway, needsRows, bugs, asks, scorecard, now }: BoardInputs): FrameBoard {
   const slots = slotCountsOf(env.machines)
+  const queue = ownerQueue(needsRows)
   const wl = env.workLeft
   const fleet = fleetView(env, null, null)
   const capacity = runway === null ? null : capacityView(runway, now).margin
@@ -98,9 +101,10 @@ export function boardOf({ env, runway, needsRows, bugs, asks, scorecard, now }: 
     health: {
       summary: healthSummary(env.machines),
       hot: env.machines.some((m) => m.state === 'hot'),
-      machines: env.machines.map((m) => { const t = machineTileOf(m); return { name: t.name, hot: t.hot, fillPct: t.fillPct, tickPct: t.tickPct, read: t.read } }),
+      machines: env.machines.map((m) => { const t = machineTileOf(m); return { name: t.name, machine: m.machine, hot: t.hot, fillPct: t.fillPct, tickPct: t.tickPct, read: t.read, cpuPct: pctOf(m.cpuBusy === null ? null : m.cpuBusy * 100), memPct: pctOf(m.freeMemoryPct === null ? null : 100 - m.freeMemoryPct) } }),
       slots: slots === null ? null : { ...slots, note: slotNote(slots) },
       releaseLine: releaseLineOf(env.releases ?? []),
+      releasesHeld: (env.releases ?? []).length,
     },
     headline: {
       busy: fleet.busy,
@@ -121,9 +125,11 @@ export function boardOf({ env, runway, needsRows, bugs, asks, scorecard, now }: 
     runway: runway === null ? null : runwayOf(runway, now),
     needs: {
       summary: needsCardSummary(needsYouTotal(needsRows), asks, bugs),
-      counts: needsCountsOf(ownerQueue(needsRows)),
+      bugs,
+      counts: needsCountsOf(queue),
+      // One card per question (`ownerQueue`), so the bars add up to `headline.waiting`.
       // The home's Do-now bucket also counts the stories an item blocks, read from each repo's priority order; the frame reads none, so `blocks` is empty.
-      matrix: needsMatrixOf(needsRows, {}, now.getTime()),
+      matrix: needsMatrixOf(queue, {}, now.getTime()),
     },
   }
 }

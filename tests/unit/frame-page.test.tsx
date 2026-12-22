@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// FRAME-4 (#1470), reqts/frame-summary-screen.md (epic #3320): the wall frame's page, rendered in jsdom against the page's stylesheet: the status band, the picker home's cards
-// (drawn from the `board` block of /frame.json), the control bar, the taps and the poll loop. The look is the owner-approved mockup (docs/analysis/frame-summary-options/);
+// FRAME-4 (#1470), reqts/frame-summary-screen.md (epic #3320): the wall frame's page, rendered in jsdom against the page's stylesheet: the status band, the queue, the machines and the
+// two numbers (drawn from the `board` block of /frame.json), the taps and the poll loop. The look is the owner's picks in reqts/frame-one-grid.md; tests/browser/frame-fit.test.ts measures it;
 // the owner checks it on the frame itself (a screenshot over adb beside the mockup), so this file holds what jsdom can see: the cards, their text, the taps and the poll loop.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -50,214 +50,208 @@ const all = (root: ParentNode, selector: string): HTMLElement[] => Array.from(ro
 const zone = (root: ParentNode, name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-zone=${name}]`) as HTMLElement
 const card = (root: ParentNode, id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-card=${id}]`) as HTMLElement
 
-describe('the board: the picker home\'s cards', () => {
-  it('draws the header, the four-number strip, System health and Runway on the left, Needs you on the right and Moving across the bottom, and none of the old zones (#5091)', () => {
+type Board = NonNullable<Frame['board']>
+type MatrixRow = NonNullable<Board['needs']['matrix']>['rows'][number]
+const matrixRow = (bucket: MatrixRow['bucket'], name: string, cells: number[]): MatrixRow => ({ bucket, name, total: cells.reduce((a, b) => a + b, 0), cells: cells.map((n) => ({ n, tone: n === 0 ? 'zero' : 'fresh' })) })
+/** The queue of the photo the design started from: 41 items on the owner and 9 on others. */
+const photoRows = (): MatrixRow[] => [matrixRow('now', 'Do now', [0, 0, 0, 0]), matrixRow('quick', 'Quick', [10, 0, 1, 1]), matrixRow('deep', 'Deep', [3, 0, 0, 1]), matrixRow('hands-on', 'Hands-on', [2, 1, 4, 18]), matrixRow('others', 'not yours', [2, 1, 2, 4])]
+const withMatrix = (rows: MatrixRow[]): Board => { const b = boardFixture(); return { ...b, needs: { ...b.needs, matrix: { ages: ['< 1 d', '1\u20132 d', '2\u20137 d', '> 7 d'], rows } } } }
+const withMachines = (names: string[]): Board => { const b = boardFixture(); const m = b.health.machines[0] as Board['health']['machines'][number]; return { ...b, health: { ...b.health, machines: names.map((name) => ({ ...m, name })) } } }
+const rowsOf = (root: ParentNode, id: string): string[] => all(card(root, id), '.ln').map((l) => [l.querySelector('.ln-label'), l.querySelector('.ln-value')].map(text).join(' '))
+
+describe('the board on one grid', () => {
+  it('draws the header, the queue, the machines, then the two numbers, and none of the old zones', () => {
     const root = mount(withBoard(twoEnvironmentFrame()), null, NOW - 5_000)
-    expect(Array.from(root.children).map((c) => c.getAttribute('data-zone') ?? c.getAttribute('data-card') ?? c.className)).toEqual(['band', 'strip', 'cols', 'moving', 'controls'])
-    expect(all(root, '.col-left > [data-card]').map((c) => c.getAttribute('data-card'))).toEqual(['system-health', 'runway'])
-    expect(all(root, '.col-right > [data-card]').map((c) => c.getAttribute('data-card'))).toEqual(['needs-you'])
-    for (const gone of ['[data-card=pace]', '[data-card=backlog]', '[data-zone=machines]', '[data-zone=needs]', '[data-zone=pace]', '[data-zone=runway]', '.m-slots', '.problem', '.thread', '.back', '[data-action=list]', '.chip']) expect(root.querySelector(gone), gone).toBeNull()
+    expect(Array.from(root.children).map((c) => c.getAttribute('data-zone') ?? c.getAttribute('data-card'))).toEqual(['band', 'needs-you', 'machines', 'numbers'])
+    expect(all(zone(root, 'numbers'), '[data-card]').map((c) => c.getAttribute('data-card'))).toEqual(['limits', 'today'])
+    for (const gone of ['[data-zone=strip]', '[data-zone=controls]', '[data-card=runway]', '[data-card=moving]', '.heat', 'canvas']) expect(root.querySelector(gone), gone).toBeNull()
   })
 
-  it('the header holds the docketship mark and wordmark, the status word and line, and the heartbeat (#5091)', () => {
-    const root = mount(withBoard(twoEnvironmentFrame()), null, NOW - 5_000)
-    const header = zone(root, 'band')
-    expect(header.classList.contains('topbar')).toBe(true)
-    expect(text(header.querySelector('.brand-word'))).toBe('docketship')
-    expect(header.querySelector('.brand svg, .brand .brand-mark')).not.toBeNull()
-    expect(text(header.querySelector('.band-label'))).not.toBe('')
-    expect(text(header.querySelector('.band-sub'))).not.toBe('')
-    expect(header.querySelector('.heartbeat')).not.toBeNull()
-    expect(text(header.querySelector('.band-beat'))).toMatch(/^heartbeat /)
+  it('counts only what waits on the owner, and names the rest in small text', () => {
+    const queue = card(mount(withBoard(twoEnvironmentFrame(), withMatrix(photoRows()))), 'needs-you')
+    expect(text(queue.querySelector('.big'))).toBe('41')
+    expect(text(queue.querySelector('.subject'))).toContain('wait on you')
+    expect(text(queue.querySelector('.subject'))).toContain('9 more on others')
   })
 
-  it('the strip has four numbers: threads busy of total slots, waiting on you, work left in days, and capacity against the reset (#5091)', () => {
-    const board = boardFixture()
-    const root = mount(withBoard(twoEnvironmentFrame(), board))
-    const stats = all(zone(root, 'strip'), '[data-stat]')
-    expect(stats.map((n) => n.getAttribute('data-stat'))).toEqual(['threads', 'waiting', 'work-left', 'capacity'])
-    const num = (id: string): string => text(root.querySelector(`[data-stat=${id}] .stat-num`))
-    expect(num('threads')).toBe(String(board.headline.busy))
-    expect(text(root.querySelector('[data-stat=threads] .stat-of'))).toBe(`of ${board.headline.total}`)
-    expect(num('waiting')).toBe(String(board.headline.waiting))
-    expect(num('work-left')).toBe(String(board.headline.daysLeft))
-    expect(text(root.querySelector('[data-stat=work-left] .stat-of'))).toBe(board.headline.daysLeft === 1 ? 'day' : 'days')
-    expect(num('capacity')).toBe((board.headline.capacity as NonNullable<typeof board.headline.capacity>).text)
+  it('draws one bar per effort, most first, and leaves Do now out while it is empty', () => {
+    const root = mount(withBoard(twoEnvironmentFrame(), withMatrix(photoRows())))
+    expect(rowsOf(root, 'needs-you')).toEqual(['Hands-on 25', 'Quick 12', 'Deep 4'])
+    const urgent = photoRows().map((r) => (r.bucket === 'now' ? matrixRow('now', 'Do now', [1, 0, 0, 0]) : r))
+    expect(rowsOf(mount(withBoard(twoEnvironmentFrame(), withMatrix(urgent))), 'needs-you')).toEqual(['Do now 1', 'Hands-on 25', 'Quick 12', 'Deep 4'])
   })
 
-  it('the capacity number is amber when negative and plain when not; with no capacity or days it reads a dash (#5091)', () => {
-    const board = boardFixture()
-    const cap = (negative: boolean): HTMLElement => mount(withBoard(twoEnvironmentFrame(), { ...board, headline: { ...board.headline, capacity: { text: negative ? '-3D' : '+2D', negative } } })).querySelector('[data-stat=capacity]') as HTMLElement
-    expect(cap(true).classList.contains('stat-hot')).toBe(true)
-    expect(cap(false).classList.contains('stat-hot')).toBe(false)
-    const none = mount(withBoard(twoEnvironmentFrame(), { ...board, headline: { ...board.headline, capacity: null, daysLeft: null } }))
-    expect(text(none.querySelector('[data-stat=capacity] .stat-num'))).toBe('\u2013')
-    expect(text(none.querySelector('[data-stat=work-left] .stat-num'))).toBe('\u2013')
+  it('splits a bar into under 2 days, 2 to 7 and over 7, and writes a count only where it fits', () => {
+    const root = mount(withBoard(twoEnvironmentFrame(), withMatrix(photoRows())))
+    const parts = all(card(root, 'needs-you'), '.ln').map((l) => all(l, '.age').map((a) => [a.className.replace('age ', ''), text(a)]))
+    expect(parts).toEqual([
+      [['age-new', '3'], ['age-mid', '4'], ['age-old', '18']],
+      [['age-new', '10'], ['age-mid', ''], ['age-old', '']],
+      [['age-new', '3'], ['age-old', '']],
+    ])
   })
 
-  it('Moving: a row per pace chip with its count, its multiple of the 14-day normal, a bar and a tick at the normal (#5091)', () => {
-    const board = boardFixture()
-    const moving = card(mount(withBoard(twoEnvironmentFrame(), board)), 'moving')
-    const rows = all(moving, '.mv-row[data-row]')
-    expect(rows.map((r) => r.getAttribute('data-row'))).toEqual(['merges', 'stories', 'epics', 'fixed', 'reverted'])
-    board.moving.rows.forEach((r, i) => {
-      const row = rows[i] as HTMLElement
-      expect(text(row.querySelector('.mv-label'))).toBe(r.label)
-      expect(text(row.querySelector('.mv-count'))).toBe(String(r.today))
-      expect(text(row.querySelector('.mv-value'))).toBe(r.arrow === '' ? r.value : `${r.arrow} ${r.value}`)
-      expect(row.querySelector('.mv-tick')).not.toBeNull()
-      expect((row.querySelector('.mv-fill') as HTMLElement).style.width).toBe(`${r.bar * 100}%`)
-      expect(row.querySelector('.mv-fill')?.className).toContain(`mv-${r.tone}`)
-    })
+  it('says so when nothing waits', () => {
+    const b = boardFixture()
+    const queue = card(mount(withBoard(twoEnvironmentFrame(), { ...b, needs: { ...b.needs, matrix: null } })), 'needs-you')
+    expect(text(queue.querySelector('.big'))).toBe('0')
+    expect(text(queue)).toContain('Nothing waits on you')
   })
 
-  it('Moving: a chip the hub did not send reads a dash with an empty bar (#5091)', () => {
-    const board = boardFixture()
-    const row = all(card(mount(withBoard(twoEnvironmentFrame(), board)), 'moving'), '.mv-row[data-row=epics]')[0] as HTMLElement
-    const dashed = mount(withBoard(twoEnvironmentFrame(), { ...board, moving: { ...board.moving, rows: board.moving.rows.map((r) => (r.id === 'epics' ? { ...r, today: null, normal: null, tone: 'ink' as const, arrow: '', value: '\u2013', bar: 0, count: '\u2013' } : r)) } })).querySelector('.mv-row[data-row=epics]') as HTMLElement
-    expect(row).not.toBeNull()
-    expect(text(dashed.querySelector('.mv-count'))).toBe('\u2013')
-    expect(text(dashed.querySelector('.mv-value'))).toBe('\u2013')
-    expect((dashed.querySelector('.mv-fill') as HTMLElement).style.width).toBe('0%')
+  it('gives each machine its name, its state in words, and a CPU and a memory bar', () => {
+    const b = boardFixture()
+    const root = mount(withBoard(twoEnvironmentFrame(), b))
+    expect(all(card(root, 'machines'), '[data-machine]').map((g) => [text(g.querySelector('.subject-name')), text(g.querySelector('.subject-state'))])).toEqual(b.health.machines.map((m) => [m.name, m.hot ? 'Hot' : 'OK']))
+    expect(rowsOf(root, 'machines').slice(0, 2)).toEqual([`CPU ${b.health.machines[0]?.cpuPct}%`, `Memory ${b.health.machines[0]?.memPct}%`])
+    expect((card(root, 'machines').querySelector('.fill') as HTMLElement).style.width).toBe(`${b.health.machines[0]?.cpuPct}%`)
   })
 
-  it('Moving: Fixed 1st try and Reverted come from the scorecard, and read a dash while the hub has none (#5091)', () => {
-    const board = boardFixture()
-    const q = board.moving.quality as NonNullable<typeof board.moving.quality>
-    const withQ = card(mount(withBoard(twoEnvironmentFrame(), board)), 'moving')
-    expect(text(withQ.querySelector('[data-row=fixed] .mv-count'))).toBe(q.fixed)
-    expect(text(withQ.querySelector('[data-row=reverted] .mv-count'))).toBe(String(q.reverted))
-    expect(text(withQ.querySelector('[data-row=reverted] .mv-note'))).toBe(`of ${q.merged} merged \u00b7 normal ${q.revertedNormal} of ${q.mergedNormal}`)
-    const without = card(mount(withBoard(twoEnvironmentFrame(), { ...board, moving: { ...board.moving, quality: null } })), 'moving')
-    expect(all(without, '.mv-row[data-row]').map((r) => r.getAttribute('data-row'))).toEqual(['merges', 'stories', 'epics', 'fixed', 'reverted'])
-    expect(text(without.querySelector('[data-row=fixed] .mv-count'))).toBe('\u2013')
-    expect(text(without.querySelector('[data-row=reverted] .mv-count'))).toBe('\u2013')
+  it('reads a dash and an empty bar for a machine that reports no CPU', () => {
+    const b = boardFixture()
+    b.health.machines = b.health.machines.map((m) => ({ ...m, cpuPct: null }))
+    const root = mount(withBoard(twoEnvironmentFrame(), b))
+    expect(rowsOf(root, 'machines')[0]).toBe('CPU \u2013')
+    expect(card(root, 'machines').querySelector('.ln .fill')).toBe(all(card(root, 'machines'), '.ln')[1]?.querySelector('.fill'))
   })
 
-  it('System health: a tile per machine and one square per machine slot, never one per thread', () => {
-    const board = boardFixture()
-    const many = twoEnvironmentFrame()
-    // 44 open threads on one machine: the old page drew a square for each.
-    many.environments = many.environments.map((e) => ({ ...e, threads: Array.from({ length: 44 }, (_, i) => ({ ref: `a/b#${i}`, state: 'idle' as const, ageMin: null, lastActivityMin: null, stalled: false })) }))
-    const root = mount(withBoard(many, board), null, NOW - 5_000)
-    const health = card(root, 'system-health')
-    expect(all(health, '.tile').map((t) => text(t.querySelector('.tile-name')))).toEqual(board.health.machines.map((m) => m.name))
-    const slots = board.health.slots as NonNullable<typeof board.health.slots>
-    expect(all(health, '.slot')).toHaveLength(slots.busy + slots.open + slots.reserved + slots.waiting)
-    expect(all(health, '.slot-busy')).toHaveLength(slots.busy)
-    expect(all(health, '.slot-waiting')).toHaveLength(slots.waiting)
-    expect(all(health, '.slot-reserved')).toHaveLength(slots.reserved)
-    expect(text(health.querySelector('.slots-note'))).toBe(slots.note)
-    expect(text(health.querySelector('.card-sum'))).toBe(board.health.summary)
+  it('turns the page every 15 s when there are more than two machines, and says which one shows', () => {
+    const names = (at: number): string[] => all(mount(withBoard(twoEnvironmentFrame(), withMachines(['A', 'B', 'C'])), null, null, at), '[data-machine]').map((g) => `${text(g.querySelector('.subject-name'))} ${text(g.querySelector('.subject-page'))}`)
+    const start = Math.floor(NOW / 30_000) * 30_000
+    expect(names(start)).toEqual(['A 1 of 3', 'B 2 of 3'])
+    expect(names(start + 15_000)).toEqual(['C 3 of 3'])
+    expect(names(start + 30_000)).toEqual(['A 1 of 3', 'B 2 of 3'])
+    expect(mount(withBoard(twoEnvironmentFrame())).querySelector('.subject-page')).toBeNull()
   })
 
-  it('System health: names the held releases and marks a hot machine in words, not only a colour', () => {
-    const board = boardFixture()
-    board.health.machines = board.health.machines.map((m, i) => ({ ...m, hot: i === 0 }))
-    const root = mount(withBoard(twoEnvironmentFrame(), board))
-    expect(text(card(root, 'system-health').querySelector('.release'))).toBe(board.health.releaseLine)
-    expect(text(card(root, 'system-health').querySelector('.tile-hot .tile-state'))).toBe('Hot')
+  it('draws active above waiting on one scale: a square per thread, and an outline per free slot', () => {
+    const b = boardFixture()
+    b.health.slots = { busy: 9, open: 3, reserved: 2, waiting: 20, note: '' }
+    const root = mount(withBoard(twoEnvironmentFrame(), b))
+    const threads = card(root, 'machines').querySelector('[data-threads]') as HTMLElement
+    const [active, waiting] = all(threads, '.ln') as [HTMLElement, HTMLElement]
+    expect([all(active, '.unit-busy').length, all(active, '.unit-free').length, all(waiting, '.unit-waiting').length]).toEqual([9, 5, 20])
+    expect(all(active, '.unit')).toHaveLength(all(waiting, '.unit').length)
+    expect(text(threads)).toContain('5 free')
+    expect(rowsOf(root, 'machines').slice(-2)).toEqual(['Active 9', 'Waiting 20'])
   })
 
-  it('Needs you: the counts line and a matrix of four rows against four ages, with no list and nothing to tap', () => {
-    const board = boardFixture()
-    const root = mount(withBoard(twoEnvironmentFrame(), board))
-    const needs = card(root, 'needs-you')
-    expect(text(needs.querySelector('.needs-counts'))).toBe(board.needs.counts.map((c) => c.text).join(' \u00b7 ').replace(/\u00a0/g, ' '))
-    expect(all(needs, '.heat-row')).toHaveLength(5)
-    expect(all(needs, '.heat-head .heat-age').map(text)).toEqual(['< 1 d', '1\u20132 d', '2\u20137 d', '> 7 d'])
-    expect(all(needs, '.heat-name').map((n) => text(n).replace(/\s*\d*$/, '').trim()).filter((n) => n !== '')).toEqual(['Do now', 'Quick', 'Deep', 'not yours'])
-    expect(needs.querySelector('[data-action]')).toBeNull()
-    expect(needs.querySelector('a, button')).toBeNull()
+  it('draws plain bars past 40 threads, where a square would be too small to count', () => {
+    const b = boardFixture()
+    b.health.slots = { busy: 9, open: 3, reserved: 2, waiting: 60, note: '' }
+    const threads = mount(withBoard(twoEnvironmentFrame(), b)).querySelector('[data-threads]') as HTMLElement
+    expect(threads.querySelector('.unit')).toBeNull()
+    expect(all(threads, '.fill').map((f) => f.style.width)).toEqual(['15%', '100%'])
   })
 
-  it('Runway: a row per account, the API key with its dollars, and a red band when the pool is nearly out', () => {
-    const board = boardFixture()
-    const root = mount(withBoard(twoEnvironmentFrame(), board))
-    const runway = card(root, 'runway')
-    expect(all(runway, '.rw-row')).toHaveLength((board.runway as NonNullable<typeof board.runway>).rows.length)
-    expect(runway.classList.contains('card-calm')).toBe(true)
-    const hot = { ...board, runway: { ...(board.runway as NonNullable<typeof board.runway>), hot: true } }
-    expect(card(mount(withBoard(twoEnvironmentFrame(), hot)), 'runway').classList.contains('card-hot')).toBe(true)
+  it('leaves the threads out while no machine reports slots', () => {
+    const b = boardFixture()
+    b.health.slots = null
+    expect(mount(withBoard(twoEnvironmentFrame(), b)).querySelector('[data-threads]')).toBeNull()
   })
 
-  it('Runway: leaves the card out while /api/runway has not answered', () => {
-    const root = mount(withBoard(twoEnvironmentFrame(), { ...boardFixture(), runway: null }))
-    expect(card(root, 'runway')).toBeNull()
+  it('shows days to spare on account limits: green with room, amber when short, a dash with no reading', () => {
+    const limits = (capacity: Board['headline']['capacity']): HTMLElement => { const b = boardFixture(); return card(mount(withBoard(twoEnvironmentFrame(), { ...b, headline: { ...b.headline, capacity } })), 'limits') }
+    const spare = limits({ text: '+3.6D', negative: false })
+    expect([text(spare.querySelector('.num')), spare.querySelector('.num')?.className]).toEqual(['+3.6', 'num num-green'])
+    expect(text(spare)).toContain('days to spare')
+    expect(limits({ text: '-0.7D', negative: true }).querySelector('.num')?.className).toBe('num num-amber')
+    expect(text(limits(null).querySelector('.num'))).toBe('\u2013')
   })
 
-  it('draws the band and the controls, and says it is waiting, while the hub has not answered /api/env (board null)', () => {
+  it('shows today as stories closed against a normal day', () => {
+    const b = boardFixture()
+    const today = card(mount(withBoard(twoEnvironmentFrame(), b)), 'today')
+    expect(text(today.querySelector('.num'))).toBe('1.0\u00d7')
+    expect(text(today)).toContain('a normal day')
+    expect(text(today)).toContain('31 stories closed')
+  })
+
+  it('draws the band, and says it is waiting, while the hub has not answered /api/env (board null)', () => {
     const root = mount(withBoard(twoEnvironmentFrame(), null))
     expect(root.querySelector('[data-card]')).toBeNull()
     expect(text(root.querySelector('.board-empty'))).toBe("Waiting for the hub's environment read")
     expect(zone(root, 'band')).not.toBeNull()
-    expect(zone(root, 'controls')).not.toBeNull()
   })
 
-  it('writes payload text through textContent: a hostile machine name and a hostile Moving label draw as text', () => {
-    const board = boardFixture()
-    board.health.machines = board.health.machines.map((m, i) => (i === 0 ? { ...m, name: '<img src=x onerror=alert(1)>' } : m))
-    board.moving.rows = board.moving.rows.map((r, i) => (i === 0 ? { ...r, label: '<b onclick=alert(2)>x</b>' } : r))
-    const root = mount(withBoard(twoEnvironmentFrame(), board))
+  it('writes payload text through textContent: a hostile machine name draws as text', () => {
+    const root = mount(withBoard(twoEnvironmentFrame(), withMachines(['<img src=x onerror=alert(1)>'])))
     expect(root.querySelector('img')).toBeNull()
-    expect(root.querySelector('b')).toBeNull()
-    expect(text(card(root, 'system-health'))).toContain('<img src=x onerror=alert(1)>')
-    expect(text(card(root, 'moving'))).toContain('<b onclick=alert(2)>x</b>')
+    expect(text(card(root, 'machines'))).toContain('<img src=x onerror=alert(1)>')
   })
 })
 
-describe('the control bar', () => {
-  const bar = (autostart: Frame['autostart']): HTMLElement => zone(mount(withBoard({ ...twoEnvironmentFrame(), autostart }), null, NOW - 5_000), 'controls')
-  const labels = (el: HTMLElement): Array<[string, string | null]> => all(el, '.btn').map((b) => [text(b), b.getAttribute('data-action')])
+describe('the header', () => {
+  const header = (over: Partial<Frame> = {}, board: Board = boardFixture()): HTMLElement => zone(mount(withBoard({ ...twoEnvironmentFrame(), ...over }, board), null, NOW - 5_000), 'band')
+  const button = (el: HTMLElement): Array<string | null> => { const t = el.querySelector('[data-action]'); return [text(t), t?.getAttribute('data-action') ?? null, t?.getAttribute('data-scope') ?? null] }
 
-  it('running: Pause is the primary button and acts on every machine; Resume and Review are inert; Health check acts', () => {
-    const el = bar({ localEnvId: 'alpha', machineSince: null, totalSince: null })
-    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart is running on every machine')
-    expect(labels(el)).toEqual([['Pause', 'pause'], ['Resume', null], ['Review', null], ['Health check', 'health']])
-    expect(el.querySelector('[data-box=button-pause]')?.classList.contains('btn-primary')).toBe(true)
-    expect(el.querySelector('[data-box=button-pause]')?.getAttribute('data-scope')).toBe('all')
+  it('holds the mark, the wordmark, the status word, and what is held up', () => {
+    const b = boardFixture()
+    const el = header({}, { ...b, health: { ...b.health, releasesHeld: 3 }, needs: { ...b.needs, bugs: 8 } })
+    expect(text(el.querySelector('.brand-word'))).toBe('docketship')
+    expect(el.querySelector('.brand .brand-mark')).not.toBeNull()
+    expect(el.querySelector('.heartbeat')).not.toBeNull()
+    expect(text(el.querySelector('.band-label'))).toBe('Needs you')
+    expect(text(el.querySelector('.band-sub'))).toBe('3 releases held \u00b7 8 bugs')
   })
 
-  it('paused on every machine: Resume acts and the bar gives the UTC time', () => {
-    const el = bar({ localEnvId: 'alpha', machineSince: null, totalSince: '2026-11-13T08:20:00.000Z' })
-    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart paused on every machine since 08:20 UTC')
-    expect(labels(el)).toEqual([['Pause', null], ['Resume', 'resume'], ['Review', null], ['Health check', 'health']])
-    expect(el.querySelector('[data-box=button-resume]')?.getAttribute('data-scope')).toBe('all')
+  it('leaves out what is zero', () => {
+    const b = boardFixture()
+    expect(text(header({}, { ...b, health: { ...b.health, releasesHeld: 1 } }).querySelector('.band-sub'))).toBe('1 release held')
+    expect(text(header({}, { ...b, health: { ...b.health, releasesHeld: 0 } }).querySelector('.band-sub'))).toBe('')
   })
 
-  it('paused on one machine: the bar names it, and Resume lifts that pause', () => {
-    const el = bar({ localEnvId: 'alpha', machineSince: '2026-11-13T08:20:00.000Z', totalSince: null })
-    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart paused on Alpha since 08:20 UTC')
-    expect(el.querySelector('[data-box=button-resume]')?.getAttribute('data-scope')).toBe('alpha')
+  it('reads calm when everything that waits is on someone else', () => {
+    const others = [matrixRow('others', 'not yours', [3, 0, 0, 0])]
+    const home: Frame['home'] = { health: 'OK', pace: '', backlog: '', needs: { count: 3, summary: '3 waiting', top: [] } }
+    expect(text(header({ home }, withMatrix(others)).querySelector('.band-label'))).toBe('Healthy and moving')
+    expect(text(header({ home }, withMatrix(photoRows())).querySelector('.band-label'))).toBe('Needs you')
   })
 
-  // docketship#3517: the bar names every machine whose autostart is paused, not only the frame's own.
-  it('paused on another machine only: the bar names that machine and the frame machine reads as running', () => {
-    const el = bar({ localEnvId: 'alpha', machineSince: null, totalSince: null, machines: { alpha: null, beta: '2026-11-13T09:05:00.000Z' } })
-    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart paused on Beta since 09:05 UTC')
+  it('running: says so and offers Pause for every machine', () => {
+    const el = header({ autostart: { localEnvId: 'alpha', machineSince: null, totalSince: null } })
+    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart on')
+    expect(button(el)).toEqual(['Pause', 'pause', 'all'])
   })
 
-  it('paused on two machines: the bar names both with their times', () => {
-    const el = bar({ localEnvId: 'alpha', machineSince: '2026-11-13T08:20:00.000Z', totalSince: null, machines: { alpha: '2026-11-13T08:20:00.000Z', beta: '2026-11-13T09:05:00.000Z' } })
-    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart paused on Beta since 09:05 UTC, Alpha since 08:20 UTC')
+  it('paused on every machine: gives the UTC time, and Resume takes the place of Pause', () => {
+    const el = header({ autostart: { localEnvId: 'alpha', machineSince: null, totalSince: '2026-11-13T08:20:00.000Z' } })
+    expect(text(el.querySelector('.ctl-line'))).toBe('Paused since 08:20 UTC')
+    expect(button(el)).toEqual(['Resume', 'resume', 'all'])
   })
 
-  it('no autostart block: the bar says so and only Health check acts (it needs no autostart state)', () => {
-    const el = bar(null)
-    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart state not reported')
-    expect(all(el, '[data-action]').map((b) => b.getAttribute('data-action'))).toEqual(['health'])
+  it('paused on the frame machine: names it, and Resume lifts that pause', () => {
+    const el = header({ autostart: { localEnvId: 'alpha', machineSince: '2026-11-13T08:20:00.000Z', totalSince: null } })
+    expect(text(el.querySelector('.ctl-line'))).toBe('Alpha paused since 08:20 UTC')
+    expect(button(el)).toEqual(['Resume', 'resume', 'alpha'])
+  })
+
+  // docketship#3517: the header names every machine whose autostart is paused, not only the frame's own.
+  it('paused on another machine only: names it and still offers Pause', () => {
+    const el = header({ autostart: { localEnvId: 'alpha', machineSince: null, totalSince: null, machines: { alpha: null, beta: '2026-11-13T09:05:00.000Z' } } })
+    expect(text(el.querySelector('.ctl-line'))).toBe('Beta paused since 09:05 UTC')
+    expect(button(el)).toEqual(['Pause', 'pause', 'all'])
+  })
+
+  it('paused on two machines: names both', () => {
+    const at = '2026-11-13T09:05:00.000Z'
+    expect(text(header({ autostart: { localEnvId: 'alpha', machineSince: at, totalSince: null, machines: { alpha: at, beta: at } } }).querySelector('.ctl-line'))).toBe('Beta, Alpha paused')
+  })
+
+  it('no autostart block: says so and offers no button', () => {
+    const el = header({ autostart: null })
+    expect(text(el.querySelector('.ctl-line'))).toBe('Autostart unknown')
+    expect(el.querySelector('[data-action]')).toBeNull()
   })
 })
 
 describe('the band', () => {
-  it.each(['calm', 'busy', 'alert'] as const)('%s fixture: says what the mockup band says (label, line and heartbeat age)', (name) => {
+  it.each(['calm', 'busy', 'alert'] as const)('%s fixture: says what the mockup band says', (name) => {
     const { frame, now } = mockup(name)
     const want = mockupBandOf(frame, new Date(now))
     const got = bandOf(frame, now, now - 5_000)
-    expect([got.kind, got.label, got.heartbeat]).toEqual([want.kind, want.label, want.heartbeat])
+    expect([got.kind, got.label]).toEqual([want.kind, want.label])
     const root = mount(frame, null, now - 5_000, now)
     expect(text(root.querySelector('.band-label'))).toBe(want.label)
-    expect(text(root.querySelector('.band-beat'))).toBe(want.heartbeat)
   })
 
   it('reads Stopped when no good poll has landed for over 60 s, so a lost frame server never looks calm', () => {
@@ -273,13 +267,12 @@ describe('the band', () => {
     expect(bandOf(twoEnvironmentFrame(), NOW, NOW).kind).toBe('healthy')
   })
 
-  it('holds the heartbeat dot, the label, the line, the heartbeat age and, after a failed poll, "stale since HH:MM"', () => {
+  it('holds the heartbeat dot, the label and, after a failed poll, "stale since HH:MM"', () => {
     const root = mount(twoEnvironmentFrame(), '14:05', NOW - 12_000)
     const band = zone(root, 'band')
     expect(band.querySelector('.heartbeat')).not.toBeNull()
     expect(text(band.querySelector('.band-label'))).toBe('Healthy and moving')
     expect(text(band.querySelector('.stale'))).toBe('stale since 14:05')
-    expect(text(band.querySelector('.band-beat'))).toBe('heartbeat 0 s ago')
   })
 
   it('shows the heartbeat dot to the eye: reqts/frame-dashboard-v2.md puts it in the band, so the design loop guard fails a round that hides it (#2904)', () => {
@@ -370,11 +363,11 @@ describe('the poll loop', () => {
 
     await page.poll()
     expect(root.querySelector('.stale')).toBeNull()
-    expect(all(root, '.tile-name').map(text)).toEqual(boardFixture().health.machines.map((m) => m.name))
+    expect(all(root, '.subject-machine').map(text)).toEqual(boardFixture().health.machines.map((m) => m.name))
 
     await page.poll()
     expect(text(root.querySelector('.stale'))).toBe('stale since 14:05')
-    expect(all(root, '.tile-name').map(text)).toEqual(boardFixture().health.machines.map((m) => m.name))
+    expect(all(root, '.subject-machine').map(text)).toEqual(boardFixture().health.machines.map((m) => m.name))
 
     await page.poll()
     expect(root.querySelector('.stale')).toBeNull()
@@ -400,7 +393,7 @@ describe('the poll loop', () => {
       }
       await poll()
       expect(text(root.querySelector('.stale'))).toBe('stale since 14:05')
-      expect(all(root, '.tile-name').map(text)).toEqual(boardFixture().health.machines.map((m) => m.name))
+      expect(all(root, '.subject-machine').map(text)).toEqual(boardFixture().health.machines.map((m) => m.name))
       await poll()
       expect(root.querySelector('.stale')).toBeNull()
     })
@@ -434,7 +427,7 @@ describe('the poll loop', () => {
     await page.poll()
     await page.poll()
     expect(text(root.querySelector('.stale'))).toBe('stale since 14:05')
-    expect(all(root, '.tile')).toHaveLength(boardFixture().health.machines.length)
+    expect(all(root, '[data-machine]')).toHaveLength(boardFixture().health.machines.length)
   })
 
   it('shows "no data yet" with the time of the first failure before any poll succeeds', async () => {
@@ -456,14 +449,14 @@ describe('the page budget', () => {
     expect(document.body.querySelectorAll('*').length).toBeLessThan(500)
   })
 
-  it('declares a font-size of at least 14px on every element that holds text', () => {
+  it('declares a font-size of at least 22px on every element that holds text', () => {
     const root = mount(busy(), '14:05')
     const small: string[] = []
     for (const el of all(root, '*')) {
       const ownText = Array.from(el.childNodes).some((node) => node.nodeType === 3 && (node.textContent ?? '').trim() !== '')
       if (!ownText) continue
       const declared = getComputedStyle(el).fontSize
-      if (!/px$/.test(declared) || parseFloat(declared) < 14) small.push(`${el.className || el.tagName}: "${declared}"`)
+      if (!/px$/.test(declared) || parseFloat(declared) < 22) small.push(`${el.className || el.tagName}: "${declared}"`)
     }
     expect(small).toEqual([])
   })
@@ -480,7 +473,8 @@ describe('the page budget', () => {
 
   it('gives every control a touch target at least 48px tall, and draws no text input', () => {
     const root = mount(busy())
-    for (const btn of all(root, '.btn')) expect(parseFloat(getComputedStyle(btn).height), text(btn)).toBeGreaterThanOrEqual(48)
+    expect(all(root, '[data-action]').length).toBeGreaterThan(0)
+    for (const btn of all(root, '.tap')) expect(parseFloat(getComputedStyle(btn).height), text(btn)).toBeGreaterThanOrEqual(48)
     expect(root.querySelector('input, textarea, select, button, [contenteditable]')).toBeNull()
   })
 
@@ -530,7 +524,7 @@ describe('taps, not holds (reqts/frame-summary-screen.md)', () => {
     await page.poll()
     tap(root.querySelector(BUTTON('pause')))
     expect(root.querySelector('[data-view=confirm]')).not.toBeNull()
-    expect(text(root.querySelector('.confirm-text'))).toBe('Pause autostart on all machines? The 6 running threads keep going. No new thread starts until Resume.')
+    expect(text(root.querySelector('.confirm-text'))).toBe('Pause autostart on all machines? The 8 running threads keep going. No new thread starts until Resume.')
     expect(all(root, '.confirm-buttons .btn').map(text)).toEqual(['Pause now', 'Cancel'])
     expect(posts).toEqual([])
   })
@@ -543,7 +537,7 @@ describe('taps, not holds (reqts/frame-summary-screen.md)', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(posts).toEqual([{ path: '/autostart', body: { scope: 'all', paused: true } }])
     expect(root.querySelector('[data-view=confirm]')).toBeNull()
-    expect(text(root.querySelector('.ctl-line'))).toMatch(/^Autostart paused on every machine since /)
+    expect(text(root.querySelector('.ctl-line'))).toMatch(/^Paused since /)
   })
 
   it('Cancel closes the confirm and sends nothing', async () => {
@@ -588,7 +582,7 @@ describe('taps, not holds (reqts/frame-summary-screen.md)', () => {
   it('does nothing for a press with no click: a long press on Android is text selection, and a press alone never pauses or resumes', async () => {
     const { root, page, posts } = start(paused())
     await page.poll()
-    for (const sel of [BUTTON('resume'), BUTTON('review'), BUTTON('health-check')]) {
+    for (const sel of [BUTTON('resume'), '[data-card=needs-you]', '[data-card=machines]']) {
       press(root.querySelector(sel), 'mousedown')
       press(root.querySelector(sel), 'touchstart')
       await vi.advanceTimersByTimeAsync(5_000)
@@ -608,25 +602,32 @@ describe('taps, not holds (reqts/frame-summary-screen.md)', () => {
     expect(css).toMatch(/user-select:\s*none/)
   })
 
-  it('Review opens the first needs-you item full screen with a QR of its T3 thread and the question, and Back returns', async () => {
+  it('a tap on the queue opens the first needs-you item full screen with a QR of its T3 thread and the question, and Back returns', async () => {
     const { root, page } = start(running())
     await page.poll()
-    tap(root.querySelector(BUTTON('review')))
+    tap(root.querySelector('[data-card=needs-you] .ln'))
     expect(text(root.querySelector('.review-question'))).toBe('Should webhook retries stop after 5 attempts?')
     expect(root.querySelector('.qr-code')?.getAttribute('data-url')).toBe('https://t3.example/alpha/thread-1')
     tap(root.querySelector('.back'))
     expect(root.querySelector('[data-view]')).toBeNull()
-    expect(card(root, 'system-health')).not.toBeNull()
+    expect(card(root, 'machines')).not.toBeNull()
   })
 
-  it('Check health posts one probe per machine on one tap and draws one line per machine', async () => {
+  it('a tap on the machines posts one probe per machine on one tap and draws one line per machine', async () => {
     const { root, page, posts } = start(running(), (path, body) => { void body; return Promise.resolve({ status: 200, body: { reachable: true, lastSeenAgeS: 7, t3: 'ok' } }).then((r) => { void path; return r }) })
     await page.poll()
-    tap(root.querySelector(BUTTON('health-check')))
+    tap(root.querySelector('[data-card=machines] .ln'))
     await vi.advanceTimersByTimeAsync(0)
     expect(posts).toEqual([])
     expect(all(root, '[data-env-health]').map((l) => l.getAttribute('data-env-health'))).toEqual(['alpha', 'beta'])
     expect(text(root.querySelector('[data-env-health=alpha]'))).toContain('reachable')
+  })
+
+  it('probes each machine by the full name the hub knows it by, not the short id the page groups it under', async () => {
+    const { root, page, posts } = start(running())
+    await page.poll()
+    tap(root.querySelector('[data-card=machines] .ln'))
+    expect(posts.map((p) => p.path)).toEqual(['/api/machines/Alpha.local:probe', '/api/machines/Beta.local:probe'])
   })
 
   it('returns to the board after 60 s with no input, and a Review QR after 30 s', async () => {
@@ -637,57 +638,23 @@ describe('taps, not holds (reqts/frame-summary-screen.md)', () => {
     expect(root.querySelector('[data-view=confirm]')).not.toBeNull()
     await vi.advanceTimersByTimeAsync(2_000)
     expect(root.querySelector('[data-view]')).toBeNull()
-    tap(root.querySelector(BUTTON('review')))
+    tap(root.querySelector('[data-card=needs-you] .ln'))
     await vi.advanceTimersByTimeAsync(31_000)
     expect(root.querySelector('[data-view]')).toBeNull()
   })
 
-  it('opens nothing from a tap on a card: the board has no drill-down', async () => {
-    const { root, page } = start(running())
+  it('opens nothing from a tap on the two numbers or the header, and nothing from the queue when no item is listed', async () => {
+    const { root, page } = start(withBlocks(running(), { home: null }))
     await page.poll()
-    for (const el of all(root, '[data-card]')) tap(el)
-    for (const el of all(root, '.tile, .repo, .heat-cell, .chip, .rw-row, .band')) tap(el)
+    for (const el of all(root, '[data-card=limits], [data-card=today], .brand, [data-card=needs-you]')) tap(el)
     expect(root.querySelector('[data-view]')).toBeNull()
   })
-})
 
-describe('the sparklines (#3876)', () => {
-  const tiles = (root: ParentNode): HTMLElement[] => all(card(root, 'system-health'), '.tile')
-  const rows = (root: ParentNode): HTMLElement[] => all(card(root, 'runway'), '.rw-row')
-  const headroom = (label: string): NonNullable<Frame['runway']>['accounts'][number] => ({ label, series: [[FRAME_NOW.getTime() - 3_600_000, 80], [FRAME_NOW.getTime() - 1_800_000, 60]] })
-  /** The busy board, whose Runway rows are `Team`, `Ultra` and the `OpenRouter` API key, over the two-machine frame. */
-  const withRunway = (accounts: NonNullable<Frame['runway']>['accounts']): Frame => withBoard({ ...twoEnvironmentFrame(), runway: { accounts } })
-
-  it('draws one 24-hour activity sparkline in each machine tile, joined to its environment by name', () => {
-    const root = mount(withBoard(twoEnvironmentFrame()))
-    const found = tiles(root).map((tile) => [text(tile.querySelector('.tile-name')), tile.querySelectorAll('canvas[data-spark=activity]').length])
-    expect(found).toEqual([['Alpha', 1], ['Beta', 1]])
-    for (const canvas of all(root, 'canvas[data-spark=activity]')) expect(canvas.getAttribute('width')).toBe('240')
-  })
-
-  it('draws none for a machine with no environment series', () => {
-    const frame = withBoard(twoEnvironmentFrame())
-    frame.environments = frame.environments.map((e) => (e.id === 'beta' ? { ...e, series: [] } : e))
-    const found = tiles(mount(frame)).map((tile) => [text(tile.querySelector('.tile-name')), tile.querySelectorAll('canvas').length])
-    expect(found).toEqual([['Alpha', 1], ['Beta', 0]])
-    const noAlpha = withBoard({ ...twoEnvironmentFrame(), environments: twoEnvironmentFrame().environments.filter((e) => e.id !== 'alpha') })
-    expect(tiles(mount(noAlpha)).map((tile) => tile.querySelectorAll('canvas').length)).toEqual([0, 1])
-  })
-
-  it('draws one 24-hour headroom sparkline in each Claude account row of the Runway card, joined by the board row name', () => {
-    const root = mount(withRunway([headroom('Team'), headroom('Ultra')]))
-    const found = rows(root).map((row) => [text(row.querySelector('.rw-name')), row.querySelectorAll('canvas[data-spark=headroom]').length])
-    expect(found).toEqual([['Team', 1], ['Ultra', 1], ['OpenRouter', 0]])
-  })
-
-  it('draws none for an account with no series, or while the frame carries no runway', () => {
-    const found = rows(mount(withRunway([headroom('Ultra')]))).map((row) => row.querySelectorAll('canvas').length)
-    expect(found).toEqual([0, 1, 0])
-    expect(rows(mount(withBoard(twoEnvironmentFrame()))).map((row) => row.querySelectorAll('canvas').length)).toEqual([0, 0, 0])
-  })
-
-  it('stays under 500 DOM nodes with every sparkline in', () => {
-    mount(withRunway([headroom('Team'), headroom('Ultra')]))
-    expect(document.body.querySelectorAll('*').length).toBeLessThan(500)
+  it('shows "resume failed" in the header when the POST fails', async () => {
+    const { root, page } = start(paused(), () => Promise.resolve({ status: 502 }))
+    await page.poll()
+    tap(root.querySelector(BUTTON('resume')))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(text(zone(root, 'band').querySelector('.notice'))).toBe('resume failed')
   })
 })

@@ -10,10 +10,8 @@ export interface Band {
   kind: 'healthy' | 'needs' | 'stopped'
   /** The word the band shows. */
   label: string
-  /** The line beside the word. */
+  /** The line beside the word; the header shows it for `stopped`, and what is held up otherwise. */
   sub: string
-  /** `heartbeat 12 s ago`: the age of the bridge's own `asOf`. */
-  heartbeat: string
 }
 
 /** A bridge heartbeat older than this reads as Stopped. */
@@ -34,22 +32,26 @@ export function utc(iso: string): string {
   return iso.slice(11, 16) + ' UTC'
 }
 
-function ageText(seconds: number): string {
-  return seconds < 60 ? seconds + ' s' : seconds < 3600 ? Math.floor(seconds / 60) + ' min' : Math.floor(seconds / 3600) + ' h'
+/** What waits on the owner: the queue's bars without the not-yours row, or the home's count while the hub has sent no board. */
+export function ownCount(frame: Frame): number {
+  var board = frame.board
+  if (board === null || board === undefined) return frame.home === null || frame.home === undefined ? 0 : frame.home.needs.count
+  var n = 0
+  if (board.needs.matrix !== null) board.needs.matrix.rows.forEach((row) => { if (row.bucket !== 'others') n += row.total })
+  return n
 }
 
 /** `nowMs` is the browser clock; `lastPollMs` is when the last good poll landed, or null before the first one. */
 export function bandOf(frame: Frame, nowMs: number, lastPollMs: number | null): Band {
   var at = Date.parse(frame.health.bridgeAsOf)
   var ageS = isNaN(at) ? null : Math.max(0, Math.floor((nowMs - at) / 1000))
-  var heartbeat = ageS === null ? 'heartbeat unknown' : 'heartbeat ' + ageText(ageS) + ' ago'
   var reachable = false
   for (var i = 0; i < frame.environments.length; i++) if ((frame.environments[i] as Frame['environments'][number]).reachable) reachable = true
-  if (lastPollMs !== null && nowMs - lastPollMs > POLL_STALE_MS) return { kind: 'stopped', label: 'Stopped', sub: 'Page lost the frame server', heartbeat: heartbeat }
-  if (ageS === null || ageS > STOPPED_AFTER_S || !reachable) return { kind: 'stopped', label: 'Stopped', sub: 'Last heartbeat ' + utc(frame.health.bridgeAsOf), heartbeat: heartbeat }
+  if (lastPollMs !== null && nowMs - lastPollMs > POLL_STALE_MS) return { kind: 'stopped', label: 'Stopped', sub: 'Page lost the frame server' }
+  if (ageS === null || ageS > STOPPED_AFTER_S || !reachable) return { kind: 'stopped', label: 'Stopped', sub: 'Last heartbeat ' + utc(frame.health.bridgeAsOf) }
   var home = frame.home
-  if ((home !== null && home !== undefined && home.needs.count > 0) || frame.problems.length > 0) {
-    return { kind: 'needs', label: 'Needs you', sub: (home !== null && home !== undefined && home.needs.summary) || 'Something waits on you', heartbeat: heartbeat }
+  if (ownCount(frame) > 0 || frame.problems.length > 0) {
+    return { kind: 'needs', label: 'Needs you', sub: (home !== null && home !== undefined && home.needs.summary) || 'Something waits on you' }
   }
-  return { kind: 'healthy', label: 'Healthy and moving', sub: (home !== null && home !== undefined && home.health) || 'Every machine reports', heartbeat: heartbeat }
+  return { kind: 'healthy', label: 'Healthy and moving', sub: (home !== null && home !== undefined && home.health) || 'Every machine reports' }
 }

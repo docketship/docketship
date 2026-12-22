@@ -3,6 +3,7 @@
 // `asOf` repeats the previous poll's `asOf` STALE_AFTER_REPEATS times in a row marks the page stale the same way (#1568): the
 // server keeps answering 200 with its last frame while the bridge is down. The rule compares `asOf` with itself, never with a clock.
 import type { Frame } from '../build-frame.js'
+import { environmentIdOf } from '../environment-id.js'
 import { renderConfirm, renderHealth, renderReview, type ProbeState } from './overlays.js'
 import { hhmm, renderFrame, renderNoData, renderTokenMissing, type Ui } from './view.js'
 
@@ -135,12 +136,20 @@ export function createFramePage(opts: FramePageOptions): FramePage {
     return envId
   }
 
+  /** The full name the hub knows a machine by, from the board; the environment id while the hub has sent no board. */
+  function machineOf(frame: Frame, envId: string): string {
+    var machines = frame.board === null || frame.board === undefined ? [] : frame.board.health.machines.filter((m) => environmentIdOf(m.machine) === envId)
+    var first = machines[0]
+    return first === undefined ? envId : first.machine
+  }
+
   /** docketship#3325: asks the frame server to probe every machine the payload lists; the Check health view redraws as each answer lands. */
   function checkHealth(): void {
     var post = opts.postJson
     var frame = lastGood
     if (post === undefined || frame === null) return
     var postProbe = post
+    var asked: Frame = frame
     var run = ++probeRun
     probes = {}
     frame.environments.forEach((env) => {
@@ -150,7 +159,7 @@ export function createFramePage(opts: FramePageOptions): FramePage {
         probes[env.id] = state
         if (view !== null && view.kind === 'health') paint()
       }
-      postProbe('/api/machines/' + env.id + ':probe', {}).then((res) => {
+      postProbe('/api/machines/' + machineOf(asked, env.id) + ':probe', {}).then((res) => {
         var body = res.body
         if (res.status < 200 || res.status > 299 || typeof body !== 'object' || body === null || !('reachable' in body) || typeof body.reachable !== 'boolean') return settle({ kind: 'failed' })
         var age = 'lastSeenAgeS' in body && typeof body.lastSeenAgeS === 'number' ? body.lastSeenAgeS : null

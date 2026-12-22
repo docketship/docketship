@@ -18,7 +18,8 @@
         "hot": false,
         "machines": [],
         "slots": null,
-        "releaseLine": null
+        "releaseLine": null,
+        "releasesHeld": 0
       },
       "headline": {
         "busy": 0,
@@ -77,7 +78,8 @@
       "needs": {
         "summary": "",
         "counts": [],
-        "matrix": null
+        "matrix": null,
+        "bugs": 0
       }
     }
   }
