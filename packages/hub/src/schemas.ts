@@ -796,6 +796,7 @@ const StallSchema = z.object({
   repair: z.enum(['settle', 'restart', 'review']).optional().describe('The repair the hub would make; the review makes `settle` and `review` when the owner turned that kind on'),
   headSha: z.string().optional().describe('The PR head a stale-review stall names'),
   held: z.number().int().optional().describe('How many open stories an owner-blocker holds'),
+  since: z.string().optional().describe('The instant (ISO) an owner step began to wait; set on owner-blocker, owner-step-waiting and after-merge-step'),
   detail: z.string(),
   clears: z.string().describe('The hub verb or owner step that clears the stall'),
 })

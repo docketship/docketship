@@ -21,9 +21,12 @@ export interface StatusReviewHooks {
   sync: () => Promise<void>
   /** The `status-review` records of the review. */
   records: () => readonly AutomationRecord[]
+  /** docketship#318: writes one automation record (the card's `status-review-dismissed`). Absent: Dismiss on the morning card answers 501. */
+  record?: (record: AutomationRecord) => Promise<void>
 }
 
-function reportOf(record: AutomationRecord): StatusReviewReport | null {
+/** The report a `status-review` record holds, or null for a record that is no report or holds a value the schema rejects. */
+export function reportOf(record: AutomationRecord): StatusReviewReport | null {
   if (record.rule !== STATUS_REVIEW_RULE || record.key === null) return null
   try {
     const parsed = serviceSchemas['status-review'].find.result.shape.reports.element.safeParse({ dueAt: record.key, ...(JSON.parse(record.value ?? '') as object) })
