@@ -13,6 +13,7 @@ import { queryThreadSeen, recordsOpensQuery, cancelledUserInputQuery, defaultT3D
 import type { CancelledUserInput, MessageFacts, OpenQuestion, OpenTool, PullRequestLink, RunFacts, RunStatus, SourceProblem, SubagentFacts, T3Snapshot, ThreadFacts } from '../../../../src/core/model.js'
 
 import { errorMessage } from '../../../../src/util/errors.js'
+import { HUB_ANSWER_MARKS } from '@docketship/contracts'
 import { decodeThreadFacts } from '../../../../src/t3/thread-facts-decode.js'
 /** The slice of `DatabaseSync` this module uses; tests inject a stand-in. */
 interface T3Db {
@@ -219,7 +220,7 @@ const MACHINE_SOURCES: ReadonlySet<unknown> = new Set(['server', 'mcp', 'provide
 const SERVER_MESSAGES_MAX = 200
 
 /**
- * docketship#5286: what a thread's user messages (oldest first) and answered or approved requests prove about the owner. `ownerTyped` true: a T3 client typed one, or a runtime request was answered or approved.
+ * docketship#5286: what a thread's user messages (oldest first) and answered or approved requests prove about the owner. `ownerTyped` true: a T3 client typed one, or a runtime request was answered or approved by anyone but the hub (docketship#315: `answeredRequestQuery` leaves out a request whose every answer carries the hub's note).
  * False: neither, and `serverUserMessages` lists the ids of the later messages the server sent as the user (a picker reply is one), for the hub to match against its own sends.
  * Neither key: unknown, as for a thread with no user message or one whose source or author is unreadable. T3's idle compactions are left out.
  */
@@ -349,6 +350,10 @@ function* readAll(cutoff: string, prior: Prior | null, schema: { projectRoot?: b
     delete thread.latestItemAt
   }
 
+  // A database built before T3 projected a request's `payload_json` cannot say who answered, so every answer there reads as the owner's (docketship#315).
+  const requestColumns = (yield* all(projectionColumnsQuery('runtime_requests'))).map((col) => col.name)
+  const hasRequestPayload = requestColumns.includes('payload_json')
+
   for (const part of chunks([...reread], CHUNK)) {
     for (const row of yield* all(runsQuery(part, hasRunId, hasItemRunId))) {
       const thread = threads.get(str(row.thread_id) ?? '')
@@ -390,7 +395,7 @@ function* readAll(cutoff: string, prior: Prior | null, schema: { projectRoot?: b
         const threadId = str(row.thread_id) ?? ''
         sent.set(threadId, [...(sent.get(threadId) ?? []), row])
       }
-      const answered = new Set((yield* all(answeredRequestQuery(dk))).map((row) => str(row.thread_id)))
+      const answered = new Set((yield* all(answeredRequestQuery(dk, hasRequestPayload ? HUB_ANSWER_MARKS : []))).map((row) => str(row.thread_id)))
       for (const threadId of dk) {
         const thread = threads.get(threadId)
         if (thread !== undefined) Object.assign(thread, ownerInputOf(sent.get(threadId) ?? [], answered.has(threadId)))
@@ -425,7 +430,6 @@ function* readAll(cutoff: string, prior: Prior | null, schema: { projectRoot?: b
 
   // docketship#822: a thread whose newest user_input request was cancelled. Cancelled requests are few; the thread's newest request by created_at decides.
   // A database whose request table lacks the two time columns still yields a snapshot, without cancelled questions.
-  const requestColumns = (yield* all(projectionColumnsQuery('runtime_requests'))).map((col) => col.name)
   const hasRequestTimes = requestColumns.includes('created_at') && requestColumns.includes('resolved_at')
   const cancelled = hasRequestTimes ? yield* all(cancelledUserInputQuery()) : []
   for (const row of cancelled) {

@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { stopRigs, rig, threadOf, keyOf, auth, type Rig, type AgentThread } from '../../helpers/hub-rig.js'
 import { threadIdFor } from '../../../src/launch/ids.ts'
+import { HUB_ANSWER_MARKS } from '@docketship/contracts'
 
 afterEach(stopRigs)
 
@@ -29,6 +30,8 @@ describe('a question outside the owner-only list (docketship#3834)', () => {
     await until(() => sent(r, 'answer').length === 1)
     expect(sent(r, 'answer')).toMatchObject([{ threadId: ID, text: expect.stringMatching(/^Post it\n/) }])
     expect(sent(r, 'answer')[0]).toMatchObject({ text: expect.not.stringContaining('(Recommended)\n') })
+    // docketship#315: the agent tells this answer from the owner's by the note it carries.
+    expect(HUB_ANSWER_MARKS.some((mark) => String((sent(r, 'answer')[0] as { text?: string }).text).includes(mark))).toBe(true)
     await until(async () => (await defects(r)).length === 1)
     const written = await defects(r)
     expect(written).toHaveLength(1)
