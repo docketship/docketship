@@ -11,7 +11,7 @@ export type StatusReviewRow = Pick<Row, 'key' | 'kind' | 'state'> & { presentati
 
 export type ThreadStallKind = 'thread-outlives-subject' | 'thread-superseded' | 'thread-ended-silent' | 'owner-step-waiting' | 'after-merge-step'
 
-export interface ThreadStall {
+interface ThreadStall {
   kind: ThreadStallKind
   /** The subject key of the story or PR the entry sits on. */
   subject: SubjectKey
@@ -23,7 +23,7 @@ export interface ThreadStall {
   clears: string
 }
 
-export interface ThreadReviewInput {
+interface ThreadReviewInput {
   now: Date
   issues: readonly IssueFacts[]
   prs: readonly Pick<PrSnapshot, 'key' | 'headRef' | 'closes'>[]
