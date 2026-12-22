@@ -176,6 +176,16 @@ The Home **Needs you** card counts open answers, reviews, approvals, and checks 
 
 A thread that hands you a decision writes a brief first: What (one sentence), Why owner, Evidence, Recommendation (one option is marked `(Recommended)`), Options, and Run when you must run a command. The card shows the brief, and pressing an option sends your answer to the thread.
 
+### Clear days
+
+On a day with 20 or more merges into `develop`, the fix rows of Needs you hold no pull request whose only reasons are a merge conflict or a red check that a Fix thread can clear. `docketship fix-clear <owner/repo>` checks this rule. It counts the repo's `develop` merges since 00:00 UTC and reads every pull request row on the hub.
+
+- `fix-clear` exits 0 on a clear day. It also exits 0 on a day with fewer than 20 merges, which proves nothing either way.
+- `fix-clear` exits 1 when a fix row holds a pull request a Fix thread can clear, and names each one.
+- `fix-clear` exits 3 when the hub or `gh` does not answer.
+- A row gated on a person or the launch cap does not count against the rule: a Fix that ended waiting on someone, a held or blocked story, a merge hold, a spent Fix budget, a provider quota, a lost Claude sign-in, or a thread that is live and asking a question. `fix-clear` prints how many it left out.
+- A stacked pull request does not count either. Its Fix waits for its base branch to merge.
+
 ## Threads
 
 A press of Start, or an autostart pass, turns a story into a T3 thread. The agent creates a worktree under the project's `.worktrees/` folder on a new `story/...` branch, and T3 starts a Claude Code thread there with a brief that holds the story, the repo policy and the working rules. The thread writes a failing test first, builds the change, opens one pull request and files follow-ups as issues under an epic.

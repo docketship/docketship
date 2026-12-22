@@ -166,6 +166,23 @@ describe('fix-clear', () => {
     expect(s.out()).toContain('Fix rows gated on a person or the launch cap, not counted: 2')
   })
 
+  // docketship#329: PhasicAI/prediction#1091 and #3721 read `asking` on 2026-12-22. Each live question quotes the App token 403, which sorts the card into the `fix` lane
+  // (src/core/present.ts), and the Fix scan writes no note on a busy row, so `fix-clear` counted both. The row waits on the answer, and no Fix launches on a busy row.
+  it('stops counting a red row whose thread is live and asking a question', async () => {
+    const asking = (number: number, why: Why[]) => {
+      const row = prRow(number, why)
+      return { ...row, fixNote: null, state: { ...row.state, kind: 'busy', work: { kind: 'asking', thread: { threadId: `t${number}` }, question: 'Will James post the review? The App token lookup returned 403.' } } }
+    }
+    const errored = prRow(3, ['checks'])
+    const s = setup([asking(1, ['checks', 'conflict']), asking(2, ['checks']), { ...errored, state: { ...errored.state, kind: 'busy', work: { kind: 'ended', ending: { kind: 'errored' } } } }], 25)
+    expect(await runFixClear(['o/r'], s.io)).toBe(1)
+    expect(s.out()).toContain('Fix rows a Fix thread can clear: 1')
+    expect(s.out()).toContain('- o/r#3: checks')
+    expect(s.out()).not.toContain('- o/r#1')
+    expect(s.out()).not.toContain('- o/r#2')
+    expect(s.out()).toContain('Fix rows gated on a person or the launch cap, not counted: 2')
+  })
+
   it('still counts a red row with no note, a Fix that ended with no push, or one that never started', async () => {
     const open = [
       prRow(1, ['checks']),
