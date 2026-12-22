@@ -338,6 +338,8 @@ Three repair kinds each have a switch in `repairs`, and all three are off until 
 
 Each repair runs through the hub's heal path (`packages/hub/src/heal.ts`): one repair per subject and cause per 24 hours, with a `heal:status-review-settle-finished`, `heal:status-review-settle-replaced` or `heal:status-review-restart-review` record written before the send. The cause is the thread id for a settle and the head sha for a review. The hub reads the thread, the row and the PR again right before each repair and skips a case that no longer reads the same. A hub that does not hold the `settle` class (a settle) or the `launch` class (a review) sends nothing. One run settles at most 25 threads; the rest are listed as `left` for the next run. The report's `repairs` list names each action with its `result`: `repaired`, `skipped`, `failed`, `capped` (the 24-hour cap held) or `left`.
 
+The newest report raises one Needs you card, `env:status-review`. The card lists the report's owner steps (stall kinds `owner-blocker`, `owner-step-waiting` and `after-merge-step`) oldest first, each with its age and a link to its row, then a count of the repairs the report names (`repairs`, written by the repairing story docketship#317) per kind. A report with no owner step and no repair raises no card, and the next report replaces the card. Dismiss (`POST /api/rows/env:status-review:dismiss`) writes a `status-review-dismissed` record keyed by the report's due instant, so the card stays away until the next report.
+
 ## local.json
 
 `local.json` holds settings that belong to one Mac and one person. A missing file reads as empty. The file is strict: an unknown key is an error (`LocalConfigSchema` in `src/config/local-config.ts`).

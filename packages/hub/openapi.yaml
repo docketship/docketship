@@ -15525,6 +15525,9 @@ paths:
                                     type: integer
                                     minimum: -9007199254740991
                                     maximum: 9007199254740991
+                                  since:
+                                    description: The instant (ISO) an owner step began to wait; set on owner-blocker, owner-step-waiting and after-merge-step
+                                    type: string
                                   detail:
                                     type: string
                                   clears:
@@ -15785,6 +15788,9 @@ paths:
                                     type: integer
                                     minimum: -9007199254740991
                                     maximum: 9007199254740991
+                                  since:
+                                    description: The instant (ISO) an owner step began to wait; set on owner-blocker, owner-step-waiting and after-merge-step
+                                    type: string
                                   detail:
                                     type: string
                                   clears:

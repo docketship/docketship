@@ -33,6 +33,8 @@ import { lessonPolicyOf } from '../../../src/core/lesson.ts'
 import { buildPageRows, createPageRowReuse, currentThreadIdOf, projectOfRepo } from './rows/page-rows.ts'
 import type { PageRow } from '../../../src/core/page-rows-types.ts'
 import { repoOffRows, repoOfRepoOffKey } from './rows/repo-off-card.ts'
+import { STATUS_REVIEW_RULE } from '../../../src/core/status-review.ts'
+import { newestReport, STATUS_REVIEW_CARD_KEY, STATUS_REVIEW_DISMISSED_RULE, statusReviewCardRows, type CardReport } from './rows/status-review-card.ts'
 import { lessonIdOfRowKey, lessonRows } from './rows/lesson-card.ts'
 import { createCarriedLessons, type CarriedLessonsReads } from './rows/carried-lessons.ts'
 import type { LessonPromotions } from './lesson-promotion.ts'
@@ -127,6 +129,8 @@ export interface RowsOptions {
   repoOffAt?: () => Promise<ReadonlyMap<string, string>> | ReadonlyMap<string, string>
   /** docketship#4304: the `turn-on` verb of a repo-off card: switches the repo on through the same path as `POST /api/repo-settings:switch`, so the journal names who pressed it. Absent: the verb answers 501. */
   turnRepoOn?: (repo: string, params: Params) => Promise<void>
+  /** docketship#318: the nightly status review's reports and records, behind the morning card `env:status-review` and its Dismiss. `record` absent: Dismiss answers 501. Its changes must move `ledgerVersion`. Default: no card. */
+  statusReviewCard?: { reports: () => readonly CardReport[]; records: () => readonly AutomationRecord[]; record?: (record: AutomationRecord) => Promise<void> }
   /** #2103: who is looking, as the bridge's `createViewerReader` resolves it. A row addressed to someone else moves to Waiting, as in the bridge's page rows. `null` (unresolved) leaves every row as derived. Default: none. */
   viewer?: () => Promise<Viewer | null> | Viewer | null
   /**
@@ -618,7 +622,7 @@ export const createRowsService = (deps: RowsDeps) => {
     // docketship#4304: a repo on the autostart list that is switched off gets a card of its own. The card is no issue, so it joins after the GitHub checks above. docketship#4075: a lesson's row joins there too.
     const lessonPolicies = deps.policy?.() ?? EMPTY_POLICY
     const lessonCards = lessonRows(deps.lessons?.facts() ?? [], { now: at.getTime(), project: (repo) => projectOfRepo(projects, repo), threadUrlFor, policy: (repo) => lessonPolicyOf(lessonPolicies, repo), autoPromotes: (repo) => deps.lessons?.autoPromotes(repo) === true })
-    const frozen = await withRepoOffCards([...withCarriedLessons(rows, deps.lessons, at.getTime(), (repo) => lessonPolicyOf(lessonPolicies, repo)), ...lessonCards.rows.map((row) => frozenCopy(row))])
+    const frozen = await withRepoOffCards([...withCarriedLessons(rows, deps.lessons, at.getTime(), (repo) => lessonPolicyOf(lessonPolicies, repo)), ...lessonCards.rows.map((row) => frozenCopy(row)), ...withStatusReviewCard()])
     // docketship#2776: the count and the key lookup a launch press reads, made once per compute with the held rows, so a press lists no rows.
     return { rows: frozen, validUntil: threadsDown ? at.getTime() : Math.min(factsUntil, rowsUntil, lessonCards.nextChangeAt, deployWaitDue), core: new Map(derived.rows.map((row) => [row.key, row])), byKey: new Map(frozen.map((row) => [row.key, row])), running: runningThreadCount(frozen) }
   }
@@ -631,6 +635,11 @@ export const createRowsService = (deps: RowsDeps) => {
    */
   const cardCheck = createCardCheck(deps.log)
   /** docketship#4304: appends the repo-off cards to the rows of one compute. */
+  /** docketship#318: the morning card of the nightly status review, from its newest report. */
+  const withStatusReviewCard = (): PageRow[] => {
+    const hooks = deps.statusReviewCard
+    return hooks === undefined ? [] : statusReviewCardRows(hooks.reports(), hooks.records()).map((row) => frozenCopy(row))
+  }
   const withRepoOffCards = async (rows: PageRow[]): Promise<PageRow[]> => {
     const autostart = deps.autostartRepos?.() ?? null
     if (autostart === null || autostart.length === 0) return rows
@@ -932,6 +941,7 @@ export const createRowsService = (deps: RowsDeps) => {
     },
     async dismiss(_data: unknown, params: Params): Promise<PageRow> {
       const key = keyFromParams(params)
+      if (key === STATUS_REVIEW_CARD_KEY) return dismissStatusReviewCard(key, params)
       const core = await coreRowOf(key)
       // docketship#2713: a row whose thread holds an open question cannot settle until T3 drops the question, so Dismiss dismisses the question and then settles the thread. The dismissal carries no answer.
       const asking = currentThreadIdOf(await pageRowOf(key))
@@ -1004,6 +1014,18 @@ export const createRowsService = (deps: RowsDeps) => {
     },
   }
 
+  /** docketship#318: Dismiss on the morning card records the newest report as dismissed; the card stays away until the next report. A key with no card held is a 404. */
+  const dismissStatusReviewCard = async (key: string, params: Params): Promise<PageRow> => {
+    const hooks = deps.statusReviewCard
+    const before = await pageRowOf(key)
+    if (hooks?.record === undefined) throw new NotImplemented('This hub has no store to write the dismissal of the status review card to')
+    const newest = newestReport(hooks.reports(), hooks.records())
+    if (newest === null) throw new Conflict(`${key} has no report to dismiss`)
+    await hooks.record({ threadId: STATUS_REVIEW_RULE, rule: STATUS_REVIEW_DISMISSED_RULE, key: newest.report.dueAt, value: null, at: now().toISOString() })
+    await deps.settle?.()
+    const after = (await afterWrite()).find((row) => row.key === key)
+    return structuredClone(after ?? { ...before, presentation: { ...before.presentation, section: 'done', actions: [], cleared: { kind: 'other', ref: key, text: 'The nightly review card was dismissed' } } })
+  }
   /** docketship#4075: runs a lesson verb on a `lesson:` row and answers the row as the next compute reads it; a row that is gone then answers as done with `gone` as the cause. */
   const lessonVerb = async (params: Params, verb: string, run: (verbs: LessonPromotions, id: string) => Promise<unknown>, gone: (id: string) => string): Promise<PageRow> => {
     const key = keyFromParams(params)

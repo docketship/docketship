@@ -35,6 +35,8 @@ interface Stall {
   headSha?: string
   /** How many open stories an `owner-blocker` holds; absent on every other kind. */
   held?: number
+  /** docketship#318: the instant (ISO) an owner step began to wait, so the morning card can show its age. Set on `owner-blocker`, `owner-step-waiting` and `after-merge-step`; absent on every other kind. */
+  since?: string
   /** One sentence naming what is stuck. */
   detail: string
   /** The hub verb or owner step that clears it. */
@@ -82,6 +84,7 @@ function ownerBlockers(input: StatusReviewInput): Stall[] {
       kind: 'owner-blocker',
       subject: blocker.key,
       held: dependents.length,
+      since: blocker.updatedAt,
       detail: `${ref} waits on the owner and holds ${dependents.length} stories: ${names}`,
       clears: `answer the parked question on ${blocker.url}`,
     })

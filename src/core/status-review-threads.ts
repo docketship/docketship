@@ -19,6 +19,8 @@ interface ThreadStall {
   threadId?: string
   /** The repair the hub would make: `settle` the thread, or `restart` the row's work. Absent on an owner step. */
   repair?: 'settle' | 'restart'
+  /** docketship#318: the instant (ISO) an owner step began to wait. Set on `owner-step-waiting` and `after-merge-step`; absent on every other kind. */
+  since?: string
   detail: string
   clears: string
 }
@@ -89,6 +91,7 @@ export function reviewThreadStalls(input: ThreadReviewInput): ThreadStall[] {
     afterMerge.push({
       kind: 'after-merge-step',
       subject: issue.key,
+      since: issue.updatedAt,
       ...(carrier === undefined ? {} : { threadId: carrier.threadId }),
       detail: `${refOf(issue)} has an after-merge step left: ${bullet ? 'an unanswered post-merge question' : item ? 'an unaccepted owner item' : 'its thread names the step'}`,
       clears: `finish the after-merge step on ${issue.url}; its thread is not settled until then`,
@@ -159,6 +162,7 @@ export function reviewThreadStalls(input: ThreadReviewInput): ThreadStall[] {
     owner.push({
       kind: 'owner-step-waiting',
       subject: row.key,
+      since,
       detail: `${refOf(issue)} has waited ${Math.floor(waitedMs / (24 * 60 * 60_000))} days on the owner`,
       clears: `the owner step on ${issue.url}`,
     })
