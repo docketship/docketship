@@ -114,12 +114,12 @@ describe('closed-subject sweep (docketship#5286)', () => {
     const subject = `pr:${REPO}#7`
     const id = threadIdFor(subject, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
     const hubText = 'Post it\n\n(Applied by the hub: this question is not on the owner-only list, so the option the thread marked (Recommended) is the answer, and the owner was not asked. Reply here to change it.)'
-    const fromT3 = (answer: string, extra: (db: DatabaseSync) => void = () => {}): ThreadFacts => {
+    const fromT3 = (answer: string, extra: (db: DatabaseSync) => void = () => {}, quietHours = 30): ThreadFacts => {
       const dir = tmpDir('closed-sweep-t3-')
       const db = new DatabaseSync(join(dir, 'statev2.sqlite'))
       createT3Projection(db, { runId: true, runtimeRequestTimes: true, runtimeRequestPayload: true })
-      const at = iso(-30 * 60 * MIN)
-      db.prepare('INSERT INTO orchestration_v2_projection_threads VALUES (?, ?, ?, NULL, NULL, ?)').run(id, at, at, JSON.stringify({ branch: null, lineage: { parentThreadId: null }, pullRequests: [], opens: { openedAt: Date.parse(iso(-29 * 60 * MIN)), score: 0 } }))
+      const at = iso(-quietHours * 60 * MIN)
+      db.prepare('INSERT INTO orchestration_v2_projection_threads VALUES (?, ?, ?, NULL, NULL, ?)').run(id, at, at, JSON.stringify({ branch: null, lineage: { parentThreadId: null }, pullRequests: [], opens: { openedAt: Date.parse(at), score: 0 } }))
       db.prepare('INSERT INTO orchestration_v2_projection_runs (run_id, thread_id, status, ordinal, requested_at) VALUES (?, ?, ?, 1, ?)').run('run-1', id, 'completed', at)
       db.prepare('INSERT INTO orchestration_v2_projection_messages VALUES (?, ?, ?, 0, ?, ?)').run('brief', id, 'user', at, JSON.stringify({ text: 'x', createdBy: 'user', creationSource: 'server' }))
       db.prepare('INSERT INTO orchestration_v2_projection_runtime_requests (runtime_request_id, thread_id, node_id, kind, status, created_at, resolved_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run('req-1', id, 'node-1', 'user_input', 'resolved', at, at, JSON.stringify({ answers: { q1: answer } }))
@@ -133,6 +133,10 @@ describe('closed-subject sweep (docketship#5286)', () => {
 
     it('settles when only the hub answered, quiet for a day', async () => {
       expect((await merged([fromT3(hubText)]).runner.pass()).settled).toEqual([{ rule: 'settle-closed', threadId: id }])
+    })
+    it('settles after 25 quiet hours and holds the thread at 23, the 24-hour limit the hub answer leaves unchanged', async () => {
+      expect((await merged([fromT3(hubText, () => {}, 25)]).runner.pass()).settled).toEqual([{ rule: 'settle-closed', threadId: id }])
+      expect((await merged([fromT3(hubText, () => {}, 23)]).runner.pass()).settled).toEqual([])
     })
     it('does not settle when the owner gave the answer', async () => {
       expect((await merged([fromT3('Post it')]).runner.pass()).settled).toEqual([])
