@@ -32,11 +32,17 @@ const GATED_NOTE_KINDS = new Set(['story-wait', 'spent', 'attempts-spent', 'aske
 interface BlockingRow {
   ref: string
   reasons: string[]
-  /** True when the row's Fix note says a person (a held or blocked story, a merge hold the Fix asked the owner to press or one that stops the escalated Fix, a person the Fix ended waiting on) or the spent launch cap gates its Fix. A provider quota end gates it too (docketship#5439), and so does a Claude authentication end (docketship#5521). */
+  /** True when the row's thread is live and asking a question (docketship#329), or the row's Fix note says a person (a held or blocked story, a merge hold the Fix asked the owner to press or one that stops the escalated Fix, a person the Fix ended waiting on) or the spent launch cap gates its Fix. A provider quota end gates it too (docketship#5439), and so does a Claude authentication end (docketship#5521). */
   gated: boolean
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * docketship#329: a row whose thread is live and asking a question waits on that answer, and the Fix scan launches nothing on a busy row (src/launch/autostart.ts),
+ * so it writes the row no note. A question that quotes the hub's credential 403 still sorts the card into the `fix` lane (src/core/present.ts).
+ */
+const isAsking = (state: unknown): boolean => isRecord(state) && state.kind === 'busy' && isRecord(state.work) && state.work.kind === 'asking'
 
 /** A needs-you Fix row for a PR whose reasons are all clearable and whose base is no other open PR's branch; null for every other row. `gated` marks the row `fixNote` says a person or the launch cap holds. */
 function blockingOf(row: unknown): BlockingRow | null {
@@ -51,7 +57,7 @@ function blockingOf(row: unknown): BlockingRow | null {
   const reasons = facts.why.filter((w): w is string => typeof w === 'string')
   if (reasons.length !== facts.why.length || !reasons.every((r) => CLEARABLE.has(r))) return null
   const note = typeof row.fixNote === 'string' ? row.fixNote : null
-  return { ref: row.key.replace(/^[a-z]+:/, ''), reasons, gated: GATED_NOTE_KINDS.has(classifyFixNote(note).kind) }
+  return { ref: row.key.replace(/^[a-z]+:/, ''), reasons, gated: GATED_NOTE_KINDS.has(classifyFixNote(note).kind) || isAsking(state) }
 }
 
 async function readRows(hub: { url: string; token: string }, fetcher: typeof fetch): Promise<unknown[]> {
