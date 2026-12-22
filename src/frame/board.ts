@@ -4,14 +4,14 @@ import type { FrameBoard } from '@docketship/contracts'
 import type { EnvView } from '../../packages/hub/src/env-service.js'
 import type { RunwayResponse } from '../usage/runway-response.js'
 import { ownerQueue, needsYouTotal, type AttentionRow } from '../core/attention.js'
-import { machineTileOf, repoRowsOf, shortDate, slotCountsOf, slotNote } from '../core/env-board.js'
+import { machineName, machineTileOf, repoRowsOf, shortDate, slotCountsOf, slotNote } from '../core/env-board.js'
 import { backlogSummary, healthSummary, needsCardSummary } from '../core/home-summary.js'
 import { needsCountsOf, needsMatrixOf } from '../core/needs-board.js'
 import type { ScorecardDay } from '../core/scorecard.js'
 import { allowanceWindow, displayNames, dollarsLeft, loginDots, poolIsHot, runwayHead, subscriptionWindow } from '../core/runway-view.js'
 import { capacityView, fleetView, movingRows, multipleView, qualityView } from '../page/v2/model.js'
 
-type BoardEnv = Pick<EnvView, 'machines' | 'chips' | 'ci' | 'workLeft'> & Partial<Pick<EnvView, 'releases'>>
+type BoardEnv = Pick<EnvView, 'machines' | 'chips' | 'ci' | 'workLeft'> & Partial<Pick<EnvView, 'releases' | 'machinesDown'>>
 
 interface BoardInputs {
   env: BoardEnv
@@ -90,6 +90,9 @@ function movingOf(env: BoardEnv, scorecard: readonly ScorecardDay[] | null, now:
 
 const pctOf = (part: number | null | undefined): number | null => (part === null || part === undefined || !Number.isFinite(part) ? null : Math.min(100, Math.max(0, Math.round(part))))
 
+/** A machine the hub knows and has no load reading from: it keeps its place on the frame, with empty bars. `machinesDownOf` (env-service.ts) words the reason. */
+const downMachine = (m: { machine: string; reason: string }): FrameBoard['health']['machines'][number] => ({ name: machineName(m.machine), machine: m.machine, hot: false, state: m.reason.startsWith('agent not connected') ? 'offline' : 'silent', fillPct: 0, tickPct: null, read: m.reason, cpuPct: null, memPct: null })
+
 export function boardOf({ env, runway, needsRows, bugs, asks, scorecard, now }: BoardInputs): FrameBoard {
   const slots = slotCountsOf(env.machines)
   const queue = ownerQueue(needsRows)
@@ -101,7 +104,7 @@ export function boardOf({ env, runway, needsRows, bugs, asks, scorecard, now }: 
     health: {
       summary: healthSummary(env.machines),
       hot: env.machines.some((m) => m.state === 'hot'),
-      machines: env.machines.map((m) => { const t = machineTileOf(m); return { name: t.name, machine: m.machine, hot: t.hot, fillPct: t.fillPct, tickPct: t.tickPct, read: t.read, cpuPct: pctOf(m.cpuBusy === null ? null : m.cpuBusy * 100), memPct: pctOf(m.freeMemoryPct === null ? null : 100 - m.freeMemoryPct) } }),
+      machines: [...env.machines.map((m) => { const t = machineTileOf(m); return { name: t.name, machine: m.machine, hot: t.hot, state: t.hot ? ('hot' as const) : ('ok' as const), fillPct: t.fillPct, tickPct: t.tickPct, read: t.read, cpuPct: pctOf(m.cpuBusy === null ? null : m.cpuBusy * 100), memPct: pctOf(m.freeMemoryPct === null ? null : 100 - m.freeMemoryPct) } }), ...(env.machinesDown ?? []).map(downMachine)],
       slots: slots === null ? null : { ...slots, note: slotNote(slots) },
       releaseLine: releaseLineOf(env.releases ?? []),
       releasesHeld: (env.releases ?? []).length,

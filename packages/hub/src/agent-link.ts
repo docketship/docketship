@@ -60,6 +60,10 @@ type MachinePayload = Omit<Extract<HubToAgentMessage, { kind: 'machine' }>, 'v' 
 export type RetireCandidate = { threadId: string; branch: string | null; machineId?: string }
 /** #2255: the PR a `stop-wakes` command limits its watch stop to. */
 export type SamplesMessage = Extract<AgentToHubMessage, { kind: 'samples' }>
+/** The parts one samples message carries (`resources`, `openrouter`): an agent sends one per message. */
+const samplePartsOf = (message: SamplesMessage): string => Object.keys(message).filter((key) => key !== 'v' && key !== 'kind').sort().join('+')
+/** How long one sample may take to store before the log names it. */
+const SLOW_SAMPLE_MS = 60_000
 export type StopWakesPr = { repo: string; number: number }
 
 export interface AgentLinkOptions {
@@ -111,6 +115,8 @@ export interface AgentLinkOptions {
   onChange?: () => void
   /** docketship#3154: the per-machine agent tokens a pairing code redeems to. Default: an in-memory store, so the tokens last as long as this process. */
   machineTokens?: MachineTokens
+  /** How long one sample may take to store before the log names it; default 60 s. */
+  slowSampleMs?: number
   /** #2364: stores the samples a machine's agent sent. Absent: the welcome does not list `samples`, so an agent sends none. A rejection is logged. */
   onSamples?: (machineId: string, samples: SamplesMessage) => Promise<void>
   /**
@@ -724,8 +730,9 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
     // Messages of one socket apply one at a time, in arrival order, because the store is async.
     let queue: Promise<void> = Promise.resolve()
     // docketship#5532: a `samples` message (the machine's load, tokens and activity) has its own queue once the hello has named the machine. It reads nothing the other messages write, and a store write
-    // that has not settled in the main queue would otherwise hold the load reading back, so the Fleet panel read `0 / 0 BUSY` with both agents connected. Samples keep their order among themselves.
-    let samplesQueue: Promise<void> = Promise.resolve()
+    // that has not settled in the main queue would otherwise hold the load reading back, so the Fleet panel read `0 / 0 BUSY` with both agents connected. Samples of one part keep their order.
+    // Each part has its own lane: a usage write that never settled after a restart (2026-12-22) held every load reading back, and the hub showed no machine.
+    const samplesQueues = new Map<string, Promise<void>>()
     socket.on('message', (data) => {
       heardAt.set(socket, now())
       let raw: unknown
@@ -743,7 +750,19 @@ export function createAgentLink(options: AgentLinkOptions): AgentLink {
       const logFailure = (error: unknown): void => log(`agent link: ${error instanceof Error ? error.message : String(error)}`)
       if (parsed.data.kind === 'samples' && session.machineId !== null) {
         const message = parsed.data
-        samplesQueue = samplesQueue.then(() => onAgentMessage(socket, session, message)).catch(logFailure)
+        const part = samplePartsOf(message)
+        const slowMs = options.slowSampleMs ?? SLOW_SAMPLE_MS
+        const machineId = session.machineId
+        const store = async (): Promise<void> => {
+          const slow = setTimeout(() => log(`agent link: ${machineId}'s ${part} sample is still storing after ${Math.round(slowMs / 1000)} s; later ${part} samples wait for it`), slowMs)
+          slow.unref()
+          try {
+            await onAgentMessage(socket, session, message)
+          } finally {
+            clearTimeout(slow)
+          }
+        }
+        samplesQueues.set(part, (samplesQueues.get(part) ?? Promise.resolve()).then(store).catch(logFailure))
         return
       }
       queue = queue.then(() => onAgentMessage(socket, session, parsed.data)).catch(logFailure)

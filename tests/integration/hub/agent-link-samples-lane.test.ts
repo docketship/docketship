@@ -22,9 +22,9 @@ afterEach(async () => {
 /** A thread store whose `retain` (the hello's write of the machine's boot) never settles, as a store that has lost its connection behaves. */
 const stalledStore = (): ThreadStore => ({ ...createMemoryThreadStore(), retain: () => new Promise<void>(() => undefined) })
 
-async function connect(store: ThreadStore): Promise<{ received: SamplesMessage[]; socket: WebSocket }> {
+async function connect(store: ThreadStore, stuck: (samples: SamplesMessage) => boolean = () => false, log: (line: string) => void = () => undefined, slowSampleMs?: number): Promise<{ received: SamplesMessage[]; socket: WebSocket }> {
   const received: SamplesMessage[] = []
-  const link = createAgentLink({ store, timeoutMs: 5000, log: () => undefined, newId: () => 'id', onSamples: async (_machineId, samples) => void received.push(samples) })
+  const link = createAgentLink({ store, timeoutMs: 5000, log, newId: () => 'id', ...(slowSampleMs === undefined ? {} : { slowSampleMs }), onSamples: (_machineId, samples) => { if (stuck(samples)) return new Promise<void>(() => undefined); received.push(samples); return Promise.resolve() } })
   links.push(link)
   const { server, port } = await listenHub(createHubApp({ token: TOKEN, version: '1', link }))
   servers.push(server)
@@ -58,5 +58,21 @@ describe('agent link: a samples message does not wait for an earlier store write
     const deadline = Date.now() + 2000
     while (received.length < 2 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
     expect(received.map((m) => m.resources?.loadOne)).toEqual([1, 2])
+  })
+
+  // 2026-12-22: after a hub restart one usage write never settled, and every load reading behind it waited: the hub showed no machine for as long as it ran.
+  const hello = { v: 1, kind: 'hello', machineId: 'alpha', agentVersion: '0', t3EnvironmentId: null, bootId: 'b', lastSeq: 0, commandKinds: ['welcome'] }
+  const STUCK = { v: 1, kind: 'samples', openrouter: { at: '2026-12-22T19:56:40.000Z', keys: [{ accountKey: 'a'.repeat(16), spendUsd: 1, remainingUsd: 9, resetsAt: null }] } }
+
+  it('hands on the load reading while an earlier sample of another kind is still being stored, and logs which one is stuck', async () => {
+    const lines: string[] = []
+    const { received, socket } = await connect(createMemoryThreadStore(), (samples) => samples.openrouter !== undefined, (line) => void lines.push(line), 30)
+    const welcome = welcomed(socket)
+    socket.send(JSON.stringify(hello))
+    await welcome
+    socket.send(JSON.stringify(STUCK))
+    socket.send(JSON.stringify({ v: 1, kind: 'samples', resources: RESOURCES }))
+    await expect.poll(() => received.map((s) => s.resources?.loadOne), { timeout: 2000 }).toEqual([3.2])
+    await expect.poll(() => lines.filter((l) => l.includes('still storing')), { timeout: 2000 }).toEqual(["agent link: alpha's openrouter sample is still storing after 0 s; later openrouter samples wait for it"])
   })
 })

@@ -128,6 +128,7 @@ const FrameBoardMachineSchema = z.object({
   name: z.string().describe('`Studio-2`: the machine name without its domain'),
   machine: z.string().describe('`Studio-2.local`: the full name the hub knows the machine by; the health check probes it'),
   hot: z.boolean(),
+  state: z.enum(['ok', 'hot', 'silent', 'offline']).describe('`silent`: the agent is connected and sends no load reading; `offline`: the agent is not connected'),
   fillPct: z.number().describe('The load meter\'s fill, 0 to 100'),
   tickPct: z.number().nullable().describe('The limit tick on the meter, 0 to 100; null when the machine has no max load'),
   read: z.string().describe('`0.2/core · 15% CPU · 33% mem free`'),
