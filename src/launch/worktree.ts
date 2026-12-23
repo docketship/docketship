@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import type { ThreadFacts } from '../core/model.js'
@@ -327,11 +327,11 @@ export interface PrepareProbes {
   platform?: NodeJS.Platform
 }
 
-/** #361: Spotlight indexes every linked worktree and feeds `fseventsd` path churn; this empty file in the worktrees directory stops it. Best-effort: a failure warns and the launch goes on. */
-async function markNeverIndex(worktreesDir: string): Promise<void> {
+/** #361: Spotlight indexes every linked worktree and feeds `fseventsd` path churn; this empty file in the worktrees directory stops it. Best-effort: a failure warns and the launch goes on. Synchronous, so the launch's own timers (the 3 s fetch wait) do not wait on a disk write. */
+function markNeverIndex(worktreesDir: string): void {
   try {
-    await mkdir(worktreesDir, { recursive: true })
-    await writeFile(join(worktreesDir, NEVER_INDEX_MARKER), '', { flag: 'a' })
+    mkdirSync(worktreesDir, { recursive: true })
+    appendFileSync(join(worktreesDir, NEVER_INDEX_MARKER), '')
   } catch (error) {
     console.warn(`could not write ${NEVER_INDEX_MARKER} in ${worktreesDir}: ${errorMessage(error)}`)
   }
@@ -420,7 +420,7 @@ async function prepareWorktreeOnce(
   }
 
   if (probes.quarantine !== undefined) await quarantineLeftoverDir(dir, list.stdout, probes.quarantine)
-  if (probes.platform === 'darwin') await markNeverIndex(join(projectRoot, '.worktrees'))
+  if (probes.platform === 'darwin') markNeverIndex(join(projectRoot, '.worktrees'))
 
   // INBOX-8 (#27): a PR's own head branch: fetch it from origin, then check out a local branch tracking it.
   const remoteRef = `refs/remotes/origin/${branch}`
