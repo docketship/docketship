@@ -21,7 +21,7 @@ Each card gets pass, fail or n/a on each item. A fail quotes the text or names t
 |---|---|---|
 | V1 | The card reads top to bottom and left to right: what happened, the question, Claude's recommendation, the buttons. DOM order matches visual order. | DOM (element boxes) |
 | V2 | Each block has a visible header (What it changes, Why it's yours, Do this, Run this). | DOM |
-| V3 | The card is scannable. No sentence or near-copy (over 60% shared words) appears in two fields. Body text stays under a set line count per block. | DOM text |
+| V3 | The card is scannable. No sentence or near-copy appears in two fields: two fields of 6 or more distinct words, not counting filler words such as "the" and "and", fail when 60% of the shorter one's words appear in the other (`repeatsWords`, `src/core/card-headline.ts`). Both card renderers use the same test: After this is left out when it restates an option's outcome or the recommendation, and the story title when What it changes restates it, except on a card with a Run block, where the title names the thread (V9). Body text stays under a set line count per block. | DOM text |
 | V4 | The key line (the question) stands out from the body by size, weight or color. | DOM computed style, then vision |
 | V5 | The card states the question, and the answers sit next to it as buttons. | DOM, then vision |
 | V6 | Claude's recommendation is on the card, and the recommended button is visibly marked and is the first choice. Footer verbs (Settle thread, Discuss in T3, Open issue) are not choices. A run with no question beside it carries the pick tag when the card has a recommendation. | DOM |

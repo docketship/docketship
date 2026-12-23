@@ -290,6 +290,18 @@ export const SHAPES: CardShape[] = [
         options: '',
       }, { ownerRun: { commands: ['cd ~/work/widgets', 'pnpm count --env staging'], where: 'example-host, in acme/widgets', when: 'now', changes: 'read-only', pasteBack: 'the printed row count' } }),
     },
+  },  {
+    // A card prints each fact once: After this that restates the first option's outcome, and a title that What it changes restates, draw nothing.
+    slug: 'pr-insight-repeats-option-and-title',
+    kind: 'pr',
+    title: 'fix(hooks): retry failed webhooks with exponential backoff and jitter',
+    state: idle({ kind: 'mergeable' }),
+    context: pr(),
+    after: (rows) => rows.map((row) => {
+      const d = row.presentation.decision!
+      const first = d.options[0]!
+      return { ...row, presentation: { ...row.presentation, decision: { ...d, changes: 'Failed webhooks now retry with exponential backoff and jitter, up to five times.', after: `After ${first.label}: ${first.outcome}.` } } }
+    }),
   },
 ]
 

@@ -50,6 +50,23 @@ describe('a card draws its insight (docketship#184)', () => {
     await cardShown()
     expect([...document.querySelectorAll('[data-insight]')].map((b) => b.getAttribute('data-insight'))).toEqual(['changes'])
   })
+  it('draws no After this when it restates an option the card shows', async () => {
+    show(card({ after: 'After Merge: merge the PR now.' }))
+    await cardShown()
+    expect(block('after')).toBeNull()
+  })
+  it('draws no After this when it restates the recommendation', async () => {
+    show(card({ after: 'After Merge: the release workflow change lands on develop tonight.', recommendation: 'Merge. The release workflow change lands on develop tonight.' }))
+    await cardShown()
+    expect(block('after')).toBeNull()
+  })
+  it('draws no story title when What it changes restates it', async () => {
+    const row = card({ changes: 'The promote job now opens the release PR with the bot token.' })
+    show({ ...row, title: 'feat(ci): the promote job opens the release PR with the token' } as AttentionRow)
+    await cardShown()
+    expect(block('changes')).not.toBeNull()
+    expect(document.querySelector('[data-story]')).toBeNull()
+  })
   it('labels a risk that is not reversible', async () => {
     show(card({ risk: { level: 'high', reversible: false, reason: 'It rewrites the release workflow.' } }))
     await cardShown()

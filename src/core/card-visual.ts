@@ -1,4 +1,5 @@
 // reqts/needs-card-visual-audit.md: rubric V1 to V4, V6, V8 and V10 on the DOM record of one rendered Needs-you card. Pure; the browser test and the audit CLI build the record.
+import { repeatsWords } from './card-headline.js'
 
 type CardRole = 'headline' | 'header' | 'body' | 'recommendation' | 'button' | 'run-block' | 'other'
 
@@ -38,10 +39,6 @@ export interface VisualProblem {
 
 /** Two elements whose tops differ by less than this many pixels sit on one visual row, and read left to right. */
 const ROW_TOLERANCE = 8
-/** V3: an element needs this many words before it is compared. */
-const MIN_WORDS = 6
-/** V3: the share of the shorter element's words found in the other. */
-const SHARED_SHARE = 0.6
 /** V4: the headline's size, as a multiple of the median body size. */
 const HEADLINE_RATIO = 1.15
 
@@ -91,17 +88,12 @@ function headerProblems(elements: CardElement[]): VisualProblem[] {
   })
 }
 
-const wordsOf = (text: string): Set<string> => new Set(text.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w !== ''))
-
 /** V3: no two elements of 6 or more words share 60 percent of the shorter one's words. The crumb and the ask header (role `other`) repeat the row's repo and number by design, so they are not compared. */
 function duplicateProblems(elements: CardElement[]): VisualProblem[] {
-  const long = elements.filter((e) => e.role !== 'other').map((e) => ({ e, words: wordsOf(e.text) })).filter((x) => x.words.size >= MIN_WORDS)
+  const compared = elements.filter((e) => e.role !== 'other')
   const out: VisualProblem[] = []
-  long.forEach((a, i) => {
-    for (const b of long.slice(i + 1)) {
-      const shared = [...a.words].filter((w) => b.words.has(w)).length
-      if (shared / Math.min(a.words.size, b.words.size) >= SHARED_SHARE) out.push(problem('V3', `${quote(a.e.text)} and ${quote(b.e.text)} share most of their words`))
-    }
+  compared.forEach((a, i) => {
+    for (const b of compared.slice(i + 1)) if (repeatsWords(a.text, b.text)) out.push(problem('V3', `${quote(a.text)} and ${quote(b.text)} share most of their words`))
   })
   return out
 }
