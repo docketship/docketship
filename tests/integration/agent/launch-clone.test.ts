@@ -21,7 +21,7 @@ const launchOf = (requestId: string, repo = REPO): Launch =>
     launch: { subjectKey: SUBJECT, kind: 'start' },
   }) as Launch
 
-function setup(options: { cloneUrl?: (repo: string) => string; noClones?: boolean } = {}) {
+function setup(options: { cloneUrl?: (repo: string) => string; noClones?: boolean; checkout?: string } = {}) {
   const remote = realTmpDir('agent-remote-')
   git(remote, 'init', '-q', '-b', 'main')
   writeFileSync(join(remote, 'README.md'), 'hello\n')
@@ -41,7 +41,7 @@ function setup(options: { cloneUrl?: (repo: string) => string; noClones?: boolea
   } as unknown as Parameters<typeof createT3Commands>[0]['client']
   const commands = createT3Commands({
     client, newId: (() => { let n = 0; return () => `generated-id-${++n}` })(), openThread: async () => {}, environmentId: () => null, warn: () => {},
-    worktrees: { git: nodeGitRunner(), checkoutFor: () => undefined, stateDir, now: () => NOW, ...(options.noClones === true ? {} : { clonesDir, cloneUrl: options.cloneUrl ?? (() => remote) }) },
+    worktrees: { git: nodeGitRunner(), checkoutFor: () => options.checkout, stateDir, now: () => NOW, ...(options.noClones === true ? {} : { clonesDir, cloneUrl: options.cloneUrl ?? (() => remote) }) },
   } as Parameters<typeof createT3Commands>[0])
   return { remote, clonesDir, calls, commands, created, known: new Map() }
 }
@@ -57,6 +57,22 @@ describe('docketship#2292: a launch for a repo the agent has no checkout for', (
     const [launched] = t.calls.launch
     expect((launched as { worktreePath?: string }).worktreePath?.startsWith(join(clone, '.worktrees'))).toBe(true)
     expect(existsSync((launched as { worktreePath?: string }).worktreePath ?? '')).toBe(true)
+  })
+
+  // Live, 2026-12-23: the registry named a folder the machine did not have, and every start of six subjects failed with `git worktree prune failed: spawn git ENOENT`.
+  it('clones the repo when the registry names a checkout folder that does not exist on this machine', async () => {
+    const t = setup({ checkout: join(realTmpDir('agent-registry-'), 'never-cloned') })
+    const result = await t.commands.run(launchOf('req-1'), t.known)
+    expect(result.threadId).toBe('thr-from-t3')
+    expect(t.created.map((c) => c.workspaceRoot)).toEqual([join(t.clonesDir, 'acme__alpha')])
+  })
+
+  it('names the missing folder when the agent has no clones directory to clone into', async () => {
+    const checkout = join(realTmpDir('agent-registry-'), 'never-cloned')
+    const t = setup({ checkout, noClones: true })
+    const error = await t.commands.run(launchOf('req-1'), t.known).catch((e: unknown) => e)
+    expect((error as CommandError).code).toBe('invalid')
+    expect((error as CommandError).message).toContain(checkout)
   })
 
   it('clones once: a second launch for the repo reuses the clone and its T3 project', async () => {
