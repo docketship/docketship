@@ -7,6 +7,7 @@ import { deleteThreadLaunches, putThreadLaunch, readThreadLaunches } from '../..
 import type { StateStore } from '../../../src/state/state-store.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
 import type { SweepLogEntry } from '../../../src/core/closed-sweep.ts'
+import { rowLogSubjectOf } from './rows/row-log.ts'
 
 /** A record of a thread no machine reports is kept this long: a new launch is recorded before its machine reports the thread. */
 const UNREPORTED_MS = 14 * 24 * 60 * 60_000
@@ -19,7 +20,8 @@ export interface ThreadLaunchDeps {
   threads: readonly ThreadFacts[]
   /** The launches the ledger holds; a thread one of them names needs no restored record. */
   launches: readonly Pick<LaunchRecord, 'threadId'>[]
-  rowLog: (subject: string) => Promise<readonly SweepLogEntry[]>
+  /** The row log of a log subject (`rowLogSubjectOf`): a story or epic goes without its kind, a PR with it. */
+  rowLog: (logSubject: string) => Promise<readonly SweepLogEntry[]>
   now: () => Date
   warn: (message: string) => void
 }
@@ -49,7 +51,7 @@ export async function syncThreadLaunches(deps: ThreadLaunchDeps): Promise<{ rest
     const subject = subjectOf(thread.threadId)
     if (subject === null || !isOpen(thread) || known.has(thread.threadId)) continue
     try {
-      const kind = autostartKind(await deps.rowLog(subject), thread.threadId)
+      const kind = autostartKind(await deps.rowLog(rowLogSubjectOf(subject)), thread.threadId)
       if (kind === null) continue
       const record: ThreadLaunch = { threadId: thread.threadId, subjectKey: subject, kind, createdAt: thread.createdAt, autostart: true }
       await putThreadLaunch(deps.store, record)
