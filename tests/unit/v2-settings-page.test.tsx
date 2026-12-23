@@ -6,6 +6,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PageHealth } from '../../src/core/page-rows-types.js'
 import type { ModelSelectConfig } from '../../src/model-select/types.js'
+import type { HubStatusReviewView } from '../../src/page/hub-setup-types.js'
 import { emptyHealth } from '../../src/page/page-state.js'
 import type { LimitsView, RepoSwitch, SettingsApi, SyncHealth } from '../../src/page/settings-types.js'
 import { logEvent, pickerLog } from '../../src/page/picker-log.js'
@@ -316,6 +317,60 @@ describe('SettingsV2 Autostart controls', () => {
     mountOpen({ statusReview })
     const panel = await card('Daily status review')
     expect((await within(panel).findByText(/Last report/)).textContent).toBe('Last report 2026-12-21 09:00 UTC: 1 stall; repairs: 0 made, 0 skipped, 0 failed, 0 left')
+  })
+
+  describe('the report list (docketship#341)', () => {
+    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
+    const view = (reports: HubStatusReviewView['reports'], repairs = off): HubStatusReviewView => ({ enabled: true, time: '09:00', repairs, defaults: { enabled: false, time: '09:00', repairs: off }, reports })
+    const report = (day: number, extra: Record<string, unknown> = {}) => ({ dueAt: `2026-12-${day}T09:00:00.000Z`, kind: 'report' as const, stalls: [], repairs: [], ...extra })
+
+    it('lists the three newest of four reports, newest first, each with its time (test: 1)', async () => {
+      const statusReview = vi.fn(async () => view([report(21), report(20), report(19), report(18)]))
+      mountOpen({ statusReview })
+      const panel = await card('Daily status review')
+      const items = await within(panel).findAllByRole('listitem')
+      const reports = items.filter((item) => item.getAttribute('data-report') !== null)
+      expect(reports.map((item) => item.getAttribute('data-report'))).toEqual(['2026-12-21T09:00:00.000Z', '2026-12-20T09:00:00.000Z', '2026-12-19T09:00:00.000Z'])
+      expect(reports[0]!.textContent).toContain('2026-12-21 09:00 UTC')
+      expect(panel.textContent).not.toContain('2026-12-18 09:00 UTC')
+    })
+
+    it('lists under a report every stall with its detail and what clears it, and every repair with kind, subject and result (test: 1)', async () => {
+      const stall = { kind: 'thread-ended-silent' as const, subject: 'story:acme/app#10', detail: 'thread t1 ended with no outcome', clears: 'press Restart on the row' }
+      const made = { repair: 'settleFinished' as const, subject: 'thread:t2', result: 'repaired' as const, detail: 'settled' }
+      const failed = { repair: 'restartReview' as const, subject: 'pr:acme/app#11', result: 'failed' as const, detail: 'no head' }
+      const statusReview = vi.fn(async () => view([report(21, { stalls: [stall], repairs: [made, failed] })]))
+      mountOpen({ statusReview })
+      const panel = await card('Daily status review')
+      const item = (await within(panel).findAllByRole('listitem')).find((li) => li.getAttribute('data-report') !== null)!
+      expect(item.textContent).toContain('story:acme/app#10')
+      expect(item.textContent).toContain('thread t1 ended with no outcome')
+      expect(item.textContent).toContain('press Restart on the row')
+      expect(item.textContent).toContain('settleFinished thread:t2 repaired')
+      expect(item.textContent).toContain('restartReview pr:acme/app#11 failed')
+    })
+
+    it('shows a skipped report with its time and its error (test: 2)', async () => {
+      const statusReview = vi.fn(async () => view([{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'skipped' as const, error: 'gh rate limit' }, report(20)]))
+      mountOpen({ statusReview })
+      const panel = await card('Daily status review')
+      const item = (await within(panel).findAllByRole('listitem')).find((li) => li.getAttribute('data-report') === '2026-12-21T09:00:00.000Z')!
+      expect(item.textContent).toContain('2026-12-21 09:00 UTC')
+      expect(item.textContent).toContain('skipped')
+      expect(item.textContent).toContain('gh rate limit')
+    })
+
+    it('shows a stall\'s repair value whether its repair switch is on or off (test: 3)', async () => {
+      const stalls = ['settle', 'restart', 'review'].map((repair, n) => ({ kind: 'thread-superseded' as const, subject: `story:acme/app#${n}`, repair: repair as 'settle' | 'restart' | 'review', detail: `d${n}`, clears: 'c' }))
+      for (const repairs of [off, { settleFinished: true, settleReplaced: true, restartReview: true }]) {
+        const statusReview = vi.fn(async () => view([report(21, { stalls })], repairs))
+        mountOpen({ statusReview })
+        const panel = await card('Daily status review')
+        const item = (await within(panel).findAllByRole('listitem')).find((li) => li.getAttribute('data-report') !== null)!
+        for (const [n, value] of ['settle', 'restart', 'review'].entries()) expect(within(item).getByText(new RegExp(`story:acme/app#${n}`)).closest('li')!.textContent).toContain(`repair: ${value}`)
+        cleanup()
+      }
+    })
   })
 
   it('saves the model table with the threshold, and resets it', async () => {

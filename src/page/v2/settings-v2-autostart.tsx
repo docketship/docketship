@@ -642,6 +642,12 @@ const REPAIR_SWITCHES = [
   { kind: 'restartReview', label: 'Restart outdated reviews' },
 ] as const
 
+/** docketship#341: how many of the newest nightly reports the card lists. */
+const REPORTS_SHOWN = 3
+
+/** docketship#341: a report's due instant as the card words it, `YYYY-MM-DD HH:MM`. */
+const reportTime = (dueAt: string): string => dueAt.slice(0, 16).replace('T', ' ')
+
 /** docketship#323: the repairs of one report, counted as the card words them. A `capped` repair sent nothing, so it counts as skipped; `left` counts the settles the cap held for the next run. */
 function repairCounts(repairs: readonly { result: 'repaired' | 'skipped' | 'failed' | 'capped' | 'left' }[]): string {
   const count = (...results: string[]): number => repairs.filter((r) => results.includes(r.result)).length
@@ -705,9 +711,24 @@ export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'sta
                 {newest === undefined ? null : (
                   <div style={st(`${MUTED}; border-top: 1px solid var(--v2-hairline); padding-top: 8px`)}>
                     {newest.kind === 'report'
-                      ? `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC: ${newest.stalls.length === 0 ? 'no stalls' : `${newest.stalls.length} ${newest.stalls.length === 1 ? 'stall' : 'stalls'}`}; repairs: ${repairCounts(newest.repairs ?? [])}`
-                      : `Last report ${newest.dueAt.slice(0, 16).replace('T', ' ')} UTC was skipped: ${newest.error}`}
+                      ? `Last report ${reportTime(newest.dueAt)} UTC: ${newest.stalls.length === 0 ? 'no stalls' : `${newest.stalls.length} ${newest.stalls.length === 1 ? 'stall' : 'stalls'}`}; repairs: ${repairCounts(newest.repairs ?? [])}`
+                      : `Last report ${reportTime(newest.dueAt)} UTC was skipped: ${newest.error}`}
                   </div>
+                )}
+                {view.reports.length === 0 ? null : (
+                  <ul aria-label="Nightly reports" style={st(`${MUTED}; list-style: none; margin: 0; padding: 8px 0 0`)}>
+                    {view.reports.slice(0, REPORTS_SHOWN).map((report) => (
+                      <li key={report.dueAt} data-report={report.dueAt} style={st('padding: 4px 0')}>
+                        <div style={st('font-weight: 600')}>{report.kind === 'report' ? `${reportTime(report.dueAt)} UTC` : `${reportTime(report.dueAt)} UTC skipped: ${report.error}`}</div>
+                        {report.kind === 'skipped' ? null : (
+                          <ul style={st('list-style: none; margin: 0; padding: 0 0 0 12px')}>
+                            {report.stalls.map((stall, n) => <li key={`stall-${n}`}>{`${stall.subject}: ${stall.detail}; clears: ${stall.clears}${stall.repair === undefined ? '' : `; repair: ${stall.repair}`}`}</li>)}
+                            {(report.repairs ?? []).map((repair, n) => <li key={`repair-${n}`}>{`${repair.repair} ${repair.subject} ${repair.result}: ${repair.detail}`}</li>)}
+                          </ul>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 <Foot>
                   <Act kind="pill" busyText="SAVING…" doneText="Saved" task={() => save(view.enabled)}>Save time</Act>
