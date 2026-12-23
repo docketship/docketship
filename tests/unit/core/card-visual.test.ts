@@ -97,15 +97,32 @@ describe('cardVisualProblems', () => {
     expect(problems[0]!.detail).toContain('Merge')
   })
 
+  it('V6 skips act buttons (Settle thread, Discuss in T3) when it finds the first choice', () => {
+    const dom = clean()
+    const settle = el({ role: 'button', text: 'Settle thread', box: at(230, 16, 100), act: true })
+    const elements = [...dom.elements.slice(0, -2), settle, ...dom.elements.slice(-2)]
+    expect(ids({ ...dom, elements })).toEqual([])
+  })
+
+  it('V6 passes a card whose only buttons are act buttons, when it has a recommendation', () => {
+    const dom = clean()
+    const elements = dom.elements.map((e) => (e.role === 'button' ? { ...e, recommended: false, act: true } : e))
+    expect(ids({ ...dom, elements })).toEqual([])
+  })
+
   it.each([
-    ['a relative cd', 'cd infra/platform\npulumi up'],
-    ['cd -', 'cd -\npulumi up'],
-    ['no cd', 'pulumi up --stack prod'],
-  ])('V8 fails %s', (_name, text) => {
+    ['a relative cd', 'cd infra/platform\npulumi up', 'cd infra/platform'],
+    ['cd -', 'cd -\npulumi up', 'cd -'],
+    ['no cd', 'pulumi up --stack prod', 'pulumi up'],
+    ['a repo tool with no cd', 'pnpm vitest run tests/spend', 'pnpm vitest'],
+    ['gh with no --repo', 'gh pr view 12', 'gh pr view'],
+    ['a relative path argument', 'cat config/app.yml', 'cat config'],
+    ['a repo tool after a cwd-free line', 'nano ~/.config/widgets/env\npnpm test', 'pnpm test'],
+  ])('V8 fails %s', (_name, text, line) => {
     const dom = withEl(clean(), 'cd ~/work/widgets\npnpm test', { text })
     const problems = cardVisualProblems(dom)
     expect(problems.map((p) => p.id)).toEqual(['V8'])
-    expect(problems[0]!.detail).toContain(text.split('\n')[0]!)
+    expect(problems[0]!.detail).toContain(line)
   })
 
   it.each([
@@ -115,6 +132,12 @@ describe('cardVisualProblems', () => {
     ['a comment, then an absolute cd', '# apply\ncd /srv/widgets\nls'],
     ['the clone block', "bash -uo pipefail <<'EOF'\nls\nEOF"],
     ['the subshell block', '(\n  set -uo pipefail\n  git clone x\n)'],
+    ['an editor on a home path', 'nano ~/.config/spend-master/env'],
+    ['a system tool on an absolute path', 'tmutil listlocalsnapshots /System/Volumes/Data'],
+    ['gh auth', 'gh auth status'],
+    ['gh with --repo', 'gh secret set DEPLOY_TOKEN --repo acme/widgets'],
+    ['a global CLI', 'docketship doctor'],
+    ['aws with a placeholder and a bucket URL', 'aws s3 sync <local-projects-path> s3://bucket/projects'],
   ])('V8 passes %s', (_name, text) => {
     expect(ids(withEl(clean(), 'cd ~/work/widgets\npnpm test', { text }))).toEqual([])
   })
@@ -124,5 +147,24 @@ describe('cardVisualProblems', () => {
     const problems = cardVisualProblems(dom)
     expect(problems.map((p) => p.id)).toEqual(['V10'])
     expect(problems[0]!.detail).toContain('Close PR')
+  })
+
+  it('V10 fails two runs of text drawn on top of each other', () => {
+    const ink = [
+      { text: 'DO THIS', box: { x: 16, y: 880, w: 60, h: 14 } },
+      { text: 'docketship 0.1.6', box: { x: 50, y: 878, w: 140, h: 16 } },
+    ]
+    const problems = cardVisualProblems({ ...clean(), ink })
+    expect(problems.map((p) => p.id)).toEqual(['V10'])
+    expect(problems[0]!.detail).toContain('DO THIS')
+    expect(problems[0]!.detail).toContain('docketship 0.1.6')
+  })
+
+  it('V10 passes text runs that touch by a line-height sliver', () => {
+    const ink = [
+      { text: 'first line', box: { x: 16, y: 100, w: 200, h: 18 } },
+      { text: 'second line', box: { x: 16, y: 116, w: 200, h: 18 } },
+    ]
+    expect(ids({ ...clean(), ink })).toEqual([])
   })
 })

@@ -24,11 +24,11 @@ Each card gets pass, fail or n/a on each item. A fail quotes the text or names t
 | V3 | The card is scannable. No sentence or near-copy (over 60% shared words) appears in two fields. Body text stays under a set line count per block. | DOM text |
 | V4 | The key line (the question) stands out from the body by size, weight or color. | DOM computed style, then vision |
 | V5 | The card states the question, and the answers sit next to it as buttons. | DOM, then vision |
-| V6 | Claude's recommendation is on the card, and the recommended button is visibly marked and is the first choice. | DOM |
+| V6 | Claude's recommendation is on the card, and the recommended button is visibly marked and is the first choice. Footer verbs (Settle thread, Discuss in T3, Open issue) are not choices. A run with no question beside it carries the pick tag when the card has a recommendation. | DOM |
 | V7 | When the card asks the owner to do something, it names how: which button to press, or "open a terminal and paste this". No step is only implied. | Vision |
 | V8 | A terminal step works from any terminal. Its first line goes to an absolute path or makes a fresh clone (the `docketship:run` block does that). Every needed thing is named: repo, branch or SHA, AWS profile. | Parser |
 | V9 | A terminal step's output goes back to the right thread. The card names the thread (issue number and title), and Send output posts to that row. | DOM plus row data |
-| V10 | Nothing is cut off or overflows at phone width (390 px) or desktop width (1280 px). | DOM boxes |
+| V10 | Nothing is cut off or overflows at phone width (390 px) or desktop width (1280 px), and no text is drawn on top of other text. | DOM boxes, text line boxes |
 
 V1 to V6, V8, V9 and V10 are deterministic code checks. V4, V5 and V7 also go to a vision grader, because "stands out" and "clear how" need a reader.
 
@@ -47,7 +47,8 @@ V1 to V6, V8, V9 and V10 are deterministic code checks. V4, V5 and V7 also go to
 ### 2. Deterministic checks (`src/core/card-visual.ts`, pure)
 
 - Input: the DOM record of one card. Output: the V1 to V6 and V8 to V10 results.
-- V8 parses the Run block. A first line of `cd <relative>`, `cd -` or no `cd` fails. `cd /abs/path`, `cd ~/...` and the clone block pass.
+- V8 parses the Run block. Every command line before the first `cd /abs/path` or `cd ~/...` must give the same result from any directory, or the block opens with the clone block. A line passes when it holds no relative path and either names a home or absolute path (`nano ~/.config/x/env`) or runs a machine-wide command (`aws`, `docketship`, `tmutil`, `gh auth`, `gh ... --repo o/r`). `cd <relative>`, `cd -`, `pnpm test` and `gh pr view 12` fail.
+- V10 reads each visible text node's line boxes, clipped to any ancestor with `overflow` set (an ellipsis crumb), and fails two boxes that share at least 4 px both ways. The snapshot hides the fixed build badge before it captures, because a full-card screenshot draws the badge over whatever text sits at that scroll position.
 
 ### 3. Vision grader (`packages/hub/src/card-vision.ts`)
 

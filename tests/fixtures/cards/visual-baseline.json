@@ -263,22 +263,12 @@
       "V8"
     ]
   },
-  "story-answer-steps-block": {
-    "390": [
-      "V6"
-    ],
-    "1280": [
-      "V6"
-    ]
-  },
   "story-approve-owner-inputs": {
     "390": [
-      "V6",
-      "V8"
+      "V6"
     ],
     "1280": [
-      "V6",
-      "V8"
+      "V6"
     ]
   },
   "story-approve-spec": {

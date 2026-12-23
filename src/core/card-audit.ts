@@ -25,7 +25,9 @@ export const SnapshotDomSchema = z.object({
     fontWeight: z.number(),
     color: z.string(),
     recommended: z.boolean().optional(),
+    act: z.boolean().optional(),
   })),
+  ink: z.array(z.object({ text: z.string(), box: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }) })).optional(),
 })
 export type SnapshotDom = z.infer<typeof SnapshotDomSchema>
 

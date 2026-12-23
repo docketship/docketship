@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { BrowserContext, Page } from 'playwright-core'
-import { readCardElements } from '../../adapters/card-dom-reader.js'
+import { readCardElements, readCardInk } from '../../adapters/card-dom-reader.js'
 import { createCardReasonCall } from '../../adapters/card-reason-model.js'
 import { DEFAULT_STATE_DIR } from '../../config/config.js'
 import { hubTargetOf, withEnvFile, type HubTargetSource } from '../../config/env-file.js'
@@ -78,12 +78,15 @@ async function walk(page: Page, base: string, width: number, warn: (text: string
     const form = (await page.locator('input[type="password"], form[action="/login"]').count()) > 0
     return { cards: [], signIn: form || refused }
   }
+  // The build badge (html.ts) is fixed to the viewport, so a full-card screenshot draws it over whatever text sits at that scroll position.
+  await page.addStyleTag({ content: `body > div[style*='position:fixed'] { display: none !important; }` })
   const out: Captured[] = []
   for (let i = 0; i < MAX_CARDS; i += 1) {
     const meta = await page.evaluate(readMeta)
     const elements = (await page.evaluate(readCardElements)) as SnapshotDom['elements']
+    const ink = await page.evaluate(readCardInk)
     const png = await page.locator(CARD).screenshot()
-    out.push({ key: meta.key, bucket: meta.bucket, png, dom: { viewport: { w: width }, rowKey: meta.key, bucket: meta.bucket, elements } })
+    out.push({ key: meta.key, bucket: meta.bucket, png, dom: { viewport: { w: width }, rowKey: meta.key, bucket: meta.bucket, elements, ink } })
     const next = page.locator('button[aria-label="Next card"]')
     if (await next.isDisabled()) break
     await next.click()
