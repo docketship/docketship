@@ -1825,6 +1825,32 @@ describe('done-check exec output size', () => {
     expect(body).toContain('(20 earlier lines cut)')
   })
 
+  // A hub guards run printed pytest's FAILED line, then ~90 lines of self-test reports, so the comment's 40-line tail never named the failing test.
+  it('names the FAILED and ERROR lines a red item printed before its last 40 lines', async () => {
+    const { io, calls } = fakeIo(doneWhen('`cmd:` `./guards.sh` exits 0.'), { exec: realDoneCheckIo(dir).exec })
+    script('guards.sh', [
+      "echo '=========================== short test summary info ============================'",
+      "echo 'FAILED packages/tools/tests/test_loop.py::test_ends_at_the_probe - subprocess.TimeoutExpired: timed out after 300 seconds'",
+      "echo 'ERROR packages/tools/tests/test_db.py::test_setup - ConnectionError'",
+      "echo '1 failed, 7083 passed, 20 skipped in 1340.84s'",
+      'i=1; while [ $i -le 60 ]; do echo "  ok    self-test case $i"; i=$((i+1)); done',
+      'exit 1',
+    ].join('\n'))
+    expect(await runDoneCheck(['o/r', '9'], io)).toBe(1)
+    const body = commentCall(calls)?.[6] ?? ''
+    expect(body).toContain('(24 earlier lines cut)')
+    expect(body).toContain('FAILED packages/tools/tests/test_loop.py::test_ends_at_the_probe - subprocess.TimeoutExpired: timed out after 300 seconds')
+    expect(body).toContain('ERROR packages/tools/tests/test_db.py::test_setup - ConnectionError')
+    expect(body.indexOf('FAILED packages/tools')).toBeLessThan(body.indexOf('earlier lines cut'))
+  })
+
+  it('names no failing lines for a passing item whose cut lines held a FAILED line', async () => {
+    const { io, calls } = fakeIo(doneWhen('`cmd:` `./flaky.sh` exits 0.'), { exec: realDoneCheckIo(dir).exec })
+    script('flaky.sh', "echo 'FAILED tests/a.py::test_b - retried'\ni=1; while [ $i -le 60 ]; do echo \"line $i\"; i=$((i+1)); done")
+    expect(await runDoneCheck(['o/r', '9'], io)).toBe(0)
+    expect(commentCall(calls)?.[6] ?? '').not.toContain('FAILED tests/a.py')
+  })
+
   it('posts the same comment for a 6 MB item as the full output gave', async () => {
     const { io, calls } = fakeIo(doneWhen('`cmd:` `./big.sh`'), { exec: realDoneCheckIo(dir).exec })
     script('big.sh', printMany)

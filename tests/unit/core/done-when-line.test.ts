@@ -32,6 +32,13 @@ describe('doneWhenLineOf', () => {
     expect(doneWhenLineOf([blank])).toBe('boom')
   })
 
+  it('reads the first failing test line when the item\'s cut output held one', () => {
+    const lines = Array.from({ length: 45 }, (_, i) => `[abcdef0]   ok    self-test case ${i + 1}`)
+    const failingLines = ['FAILED tests/test_loop.py::test_ends - subprocess.TimeoutExpired']
+    const comment = commentBody(SHA, 'node 24', [{ item: item('- `cmd:` `scripts/test.sh guards`'), status: 'fail', reason: 'exited 1, expected 0', lines, failingLines }])
+    expect(doneWhenLineOf([comment])).toBe('FAILED tests/test_loop.py::test_ends - subprocess.TimeoutExpired')
+  })
+
   it('reads a later item after an earlier item that printed more lines than the comment keeps', () => {
     const many = Array.from({ length: 45 }, (_, i) => `[abcdef0] pass ${i + 1}`)
     const comment = commentBody(SHA, 'node 24', [
