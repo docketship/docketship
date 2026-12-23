@@ -2,6 +2,7 @@
 // the hub store; `hub-mirror-store.ts`, `hub-thread-store.ts` and `hub-ledger-store.ts` build their rows here. Links ride in the same transaction as the item that names them (reqts/hub-event-derive.md, "Storage").
 import { subjectOf } from '../../../src/core/work.ts'
 import { bodyOfMirrorPr, closingIssuesOfMirrorPr } from '../../../src/github-mirror/adapters/picker.ts'
+import { closingIssuesFromBody } from '../../../src/github-mirror/closing-keywords.ts'
 import type { MirrorIssue, MirrorPr } from '../../../src/github-mirror/types.ts'
 import { SharedAutomationSchema, SharedLaunchSchema } from '../../../src/launch/shared-ledger.ts'
 import type { HubEdge, HubItem } from '../../../src/ports/hub-store.ts'
@@ -23,10 +24,16 @@ const issueEdges = (repo: string, issue: MirrorIssue): HubEdge[] => [
  * docketship#3074: a `refs #N` in the PR body is a `refs` edge, so a change to the PR re-derives the story it names. The row reads that PR as the story's open work (`withPrSideClosers`);
  * GitHub's closing list never holds it, so no `closes` edge carries the link.
  */
-const prEdges = (repo: string, pr: MirrorPr, defaultBranch: string | null): HubEdge[] => [
-  ...closingIssuesOfMirrorPr({ repo, defaultBranch }, pr).map((number): HubEdge => ({ kind: 'closes', to: hubKey({ repo, number }) })),
-  ...refsIn(bodyOfMirrorPr({ repo, defaultBranch }, pr), repo).map((ref): HubEdge => ({ kind: 'refs', to: hubKey({ repo: storeRepo(ref.repo), number: ref.number }) })),
-]
+const prEdges = (repo: string, pr: MirrorPr, defaultBranch: string | null): HubEdge[] => {
+  const body = bodyOfMirrorPr({ repo, defaultBranch }, pr)
+  // docketship#358: a stacked PR (into a branch that is not the default branch) with `Closes #N` has an empty GitHub closing list, so the story is named by a `refs` edge, as `withPrSideClosers` reads it.
+  const stacked = defaultBranch !== null && pr.baseRef !== defaultBranch ? closingIssuesFromBody(body, repo).map((number) => ({ repo, number })) : []
+  const refs = new Map([...refsIn(body, repo), ...stacked].map((ref) => [hubKey({ repo: storeRepo(ref.repo), number: ref.number }), ref]))
+  return [
+    ...closingIssuesOfMirrorPr({ repo, defaultBranch }, pr).map((number): HubEdge => ({ kind: 'closes', to: hubKey({ repo, number }) })),
+    ...[...refs.keys()].map((to): HubEdge => ({ kind: 'refs', to })),
+  ]
+}
 
 export const issueItem = (repo: string, issue: MirrorIssue): HubItem<'issues'> => ({ repo: storeRepo(repo), number: issue.number, data: issue, edges: issueEdges(storeRepo(repo), issue) })
 /** `defaultBranch` is the repo's default branch (`MirrorMeta.defaultBranch`). Without it a PR with no complete `ext` gets no `closes` edge. */
