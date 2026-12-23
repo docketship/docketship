@@ -2,7 +2,7 @@
 // the thread's question, Why it's yours, the Run or Steps block, then the buttons), so a golden file reads as the card a phone reader sees. Pure: the hub's card check attaches the text to a failing card.
 import { isPick, withoutRunOption } from './brief-options.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from './card-contract.js'
-import { CI_WORDS, doThisCaption, headlineOf, keyNumber, OP_LABEL, offeredVerbs, rowButtons, sameSentence, sentencesOf, shortRef, shortSha, stripLinks, capital, firstSentence, HEADLINE_MAX, withSubject } from './card-headline.js'
+import { afterRepeats, repeatsWords, CI_WORDS, doThisCaption, headlineOf, keyNumber, OP_LABEL, offeredVerbs, rowButtons, sameSentence, sentencesOf, shortRef, shortSha, stripLinks, capital, firstSentence, HEADLINE_MAX, withSubject } from './card-headline.js'
 import { secondPersonDecision } from './card-lint.js'
 import { DONE_LABEL, SEND_VIA_T3_LABEL } from './decision.js'
 import { lessonExplainText } from './lesson-explain.js'
@@ -132,7 +132,9 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   page.region([`${kind}${num === null || kind.includes('#') ? '' : ` #${num}`} · ${row.repo}${d.tag === undefined ? '' : ` · ${d.tag.toUpperCase()}`}`])
   page.region(wrap(headline, width))
   if (taskOnly) page.region(wrap('Press “Done, continue the thread” after you have done this step yourself. The thread is told it is done and carries on.', width))
-  if (row.title.trim() !== '' && !d.question.includes(row.title)) page.prose('TITLE', row.title)
+  // A title that What it changes restates is printed once, under WHAT IT CHANGES. A card with a Run block keeps it: the title names the thread its output goes to (audit V9).
+  const changes = d.changes ?? (whatRest === '' ? undefined : whatRest)
+  if (row.title.trim() !== '' && !d.question.includes(row.title) && !(!hasRun && changes !== undefined && repeatsWords(changes, row.title))) page.prose('TITLE', row.title)
 
   // The PR's own facts.
   if (facts !== undefined) {
@@ -143,14 +145,14 @@ export function renderNeedsCardText(row: CardTextRow, opts?: { ownerNames?: read
   }
 
   // What it changes, Claude's recommendation, Risk, After this.
-  const changes = d.changes ?? (whatRest === '' ? undefined : whatRest)
   if (changes !== undefined) page.prose('WHAT IT CHANGES', changes)
   if (recShown) {
     const label = rec.drafted !== undefined ? `Claude recommends (${rec.drafted}):` : questions.length > 0 && !recNamed ? 'Claude’s recommendation names no option:' : 'Claude recommends:'
     page.region(wrap(`${label} ${rec.lead}${rec.rest !== '' && !/[.?!:]$/.test(rec.lead) ? '.' : ''}${rec.rest === '' ? '' : ` ${rec.rest}`}`, width))
   }
   if (d.risk !== undefined) page.prose('RISK', `${d.risk.level} · ${d.risk.reversible ? 'reversible' : 'not reversible'}  ${d.risk.reason}`)
-  if (d.after !== undefined) page.prose('AFTER THIS', d.after)
+  // After this that restates an option's outcome or the recommendation is not printed again.
+  if (d.after !== undefined && !afterRepeats(d.after, [...d.options, ...questions.flatMap((q) => q.choices)], rec === null ? '' : `${rec.lead} ${rec.rest}`)) page.prose('AFTER THIS', d.after)
   if (askShown) page.prose('THE THREAD’S QUESTION', stripLinks(d.question))
 
   // Why it's yours.

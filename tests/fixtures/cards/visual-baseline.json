@@ -39,22 +39,6 @@
       "V6"
     ]
   },
-  "ended-errored": {
-    "390": [
-      "V3"
-    ],
-    "1280": [
-      "V3"
-    ]
-  },
-  "ended-missing": {
-    "390": [
-      "V3"
-    ],
-    "1280": [
-      "V3"
-    ]
-  },
   "ended-question-free-prose": {
     "390": [
       "V6"
@@ -147,7 +131,7 @@
       "V3"
     ]
   },
-  "pr-mergeable": {
+  "pr-insight-repeats-option-and-title": {
     "390": [
       "V6"
     ],
@@ -155,12 +139,12 @@
       "V6"
     ]
   },
-  "pr-red-fix-note-stale-checker": {
+  "pr-mergeable": {
     "390": [
-      "V3"
+      "V6"
     ],
     "1280": [
-      "V3"
+      "V6"
     ]
   },
   "pr-verify-failed": {
@@ -195,6 +179,14 @@
       "V6"
     ]
   },
+  "story-answer-approval": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
   "story-answer-bare-class-tag": {
     "390": [
       "V6"
@@ -215,20 +207,10 @@
   },
   "story-answer-looks-done": {
     "390": [
-      "V3",
       "V6"
     ],
     "1280": [
-      "V3",
       "V6"
-    ]
-  },
-  "story-answer-no-question": {
-    "390": [
-      "V3"
-    ],
-    "1280": [
-      "V3"
     ]
   },
   "story-answer-parked-twice": {
@@ -271,29 +253,21 @@
       "V6"
     ]
   },
-  "story-approve-spec": {
-    "390": [
-      "V3"
-    ],
-    "1280": [
-      "V3"
-    ]
-  },
   "story-closed-with-owner-items": {
     "390": [
+      "V3",
       "V6"
     ],
     "1280": [
+      "V3",
       "V6"
     ]
   },
   "story-comparing-attempts": {
     "390": [
-      "V3",
       "V6"
     ],
     "1280": [
-      "V3",
       "V6"
     ]
   },

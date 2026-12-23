@@ -4,7 +4,7 @@ import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
 import { secondPersonDecision } from '../../core/card-lint.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
-import { doThisCaption, sameSentence } from '../../core/card-headline.js'
+import { afterRepeats, doThisCaption, repeatsWords, sameSentence } from '../../core/card-headline.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
 import { needsCounts, needsSelect } from '../../core/needs-counts.js'
 import { blocksFromOrders } from '../../core/needs-matrix.js'
@@ -849,7 +849,10 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     const headCap = approved !== undefined ? [approved.meta, checked ?? ''] : [repoShort(row.repo), it.held > 0 ? `blocks ${it.held}` : '', ageDays(row, now) === null ? '' : `${ageDays(row, now)! < 1 ? `${Math.max(1, Math.round(ageDays(row, now)! * 24))} h` : `${Math.round(ageDays(row, now)!)} d`} old`]
     // docketship#25: a region with no fact is not drawn. Why it's yours and Story each draw only when something fills them.
     const hasWhy = (d !== null && d.why !== '') || why.length > 0 || (approved !== undefined && (approved.chips.length > 0 || approved.steps.length > 0)) || d?.noBrief !== undefined || evidence.length > 0 || (facts !== undefined && (facts.heldFiles.length > 0 || (facts.holds?.length ?? 0) > 0 || (facts.releases?.length ?? 0) > 0))
-    const storyTitle = row.title !== undefined && !(d !== null && d.question.includes(row.title))
+    // A title that What it changes restates draws once, as What it changes. A card with a Run block keeps it: the title names the thread its output goes to (audit V9).
+    const storyTitle = row.title !== undefined && !(d !== null && (d.question.includes(row.title) || (!hasRun && d.changes !== undefined && repeatsWords(d.changes, row.title))))
+    // After this that restates an option's outcome or the recommendation draws nothing.
+    const afterShown = d?.after !== undefined && !afterRepeats(d.after, [...d.options, ...questions.flatMap((q) => q.choices)], rec === null ? '' : `${rec.lead} ${rec.rest}`)
     // docketship#26: the hub's story progress (each Done-when line met or unmet, each linked PR with its state) replaces the bare Done-when list when the card carries it.
     const progressed = d?.progress !== undefined && d.progress.doneWhen.length > 0
     const doneItems: Array<{ tag: string; text: string; kind: 'build' | 'owner'; met?: boolean }> = progressed ? d.progress!.doneWhen : d?.story?.doneWhen ?? []
@@ -887,11 +890,11 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                     {facts.closes.length === 0 ? null : <span style={st(CHIP)}><span className="v2-cap">CLOSES</span>{facts.closes.map((ref) => <span key={ref} style={st(mono12)}>{shortRef(ref)}</span>)}</span>}
                   </div>
                 )}
-                {d === null || (d.changes === undefined && d.risk === undefined && d.after === undefined) ? null : (
+                {d === null || (d.changes === undefined && d.risk === undefined && !afterShown) ? null : (
                   <div data-insights style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 10px')}>
                     {d.changes === undefined ? null : <div data-insight="changes"><Cap>What it changes</Cap><div><Rich text={d.changes} /></div></div>}
                     {d.risk === undefined ? null : <div data-insight="risk"><Cap>Risk</Cap><div><strong>{`${d.risk.level} · ${d.risk.reversible ? 'reversible' : 'not reversible'}`}</strong>{' '}<Rich text={d.risk.reason} /></div></div>}
-                    {d.after === undefined ? null : <div data-insight="after"><Cap>After this</Cap><div><Rich text={d.after} /></div></div>}
+                    {!afterShown || d.after === undefined ? null : <div data-insight="after"><Cap>After this</Cap><div><Rich text={d.after} /></div></div>}
                   </div>
                 )}
                 {askShown && d !== null ? <div data-thread-question style={st('border-top: 1px solid var(--v2-hairline); padding-top: 12px')}><Cap>THE THREAD’S QUESTION</Cap><div><Rich text={stripLinks(d.question)} /></div></div> : null}

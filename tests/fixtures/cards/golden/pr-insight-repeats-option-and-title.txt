@@ -1,0 +1,19 @@
+PR #163 · acme/widgets
+
+Merge PR #412: Retry failed webhooks with backoff?
+
+WHAT IT CHANGES
+  Failed webhooks now retry with exponential backoff and jitter, up to five
+  times.
+
+WHY IT’S YOURS
+  Its checks have passed and no merge hold stops it, so the merge is your
+  step.
+
+DO THIS · ACT OR REPLY BELOW
+  [ Merge ]
+    merge the PR now
+  [ Reply box ] Or tell a new thread what to do
+
+OR ACT NOW
+  [ Discuss in T3 ] [ Open PR ]

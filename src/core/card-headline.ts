@@ -43,6 +43,31 @@ export const sameSentence = (a: string, b: string): boolean => {
   return plain(a) === plain(b)
 }
 
+/** A text needs this many distinct words before `repeatsWords` compares it. */
+const REPEAT_MIN_WORDS = 6
+/** The share of the shorter text's words that the other must hold for `repeatsWords` to count a repeat. */
+const REPEAT_SHARE = 0.6
+
+/** Words that carry no fact of their own, so two sentences sharing only these do not repeat each other. */
+const FILLER = new Set(['a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'in', 'is', 'it', 'its', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'with'])
+
+const wordsOf = (text: string): Set<string> => new Set(text.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w !== '' && !FILLER.has(w)))
+
+/** Two texts of 6 or more distinct non-filler words each, where the other holds 60 percent of the shorter one's words. The card audit's V3 check and both card renderers use this one test. */
+export const repeatsWords = (a: string, b: string): boolean => {
+  const x = wordsOf(a)
+  const y = wordsOf(b)
+  if (x.size < REPEAT_MIN_WORDS || y.size < REPEAT_MIN_WORDS) return false
+  const shared = [...x].filter((w) => y.has(w)).length
+  return shared / Math.min(x.size, y.size) >= REPEAT_SHARE
+}
+
+/** After this restates what the card already prints: an option's outcome (`After <label>: <outcome>`, however short) or the recommendation. */
+export const afterRepeats = (after: string, options: ReadonlyArray<{ label: string; outcome: string }>, rec: string): boolean => {
+  const tail = after.replace(/^After [^:]+:\s*/, '')
+  return options.some((o) => o.outcome.trim() !== '' && (sameSentence(tail, o.outcome) || repeatsWords(after, o.outcome))) || repeatsWords(after, rec)
+}
+
 /** The verbs a row offers now: its actions plus its decision's options, each with the reason its own check disables it. */
 export const offeredVerbs = (rowOps: readonly string[], options: Decision['options']): OfferedVerb[] => {
   const withReason = (op: string): OfferedVerb => {
