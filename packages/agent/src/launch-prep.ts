@@ -98,8 +98,11 @@ export function createLaunchPrep(w: LaunchWorktrees | undefined, newId: () => st
   return {
     async checkoutRoot(repo) {
       const wt = worktrees()
-      const raw = wt.checkoutFor(repo) ?? (await cloneFor(repo))
-      if (raw === undefined) throw new CommandError('invalid', `the registry on this machine has no checkout for ${repo}`)
+      const listed = wt.checkoutFor(repo)
+      // The registry is shared by every machine, so it can name a folder this one never cloned. Git run in a missing folder fails as `spawn git ENOENT`, which names neither the repo nor the folder.
+      const missing = listed !== undefined && !existsSync(listed)
+      const raw = listed !== undefined && !missing ? listed : await cloneFor(repo)
+      if (raw === undefined) throw new CommandError('invalid', `the registry on this machine has no checkout for ${repo}${missing ? `: ${listed} does not exist` : ''}`)
       return normalizeProject(raw)
     },
     async place(command, prepare, root, liveThreadAt) {
