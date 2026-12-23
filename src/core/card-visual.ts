@@ -83,9 +83,9 @@ function headerProblems(elements: CardElement[]): VisualProblem[] {
 
 const wordsOf = (text: string): Set<string> => new Set(text.toLowerCase().split(/[^a-z0-9']+/).filter((w) => w !== ''))
 
-/** V3: no two elements of 6 or more words share 60 percent of the shorter one's words. */
+/** V3: no two elements of 6 or more words share 60 percent of the shorter one's words. The crumb and the ask header (role `other`) repeat the row's repo and number by design, so they are not compared. */
 function duplicateProblems(elements: CardElement[]): VisualProblem[] {
-  const long = elements.map((e) => ({ e, words: wordsOf(e.text) })).filter((x) => x.words.size >= MIN_WORDS)
+  const long = elements.filter((e) => e.role !== 'other').map((e) => ({ e, words: wordsOf(e.text) })).filter((x) => x.words.size >= MIN_WORDS)
   const out: VisualProblem[] = []
   long.forEach((a, i) => {
     for (const b of long.slice(i + 1)) {

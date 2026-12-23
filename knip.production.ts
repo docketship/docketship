@@ -7,8 +7,7 @@ import base from './knip.json' with { type: 'json' }
 const isTest = (pattern: string): boolean => pattern.startsWith('tests/')
 const root = base.workspaces['.']
 // docketship#4091: the Linear spike has no product caller; its first one removes this entry.
-// reqts/needs-card-visual-audit.md: the card-audit CLI (Part 2) is the first product caller of `card-visual.ts`; until it lands, only the browser test calls it, and that caller removes this entry.
-const spikes = ['src/adapters/linear-tracker.ts', 'src/core/card-visual.ts']
+const spikes = ['src/adapters/linear-tracker.ts']
 
 const config: KnipConfig = {
   ...base,
