@@ -32,7 +32,7 @@ const epic: MirrorIssue = {
   title: 'EPIC: the parent',
   state: 'open',
   stateReason: null,
-  body: 'Outcome.\n\n## Done when\n- `James:` it ships\n',
+  body: 'Outcome.\n\n## Done when\n- `owner:` it ships\n',
   url: `https://github.com/${REPO}/issues/1`,
   updatedAt: '2026-12-20T08:00:00Z',
   createdAt: '2026-12-01T08:00:00Z',
