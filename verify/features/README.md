@@ -30,4 +30,5 @@ A `## Covers` section names the row actions and CLI subcommands the file documen
 | [join-cli.md](join-cli.md) | Join a machine to the hub: the setup page's pairing code and `docketship join <code>` |
 | [setup-cli.md](setup-cli.md) | Install the hub and an agent on this machine with `npx docketship setup` |
 | [uninstall-cli.md](uninstall-cli.md) | Add docketship's Claude hooks after a diff and remove everything docketship installed: `hooks install`, `hooks uninstall`, `uninstall` |
+| [card-audit.md](card-audit.md) | Screenshot and grade every Needs-you card against the visual rubric: `card-audit snapshot`, `card-audit grade` |
 | [verify-daily.md](verify-daily.md) | The daily pass that drives every feature above on the develop head and reports into the audit digest |

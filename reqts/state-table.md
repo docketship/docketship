@@ -155,6 +155,10 @@ The hub's own SQLite file (`src/adapters/hub-store.ts`, `reqts/hub-event-derive.
 | `recorder.log` | file | runtime | machine | `$TMPDIR/docketship-sandbox-*` | The output of the sandbox's screen recorder (`docketship drive record`). | |
 | `.judge.json` | file | runtime | machine | the screenshot directory `docketship design judge` is given | One judge panel report per screenshot, beside it (`reqts/design-judge.md`). The design loop reads it; nothing else does. | |
 | `loop.json` | file | runtime | machine | the `--out` directory `docketship design loop` is given | The loop's record: the stop reason, the best round and every round's outcome and panel (`reqts/design-loop.md`). A person reads it; nothing else does. | |
+| `run.json` | file | runtime | machine | `<stateDir>/card-audit/<run-id>/` | Which page bundle drew a `docketship card-audit snapshot` run: `live` or `local:<dir>`. `card-audit grade` reads it into the report (`reqts/needs-card-visual-audit.md`). | |
+| `row.json` | file | runtime | machine | `<stateDir>/card-audit/<run-id>/cards/<row-key>/` | The hub row a card in a card-audit run was drawn from; V9 and the vision cache key read it. | |
+| `dom-<width>.json` | file | runtime | machine | `<stateDir>/card-audit/<run-id>/cards/<row-key>/` | One card's DOM record at 390 or 1280 px; `card-audit grade` runs the rubric on it. | |
+| `report.json` | file | runtime | machine | `<stateDir>/card-audit/<run-id>/` | The graded rubric of a card-audit run, with totals per rubric id. A person reads it; nothing else does. | |
 
 ## Files docketship reads and never writes
 

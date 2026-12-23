@@ -1,5 +1,7 @@
 # Needs-you visual audit
 
+Status: draft (the rubric checks, the browser baseline and `docketship card-audit snapshot` and `grade` are live; the hub-side vision grader, the system-health counts and the nightly run are not built)
+
 A Needs-you card can pass every text check docketship runs today and still be hard to act on: the key line looks like every other line, the same sentence appears three times, or a terminal step starts with `cd infra/platform` and fails in a new terminal. The visual audit renders every card the way the owner sees it, takes a real screenshot of each one, and grades the screenshot and its DOM against a fixed rubric. The rubric is the owner's list from 2026-12-22.
 
 ## What exists, and the gap
