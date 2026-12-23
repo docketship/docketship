@@ -723,7 +723,6 @@ export function PriorityV2({ api, askWhy, initialRepo, storage, longPressMs = LO
       choice={choice}
       onPick={pick}
       knownRepos={repos}
-      repoFilter={repoFilter}
       loadBuild={loadBuild}
       hiddenNeeds={hiddenNeeds}
       moreMenu={<MoreLinks active="priority" />}

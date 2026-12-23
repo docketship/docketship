@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship#5078: the /v2 home beside the current home. Loading dashes, empty lines, `(sample)` labels, live values and the stored theme choice.
+import { onlyReposOn } from '../../helpers/repo-switches.js'
 import { expectMoreMenuHoldsTheme } from '../../helpers/v2-more-menu.js'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -222,7 +223,8 @@ describe('HomeV2 build (docketship#5170)', () => {
 
 describe('HomeV2 hidden needs', () => {
   it('counts the owner-queue rows of repos the filter hides, as v1 does', async () => {
-    history.replaceState(null, '', '/v2?repos=acme/other')
+    history.replaceState(null, '', '/v2')
+    onlyReposOn('acme/other')
     const rows: AttentionRow[] = [...attention, { repo: 'acme/other', key: 'story:acme/other#1', kind: 'story', title: 'Story 1', updatedAt: '2026-11-01T00:00:00Z', presentation: { need: 'answer' } }]
     render(home({ loadAttention: async () => rows }))
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
@@ -273,9 +275,9 @@ describe('HomeV2 phone menu', () => {
     const panel = screen.getByRole('navigation', { name: 'Pages menu', hidden: true })
     const links = within(panel).getAllByRole('link', { hidden: true }).map((a) => a.textContent)
     expect(links).toEqual(['Home', 'Needs you', 'Rows', 'Priority', 'Merge lane', 'Stats', 'Scorecard', 'Lessons', 'Nightly review', 'Settings', 'Docs', 'API'])
-    expect(within(panel).queryByRole('group', { name: 'Repos in view', hidden: true })).toBeNull()
+    expect(within(panel).queryByRole('group', { name: 'Repos docketship works in', hidden: true })).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: /^Repos:/, hidden: true }))
-    expect(within(panel).getByRole('group', { name: 'Repos in view', hidden: true })).toBeTruthy()
+    expect(within(panel).getByRole('group', { name: 'Repos docketship works in', hidden: true })).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'DARK', hidden: true }))
     expect(screen.getByTestId('v2-root').getAttribute('data-v2-theme')).toBe('dark')
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -576,7 +578,7 @@ describe('HomeV2 reads and presses (#5465)', () => {
     expect(within(panel).getByTestId('v2-key-number').textContent).toBe('0 OF 0 EPICS')
   })
 
-  it('drops a held row when the repo filter changes', async () => {
+  it('drops the held row of a repo that is turned off', async () => {
     let pressed = false
     const kickstart = { act: async () => ({ ok: true }), rerunRelease: async () => { pressed = true; return { ok: true } } }
     const loadEnv = vi.fn(async () => ({ ...env, releases: pressed ? [] : [heldRelease] }))
@@ -584,10 +586,7 @@ describe('HomeV2 reads and presses (#5465)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry CI' }))
     const panel = screen.getByTestId('v2-stalled')
     expect(await within(panel).findByRole('button', { name: 'Sent ✓' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Menu', hidden: true }))
-    const menu = screen.getByRole('navigation', { name: 'Pages menu', hidden: true })
-    fireEvent.click(within(menu).getByRole('button', { name: /^Repos:/, hidden: true }))
-    fireEvent.click(await within(menu).findByRole('checkbox', { name: 'acme/app', hidden: true }))
+    onlyReposOn('acme/other')
     await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Sent ✓' })).toBeNull())
     expect(within(panel).queryByText('app release')).toBeNull()
   })

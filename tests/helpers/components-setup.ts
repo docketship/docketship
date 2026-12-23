@@ -4,6 +4,7 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { forgetReads } from '../../src/page/v2/read-cache.js'
+import { holdRepoSwitches } from '../../src/page/repo-switches.js'
 import { installTestOwner } from './test-owner.js'
 
 declare global {
@@ -32,6 +33,7 @@ const resetPageState = (): void => {
   window.history.replaceState(null, '', '/')
   window.localStorage.clear()
   window.sessionStorage.clear()
+  holdRepoSwitches(null)
 }
 
 // reqts/page-read-cache.md: every test starts with an empty page read cache, in memory and in storage.

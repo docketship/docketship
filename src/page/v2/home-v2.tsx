@@ -753,7 +753,6 @@ export function HomeV2({ loadEnv, priority, askWhy, loadAttention = loadAttentio
       choice={choice}
       onPick={pick}
       knownRepos={knownRepos}
-      repoFilter={repoFilter}
       hiddenNeeds={hiddenNeeds}
       emergencies={(fleet?.down ?? []).map((d) => ({ key: `machine-down:${d.name}`, kind: 'machine-down' as const, text: `${d.name.toUpperCase()} DOWN: ${d.reason}`, title: `${d.name} is down: ${d.reason}` }))}
       {...(loadBuild === undefined ? {} : { loadBuild })}

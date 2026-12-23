@@ -91,7 +91,7 @@ export const api: PageApi & Required<Pick<PageApi, 'loadSeen' | 'saveSeen'>> = {
   syncTheme: async () => hubMachine()?.syncTheme() ?? ((await call('/api/theme-setup', 'POST')).json() as Promise<ThreadResult>),
   themeReportedAt: async () => hubMachine()?.themeReportedAt() ?? (((await (await call('/api/theme-setup', 'GET')).json()) as { reportedAt: string | null }).reportedAt),
   // docketship#2362: the toast's Fix and the Refresh button go to the hub when the page names one; a page with none still reaches the bridge's routes.
-  setRepoEnabled: async (repo, enabled) => pageHubSettings()?.setRepoEnabled(repo, enabled) ?? (await call(`/api/repos/${repo}`, 'PUT', { enabled })).json(),
+  setRepoEnabled: async (repo, enabled, remind) => pageHubSettings()?.setRepoEnabled(repo, enabled, remind) ?? (await call(`/api/repos/${repo}`, 'PUT', { enabled })).json(),
   fixError: async (error) => (pageHubConfig() === null ? ((await call('/api/errors/fix', 'POST', error)).json() as Promise<ThreadResult>) : writes().fixError(error)),
   refresh: async () => (pageHubConfig() === null ? void (await call('/api/refresh', 'POST')) : writes().refresh()),
   loadProviders: async (project) => pageHubSettings()?.loadProviders(project) ?? ((await call(`/api/limits/providers?project=${encodeURIComponent(project)}`, 'GET')).json() as Promise<ProvidersPayload>),

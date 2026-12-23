@@ -181,7 +181,6 @@ export function SettingsV2({ api, askWhy, repos, storage, loadBuild = loadLiveBu
       choice={choice}
       onPick={pick}
       knownRepos={knownRepos}
-      repoFilter={repoFilter}
       loadBuild={loadBuild}
       hiddenNeeds={hiddenNeeds}
       repoScope="Settings apply to every repo. The repo filter does not narrow this page."

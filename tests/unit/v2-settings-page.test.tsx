@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship v2 Settings (reqts/v2-subpages.md, S5): /v2/settings keeps every card of /settings, and each control calls the same SettingsApi method the current card calls.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
@@ -549,7 +550,8 @@ describe('SettingsV2 hidden repos (docketship#5357)', () => {
   })
 
   it('counts the owner-queue rows of repos the filter hides under the repo filter', async () => {
-    history.replaceState(null, '', '/v2/settings?repos=acme/app')
+    history.replaceState(null, '', '/v2/settings')
+    onlyReposOn('acme/app')
     mount({}, { loadBuild: async () => null, loadAttention })
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
   })

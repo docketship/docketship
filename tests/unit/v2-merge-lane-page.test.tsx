@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // docketship#5082 (reqts/v2-subpages.md, Merge lane): /v2/merge-lane reads the same `GET /api/merge-lane` as /merge-lane and keeps its functions: the pause form with its typed reason, Resume (and
 // Resume every repo for a workspace pause), the fold toggle on each batch, the 15 second poll and the read-error notice.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import type { ComponentProps } from 'react'
@@ -191,7 +192,8 @@ describe('MergeLaneV2 repos with no lane', () => {
   })
 
   it('leaves out a repo the filter hides, and prints no line when every repo in view has a lane', async () => {
-    history.replaceState(null, '', '/merge-lane?repos=acme/app')
+    history.replaceState(null, '', '/merge-lane')
+    onlyReposOn('acme/app')
     mount(apiOf([ACME]), undefined, { repos: async () => ['acme/app', 'acme/lib'] })
     await screen.findByRole('region', { name: 'acme/app lane' })
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('lane'))
@@ -199,21 +201,23 @@ describe('MergeLaneV2 repos with no lane', () => {
   })
 })
 
-describe('MergeLaneV2 lanes hidden by the repo filter', () => {
+describe('MergeLaneV2 lanes in repos that are off', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
   it('says how many lanes the filter hides, in the status line and the body, instead of claiming no repo uses batches', async () => {
-    history.replaceState(null, '', '/merge-lane?repos=acme/other')
+    history.replaceState(null, '', '/merge-lane')
+    onlyReposOn('acme/other')
     mount(apiOf([ACME, PAUSED]))
-    expect(await screen.findByText('2 lanes hidden by the repo filter', { selector: 'p' })).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('2 lanes hidden by the repo filter')
+    expect(await screen.findByText('2 lanes in repos that are off', { selector: 'p' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('2 lanes in repos that are off')
     expect(screen.queryByText(/No repo uses merge batches yet/)).toBeNull()
   })
 
   it('says 1 lane hidden by the repo filter for a single lane', async () => {
-    history.replaceState(null, '', '/merge-lane?repos=acme/other')
+    history.replaceState(null, '', '/merge-lane')
+    onlyReposOn('acme/other')
     mount(apiOf([ACME]))
-    expect(await screen.findByText('1 lane hidden by the repo filter', { selector: 'p' })).toBeTruthy()
+    expect(await screen.findByText('1 lane in repos that are off', { selector: 'p' })).toBeTruthy()
   })
 })
 
@@ -234,7 +238,8 @@ describe('MergeLaneV2 hidden repos (docketship#5357)', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
   it('counts the owner-queue rows of repos the filter hides under the repo filter', async () => {
-    history.replaceState(null, '', '/v2/merge-lane?repos=acme/app')
+    history.replaceState(null, '', '/v2/merge-lane')
+    onlyReposOn('acme/app')
     mount(apiOf([ACME]), undefined, { loadBuild: async () => null, loadAttention })
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
   })
@@ -320,27 +325,6 @@ describe('MergeLaneV2 frozen, waiting and empty states (docketship#5457)', () =>
     const panel = await screen.findByRole('region', { name: 'acme/prediction lane' })
     expect(panel.querySelector('.v2-ml-empty')?.textContent).toContain('0 batches open')
     expect(panel.textContent).toContain('hotfix freeze')
-  })
-
-  it('names the active repo filter and offers Show all repos when the filter leaves no lane', async () => {
-    history.replaceState(null, '', '/merge-lane?repos=acme/other')
-    mount(apiOf([]))
-    const note = await screen.findByTestId('v2-ml-filter-empty')
-    expect(note.textContent).toContain('acme/other')
-    expect(screen.queryByText(/No repo uses merge batches yet/)).toBeNull()
-    expect(screen.getByRole('status').textContent).not.toContain('No repo uses merge batches yet')
-    fireEvent.click(within(note).getByRole('button', { name: 'Show all repos' }))
-    await screen.findByText(/opts in with merge_batch/)
-    expect(screen.queryByTestId('v2-ml-filter-empty')).toBeNull()
-  })
-
-  it('offers Show all repos beside the hidden-lanes line', async () => {
-    history.replaceState(null, '', '/merge-lane?repos=acme/other')
-    mount(apiOf([ACME]))
-    const note = await screen.findByTestId('v2-ml-filter-empty')
-    expect(note.textContent).toContain('1 lane hidden by the repo filter')
-    fireEvent.click(within(note).getByRole('button', { name: 'Show all repos' }))
-    expect(await screen.findByRole('region', { name: 'acme/app lane' })).toBeTruthy()
   })
 
   it('counts a forming batch in the status line', async () => {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship#5082: /v2/stats reads the same hub statistics as /stats and keeps its functions: the three time windows, a thread list per step that links to each timeline, and the error and empty notices.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { readFileSync } from 'node:fs'
@@ -161,7 +162,8 @@ describe('StatsV2 build and hidden repos (docketship#5170)', () => {
   })
 
   it('counts the owner-queue rows of repos the filter hides under the repo filter', async () => {
-    history.replaceState(null, '', '/v2/stats?repos=acme/app')
+    history.replaceState(null, '', '/v2/stats')
+    onlyReposOn('acme/app')
     mount(apiOf([row({})]), undefined, { loadBuild: async () => null, loadAttention: async () => [needRow('acme/app', 1), needRow('acme/lib', 2)] })
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
   })

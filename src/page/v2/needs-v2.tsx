@@ -27,7 +27,7 @@ import {
 } from '../needs-helpers.js'
 import type { OrderView } from '../priority-types.js'
 import type { Storage } from '../project-select.js'
-import { ALL_REPOS, knownRepoNames } from '../repo-filter.js'
+import { knownRepoNames } from '../repo-filter.js'
 import { UNDO_MS, UNDO_OPS, useUndoable } from '../use-undoable.js'
 import { useRepoFilter } from '../use-repo-filter.js'
 import { BusyError, BusyLabel, failureOf, startThread, useBusy, type AskWhy } from './busy.js'
@@ -1121,9 +1121,9 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
   return (
     <LockContext.Provider value={lock}>
       <RememberOpenProvider store={store}>
-      <V2Frame active="needs" variant="sub" choice={choice} onPick={pick} knownRepos={knownRepos} repoFilter={repoFilter} hiddenNeeds={hiddenNeeds} moreMenu={MORE_MENU}>
+      <V2Frame active="needs" variant="sub" choice={choice} onPick={pick} knownRepos={knownRepos} hiddenNeeds={hiddenNeeds} moreMenu={MORE_MENU}>
         <StatusLine state={rows === null ? 'LOADING' : status.doNow > 0 ? 'DO-NOW' : 'NEEDS'} red={status.doNow > 0} lead={rows === null ? 'LOADING' : needsYouLabel(total).toUpperCase()}>
-          {rows === null ? '…' : queue.length === 0 ? <>{`Nothing waits on you${urlFilter.repo !== undefined ? ` in ${urlFilter.repo}` : repoFilter.filter.all ? '' : repoFilter.filter.repos.size === 0 ? ': no repo is selected' : ` in ${[...repoFilter.filter.repos].join(', ')}`}`}{repoFilter.filter.all ? null : <>{' · '}<button type="button" className="v2-nd-link" data-show-all-repos onClick={() => repoFilter.setFilter(ALL_REPOS)}>Show all repos</button></>}</> : (
+          {rows === null ? '…' : queue.length === 0 ? <>{`Nothing waits on you${urlFilter.repo !== undefined ? ` in ${urlFilter.repo}` : !repoFilter.filter.all && repoFilter.filter.repos.size === 0 ? ': every repo is off' : ''}`}</> : (
             <>
               {status.doNow > 0 ? <span style={st('color: var(--v2-red-text); font-weight: 600')}>{`${status.doNow} do now`}</span> : '0 do now'}
               {` · ${status.overWeek} over a week · ${status.notYours} not yours${status.fixes === 0 ? '' : ` · ${status.fixes} ${status.fixes === 1 ? 'fix' : 'fixes'} the hub runs, listed last`}${checked === null ? '' : ` · this card was ${checked}`}`}

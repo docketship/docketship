@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship#5082: the /v2 Rows page: the same rows and actions as the current Rows page, in the redesigned layout.
+import { onlyReposOn, reposOff } from '../helpers/repo-switches.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PageHealth, PageRow } from '../../src/core/page-rows-types.js'
@@ -370,7 +371,7 @@ describe('RowsV2 notice stack (the current page toasts)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Turn off o/gone' }))
     expect(setRepoEnabled).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Yes, turn off' }))
-    await waitFor(() => expect(setRepoEnabled).toHaveBeenCalledWith('o/gone', false))
+    await waitFor(() => expect(setRepoEnabled).toHaveBeenCalledWith('o/gone', false, true))
   })
 
   it('shows at most three routine toasts, the newest, and keeps the build error in the band', () => {
@@ -454,9 +455,7 @@ describe('RowsV2 build and hidden repos', () => {
     const other = blocked(60, 'other repo card', { repo: 'o/other' })
     mount([blocked(61, 'mine'), other])
     expect(screen.queryByTestId('v2-hidden-needs')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /^Repos:/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Repos in view' })).getByRole('checkbox', { name: 'o/other' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Repos:/ }))
+    reposOff(['o/r'], 'o/other')
     expect(screen.getByTestId('v2-hidden-needs').textContent).toBe('1 hidden need you')
   })
 })
@@ -464,11 +463,7 @@ describe('RowsV2 build and hidden repos', () => {
 describe('RowsV2 hidden repos by name', () => {
   it('names each hidden repo with its blocked count in the tooltip', () => {
     mount([blocked(61, 'mine'), blocked(62, 'one', { repo: 'o/other' }), blocked(63, 'two', { repo: 'o/third' }), blocked(64, 'three', { repo: 'o/third' })])
-    fireEvent.click(screen.getByRole('button', { name: /^Repos:/ }))
-    const group = within(screen.getByRole('group', { name: 'Repos in view' }))
-    fireEvent.click(group.getByRole('checkbox', { name: 'o/other' }))
-    fireEvent.click(group.getByRole('checkbox', { name: 'o/third' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Repos:/ }))
+    reposOff(['o/r'], 'o/other', 'o/third')
     const note = screen.getByTestId('v2-hidden-needs')
     expect(note.textContent).toBe('3 hidden need you')
     expect(note.getAttribute('title')).toContain('o/other 1')
@@ -480,12 +475,10 @@ describe('RowsV2 hidden count matches the other pages', () => {
   it('leaves out automatic fixes and repeated questions, as Home and Needs do', () => {
     const ask = (n: number): PageRow => present(blocked(n, `card ${n}`, { repo: 'o/other' }), { decision: { question: 'Is PR #9 ready to merge?', why: '', options: [] } })
     mount([blocked(61, 'mine'), ask(62), ask(63), present(blocked(64, 'red PR', { repo: 'o/other' }), { need: 'fix' })])
-    fireEvent.click(screen.getByRole('button', { name: /^Repos:/ }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Repos in view' })).getByRole('checkbox', { name: 'o/other' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Repos:/ }))
+    reposOff(['o/r'], 'o/other')
     const note = screen.getByTestId('v2-hidden-needs')
     expect(note.textContent).toBe('1 hidden need you')
-    expect(note.getAttribute('title')).toBe('Waiting on the owner in hidden repos: o/other 1')
+    expect(note.getAttribute('title')).toBe('Waiting on the owner in repos that are off: o/other 1')
   })
 })
 
@@ -943,24 +936,26 @@ describe('RowsV2 states that are not "nothing here" (docketship#5458)', () => {
     for (const line of ['Blocked on you–', 'Running–', 'Ready to start–']) expect(sections).toContain(line)
   })
 
-  it('says NO REPOS IN VIEW, not CLEAR, when the repo filter selects no repo', () => {
-    history.replaceState(null, '', '/rows?repos=')
+  it('says EVERY REPO IS OFF, not CLEAR, when every repo is off', () => {
+    history.replaceState(null, '', '/rows')
+    onlyReposOn()
     mount()
     const status = screen.getByTestId('v2-status')
-    expect(status.textContent).toContain('NO REPOS IN VIEW')
+    expect(status.textContent).toContain('EVERY REPO IS OFF')
     expect(status.getAttribute('data-state')).not.toBe('CLEAR')
     expect(status.textContent).not.toContain('0 BLOCKED ON YOU')
     const panel = screen.getByRole('region', { name: 'Rows' })
     expect(panel.textContent).not.toContain('Nothing waits on you.')
-    expect(panel.textContent).toContain('No repo is in view')
+    expect(panel.textContent).toContain('Every repo is off')
   })
 
-  it('says no repo is in view on a built-in view, not "Nothing here."', () => {
-    history.replaceState(null, '', '/rows?repos=')
+  it('says every repo is off on a built-in view, not "Nothing here."', () => {
+    history.replaceState(null, '', '/rows')
+    onlyReposOn()
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'PRS' }))
     expect(screen.getByRole('region', { name: 'Rows' }).textContent).not.toContain('Nothing here.')
-    expect(screen.getByRole('region', { name: 'Rows' }).textContent).toContain('No repo is in view')
+    expect(screen.getByRole('region', { name: 'Rows' }).textContent).toContain('Every repo is off')
   })
 
   it('still says CLEAR when the rows loaded and nothing waits', () => {
@@ -1081,7 +1076,8 @@ describe('RowsV2 saving a view (docketship#5458)', () => {
 describe('RowsV2 NEW and ONE EPIC respect the repo filter (docketship#5458)', () => {
   it('leaves a New row of a repo the filter hides out of the New list', () => {
     const fresh = (n: number, title: string, repo: string): PageRow => present(makeRow({ n, state: needs('answer'), annotations: { new: true }, over: { title, repo } }), actions('answer', ['answer']))
-    history.replaceState(null, '', '/rows?repos=o/r')
+    history.replaceState(null, '', '/rows')
+    onlyReposOn('o/r')
     mount([fresh(80, 'fresh mine', 'o/r'), fresh(81, 'fresh hidden', 'x/y')])
     const section = screen.getByTestId('v2-new')
     expect(section.textContent).toContain('fresh mine')
@@ -1091,7 +1087,8 @@ describe('RowsV2 NEW and ONE EPIC respect the repo filter (docketship#5458)', ()
 
   it('offers only the epics of repos in view in the One epic select', () => {
     const inEpic = (n: number, repo: string, epic: string): PageRow => makeRow({ n, over: { title: `child ${n}`, repo, epic: { key: `epic:${repo}#${n}` as never, title: epic, url: '' } } })
-    history.replaceState(null, '', '/rows?repos=o/r')
+    history.replaceState(null, '', '/rows')
+    onlyReposOn('o/r')
     mount([inEpic(50, 'o/r', 'Epic in view'), inEpic(51, 'x/y', 'Epic hidden')])
     fireEvent.click(screen.getByRole('button', { name: 'ONE EPIC' }))
     const labels = Array.from((screen.getByLabelText('Epic') as HTMLSelectElement).options).map((o) => o.textContent)
@@ -1344,16 +1341,6 @@ describe('RowsV2 toolbar groups and empty-state actions (#5473)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Clear filter' }))
     expect(screen.getAllByTestId('v2-row-title').length).toBeGreaterThan(0)
     expect(panel.textContent).not.toContain('No row matches the filter.')
-  })
-
-  it('offers Show all repos when no repo is in view, and lists the rows after it', () => {
-    history.replaceState(null, '', '/rows?repos=')
-    mount()
-    const panel = screen.getByRole('region', { name: 'Rows' })
-    expect(panel.textContent).toContain('No repo is in view')
-    fireEvent.click(within(panel).getByRole('button', { name: 'Show all repos' }))
-    expect(panel.textContent).not.toContain('No repo is in view')
-    expect(screen.getAllByTestId('v2-row-title').length).toBeGreaterThan(0)
   })
 
   it('offers Back to the default view when a built-in view lists nothing', () => {

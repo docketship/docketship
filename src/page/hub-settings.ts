@@ -123,7 +123,7 @@ export function createHubSettings(config: HubConfig, deps: HubSettingsDeps = {})
     saveModelSelect: (config) => writeJson('/api/model-select:save', config),
     resetModelSelect: async () => void (await writeJson('/api/model-select:reset')),
     repos: () => readJson('/api/repo-settings'),
-    setRepoEnabled: (repo, enabled) => writeJson('/api/repo-settings:switch', { repo, enabled }),
+    setRepoEnabled: (repo, enabled, remind) => writeJson('/api/repo-settings:switch', { repo, enabled, ...(remind === true ? { remind } : {}) }),
     offeredRepos: () => readJson('/api/repo-settings/offered'),
     addRepos: (repos) => writeJson('/api/repo-settings:add', { repos }),
     autostartRepos: () => readJson('/api/autostart-repos'),

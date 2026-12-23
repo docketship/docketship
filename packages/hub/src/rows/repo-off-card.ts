@@ -1,13 +1,13 @@
-// docketship#4304: the needs card of an autostart repo that is switched off. A repo in `autostart:repos` that `repos:disabled` also lists starts no story and reads no rows, and nothing else says so
+// docketship#4304: the needs card of an autostart repo that the unreadable-repo banner switched off (a press of the repo's own switch raises none). A repo in `autostart:repos` that `repos:disabled` also lists starts no story and reads no rows, and nothing else says so
 // (one press on the unreadable-repo banner switched docketship/docketship off for about a day). The card names the repo and when it went off, and "Turn back on" switches it on again. Its key is
 // `env:<repo>@repo-off`; the card is not an issue, so no GitHub read follows it, and it leaves needs-you at the next derive after the repo is on.
 import type { Presentation } from '../../../../src/core/model.ts'
 import type { PageRow } from '../../../../src/core/page-rows-types.ts'
 
-/** One autostart repo that is switched off, and when it went off (ISO), or null for a switch made before the hub kept the instant. */
+/** One autostart repo that is switched off, and when it went off (ISO). */
 export interface RepoOffFact {
   repo: string
-  offAt: string | null
+  offAt: string
 }
 
 const REPO_OFF_KEY_SUFFIX = '@repo-off'
@@ -20,7 +20,7 @@ export function repoOfRepoOffKey(key: string): string | undefined {
   return key.startsWith('env:') && key.endsWith(REPO_OFF_KEY_SUFFIX) ? key.slice('env:'.length, -REPO_OFF_KEY_SUFFIX.length) : undefined
 }
 
-const whenText = (offAt: string | null): string => (offAt === null ? 'at a time the hub did not record' : `at ${offAt.replace('T', ' ').slice(0, 16)} UTC`)
+const whenText = (offAt: string): string => `at ${offAt.replace('T', ' ').slice(0, 16)} UTC`
 
 /** The cards for the repos in `facts`, in repo order. */
 export function repoOffRows(facts: readonly RepoOffFact[]): PageRow[] {

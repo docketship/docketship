@@ -287,7 +287,7 @@ const RepoSettingSchema = z.object({
   rateLimited: z.boolean().describe('True when the last failed read was a GitHub rate limit'),
   rateLimitedResetAt: z.string().nullable().describe('When the rate limit resets, when the last good read reported it'),
 })
-const RepoSwitchSetSchema = z.strictObject({ repo: z.string().min(1).describe('`owner/repo` as the hub serves it, any case'), enabled: z.boolean() })
+const RepoSwitchSetSchema = z.strictObject({ repo: z.string().min(1).describe('`owner/repo` as the hub serves it, any case'), enabled: z.boolean(), remind: z.boolean().optional().describe('With `enabled: false`: raise a Needs-you card that offers to turn an autostart repo back on. The unreadable-repo banner sends it; a press of the repo\'s own switch does not') })
 const RepoSettingsRecordSchema = z.enum(['offered']).describe('`offered`: the GitHub repos the registry lacks')
 const RepoOfferedSchema = z.object({
   offered: z.array(z.string()).describe('`owner/name` of each GitHub repo the hub machine\'s gh lists that the registry does not'),

@@ -1,11 +1,10 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ErrorInfo, type JSX, type ReactNode } from 'react'
 import { browserNow } from '../../adapters/browser.js'
-import { ALL_REPOS, includesRepo, repoFilterLabel, selectNoRepos, toggleRepo } from '../repo-filter.js'
+import { switchRepo, useRepoSwitches } from '../repo-switches.js'
 import { ownerQueue, type AttentionRow } from '../../core/attention.js'
 import { loadLiveBuild } from '../attention-api.js'
 import { defaultStorage } from '../page-state.js'
 import type { Storage } from '../project-select.js'
-import type { useRepoFilter } from '../use-repo-filter.js'
 import { applyV2Ground, loadV2Theme, saveV2Theme, V2_CHOICES, v2ThemeCss, type V2Choice } from './theme.js'
 import { BusyError, useBusy, type Busy } from './busy.js'
 import { LogoMark } from './logo-mark.js'
@@ -84,7 +83,7 @@ export interface HiddenNeeds { total: number; byRepo: Readonly<Record<string, nu
 const hiddenTotal = (h: number | HiddenNeeds): number => (typeof h === 'number' ? h : h.total)
 const hiddenTitle = (h: number | HiddenNeeds): string => {
   const repos = typeof h === 'number' ? [] : Object.entries(h.byRepo).sort(([a], [b]) => a.localeCompare(b))
-  return repos.length === 0 ? 'Rows that wait on the owner in repos the filter hides' : `Waiting on the owner in hidden repos: ${repos.map(([repo, n]) => `${repo} ${n}`).join(', ')}`
+  return repos.length === 0 ? 'Rows that wait on the owner in repos that are off' : `Waiting on the owner in repos that are off: ${repos.map(([repo, n]) => `${repo} ${n}`).join(', ')}`
 }
 
 export const clock = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -243,38 +242,49 @@ function RepoScope({ note, hiddenNeeds }: { note: string; hiddenNeeds: number | 
   )
 }
 
-/** The header's repo filter: the mockup's `ALL REPOS ▾` text, opening a checklist of the repos. It closes on a click outside it and on Escape (docketship#5467). */
-function RepoFilter({ known, filter, onChange, hiddenNeeds = 0 }: { known: readonly string[]; filter: ReturnType<typeof useRepoFilter>['filter']; onChange: (next: ReturnType<typeof useRepoFilter>['filter']) => void; hiddenNeeds?: number | HiddenNeeds }): JSX.Element {
+interface RepoChoice {
+  repos: ReadonlyArray<{ repo: string; enabled: boolean; saving: boolean }>
+  label: string
+  error: string | null
+}
+
+/** The repos the menu lists with their switches: the hub's list, or the page's own repos, all on, until that has answered. */
+function useRepoChoice(known: readonly string[]): RepoChoice {
+  const { list, saving, error } = useRepoSwitches()
+  const repos = [...(list ?? known.map((repo) => ({ repo, enabled: true })))].sort((a, b) => a.repo.localeCompare(b.repo)).map((r) => ({ ...r, saving: saving.has(r.repo.toLowerCase()) }))
+  const on = repos.filter((r) => r.enabled).length
+  return { repos, error, label: repos.length === 0 ? 'Repos…' : on === repos.length ? 'All repos' : `${on} of ${repos.length} repos` }
+}
+
+const REPO_MENU_NOTE = 'Untick a repo to turn it off on every device: no work, no checks, no questions.'
+
+/** The header's repo menu: the mockup's `ALL REPOS ▾` text, opening a checklist where a tick is the repo's switch on the hub. It closes on a click outside it and on Escape (docketship#5467). */
+function RepoMenu({ known, hiddenNeeds = 0 }: { known: readonly string[]; hiddenNeeds?: number | HiddenNeeds }): JSX.Element {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
   const close = useCallback(() => setOpen(false), [])
   useDismiss(ref, open, close)
+  const { repos, label, error } = useRepoChoice(known)
   const total = hiddenTotal(hiddenNeeds)
-  const byRepo = typeof hiddenNeeds === 'number' ? {} : hiddenNeeds.byRepo
-  const label = known.length === 0 ? 'Repos…' : repoFilterLabel(filter, known)
   return (
     <span ref={ref} style={st('position: relative')}>
       <button type="button" className="v2-hit" aria-haspopup="true" aria-expanded={open} aria-label={`Repos: ${label}${total > 0 ? `, ${total} hidden need you` : ''}`} onClick={() => setOpen((o) => !o)} style={st('font: inherit; font-size: 12px; letter-spacing: 0.05em; color: var(--v2-muted); background: none; border: 0; padding: 0; white-space: nowrap; text-align: right')}>{`${label.toUpperCase()} ▾`}</button>
       {open ? null : <HiddenNeedsNotice hiddenNeeds={hiddenNeeds} testId="v2-hidden-needs" style="position: absolute; right: 0; top: 20px; font-size: 10px; letter-spacing: 0.02em; white-space: nowrap; color: var(--v2-amber-text)" />}
       {open ? (
-        <div role="group" aria-label="Repos in view" style={st('position: absolute; z-index: 5; right: 0; top: 22px; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; background: var(--v2-ground); border: var(--v2-outline-w) solid var(--v2-outline); border-radius: 12px; font-size: 12px; white-space: nowrap')}>
-          {known.length === 0 ? <NoReposKnown /> : (
-            <span style={st('display: flex; gap: 12px; color: var(--v2-muted)')}>
-              <button type="button" onClick={() => onChange(ALL_REPOS)} style={st('font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline')}>All</button>
-              <button type="button" onClick={() => onChange(selectNoRepos())} style={st('font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline')}>None</button>
-            </span>
-          )}
-          {known.map((repo) => <label key={repo} style={st('display: flex; gap: 8px; align-items: center')}><input type="checkbox" checked={includesRepo(filter, repo)} onChange={() => onChange(toggleRepo(filter, repo, known))} />{byRepo[repo] !== undefined ? `${repo} (${byRepo[repo]} need you)` : repo}</label>)}
+        <div role="group" aria-label="Repos docketship works in" style={st('position: absolute; z-index: 5; right: 0; top: 22px; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; background: var(--v2-ground); border: var(--v2-outline-w) solid var(--v2-outline); border-radius: 12px; font-size: 12px; white-space: nowrap')}>
+          {repos.length === 0 ? <NoReposKnown /> : <span style={st('width: 260px; white-space: normal; color: var(--v2-muted)')}>{REPO_MENU_NOTE}</span>}
+          {repos.map(({ repo, enabled, saving }) => <label key={repo} style={st(`display: flex; gap: 8px; align-items: center${enabled ? '' : '; color: var(--v2-faint)'}`)}><input type="checkbox" checked={enabled} disabled={saving} aria-busy={saving ? 'true' : undefined} onChange={() => void switchRepo(repo, !enabled)} />{saving ? `${repo} · saving…` : enabled ? repo : `${repo} · off`}</label>)}
+          {error === null ? null : <span role="alert" style={st('width: 260px; white-space: normal; color: var(--v2-red-text)')}>{error}</span>}
         </div>
       ) : null}
     </span>
   )
 }
 
-/** The repo filter inside the phone menu: a full-width row that expands, in place, into thumb-sized checkbox rows. */
-function RepoSection({ known, filter, onChange, hiddenNeeds = 0, scope }: { known: readonly string[]; filter: ReturnType<typeof useRepoFilter>['filter']; onChange: (next: ReturnType<typeof useRepoFilter>['filter']) => void; hiddenNeeds?: number | HiddenNeeds; scope?: string }): JSX.Element {
+/** The repo menu inside the phone menu: a full-width row that expands, in place, into thumb-sized checkbox rows. */
+function RepoSection({ known, hiddenNeeds = 0, scope }: { known: readonly string[]; hiddenNeeds?: number | HiddenNeeds; scope?: string }): JSX.Element {
   const [open, setOpen] = useState(false)
-  const pill = 'box-sizing: border-box; font: inherit; font-size: 14px; color: var(--v2-text); background: none; border: 1px solid var(--v2-hairline); border-radius: 999px; padding: 8px 16px; min-height: 40px'
+  const { repos, label, error } = useRepoChoice(known)
   const notice = <HiddenNeedsNotice hiddenNeeds={hiddenNeeds} testId="v2-hidden-needs-phone" style="padding: 0 0 8px; font-size: 12px; color: var(--v2-amber-text)" />
   // docketship#5467: a page that ignores the filter says so here, with no checklist to open.
   if (scope !== undefined) {
@@ -287,23 +297,19 @@ function RepoSection({ known, filter, onChange, hiddenNeeds = 0, scope }: { know
   }
   return (
     <div style={st('display: flex; flex-direction: column')}>
-      <button type="button" aria-expanded={open} aria-label={`Repos: ${known.length === 0 ? 'Repos…' : repoFilterLabel(filter, known)}`} onClick={() => setOpen((o) => !o)} className="v2-burger-row" style={st('font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; justify-content: space-between')}>
-        <span>{known.length === 0 ? 'Repos…' : repoFilterLabel(filter, known)}</span>{CHEVRON(open)}
+      <button type="button" aria-expanded={open} aria-label={`Repos: ${label}`} onClick={() => setOpen((o) => !o)} className="v2-burger-row" style={st('font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; justify-content: space-between')}>
+        <span>{label}</span>{CHEVRON(open)}
       </button>
       {notice}
       {open ? (
-        <div role="group" aria-label="Repos in view" style={st('display: flex; flex-direction: column; padding: 4px 0 8px')}>
-          {known.length === 0 ? <NoReposKnown /> : (
-            <span style={st('display: flex; gap: 8px; padding: 4px 0 8px')}>
-              <button type="button" onClick={() => onChange(ALL_REPOS)} style={st(pill)}>All</button>
-              <button type="button" onClick={() => onChange(selectNoRepos())} style={st(pill)}>None</button>
-            </span>
-          )}
-          {known.map((repo) => (
-            <label key={repo} style={st('display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 15px; overflow-wrap: anywhere')}>
-              <input type="checkbox" checked={includesRepo(filter, repo)} onChange={() => onChange(toggleRepo(filter, repo, known))} style={st('width: 20px; height: 20px; flex: none; accent-color: var(--v2-text)')} />{repo}
+        <div role="group" aria-label="Repos docketship works in" style={st('display: flex; flex-direction: column; padding: 4px 0 8px')}>
+          {repos.length === 0 ? <NoReposKnown /> : <span style={st('padding: 4px 0 8px; font-size: 13px; color: var(--v2-muted)')}>{REPO_MENU_NOTE}</span>}
+          {repos.map(({ repo, enabled, saving }) => (
+            <label key={repo} style={st(`display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 15px; overflow-wrap: anywhere${enabled ? '' : '; color: var(--v2-faint)'}`)}>
+              <input type="checkbox" checked={enabled} disabled={saving} aria-busy={saving ? 'true' : undefined} onChange={() => void switchRepo(repo, !enabled)} style={st('width: 20px; height: 20px; flex: none; accent-color: var(--v2-text)')} />{saving ? `${repo} · saving…` : enabled ? repo : `${repo} · off`}
             </label>
           ))}
+          {error === null ? null : <span role="alert" style={st('font-size: 13px; color: var(--v2-red-text)')}>{error}</span>}
         </div>
       ) : null}
     </div>
@@ -377,7 +383,6 @@ export interface V2FrameProps {
   choice: V2Choice
   onPick: (next: V2Choice) => void
   knownRepos: readonly string[]
-  repoFilter: ReturnType<typeof useRepoFilter>
   /** `home` keeps the home mockup's box model; `sub` is the sub-page mockups' border-box one (`reqts/mockups/v2-subpages/`), with 20px more under the content. The header is the same for both (docketship#5089). */
   variant?: 'home' | 'sub'
   /** The MORE menu's page-specific contents; the frame wraps them in the menu panel and adds the theme switch at the foot. */
@@ -415,7 +420,7 @@ export function MoreLinks({ active }: { active: V2PageId | null }): JSX.Element 
 export const KnownReposContext = createContext<{ repos: readonly string[]; remember: (repos: readonly string[]) => void } | null>(null)
 
 /** The root, header and theme colors of a /v2 page; the page's own sections are the children. The header is docketship#5089's: the mark, the nav on the left, MORE with the theme switch, a fixed-width repo filter on the right, and a hamburger at 760px and below. */
-export function V2Frame({ active, choice, onPick, knownRepos, repoFilter, variant = 'home', moreMenu, loadBuild = loadLiveBuild, hiddenNeeds = 0, repoScope, emergencies, children }: V2FrameProps): JSX.Element {
+export function V2Frame({ active, choice, onPick, knownRepos, variant = 'home', moreMenu, loadBuild = loadLiveBuild, hiddenNeeds = 0, repoScope, emergencies, children }: V2FrameProps): JSX.Element {
   useFonts()
   const sharedRepos = useContext(KnownReposContext)
   useEffect(() => {
@@ -459,7 +464,7 @@ export function V2Frame({ active, choice, onPick, knownRepos, repoFilter, varian
             </span>
           </nav>
           <span className="v2-repo-desk" style={st('min-width: 104px; display: inline-flex; align-items: center; justify-content: flex-end; white-space: nowrap')}>
-            {repoScope === undefined ? <RepoFilter known={effectiveRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} /> : <RepoScope note={repoScope} hiddenNeeds={hiddenNeeds} />}
+            {repoScope === undefined ? <RepoMenu known={effectiveRepos} hiddenNeeds={hiddenNeeds} /> : <RepoScope note={repoScope} hiddenNeeds={hiddenNeeds} />}
           </span>
           <span ref={burgerRef} className="v2-burger" style={st('position: relative; display: none')}>
             <button type="button" aria-label="Menu" aria-expanded={burger} aria-haspopup="true" onClick={() => setBurger((b) => !b)} style={st(`${MENU_BUTTON}; color: var(--v2-text); justify-content: center; width: 44px; height: 44px; margin: -8px -10px -8px 0`)}>{burger ? CLOSE_ICON : BURGER_ICON}</button>
@@ -470,7 +475,7 @@ export function V2Frame({ active, choice, onPick, knownRepos, repoFilter, varian
                 {BURGER_PAGES.map(([id, label]) => <a key={id} href={navHref(id)} className="v2-burger-row" aria-current={active === id ? 'page' : undefined} style={active === id ? st('font-weight: 600') : undefined}>{label}</a>)}
                 {BURGER_MORE.map(([href, label]) => <a key={href} href={href} className="v2-burger-row" aria-current={active !== null && href === navHref(active) ? 'page' : undefined} style={active !== null && href === navHref(active) ? st('font-weight: 600') : undefined}>{label}</a>)}
                 <span className="v2-burger-head">Repos</span>
-                <RepoSection known={effectiveRepos} filter={repoFilter.filter} onChange={repoFilter.setFilter} hiddenNeeds={hiddenNeeds} {...(repoScope === undefined ? {} : { scope: repoScope })} />
+                <RepoSection known={effectiveRepos} hiddenNeeds={hiddenNeeds} {...(repoScope === undefined ? {} : { scope: repoScope })} />
                 <span className="v2-burger-head">Theme</span>
                 {themeSwitchOf(true)}
               </nav>

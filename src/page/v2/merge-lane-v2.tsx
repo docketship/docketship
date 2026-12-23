@@ -6,7 +6,7 @@ import { loadAttention as loadAttentionRows, loadLiveBuild } from '../attention-
 import { errorText } from '../error-text.js'
 import type { MergeLaneApi } from '../merge-lane-api.js'
 import type { Storage } from '../project-select.js'
-import { ALL_REPOS, includesRepo } from '../repo-filter.js'
+import { includesRepo } from '../repo-filter.js'
 import { useRepoFilter } from '../use-repo-filter.js'
 import { BusyError, BusyLabel, startThread, useBusy, type AskWhy } from './busy.js'
 import { DASH, FRAME, MONO, MoreLinks, Panel, st, StatusLine, useHiddenNeeds, useV2Theme, V2Frame } from './frame.js'
@@ -322,16 +322,7 @@ export function MergeLaneV2({ api, askWhy, repos, storage, now = browserClock, t
   const shown = useMemo(() => (lanes === null ? null : lanes.filter((lane) => includesRepo(repoFilter.filter, lane.repo))), [lanes, repoFilter.filter])
   const summary = shown === null ? null : laneSummary(shown)
   const hiddenLanes = lanes === null || shown === null ? 0 : lanes.length - shown.length
-  const hiddenText = `${plural(hiddenLanes, 'lane', 'lanes')} hidden by the repo filter`
-  const filtered = !repoFilter.filter.all
-  const filterNames = repoFilter.filter.all ? [] : [...repoFilter.filter.repos].sort()
-  const showAll = (
-    <div data-testid="v2-ml-filter-empty" style={st('display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--v2-muted)')}>
-      <p style={st('margin: 0')}>{hiddenLanes > 0 ? hiddenText : 'No merge lane for the repos in the filter'}</p>
-      <span>{`Filter: ${filterNames.length === 0 ? 'no repo' : filterNames.join(', ')}.`}</span>
-      <button type="button" className="v2-ghost" onClick={() => repoFilter.setFilter(ALL_REPOS)}>Show all repos</button>
-    </div>
-  )
+  const hiddenText = `${plural(hiddenLanes, 'lane', 'lanes')} in repos that are off`
   // A repo in view with no lane: the hub makes a lane per repo that sets `merge_batch` and names a `checks.batch` check (src/core/batch-lane.ts `batchSettingsOf`).
   const noLane = useMemo(() => (lanes === null ? [] : knownRepos.filter((r) => repoFilter.includes(r) && !lanes.some((lane) => lane.repo.toLowerCase() === r.toLowerCase()))), [lanes, knownRepos, repoFilter.includes])
   const at = now()
@@ -343,13 +334,12 @@ export function MergeLaneV2({ api, askWhy, repos, storage, now = browserClock, t
       choice={choice}
       onPick={pick}
       knownRepos={knownRepos}
-      repoFilter={repoFilter}
       loadBuild={loadBuild}
       hiddenNeeds={hiddenNeeds}
       moreMenu={<MoreLinks active="merge-lane" />}
     >
       <StatusLine state="MERGE LANE" red={false} lead="MERGE LANE">
-        {summary === null ? DASH : summary.lanes === 0 ? (hiddenLanes > 0 ? hiddenText : filtered ? 'No lane in the repo filter' : 'No repo uses merge batches yet') : (
+        {summary === null ? DASH : summary.lanes === 0 ? (hiddenLanes > 0 ? hiddenText : 'No repo uses merge batches yet') : (
           <>
             {`${summary.testingBatches === 0 ? 'no batch testing' : `${plural(summary.testingPrs, 'PR', 'PRs')} testing in ${plural(summary.testingBatches, 'batch', 'batches')}`} · ${summary.formingBatches === 0 ? '' : `${plural(summary.formingPrs, 'PR', 'PRs')} forming in ${plural(summary.formingBatches, 'batch', 'batches')} · `}${plural(summary.lanes, 'lane', 'lanes')} · `}
             {summary.pausedLanes === 0 ? 'none paused' : <span style={st('color: var(--v2-amber-text); font-weight: 600')}>{`${summary.pausedLanes} paused with ${plural(summary.waitingPrs, 'PR', 'PRs')} waiting`}</span>}
@@ -380,8 +370,8 @@ export function MergeLaneV2({ api, askWhy, repos, storage, now = browserClock, t
                 )}
               </Panel>
             ) : null
-          ) : shown.length === 0 && (hiddenLanes > 0 || filtered) ? (
-            showAll
+          ) : shown.length === 0 && hiddenLanes > 0 ? (
+            <p data-testid="v2-ml-off" style={st('margin: 0; font-size: 12px; color: var(--v2-muted)')}>{hiddenText}</p>
           ) : shown.length === 0 ? (
             <p style={st('font-size: 12px; color: var(--v2-muted)')}>No repo uses merge batches yet. A repo opts in with merge_batch in its .github/docketship.yml.</p>
           ) : shown.map((lane) => (

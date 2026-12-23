@@ -60,7 +60,7 @@ export function NightlyV2({ api, repos, storage, now = browserClock, timeZone, l
   const day = (iso: string): string => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...zone }).format(new Date(iso))
   const clock = (at: Date): string => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', ...zone }).format(at)
   return (
-    <V2Frame active="nightly" variant="sub" choice={choice} onPick={pick} knownRepos={knownRepos} repoFilter={repoFilter} hiddenNeeds={hiddenNeeds} loadBuild={loadBuild} moreMenu={<MoreLinks active="nightly" />}>
+    <V2Frame active="nightly" variant="sub" choice={choice} onPick={pick} knownRepos={knownRepos} hiddenNeeds={hiddenNeeds} loadBuild={loadBuild} moreMenu={<MoreLinks active="nightly" />}>
       <StatusLine state={view === null ? 'LOADING' : view.enabled ? 'ON' : 'OFF'} red={false} lead="NIGHTLY REVIEW">
         {view === null ? null : view.enabled ? `Next one at ${clock(nextRun(view.time, now()))}` : <a href="/settings#status-review">Turn it on in Settings</a>}
       </StatusLine>

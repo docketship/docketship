@@ -125,7 +125,7 @@ export interface RowsOptions {
   startQueue?: () => Promise<readonly string[]> | readonly string[]
   /** #2100: repos (lowercase) the bridges' shared `repos:disabled` pref turns off; the derive never reads them. Its changes must move `ledgerVersion`. Default: none. */
   disabledRepos?: () => readonly string[]
-  /** docketship#4304: when each switched-off repo went off (lowercase repo to ISO instant), from the hub's `repo-off-at:` prefs. A repo with no entry reads "at a time the hub did not record". Default: none. */
+  /** docketship#4304: when each switched-off repo went off (lowercase repo to ISO instant), from the hub's `repo-off-at:` prefs. A repo with no entry was turned off by its own switch and raises no card. Default: none. */
   repoOffAt?: () => Promise<ReadonlyMap<string, string>> | ReadonlyMap<string, string>
   /** docketship#4304: the `turn-on` verb of a repo-off card: switches the repo on through the same path as `POST /api/repo-settings:switch`, so the journal names who pressed it. Absent: the verb answers 501. */
   turnRepoOn?: (repo: string, params: Params) => Promise<void>
@@ -654,7 +654,9 @@ export const createRowsService = (deps: RowsDeps) => {
     if (stranded.length === 0) return rows
     const at = await deps.repoOffAt?.()
     const names = new Map(deps.github.repos().map((repo) => [repo.toLowerCase(), repo]))
-    return [...rows, ...repoOffRows(stranded.map((repo) => ({ repo: names.get(repo.toLowerCase()) ?? repo, offAt: at?.get(repo.toLowerCase()) || null }))).map((row) => frozenCopy(row))]
+    // Only a switch-off that asked for a reminder recorded its instant; a repo the owner turned off by its own switch raises nothing.
+    const facts = stranded.flatMap((repo) => { const offAt = at?.get(repo.toLowerCase()) ?? ''; return offAt === '' ? [] : [{ repo: names.get(repo.toLowerCase()) ?? repo, offAt }] })
+    return [...rows, ...repoOffRows(facts).map((row) => frozenCopy(row))]
   }
   let computing: { stamp: string; run: Promise<PageRow[]> } | undefined
   let failed: { stamp: string; error: unknown; until: number } | undefined

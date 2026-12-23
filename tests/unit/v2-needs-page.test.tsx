@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship#5082: /v2/needs keeps every action of /needs: the decision card's choices, verbs, reply box, owner inputs, Run steps, Flag, Prev and Skip, and its collapsibles.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttentionRow } from '../../src/core/attention.js'
@@ -689,19 +690,17 @@ describe('NeedsV2 reconciliation and isolation (docketship#5469)', () => {
     expect(screen.getByTestId('v2-discuss-note').getAttribute('aria-busy')).toBeNull()
   })
 
-  it('an empty queue under a repo filter names the filter and offers Show all repos', async () => {
-    history.replaceState(null, '', '/needs?repos=other/repo')
+  it('an empty queue with some repos off names no repo', async () => {
+    onlyReposOn('other/repo')
     show([prRow()])
-    await waitFor(() => expect(statusText()).toContain('Nothing waits on you in other/repo'))
-    fireEvent.click(screen.getByRole('button', { name: 'Show all repos' }))
-    expect(await screen.findByText(HEAD)).toBeTruthy()
+    await waitFor(() => expect(statusText()).toContain('Nothing waits on you'))
+    expect(statusText()).not.toContain('other/repo')
   })
 
-  it('a repo filter that hides the open card does not claim the card left the needs page', async () => {
+  it('turning off the repo of the open card does not claim the card left the needs page', async () => {
     show([prRow(), { ...secondRow(), repo: 'other/repo', key: 'pr:other/repo#9' }])
     await screen.findByText(HEAD)
-    fireEvent.click(screen.getAllByRole('button', { name: /^Repos:/ })[0]!)
-    fireEvent.click(screen.getAllByRole('button', { name: 'None' })[0]!)
+    onlyReposOn()
     await waitFor(() => expect(statusText()).toContain('Nothing waits on you'))
     expect(screen.queryByText(/left the needs page/)).toBeNull()
   })
