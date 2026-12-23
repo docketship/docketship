@@ -335,21 +335,21 @@ describe('createHubLedger reads the shared sets only when their version counter 
   const make = (store: StateStore) => createHubLedger({ shared: store, reported: () => [], reportedVersion: () => 0, warn: () => undefined })
 
   it('skips the read while every counter is unchanged, and reads again when one moves', async () => {
-    const versions: Record<string, number | undefined> = { launch: 1, snooze: 1, automation: 1, 'thread-records': 1, 'start-queue': 1, prefs: 1, adopted: 1, 'autostart-launch': 1 }
+    const versions: Record<string, number | undefined> = { launch: 1, snooze: 1, automation: 1, 'thread-records': 1, 'start-queue': 1, prefs: 1, adopted: 1, 'autostart-launch': 1, 'thread-launch': 1 }
     const { store, reads } = counted(versions)
     const ledger = make(store)
     await ledger.refresh()
-    expect(reads).toHaveLength(8)
+    expect(reads).toHaveLength(9)
     await ledger.refresh()
-    expect(reads).toHaveLength(8)
+    expect(reads).toHaveLength(9)
     versions.launch = 2
     await ledger.refresh()
     // #2089: only the set whose counter moved is read and parsed again.
-    expect(reads.slice(8)).toEqual(['launch'])
+    expect(reads.slice(9)).toEqual(['launch'])
   })
 
   it('a changed set moves the version and an unchanged one does not (#2089)', async () => {
-    const versions: Record<string, number | undefined> = { launch: 1, snooze: 1, automation: 1, 'thread-records': 1, 'start-queue': 1, prefs: 1, adopted: 1, 'autostart-launch': 1 }
+    const versions: Record<string, number | undefined> = { launch: 1, snooze: 1, automation: 1, 'thread-records': 1, 'start-queue': 1, prefs: 1, adopted: 1, 'autostart-launch': 1, 'thread-launch': 1 }
     const { raw, store, reads } = counted(versions)
     const ledger = make(store)
     await ledger.refresh()
@@ -357,7 +357,7 @@ describe('createHubLedger reads the shared sets only when their version counter 
     await raw.putRecords('thread-records', { t: { login: 'amy', threadId: 't1', subject: 'a/b#1' } })
     versions['thread-records'] = 2
     await ledger.refresh()
-    expect(reads.slice(8)).toEqual(['thread-records'])
+    expect(reads.slice(9)).toEqual(['thread-records'])
     expect(ledger.version()).not.toBe(before)
     expect(ledger.threadRecordsFor('a/b#1')).toEqual([{ login: 'amy', threadId: 't1' }])
     const after = ledger.version()
@@ -367,7 +367,7 @@ describe('createHubLedger reads the shared sets only when their version counter 
   })
 
   it('re-reads exactly the set whose counter moved, for each set in turn (#2089)', async () => {
-    const sets = ['launch', 'snooze', 'automation', 'thread-records', 'start-queue', 'prefs', 'adopted', 'autostart-launch']
+    const sets = ['launch', 'snooze', 'automation', 'thread-records', 'start-queue', 'prefs', 'adopted', 'autostart-launch', 'thread-launch']
     for (const moved of sets) {
       const versions: Record<string, number | undefined> = Object.fromEntries(sets.map((set) => [set, 1]))
       const { store, reads } = counted(versions)
@@ -375,12 +375,12 @@ describe('createHubLedger reads the shared sets only when their version counter 
       await ledger.refresh()
       versions[moved] = 2
       await ledger.refresh()
-      expect(reads.slice(8)).toEqual([moved])
+      expect(reads.slice(9)).toEqual([moved])
     }
   })
 
   it('a part keeps its value when another set moves, and takes the new one when its own moves (#2089)', async () => {
-    const versions: Record<string, number | undefined> = { launch: 1, snooze: 1, automation: 1, 'thread-records': 1, 'start-queue': 1, prefs: 1, adopted: 1, 'autostart-launch': 1 }
+    const versions: Record<string, number | undefined> = { launch: 1, snooze: 1, automation: 1, 'thread-records': 1, 'start-queue': 1, prefs: 1, adopted: 1, 'autostart-launch': 1, 'thread-launch': 1 }
     const { raw, store } = counted(versions)
     await raw.putRecords('thread-records', { t: { login: 'amy', threadId: 't1', subject: 's' } })
     const ledger = make(store)
@@ -399,6 +399,6 @@ describe('createHubLedger reads the shared sets only when their version counter 
     const ledger = make(store)
     await ledger.refresh()
     await ledger.refresh()
-    expect(reads).toHaveLength(16)
+    expect(reads).toHaveLength(18)
   })
 })

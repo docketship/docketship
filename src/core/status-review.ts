@@ -2,7 +2,7 @@
 // a red PR whose MoSCoW review names an older head, a row that reads "checks failing" while GitHub reports every check on the head passing, and a ready story no thread has started in a day.
 // docketship#316 adds the thread kinds (`status-review-threads.ts`): a thread that outlives its subject, one its row no longer carries, a row whose thread ended with no outcome, an owner step
 // that waited over 3 days, and an after-merge step a merged PR left. It repairs nothing; each stall names the hub verb or owner step that clears it. Pure: no clock, no I/O.
-import type { AutomationRecord, IssueFacts, LaunchRecord, PrSnapshot, SubjectKey, ThreadFacts } from './model.js'
+import type { AutomationRecord, IssueFacts, PrSnapshot, SubjectKey, ThreadFacts, ThreadLaunch } from './model.js'
 import { failsMoscowReview } from './process-checks.js'
 import { reviewThreadStalls, type StatusReviewRow, type ThreadStallKind } from './status-review-threads.js'
 
@@ -50,7 +50,7 @@ export interface StatusReviewInput {
   rows: readonly StatusReviewRow[]
   /** docketship#316: every thread the hub holds, its launch records and its automation records. Absent: the thread kinds list nothing. */
   threads?: readonly ThreadFacts[]
-  launches?: readonly LaunchRecord[]
+  launches?: readonly ThreadLaunch[]
   automation?: readonly AutomationRecord[]
 }
 

@@ -758,3 +758,76 @@ describe('createBackfiller keeps a dropped closed child in its epic\'s sub-issue
     expect(held[0]?.subIssues?.[0]?.state).toBe('open')
   })
 })
+
+// docketship#316: a PR's merge moves the PR, not always the `updatedAt` of the issue that lists it, so a since read never names the issue and its stored link reads OPEN after the merge.
+describe('createBackfiller since reads re-read an issue whose linked PR is no longer open (docketship#316)', () => {
+  const NOW = Date.parse('2026-11-12T12:00:00Z')
+  const linked = (number: number, prs: Array<{ number: number; state: 'OPEN' | 'MERGED' }>, state: MirrorIssue['state'] = 'closed'): MirrorIssue => ({ ...issue(number), updatedAt: '2026-11-07T22:08:50Z', state, ext: { prs } })
+
+  function harness(first: MirrorIssue[]) {
+    const store = createMemoryMirrorStore()
+    let clock = NOW
+    let remote = first
+    let failing = false
+    const singles: number[] = []
+    const logs: string[] = []
+    const backfiller = createBackfiller({
+      store, now: () => clock, pickerMeta: true, blockerSweepMs: 600_000, log: (line) => logs.push(line),
+      source: {
+        issues: async () => ({ issues: remote, etag: null, defaultBranch: 'develop' }),
+        prs: async () => [pr(50)],
+        changedIssues: async (_repo, since) => remote.filter((held) => held.updatedAt >= since).map(({ number, updatedAt }) => ({ number, updatedAt })),
+        issue: async (_repo, number) => {
+          singles.push(number)
+          if (failing) throw new Error('graphql down')
+          return remote.find((held) => held.number === number) ?? null
+        },
+      },
+    })
+    const pass = () => backfiller.backfill(REPO, { force: true })
+    return { store, singles, logs, pass, remote: (next: MirrorIssue[]) => (remote = next), fail: (on: boolean) => (failing = on), advance: (ms: number) => (clock += ms) }
+  }
+
+  it('stores the merged state, reading only the issue whose OPEN link no open PR matches', async () => {
+    const h = harness([linked(1, [{ number: 40, state: 'OPEN' }]), linked(2, [{ number: 50, state: 'OPEN' }], 'open'), linked(3, [{ number: 41, state: 'MERGED' }]), linked(4, [])])
+    await h.pass()
+    h.remote([linked(1, [{ number: 40, state: 'MERGED' }]), linked(2, [{ number: 50, state: 'OPEN' }], 'open'), linked(3, [{ number: 41, state: 'MERGED' }]), linked(4, [])])
+    await h.pass()
+    expect(h.singles).toEqual([1])
+    expect((await h.store.loadIssues(REPO)).find((held) => held.number === 1)?.ext).toEqual({ prs: [{ number: 40, state: 'MERGED' }] })
+    await h.pass()
+    expect(h.singles).toEqual([1])
+  })
+
+  it('reads an issue GitHub still answers OPEN for once per interval', async () => {
+    const h = harness([linked(1, [{ number: 40, state: 'OPEN' }])])
+    await h.pass()
+    await h.pass()
+    await h.pass()
+    expect(h.singles).toEqual([1])
+    h.advance(6 * 3_600_000)
+    await h.pass()
+    expect(h.singles).toEqual([1, 1])
+  })
+
+  it('reads at most 25 issues a pass and the rest on the next', async () => {
+    const h = harness(Array.from({ length: 30 }, (_, i) => linked(i + 1, [{ number: 100 + i, state: 'OPEN' }])))
+    await h.pass()
+    await h.pass()
+    expect(h.singles).toHaveLength(25)
+    await h.pass()
+    expect(new Set(h.singles).size).toBe(30)
+  })
+
+  it('keeps the held copy when the read fails, and tries again on the next pass', async () => {
+    const h = harness([linked(1, [{ number: 40, state: 'OPEN' }])])
+    await h.pass()
+    h.fail(true)
+    await expect(h.pass()).resolves.toEqual({ issues: true, prs: true })
+    expect(await h.store.loadIssues(REPO)).toHaveLength(1)
+    expect(h.logs.some((line) => line.includes('graphql down'))).toBe(true)
+    h.fail(false)
+    await h.pass()
+    expect(h.singles).toEqual([1, 1])
+  })
+})

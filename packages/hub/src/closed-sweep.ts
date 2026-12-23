@@ -3,7 +3,7 @@
 // names the subject, or after `OPEN_AGAIN_MS`; a failed read after `FAILED_AGAIN_MS`. Every failed read holds the thread.
 import { carriedPrs, lastPersonPress, OWNER_QUIET_MS, sweepCandidates, sweepRefOf, type SweepCandidate, type SweepInput, type SweepLogEntry, type SweepRef } from '../../../src/core/closed-sweep.ts'
 import type { AutomationAction, SubjectKey } from '../../../src/core/model.ts'
-import { allLaunches } from './launch-lists.ts'
+import { startedLaunches } from './launch-lists.ts'
 import type { HubWorld } from './automation-world.ts'
 import { ROW_LOG_CAP } from './rows/shared-row-log.ts'
 import { rowLogSubjectOf } from './rows/row-log.ts'
@@ -140,7 +140,7 @@ export function createClosedSweep(reads: ClosedSweepReads, warn: (message: strin
     /** The `settle-closed` actions due on `world`, for every thread or for `only`. `more` is true when the read cap left candidates unread. */
     async due(world: HubWorld, rowOf: SweepInput['rowOf'], only?: string): Promise<{ actions: SettleClosed[]; more: boolean }> {
       const threads = only === undefined ? world.threads : world.threads.filter((t) => t.threadId === only)
-      const candidates = sweepCandidates({ threads, launches: allLaunches(world.ledger), adopted: world.ledger.adopted, snoozes: world.ledger.snoozes, automation: world.ledger.automation, github: world.github, rowOf, now: world.at })
+      const candidates = sweepCandidates({ threads, launches: startedLaunches(world.ledger), adopted: world.ledger.adopted, snoozes: world.ledger.snoozes, automation: world.ledger.automation, github: world.github, rowOf, now: world.at })
       const actions: SettleClosed[] = []
       let pending: ReadonlySet<string> | null = null
       const { proven, left } = passOver(world, only !== undefined)

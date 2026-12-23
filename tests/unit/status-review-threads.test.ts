@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { reviewStalls, type StatusReviewInput, type StatusReviewRow } from '../../src/core/status-review.ts'
 import type { AutomationRecord, IssueFacts, LaunchRecord, SubjectKey, ThreadFacts } from '../../src/core/model.ts'
 import { threadIdFor } from '../../src/core/work.ts'
-import { issue, iso, message, MIN, REPO, run, thread } from '../helpers/runtime-fixtures.ts'
+import { startedLaunches } from '../../packages/hub/src/launch-lists.ts'
+import { issue, iso, message, MIN, pr, REPO, run, thread } from '../helpers/runtime-fixtures.ts'
 
 const NOW = new Date(iso(0))
 const DAY = 24 * 60 * MIN
@@ -117,6 +118,47 @@ describe('reviewStalls: threads against rows', () => {
     expect(reviewStalls(withItem).map((s) => [s.kind, s.subject])).toEqual([['after-merge-step', storyKey(81)]])
     const withMessage = empty({ issues: [story(80, { mergedPrs: [83] })], threads: [t], launches: [launchOf(t, storyKey(80))], rows: [idleRow(storyKey(80), 'needs-you')] })
     expect(reviewStalls(withMessage).map((s) => [s.kind, s.subject, s.threadId])).toEqual([['after-merge-step', storyKey(80), t.threadId]])
+  })
+
+  it('lists a thread whose PR launched a newer thread since, from the record kept per thread', () => {
+    const older = quietThread(prKey(41), 'aaaa0041', { createdAt: iso(-3 * DAY) })
+    const newer = quietThread(prKey(41), 'aaaa0042', { settledAt: iso(-DAY) })
+    const ledger = { launches: [launchOf(newer, prKey(41))], threadLaunches: [older, newer].map((t) => ({ threadId: t.threadId, subjectKey: prKey(41), kind: 'fix' as const, createdAt: t.createdAt, autostart: true as const })) }
+    const input = empty({ issues: [closed(42, { mergedPrs: [41] })], threads: [older, newer], launches: startedLaunches(ledger) })
+    expect(reviewStalls(input).map((s) => [s.kind, s.threadId])).toEqual([['thread-outlives-subject', older.threadId]])
+    // Without the per-thread record nothing proves who started the older thread, so it stays held.
+    expect(reviewStalls({ ...input, launches: startedLaunches({ launches: ledger.launches }) })).toEqual([])
+    // A per-thread record of the owner's press holds it too.
+    const pressed = startedLaunches({ launches: ledger.launches, threadLaunches: ledger.threadLaunches.map(({ autostart: _autostart, ...rest }) => rest) })
+    expect(reviewStalls({ ...input, launches: pressed })).toEqual([])
+  })
+
+  describe('a closed story whose link to its PR still reads open', () => {
+    const link = { repo: REPO, number: 41, url: `https://github.com/${REPO}/pull/41` }
+    const stale = (over: Partial<ThreadFacts> = {}, issueOver: Partial<IssueFacts> = {}) => {
+      const t = quietThread(prKey(41), 'aaaa0041', over)
+      return { t, input: empty({ issues: [closed(42, { closingPrs: [link], ...issueOver })], threads: [t], launches: [launchOf(t, prKey(41))] }) }
+    }
+
+    it('lists the thread of the PR when no open PR of the snapshot is that PR', () => {
+      const { t, input } = stale()
+      expect(reviewStalls(input).map((s) => [s.kind, s.subject, s.threadId])).toEqual([['thread-outlives-subject', prKey(41), t.threadId]])
+    })
+
+    it('lists nothing while the PR is open', () => {
+      const { input } = stale()
+      expect(reviewStalls({ ...input, prs: [pr({ key: prKey(41), number: 41 })] })).toEqual([])
+    })
+
+    it('lists nothing while the story is open', () => {
+      const { input } = stale({}, { state: 'open', stateReason: null, closedAt: null })
+      expect(reviewStalls(input)).toEqual([])
+    })
+
+    it('keeps a thread that names an after-merge step as an owner step', () => {
+      const { t, input } = stale({ messages: [message('m1', 'The PR merged. Still to do after merge: run the migration on the hub.')] })
+      expect(reviewStalls(input).map((s) => [s.kind, s.threadId, s.repair])).toEqual([['after-merge-step', t.threadId, undefined]])
+    })
   })
 
   describe('never lists a thread with a repair', () => {

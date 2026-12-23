@@ -3,7 +3,7 @@
 // Every write names its record in the `ledger:changes` log, so a write on one machine derives rows again on all of them.
 import { z } from 'zod'
 import { attemptOf, type AttemptLaunch } from '../core/attempt-launch.js'
-import { AutomationRecordSchema, LaunchRecordSchema, type LaunchRecord, type SnoozeRecord, type SubjectKey } from '../core/model.js'
+import { AutomationRecordSchema, LaunchRecordSchema, type LaunchRecord, type SnoozeRecord, type SubjectKey, type ThreadLaunch } from '../core/model.js'
 import type { StateStore } from '../state/state-store.js'
 
 const LAUNCH_SET = 'launch'
@@ -51,8 +51,31 @@ export async function announceLedgerChange(store: StateStore, set: 'launch' | 's
   await store.append(CHANGES, { set, id }, CHANGES_MAX_LEN)
 }
 
+/** docketship#316: one record per launched thread, keyed by thread id. The `launch` set keeps one record per subject, so this set is what still says who started an older thread of the subject. */
+export const THREAD_LAUNCH_SET = 'thread-launch'
+const ThreadLaunchSchema = LaunchRecordSchema.pick({ threadId: true, subjectKey: true, kind: true, createdAt: true, autostart: true })
+
+/** Records who started a thread. A record of a launch autostart did not press stays: a later autostart launch of the same thread does not make it the hub's own. */
+export async function putThreadLaunch(store: Pick<StateStore, 'getRecords' | 'putRecords'>, launch: ThreadLaunch): Promise<void> {
+  const { threadId, subjectKey, kind, createdAt, autostart } = launch
+  const held = ThreadLaunchSchema.safeParse((await store.getRecords(THREAD_LAUNCH_SET, [threadId]))[threadId])
+  if (held.success && (held.data.autostart !== true || autostart === true)) return
+  await store.putRecords(THREAD_LAUNCH_SET, { [threadId]: { threadId, subjectKey, kind, createdAt, ...(autostart === undefined ? {} : { autostart }) } })
+}
+
+/** Every per-thread launch record that parses. */
+export async function readThreadLaunches(store: Pick<StateStore, 'getAllRecords'>): Promise<ThreadLaunch[]> {
+  return Object.values(await store.getAllRecords(THREAD_LAUNCH_SET)).flatMap((value) => {
+    const parsed = ThreadLaunchSchema.safeParse(value)
+    return parsed.success ? [parsed.data] : []
+  })
+}
+
+export const deleteThreadLaunches = (store: Pick<StateStore, 'deleteRecords'>, threadIds: string[]): Promise<void> => store.deleteRecords(THREAD_LAUNCH_SET, threadIds).then(() => undefined)
+
 /** Puts a subject's newest launch, unless the store holds a newer launch of the subject from another thread. True when written. The bridge's `publishLaunch` and the hub's launch verbs (docketship#2231) both run this rule. */
 export async function putSharedLaunch(store: StateStore, shared: SharedLaunch): Promise<boolean> {
+  await putThreadLaunch(store, shared)
   const stored = SharedLaunchSchema.safeParse((await store.getRecords(LAUNCH_SET, [shared.subjectKey]))[shared.subjectKey])
   if (stored.success && stored.data.threadId !== shared.threadId && Date.parse(stored.data.createdAt) > Date.parse(shared.createdAt)) return false
   await store.putRecords(LAUNCH_SET, { [shared.subjectKey]: shared })

@@ -4,11 +4,11 @@
 //   read-only view that throws on any write, and each agent reports its machine's picker.db launches. `mergeLedger` layers the store's records over the
 //   agents' reports, which stand in for picker.db.
 import { createHash } from 'node:crypto'
-import type { ThreadRecord, AutomationRecord, LaunchRecord, LedgerSnapshot, SnoozeRecord } from '../../../src/core/model.ts'
+import type { ThreadRecord, AutomationRecord, LaunchRecord, LedgerSnapshot, SnoozeRecord, ThreadLaunch } from '../../../src/core/model.ts'
 import { AutomationRecordSchema, LaunchRecordSchema, SnoozeRecordSchema } from '../../../src/core/model.ts'
 import { reuseIfUnchanged } from '../../../src/core/reuse-parsed.ts'
 import { isPromoteLaunch, registerPromoteLaunches } from './launch-lists.ts'
-import { adoptedOf, ADOPTED_SET, foreignLaunchOf, hubLaunchOf, SharedAutomationSchema, SharedLaunchSchema, AUTOSTART_LAUNCH_SET, AutostartLaunchSchema, type AutostartLaunch, type SharedLaunch } from '../../../src/launch/shared-ledger.ts'
+import { adoptedOf, ADOPTED_SET, foreignLaunchOf, hubLaunchOf, SharedAutomationSchema, SharedLaunchSchema, readThreadLaunches, THREAD_LAUNCH_SET, AUTOSTART_LAUNCH_SET, AutostartLaunchSchema, type AutostartLaunch, type SharedLaunch } from '../../../src/launch/shared-ledger.ts'
 import { queueKeysOf, START_QUEUE_SET } from '../../../src/launch/shared-start-queue.ts'
 import { AUTOSTART_REPOS_KEY, DISABLED_REPOS_KEY, parseAutostartRepos, parseDisabledRepos } from '../../../src/state/prefs-store.ts'
 import { STORY_BUDGET_KEY } from '../../../src/budget/story-budget-limits.ts'
@@ -162,13 +162,15 @@ export interface SharedRead {
   threadLimitPrefs: Record<string, string>
   /** docketship#2288: the shared `autostart-launch` set, one record per accepted autostart launch. Absent: none read. */
   autostartRecords?: AutostartLaunch[]
+  /** docketship#316: the shared `thread-launch` set, one launch record per thread. Absent: none read. */
+  threadLaunches?: ThreadLaunch[]
 }
 
 const ThreadRecordSchema = z.object({ login: z.string().min(1), threadId: z.string().min(1), subject: z.string().min(1) })
 
 const PREFS_SET = 'prefs'
 
-const SHARED_SETS = ['launch', 'snooze', 'automation', THREAD_RECORDS_SET, START_QUEUE_SET, PREFS_SET, ADOPTED_SET, AUTOSTART_LAUNCH_SET]
+const SHARED_SETS = ['launch', 'snooze', 'automation', THREAD_RECORDS_SET, START_QUEUE_SET, PREFS_SET, ADOPTED_SET, AUTOSTART_LAUNCH_SET, THREAD_LAUNCH_SET]
 
 type SetName = 'launch' | 'snooze' | 'automation' | typeof THREAD_RECORDS_SET | typeof START_QUEUE_SET | typeof PREFS_SET | typeof ADOPTED_SET | typeof AUTOSTART_LAUNCH_SET
 type Warn = (message: string) => void
@@ -236,6 +238,7 @@ interface SetParts {
   autostartRepos: string[] | null
   threadLimitPrefs: Record<string, string>
   autostartRecords: AutostartLaunch[]
+  threadLaunches: ThreadLaunch[]
 }
 
 /** The string a `prefs` record holds (`{ value }`, as the bridge's shared prefs write it); undefined for a missing or malformed record. */
@@ -307,22 +310,23 @@ async function readSet<K extends keyof SetParts>(store: StateStore, warn: Warn, 
       return out as SetParts[K]
     }
     case 'autostartRecords': return parseAutostartRecords(await read(AUTOSTART_LAUNCH_SET), warn) as SetParts[K]
+    case 'threadLaunches': return (await readThreadLaunches(store)) as SetParts[K]
     case 'adopted': return adoptedOf(await read(ADOPTED_SET)) as SetParts[K]
     default: return queueKeysOf(await read(START_QUEUE_SET)) as SetParts[K]
   }
 }
 
 /** The parts in `SHARED_SETS` order. */
-const PART_KEYS = ['launches', 'snoozes', 'automation', 'threadRecords', 'startQueue', 'disabledRepos', 'autostartRepos', 'adopted', 'threadLimitPrefs', 'autostartRecords'] as const
+const PART_KEYS = ['launches', 'snoozes', 'automation', 'threadRecords', 'startQueue', 'disabledRepos', 'autostartRepos', 'adopted', 'threadLimitPrefs', 'autostartRecords', 'threadLaunches'] as const
 /** The index in `SHARED_SETS` of the set each part reads: both prefs parts read the `prefs` set, so they share its counter. */
-const SET_INDEX = [0, 1, 2, 3, 4, 5, 5, 6, 5, 7] as const
+const SET_INDEX = [0, 1, 2, 3, 4, 5, 5, 6, 5, 7, 8] as const
 
 /** docketship#2744: the SHA-256 of a part's JSON, so the ledger compares two reads of a part without keeping the part's text (2.3 MB on a replica of the live hub). */
 const digestOf = (value: unknown): string => createHash('sha256').update(JSON.stringify(value instanceof Map ? [...value] : value)).digest('hex')
 
 export async function readSharedLedger(store: StateStore, warn: Warn): Promise<SharedRead> {
-  const [launches, snoozes, automation, threadRecords, startQueue, disabledRepos, autostartRepos, adopted, threadLimitPrefs, autostartRecords] = await Promise.all(PART_KEYS.map((key) => readSet(store, warn, key)))
-  return { launches, snoozes, automation, threadRecords, startQueue, disabledRepos, autostartRepos, adopted, threadLimitPrefs, autostartRecords } as SharedRead
+  const [launches, snoozes, automation, threadRecords, startQueue, disabledRepos, autostartRepos, adopted, threadLimitPrefs, autostartRecords, threadLaunches] = await Promise.all(PART_KEYS.map((key) => readSet(store, warn, key)))
+  return { launches, snoozes, automation, threadRecords, startQueue, disabledRepos, autostartRepos, adopted, threadLimitPrefs, autostartRecords, threadLaunches } as SharedRead
 }
 
 const byAt = (a: AutomationRecord, b: AutomationRecord): number => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)
@@ -428,6 +432,7 @@ export function mergeLedger(reports: readonly ReportedLedger[], shared: SharedRe
     snoozes: shared.snoozes,
     automation: extra.length === 0 ? automation : [...automation, ...extra].sort(byAt),
     ...(foreign.length === 0 ? {} : { foreign }),
+    ...(shared.threadLaunches === undefined || shared.threadLaunches.length === 0 ? {} : { threadLaunches: shared.threadLaunches }),
   }
   registerPromoteLaunches(merged, { local: promotes, foreign: foreignPromotes })
   return merged

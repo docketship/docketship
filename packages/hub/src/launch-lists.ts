@@ -1,7 +1,7 @@
 // docketship#4926: the hub's runners each copied the local and foreign launch lists into one list on every pass, and searched it once per thread they asked about.
 // A ledger merge builds new lists (`mergeLedger`), so what a runner reads of them is kept per list while the hub hands over the same lists at the same lengths;
 // a pass over an unchanged ledger then copies and walks no launch. `settle-ledger.ts` keys its reads of the automation list the same way.
-import type { LaunchRecord, LedgerSnapshot } from '../../../src/core/model.ts'
+import type { LaunchRecord, LedgerSnapshot, ThreadLaunch } from '../../../src/core/model.ts'
 
 type Launches = Pick<LedgerSnapshot, 'launches' | 'foreign'>
 
@@ -34,6 +34,17 @@ export function launchedThreadIds(ledger: Launches): ReadonlySet<string> {
   const entry = heldFor(ledger)
   entry.launched ??= new Set(entry.all.filter((l) => l.kind !== 'adopted').map((l) => l.threadId))
   return entry.launched
+}
+
+/**
+ * docketship#316: every launch, then the per-thread record of each thread no launch names (a later launch of the same subject replaced it). For the rules that ask who started a thread; a count of
+ * launches reads `allLaunches`.
+ */
+export function startedLaunches(ledger: Launches & Pick<LedgerSnapshot, 'threadLaunches'>): readonly ThreadLaunch[] {
+  const all = allLaunches(ledger)
+  if (ledger.threadLaunches === undefined) return all
+  const named = new Set(all.map((l) => l.threadId))
+  return [...all, ...ledger.threadLaunches.filter((l) => !named.has(l.threadId))]
 }
 
 /** docketship#106: a launch of a lesson's promote thread, whether or not it failed. */

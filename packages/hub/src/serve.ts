@@ -25,7 +25,8 @@ import type { GitHubPort } from '../../../src/ports/types.ts'
 import type { Delivery, DeliverySource } from '../../../src/producer/runtime/deliveries.ts'
 import type { StateStore } from '../../../src/state/state-store.ts'
 import { isLiveRun, isSubagentDone, prKeyOf } from '../../../src/core/model.ts'
-import { launchedThreadIds } from './launch-lists.ts'
+import { allLaunches, launchedThreadIds, startedLaunches } from './launch-lists.ts'
+import { syncThreadLaunches } from './thread-launches.ts'
 import { parseRepoOrder } from '../../../src/core/story-order.ts'
 import { STORY_ORDER_PREFIX } from '../../../src/util/pref-keys.ts'
 import { createParkedReader, type ParkedReader } from './parked.ts'
@@ -86,7 +87,7 @@ import { rowLoggedAutomation } from './row-log-automation.ts'
 import { commentBodyOf, isMarkerComment } from './marker-comment.ts'
 import { completedCheckOf, storiesClosedBy, storiesClosedByAny } from './ci-check.ts'
 import { withKeyPrefix } from './prefixed-store.ts'
-import { readSharedSentModel } from '../../../src/launch/shared-ledger.ts'
+import { readSharedSentModel, THREAD_LAUNCH_SET } from '../../../src/launch/shared-ledger.ts'
 import { createStoreSentModels, pendingSentModels } from './launch-model.ts'
 import { createAdoptedPruner } from './adopted-prune.ts'
 import { createRowLogWrites, createRowWrites } from './row-writes.ts'
@@ -584,7 +585,23 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       }
     } })
   ledgerLoaded = () => ledger.loaded()
+  const restoreThreadLaunches = async (): Promise<void> => {
+    if (!ledger.loaded()) return
+    const { restored, dropped } = await syncThreadLaunches({
+      store: writableSets(options.store, [THREAD_LAUNCH_SET]),
+      threads: (await link.list()).map(threadFactsOf),
+      launches: allLaunches(ledger.ledger()),
+      rowLog: (subject) => readSharedRowLog(readOnlyView(options.store), subject, options.log, ['action']),
+      now: () => new Date((options.now ?? Date.now)()),
+      warn: options.log,
+    })
+    if (restored + dropped === 0) return
+    options.log(`hub: per-thread launch records: ${restored} restored from the row log, ${dropped} dropped`)
+    await ledger.settle()
+  }
   await duringStart('the first read of the shared ledger', ledger.refresh(), undefined)
+  // docketship#316: restores the launch records of open threads that a later launch of the same subject replaced. It runs beside the start; until it ends the settle rules hold those threads.
+  if (options.allowCommands === true) void restoreThreadLaunches().catch((error: unknown) => options.log(`hub: the per-thread launch records were not read: ${errorText(error)}`))
   // docketship#2337: every automation record the hub writes goes through the journaling writer, so each rule's decision leaves one `rule.<rule>` event. Build a writer here, never with `createAutomationWriter` directly.
   const automationWriter = (): AutomationWriter => journaledAutomation(createAutomationWriter(writableAutomationStore(ledgerStore)))
   // docketship#3915 change 8: each record also becomes an `automation` attempt in the subject's row log.
@@ -1652,8 +1669,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     const rowLists = await Promise.all((only === undefined ? github.repos() : [only]).map((repo) => statusRowsOf(repo)))
     // docketship#316: the threads the hub holds, read once with the rows; the review lists mismatches with them.
     const threads = (await link.list()).map(threadFactsOf)
-    const { launches, automation } = ledger.ledger()
-    return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches, automation }
+    const merged = ledger.ledger()
+    return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches: startedLaunches(merged), automation: merged.automation }
   }
   const statusRepairs = options.allowCommands !== true || options.automationOwner === undefined ? undefined : {
     heal,

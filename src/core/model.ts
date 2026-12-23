@@ -389,6 +389,9 @@ export interface AutomationPayload {
   claim?: { key: string; epoch: number };
 }
 
+/** docketship#316: who started a thread. The `launch` set keeps one record per subject, so a later launch replaces it; this one is kept per thread. */
+export type ThreadLaunch = Pick<LaunchRecord, 'threadId' | 'subjectKey' | 'kind' | 'createdAt' | 'autostart'>;
+
 export interface LedgerSnapshot {
   launches: LaunchRecord[];
   /** thread id -> subject key, from `adopt()` (and, in the shadow run, the `thread_subject` table). */
@@ -397,6 +400,8 @@ export interface LedgerSnapshot {
   automation: AutomationRecord[];
   /** docketship#1043: the launches other bridges recorded, from the shared store. The derive counts them toward a subject's newest launch; the runtime never acts on them. */
   foreign?: LaunchRecord[];
+  /** docketship#316: one launch record per thread, for the rules that ask who started a thread. Launch counts and a subject's newest launch never read it. */
+  threadLaunches?: ThreadLaunch[];
 }
 
 export interface RepoPolicy {
