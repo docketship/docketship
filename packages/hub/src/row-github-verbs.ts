@@ -8,6 +8,7 @@
 // write removed from the open set (merged, closed) is answered as it stood before the write, and the live feed's `removed` event carries the removal. A read-back that fails is logged and
 // answered with the row as the mirror still holds it and an `x-mirror-read: failed` header (set by `app.ts` from `params.mirrorReadFailed`): the write did happen, so the answer is 200.
 import { ciRerunWith } from './ci-rerun.ts'
+import { openPrClosing } from './closed-with-open-pr.ts'
 import { BadRequest, Conflict, Forbidden, GeneralError, NotFound, Unavailable } from '@feathersjs/errors'
 import type { Params } from '@feathersjs/feathers'
 import { admit } from '../../../src/core/admit.ts'
@@ -16,7 +17,7 @@ import { SHOWN_STATES } from '../../../src/core/shown-states.ts'
 import { DEFAULT_REPO_POLICY, type ActionOp, type GithubSnapshot, type LaunchRecord, type PolicySnapshot } from '../../../src/core/model.ts'
 import { mergeVerdictIn } from '../../../src/core/facts.ts'
 import { jamesStep, matchesJamesPr } from '../../../src/core/present.ts'
-import { parseIssueUrl } from '../../../src/github-writes/issue-ref.ts'
+import { parseIssueRef, parseIssueUrl } from '../../../src/github-writes/issue-ref.ts'
 import { activateOption } from '../../../src/github-writes/activate.ts'
 import { ensureLabels } from '../../../src/github-writes/ensure-labels.ts'
 import { closeIssue } from '../../../src/github-writes/issue-actions.ts'
@@ -289,9 +290,17 @@ export const createRowGithubVerbs = (deps: RowGithubVerbDeps) => {
 
   return {
     close: (data: unknown, params: Params) =>
-      write('close', params, ({ option }) => {
+      write('close', params, async ({ option }) => {
         const as = objectOf(data).as ?? 'done'
         if (as !== 'done' && as !== 'dropped') throw new BadRequest('as must be done or dropped')
+        // docketship#346: a close while an open PR closes the story broke `closed-with-open-pr`, and the heal reopened the story; the verb now refuses, as the hub's `closeStory` does.
+        // A failed read leaves the close as it was.
+        const ref = parseIssueRef(option.url, option.id, 'close')
+        const closer = await openPrClosing(deps.readGh ?? loginGh, ref.repo, ref.number).catch((error: unknown) => {
+          deps.log?.(`rows: open-PR read before closing ${option.id} failed: ${errorMessage(error)}`)
+          return undefined
+        })
+        if (closer !== undefined) throw new Conflict(`open PR #${closer} closes ${option.id}; merge or close that PR, and the story closes with it`)
         return closeIssue({ gh: loginGh }, option, as)
       }),
 

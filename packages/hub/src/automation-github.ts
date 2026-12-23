@@ -34,8 +34,7 @@ import type { SharedReviewed } from '../../../src/state/shared-reviewed.ts'
 import type { EffectClaims } from '../../../src/state/effect-claims.ts'
 import { automationClassOf } from '../../core/src/automation-owner.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
-import { storyNumberOfBranch } from '../../../src/core/story-branch.ts'
-import { closingIssuesFromBody } from '../../../src/github-mirror/closing-keywords.ts'
+import { openPrClosing } from './closed-with-open-pr.ts'
 import { isPinRefusal, resendDelivery, startDelivery, type Delivery, type DeliveryDeps, type SendHooks } from './automation-delivery.ts'
 import { scopedDueInput, type ScopedDue } from './automation-scope.ts'
 import type { RowFeed } from './row-feed.ts'
@@ -718,13 +717,4 @@ export function createGithubRunner(options: GithubRunnerOptions) {
       stopLoop = null
     },
   }
-}
-
-/** The number of an open PR of `repo` that closes story `number` (its head branch or a closing keyword in its body), read live from GitHub; undefined when none does. */
-async function openPrClosing(gh: Pick<GitHubPort, 'run'>, repo: string, number: number): Promise<number | undefined> {
-  const out = (await gh.run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,body'], { repo })).stdout
-  const prs = JSON.parse(out) as Array<{ number?: unknown; headRefName?: unknown; body?: unknown }>
-  if (!Array.isArray(prs)) return undefined
-  const found = prs.find((pr) => (typeof pr.headRefName === 'string' && storyNumberOfBranch(pr.headRefName) === number) || (typeof pr.body === 'string' && closingIssuesFromBody(pr.body, repo).includes(number)))
-  return typeof found?.number === 'number' ? found.number : undefined
 }

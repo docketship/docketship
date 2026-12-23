@@ -559,7 +559,8 @@ describe('#2230: the read-back updates the mirror', () => {
     // One read of issue 7, after the write; no whole-repo read (readGraph, readWork) runs.
     expect(READS(rig)).toEqual(['readIssue 7'])
     expect(rig.events.indexOf('readIssue 7')).toBeGreaterThan(rig.events.indexOf('gh issue close 7'))
-    expect(app(rig)).toEqual([['api', `repos/${REPO}/issues/7`]])
+    // docketship#346: before the close, the verb lists the repo's open PRs on the App token, to refuse a close while one of them closes the story.
+    expect(app(rig)).toEqual([['pr', 'list', '--repo', REPO, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,body'], ['api', `repos/${REPO}/issues/7`]])
     expect((await rowOf(rig, keyOf('story', 7))).row.state.facts.kind).toBe('closed')
     const mirrored = (await (await fetch(`${rig.base}/api/repos/${REPO}/issues/7`, { headers: auth })).json()) as { state: string }
     expect(mirrored.state).toBe('closed')
