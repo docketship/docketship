@@ -44,6 +44,18 @@ const show = (row: AttentionRow, act = vi.fn(async (..._a: unknown[]) => ({ ok: 
 const region = (name: string): HTMLElement => document.querySelector(`[data-region="${name}"]`) as HTMLElement
 
 describe('numbered steps and a command block draw together (docketship#279)', () => {
+  it('tags the steps as Claude\'s pick when the card has a recommendation and no question beside the run (reqts/needs-card-visual-audit.md V6)', async () => {
+    show(card({ options: [T3, SETTLE], ownerRun: OWNER_RUN, recommendation: 'Run the dry run now, because the cutover window needs its count.' }))
+    await screen.findByText('Open a shell on a host inside the VPC.')
+    expect(document.querySelector('[data-run] [data-run-pick]')?.textContent).toBe("CLAUDE'S PICK")
+  })
+
+  it('leaves the steps untagged when the card has no recommendation', async () => {
+    show(taskWithRun())
+    await screen.findByText('Open a shell on a host inside the VPC.')
+    expect(document.querySelector('[data-run-pick]')).toBeNull()
+  })
+
   it('lists the steps under a Steps subheading (never repeating DO THIS) and shows the command in a copyable block under them', async () => {
     show(taskWithRun())
     await screen.findByText('Open a shell on a host inside the VPC.')

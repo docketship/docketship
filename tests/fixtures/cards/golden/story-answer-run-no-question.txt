@@ -1,0 +1,29 @@
+STORY #162 · acme/widgets
+
+Run the staging row count and tell the thread what it printed.
+
+TITLE
+  Retry failed webhooks with backoff
+
+Claude recommends: Run it now. It is read-only.
+
+WHY IT’S YOURS
+  The thread stopped to ask you this and waits until you reply.
+  - Only you can reach the staging network.
+
+▸ EVIDENCE · 1 POINT
+
+RUN THIS
+  When: now
+  Where: example-host, in acme/widgets
+    cd ~/work/widgets
+    pnpm count --env staging
+  Changes: read-only
+  Paste back: the printed row count
+  [ Send output ]
+
+DO THIS · ACT OR REPLY BELOW
+  [ Reply box ] Reply to the thread
+
+OR ACT NOW
+  [ Settle thread ] [ Discuss in T3 ] [ Open issue ]

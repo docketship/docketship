@@ -10,7 +10,7 @@ import { layoutCss } from '../../src/page/layout-css.js'
 import { pageHtml } from '../../src/page/html.js'
 import { themeCss } from '../../src/page/theme-css.js'
 import { buildRow, OWNER_NAME, SHAPES } from '../fixtures/cards/shapes.js'
-import { readCardElements } from '../../src/adapters/card-dom-reader.js'
+import { readCardElements, readCardInk } from '../../src/adapters/card-dom-reader.js'
 import { chromiumInstalled, buildPageBundle } from '../helpers/browser-harness.js'
 
 const ORIGIN = 'https://needs.test'
@@ -61,8 +61,9 @@ beforeAll(async () => {
       await page.goto(`${ORIGIN}/needs`, { waitUntil: 'domcontentloaded' })
       await page.waitForSelector('.v2-nd-grid', { timeout: 15_000 })
       const elements = await page.evaluate(readCardElements)
+      const ink = await page.evaluate(readCardInk)
       await context.close()
-      const dom: CardDom = { viewport: { w: width }, elements: elements as CardDom['elements'] }
+      const dom: CardDom = { viewport: { w: width }, elements: elements as CardDom['elements'], ink }
       const problems = cardVisualProblems(dom)
       const ids = [...new Set(problems.map((p) => p.id))].sort()
       if (ids.length > 0) (found[shape.slug] ??= {})[String(width)] = ids
@@ -99,6 +100,19 @@ describe.skipIf(!runnable)('reqts/needs-card-visual-audit.md: Needs-you card vis
       })
     }
   }
+
+  it('V10 reads text drawn over other text, and clips an ellipsis crumb to its box', async () => {
+    const context = await browser.newContext({ viewport: { width: 600, height: 400 } })
+    const page = await context.newPage()
+    await page.setContent(`<div data-testid="v2-needs-card" style="position: relative; width: 560px; font: 13px/18px sans-serif">
+      <div style="display: flex"><div style="width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">EPIC: a crumb far longer than the two hundred pixels it gets</div><div style="width: 300px">Where: the right column</div></div>
+      <div style="position: relative; height: 40px"><span>DO THIS</span><span style="position: absolute; left: 10px; top: 2px">docketship 0.1.6</span></div>
+    </div>`)
+    const ink = await page.evaluate(readCardInk)
+    await context.close()
+    const problems = cardVisualProblems({ viewport: { w: 600 }, elements: [], ink }).filter((p) => p.id === 'V10')
+    expect(problems.map((p) => p.detail)).toEqual(['"DO THIS" and "docketship 0.1.6" are drawn on top of each other'])
+  })
 
   it('lists no shape in the baseline that the fixtures no longer hold', () => {
     if (UPDATE) return

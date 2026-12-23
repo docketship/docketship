@@ -288,7 +288,7 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
           <div style={st('font-weight: 600; font-size: 13px')}>{`${qi + 1}  ${q.question ?? q.header ?? ''}`}{q.multi === true ? <span className="v2-cap" style={st('margin-left: 8px; font-weight: 400')}>PICK ANY</span> : null}</div>
           {q.choices.map((o, oi) => {
             const on = (picked[qi] ?? []).includes(o.label)
-            const body = <><span style={st('font-weight: 600; font-size: 14px')}><Rich text={o.label} />{o.recommended === true ? <span className="v2-tag" style={st(`${PICK_TAG}; margin-left: 8px`)}>CLAUDE'S PICK</span> : null}</span>{o.outcome === '' ? null : <span className="v2-muted" style={st('font-size: 12px; display: block')}><Rich text={o.outcome} /></span>}</>
+            const body = <><span style={st('font-weight: 600; font-size: 14px')}><Rich text={o.label} />{o.recommended === true ? <span className="v2-tag" data-pick style={st(`${PICK_TAG}; margin-left: 8px`)}>CLAUDE'S PICK</span> : null}</span>{o.outcome === '' ? null : <span className="v2-muted" style={st('font-size: 12px; display: block')}><Rich text={o.outcome} /></span>}</>
             if (choose === undefined) return <div key={oi} className="v2-nd-toggle">{body}</div>
             const bound = bindOption(o, offered)
             if (bound.kind === 'verb') {
@@ -814,7 +814,8 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     // docketship#272: a task card's explicit `Claude recommends:` line and an approve card's recommendation print in the box too.
     const rec = d === null ? null : cardRecommendation(d)
     const instead = hasRun ? (questions.length === 1 ? withoutRunOption(questions) : questions) : []
-    const runIsPick = hasRun && instead !== questions
+    // A run with no question beside it is the step Claude's recommendation names, so it carries the pick tag.
+    const runIsPick = hasRun && (instead !== questions || (questions.length === 0 && rec !== null))
     const runPick = runIsPick ? '' : null
     const offered = d === null ? [] : offeredVerbs(rowOps, d.options)
     const choose: Choose | undefined = textOp === null ? undefined : (text) => send(textOp, { text })

@@ -11,12 +11,22 @@ export interface CardElement {
   color: string
   /** A button marked as Claude's pick. */
   recommended?: boolean
+  /** A footer verb (Settle thread, Discuss in T3, Open issue) rather than an answer to the card's question. V6 skips it when it finds the first choice. */
+  act?: boolean
+}
+
+/** One run of text as the browser drew it: a text node's line box. V10 compares these for text drawn on top of other text. */
+interface CardInk {
+  text: string
+  box: CardElement['box']
 }
 
 /** The card's elements in DOM order, and the width of the viewport it rendered in. */
 export interface CardDom {
   elements: CardElement[]
   viewport: { w: number }
+  /** Every visible text run in the card, when the reader captured them. */
+  ink?: CardInk[]
 }
 
 type VisualProblemId = 'V1' | 'V2' | 'V3' | 'V4' | 'V6' | 'V8' | 'V10'
@@ -106,31 +116,70 @@ function standOutProblems(elements: CardElement[]): VisualProblem[] {
   return bigger || bolder ? [] : [problem('V4', `the headline ${quote(headline.text)} (${headline.fontSize}px, weight ${headline.fontWeight}) is styled like the body`)]
 }
 
-/** V6: a recommendation element exists, and the first button is the one marked recommended. */
+/** V6: a recommendation element exists, and the first choice button (act buttons skipped) is the one marked recommended. */
 function recommendationProblems(elements: CardElement[]): VisualProblem[] {
   const out: VisualProblem[] = []
   if (!elements.some((e) => e.role === 'recommendation')) out.push(problem('V6', 'the card has no recommendation element'))
-  const first = elements.find((e) => e.role === 'button')
+  const first = elements.find((e) => e.role === 'button' && e.act !== true)
   if (first !== undefined && first.recommended !== true) out.push(problem('V6', `the first button ${quote(first.text)} is not the one marked as Claude's pick`))
   return out
 }
 
 const ABSOLUTE_CD = /^cd\s+["']?(\/|~|\$HOME\/)/
 const CLONE_BLOCK = /^(\(|bash\s+-uo\s+pipefail)/
+/** Commands that act on the machine or an account, never on the directory they run in. */
+const CWD_FREE = new Set(['aws', 'brew', 'curl', 'defaults', 'docketship', 'echo', 'export', 'launchctl', 'op', 'open', 'printf', 'security', 'set', 'ssh', 'tailscale', 'tmutil'])
+/** gh subcommands that need no repo checkout. */
+const GH_CWD_FREE = new Set(['auth', 'api', 'gist', 'repo', 'secret', 'ssh-key'])
+const HOME_PATH = /^["']?(\/|~\/|\$HOME\/)/
 
-/** V8: a run block's first non-comment line goes to an absolute or home path, or is the clone block. */
+/** A token that names a file or folder relative to the shell's directory: it holds a slash, is not a URL, a placeholder, or an owner/repo after --repo. */
+const relativePath = (token: string, previous: string | undefined): boolean =>
+  token.includes('/') && !HOME_PATH.test(token) && !token.includes('://') && !token.startsWith('<') && previous !== '--repo' && previous !== '-R'
+
+/** True when the line gives the same result from any directory. */
+function cwdFree(line: string): boolean {
+  const tokens = line.split(/\s+/).filter((t) => t !== '')
+  const words = tokens.filter((t, i) => !(i === 0 && t === 'sudo') && !/^[A-Z_]+=/.test(t))
+  if (words.some((t, i) => relativePath(t, words[i - 1]))) return false
+  const [command, sub] = words
+  if (command === undefined) return true
+  if (command === 'gh') return GH_CWD_FREE.has(sub ?? '') || words.includes('--repo') || words.includes('-R')
+  if (CWD_FREE.has(command)) return true
+  return words.slice(1).some((t) => HOME_PATH.test(t))
+}
+
+/** V8: a run block works from any terminal. Each command line before the first absolute `cd` must give the same result in any directory, or the block opens with the clone block. */
 function runProblems(elements: CardElement[]): VisualProblem[] {
   return elements.flatMap((e) => {
     if (e.role !== 'run-block') return []
-    const first = e.text.split('\n').map((l) => l.trim()).find((l) => l !== '' && !l.startsWith('#'))
-    if (first !== undefined && (ABSOLUTE_CD.test(first) || CLONE_BLOCK.test(first))) return []
-    return [problem('V8', `the run block's first line is ${quote(first ?? '')}: it must be \`cd\` to an absolute or ~/ path, or the clone block`)]
+    const lines = e.text.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'))
+    if (lines[0] !== undefined && CLONE_BLOCK.test(lines[0])) return []
+    const anchor = lines.findIndex((l) => ABSOLUTE_CD.test(l))
+    const before = anchor === -1 ? lines : lines.slice(0, anchor)
+    const bad = before.find((l) => l.startsWith('cd') || !cwdFree(l))
+    if (bad === undefined && (anchor !== -1 || lines.length > 0)) return []
+    return [problem('V8', `the run block's line ${quote(bad ?? '')} depends on the directory the terminal opens in: start the block with \`cd\` to an absolute or ~/ path, or the clone block`)]
   })
 }
 
-/** V10: no element's box extends past the viewport. */
+/** V10: two text runs overlap when their boxes share at least this many pixels both ways; line boxes on adjacent lines share a sliver. */
+const OVERLAP_PX = 4
+
+const shared = (a: CardInk['box'], b: CardInk['box']): { w: number; h: number } => ({
+  w: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x),
+  h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y),
+})
+
+/** V10: no element's box extends past the viewport, and no text run is drawn on top of another. */
 function overflowProblems(dom: CardDom): VisualProblem[] {
-  return dom.elements.flatMap((e) => (e.box.x < -0.5 || e.box.x + e.box.w > dom.viewport.w + 0.5 ? [problem('V10', `${quote(e.text)} extends past the ${dom.viewport.w}px viewport`)] : []))
+  const past = dom.elements.flatMap((e) => (e.box.x < -0.5 || e.box.x + e.box.w > dom.viewport.w + 0.5 ? [problem('V10', `${quote(e.text)} extends past the ${dom.viewport.w}px viewport`)] : []))
+  const ink = dom.ink ?? []
+  const over = ink.flatMap((a, i) => ink.slice(i + 1).flatMap((b) => {
+    const s = shared(a.box, b.box)
+    return s.w >= OVERLAP_PX && s.h >= OVERLAP_PX ? [problem('V10', `${quote(a.text)} and ${quote(b.text)} are drawn on top of each other`)] : []
+  }))
+  return [...past, ...over]
 }
 
 /** Every rubric problem the DOM record shows; an empty list is a clean card. */

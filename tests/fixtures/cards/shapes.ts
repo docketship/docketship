@@ -277,6 +277,20 @@ export const SHAPES: CardShape[] = [
     slug: 'waiting-on-last-message-repo-files',
     state: ended(ownerWait('Check the tutorial after the deploy.', { steps: { commands: [], paths: ['docs/tutorial.md', '/work/widgets/deploy.md'], links: [] } })),
   },
+  {
+    // reqts/needs-card-visual-audit.md V6: a run with a recommendation and no question beside it carries the CLAUDE'S PICK tag.
+    slug: 'story-answer-run-no-question',
+    state: ended({ kind: 'question', text: 'Run the staging row count and tell the thread what it printed?' }),
+    context: {
+      brief: brief({
+        what: 'Run the staging row count and tell the thread what it printed.',
+        why: 'Only Alex Rivera can reach the staging network.',
+        evidence: 'The thread has no staging credentials.',
+        recommendation: 'Run it now. It is read-only.',
+        options: '',
+      }, { ownerRun: { commands: ['cd ~/work/widgets', 'pnpm count --env staging'], where: 'example-host, in acme/widgets', when: 'now', changes: 'read-only', pasteBack: 'the printed row count' } }),
+    },
+  },
 ]
 
 /** The row of a shape: `present()` over its state, then the shape's own overlay. */
