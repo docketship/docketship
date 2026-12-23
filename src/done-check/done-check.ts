@@ -231,7 +231,16 @@ export interface ItemResult {
   cutLines?: number
   /** docketship#4780: `unrunnable` because the item reads a variable the runner does not have. */
   unsetVariable?: true
+  /** A hub guards run cut the pytest FAILED line from its comment: the test runner's failure lines (pytest `FAILED`/`ERROR`, vitest `FAIL`) a red item printed, kept as they arrived so the cut lines cannot drop them. */
+  failingLines?: string[]
 }
+
+/** pytest's short summary line for a failed or errored test (`FAILED path.py::name - reason`, `ERROR path.py - reason`). */
+const PYTEST_FAILURE_RE = /^(?:FAILED|ERROR) \S+\.py\b/
+/** docketship#5151: vitest's line for a failing test file (` FAIL  tests/a.test.ts > suite > name`). */
+const VITEST_FAILURE_RE = /^\s*FAIL\s+\S+\.(?:test|spec)\.[cm]?[jt]sx?/
+/** The most failure lines one item keeps; a run with more fails lists the first ones. */
+const FAILING_LINES_MAX = 20
 
 const stampLines = (sha: string, output: string): string[] =>
   output.split('\n').filter((l, i, all) => !(l === '' && i === all.length - 1)).map((l) => `[${sha.slice(0, 7)}] ${l}`)
@@ -335,10 +344,17 @@ async function runItem(item: DoneCheckItem, sha: string, steps: readonly Prepare
   if (badPrepared?.unrunnable != null) return { item, status: 'unrunnable', reason: `known-bad command: ${badPrepared.unrunnable}`, lines: [], ...(badPrepared.unsetVariable === true ? { unsetVariable: true } : {}) }
   const lines: string[] = []
   let cutLines = 0
+  // The runner keeps only the output's last lines, so a failure line printed before them is kept here as it arrives.
+  const failing: string[] = []
+  const red = (result: ItemResult): ItemResult => (failing.length === 0 ? result : { ...result, failingLines: failing })
   for (const [index, step] of steps.entries()) {
     run.signal?.throwIfAborted()
     const printed = step.expectPrints === undefined || isNumberClaim(step.expectPrints) ? null : createPrintedCheck(step.expectPrints)
-    const ran = await io.exec(step.command, { ...run, input: '', ...(printed === null ? {} : { onLine: (line: string) => printed.see(line) }) })
+    const onLine = (line: string): void => {
+      printed?.see(line)
+      if (failing.length < FAILING_LINES_MAX && (PYTEST_FAILURE_RE.test(line) || VITEST_FAILURE_RE.test(line))) failing.push(line)
+    }
+    const ran = await io.exec(step.command, { ...run, input: '', onLine })
     if (index > 0) lines.push(`[${sha.slice(0, 7)}] joined \`${step.command}\`: exit ${ran.code}`)
     lines.push(...stampLines(sha, ran.output))
     cutLines += ran.cutLines ?? 0
@@ -351,7 +367,7 @@ async function runItem(item: DoneCheckItem, sha: string, steps: readonly Prepare
     }
     // docketship#4327: a command the runner stopped at its time limit says nothing about the code, so it is unrunnable here, and a Fix thread's push cannot change it.
     if (ran.timedOut === true) {
-      return { item, status: 'unrunnable', reason: timedOutReason(run.timeoutMs), lines, cutLines }
+      return red({ item, status: 'unrunnable', reason: timedOutReason(run.timeoutMs), lines, cutLines })
     }
     // docketship#4327: pnpm cannot find a command because the checkout was never installed. The runner does not install, so no push fixes it.
     if (ran.code !== step.expectExit && outputHasClaim(ran.output, 'command-missing') && io.pathExists(path.join(run.cwd, 'pnpm-lock.yaml')) && !io.pathExists(path.join(run.cwd, 'node_modules'))) {
@@ -364,10 +380,10 @@ async function runItem(item: DoneCheckItem, sha: string, steps: readonly Prepare
     }
     const which = index === 0 ? '' : `\`${step.command}\` `
     if (ran.code !== step.expectExit) {
-      return { item, status: 'fail', reason: `${which}exited ${ran.code === null ? 'by signal or timeout' : ran.code}, expected ${step.expectExit}`, lines, cutLines }
+      return red({ item, status: 'fail', reason: `${which}exited ${ran.code === null ? 'by signal or timeout' : ran.code}, expected ${step.expectExit}`, lines, cutLines })
     }
     const mismatch = step.expectPrints === undefined ? null : printed === null ? numberMismatch(ran.stdout ?? ran.output, step.expectPrints) : textMismatch(printed, ran.output, step.expectPrints)
-    if (mismatch !== null) return { item, status: 'fail', reason: `${which}${mismatch}`, lines, cutLines }
+    if (mismatch !== null) return red({ item, status: 'fail', reason: `${which}${mismatch}`, lines, cutLines })
   }
   if (badPrepared !== null) {
     const bad = await io.exec(badPrepared.command, { ...run, input: '' })
@@ -403,7 +419,10 @@ export function commentBody(sha: string, nodeNote: string, results: ItemResult[]
     const shown = r.lines.slice(-COMMENT_TAIL_LINES)
     const cutCount = (r.cutLines ?? 0) + r.lines.length - shown.length
     const cut = cutCount > 0 ? `[${sha.slice(0, 7)}] (${cutCount} earlier lines cut)\n` : ''
-    return `${head}\n\n  \`\`\`\n${cut}${shown.map((l) => `  ${l}`).join('\n')}\n  \`\`\``
+    // A failure line the tail does not show is listed first, so the comment names the failing test.
+    const unseen = (r.failingLines ?? []).filter((line) => !shown.some((s) => s.endsWith(line)))
+    const failing = unseen.length === 0 ? '' : `\n\n  Failing lines in the cut output:\n\n  \`\`\`\n${unseen.map((l) => `  ${l}`).join('\n')}\n  \`\`\``
+    return `${head}${failing}\n\n  \`\`\`\n${cut}${shown.map((l) => `  ${l}`).join('\n')}\n  \`\`\``
   })
   return `docketship done-check at \`${sha}\` (${nodeNote}): ${statusDescription(results)}\n\n${limitNote === null ? '' : `${limitNote}\n\n`}${blocks.join('\n\n')}\n`
 }
