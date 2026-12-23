@@ -767,7 +767,7 @@ export const WORKTREE_HELD_NOTE = "a live thread holds this PR's worktree with u
  */
 export const FIX_NEW_PR_WAIT_MS = 10 * 60_000
 /** docketship#2: the note of a red PR row held back because the PR opened less than FIX_NEW_PR_WAIT_MS ago. The head sha stays unspent, so the next tick after the wait picks the row. */
-const NEW_PR_NOTE = 'this PR opened minutes ago; its author thread may not have linked it yet'
+const NEW_PR_NOTE = fixNote('this PR opened minutes ago; its author thread may not have linked it yet', { kind: 'new-pr-wait' })
 
 /** The red reasons a Fix launches on. docketship#888: a conflict launches a Fix too, one per head sha like a red check; the Fix thread rebases onto the base branch. */
 const FIXABLE_REDS: ReadonlySet<string> = new Set(['checks', 'stale-status', 'conflict', 'queue-ejected', 'batch-failed'])

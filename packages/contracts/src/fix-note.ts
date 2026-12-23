@@ -44,6 +44,8 @@ export const FixNotePayloadSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('hygiene-one-fix') }),
   /** A merge hold keeps the PR for its owner; `holds` is the hold list as the note words it. */
   z.object({ kind: z.literal('merge-held'), holds: z.string().min(1) }),
+  /** docketship#342: the PR opened less than FIX_NEW_PR_WAIT_MS ago, so the hub launches no Fix on it yet. */
+  z.object({ kind: z.literal('new-pr-wait') }),
 ])
 export type FixNotePayload = z.infer<typeof FixNotePayloadSchema>
 

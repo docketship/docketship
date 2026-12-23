@@ -183,6 +183,25 @@ describe('fix-clear', () => {
     expect(s.out()).toContain('Fix rows gated on a person or the launch cap, not counted: 2')
   })
 
+  // docketship#342: docketship/docketship's develop at 7f5528e held a red PR for the 10-minute new-PR wait (`src/launch/autostart.ts`, FIX_NEW_PR_WAIT_MS). The hub launches no Fix on it, and `fix-clear` counted it and exited 1.
+  it('stops counting a red row whose Fix note is the new-PR wait, from an older hub (prose) or a newer one (marked)', async () => {
+    const prose = 'this PR opened minutes ago; its author thread may not have linked it yet'
+    const marked = `${prose} <!-- docketship:fix-note {"kind":"new-pr-wait"} -->`
+    const s = setup([{ ...prRow(1, ['checks'], { repo: 'o/other' }), fixNote: prose }, { ...prRow(2, ['checks']), fixNote: marked }], 25)
+    expect(await runFixClear(['o/r'], s.io)).toBe(0)
+    expect(s.out()).toContain('Fix rows a Fix thread can clear: 0')
+    expect(s.out()).toContain('Fix rows gated on a person or the launch cap, not counted: 2')
+    expect(s.out()).toContain('fix-clear: clear on a 25-merge day')
+  })
+
+  it('counts a red row with no new-PR wait note beside one that has it', async () => {
+    const prose = 'this PR opened minutes ago; its author thread may not have linked it yet'
+    const s = setup([{ ...prRow(1, ['checks']), fixNote: prose }, prRow(2, ['checks'])], 25)
+    expect(await runFixClear(['o/r'], s.io)).toBe(1)
+    expect(s.out()).toContain('Fix rows a Fix thread can clear: 1')
+    expect(s.out()).toContain('- o/r#2: checks')
+  })
+
   it('still counts a red row with no note, a Fix that ended with no push, or one that never started', async () => {
     const open = [
       prRow(1, ['checks']),

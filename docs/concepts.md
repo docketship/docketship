@@ -183,7 +183,7 @@ On a day with 20 or more merges into `develop`, the fix rows of Needs you hold n
 - `fix-clear` exits 0 on a clear day. It also exits 0 on a day with fewer than 20 merges, which proves nothing either way.
 - `fix-clear` exits 1 when a fix row holds a pull request a Fix thread can clear, and names each one.
 - `fix-clear` exits 3 when the hub or `gh` does not answer.
-- A row gated on a person or the launch cap does not count against the rule: a Fix that ended waiting on someone, a held or blocked story, a merge hold, a spent Fix budget, a provider quota, a lost Claude sign-in, or a thread that is live and asking a question. `fix-clear` prints how many it left out.
+- A row gated on a person or the launch cap does not count against the rule: a Fix that ended waiting on someone, a held or blocked story, a merge hold, a spent Fix budget, a provider quota, a lost Claude sign-in, a thread that is live and asking a question, or a pull request younger than the new-PR wait (10 minutes), which the hub launches no Fix on yet. `fix-clear` prints how many it left out.
 - A stacked pull request does not count either. Its Fix waits for its base branch to merge.
 
 ## Threads
