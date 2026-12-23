@@ -342,7 +342,8 @@ export const RULE_NAMES = [
   'review-relaunch', // docketship#4984: the one relaunch of a Review launch T3 never listed
   'outage-retry', 'recurring', // docketship#4067; docketship#4090: one record per due instant of a repo file's `recurring:` entry
   'status-review', // docketship#303: one record per due day of the daily status review; the key is the due instant, the value JSON `report` or `skipped`
-  'status-review-dismissed', // docketship#318: the owner dismissed the morning card of the report whose due instant is the key
+  'status-review-dismissed', // docketship#318: a Dismiss of the morning card an earlier build showed; kept so its stored records still read
+  'ready-approval-answered', // the owner answered a ready-approval card; the key is the repo and the value the issue numbers it listed
   'verify-armed', // docketship#4824: a repo's policy gained or dropped `verify`
   'restore',
   'fix',

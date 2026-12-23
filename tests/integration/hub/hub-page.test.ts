@@ -47,7 +47,7 @@ describe('the page the hub serves (#2358)', () => {
   it('serves /rows, /settings, /setup, /stats, /lessons, /scorecard and /merge-lane as the same shell', async () => {
     const base = await start()
     const { cookie } = await login(base)
-    for (const path of ['/rows', '/settings', '/setup', '/stats', '/lessons', '/scorecard', '/merge-lane']) {
+    for (const path of ['/rows', '/settings', '/setup', '/stats', '/lessons', '/scorecard', '/merge-lane', '/nightly']) {
       const res = await fetch(`${base}${path}`, { headers: { cookie: cookie ?? '' } })
       expect(res.status).toBe(200)
       expect(await res.text()).toContain('id="app"')

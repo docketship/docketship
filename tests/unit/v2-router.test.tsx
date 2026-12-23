@@ -305,7 +305,7 @@ const anchor = (href: string): HTMLAnchorElement => {
   return link
 }
 
-const MORE_LINKS: ReadonlyArray<readonly [string, string]> = [['Merge lane', '/merge-lane'], ['Stats', '/stats'], ['Scorecard', '/scorecard'], ['Lessons', '/lessons'], ['Settings', '/settings']]
+const MORE_LINKS: ReadonlyArray<readonly [string, string]> = [['Merge lane', '/merge-lane'], ['Stats', '/stats'], ['Scorecard', '/scorecard'], ['Lessons', '/lessons'], ['Nightly review', '/nightly'], ['Settings', '/settings']]
 const FRAMED: ReadonlyArray<readonly [string, string, string]> = [
   ['/', 'home', 'docketship'],
   ['/rows', 'rows', 'Rows · docketship'],
@@ -315,11 +315,12 @@ const FRAMED: ReadonlyArray<readonly [string, string, string]> = [
   ['/merge-lane', 'merge-lane', 'Merge lane · docketship'],
   ['/scorecard', 'scorecard', 'Scorecard · docketship'],
   ['/needs', 'needs', 'Needs you · docketship'],
+  ['/nightly', 'nightly', 'Nightly review · docketship'],
   ['/settings', 'settings', 'Settings · docketship'],
 ]
 
 describe('every v2 page reaches every other (#5467)', () => {
-  it.each(FRAMED)('%s lists Merge lane, Stats, Scorecard, Lessons and Settings in MORE', async (path) => {
+  it.each(FRAMED)('%s lists Merge lane, Stats, Scorecard, Lessons, Nightly review and Settings in MORE', async (path) => {
     mount(path)
     // The Rows frame is first drawn while its read is pending and is replaced when the rows land, so wait for the page itself.
     if (path === '/rows') await screen.findByRole('region', { name: 'Rows' })
@@ -329,7 +330,7 @@ describe('every v2 page reaches every other (#5467)', () => {
     for (const [label, href] of MORE_LINKS) expect(panel.getByRole('link', { name: label }).getAttribute('href')).toBe(href)
   })
 
-  it.each([['/merge-lane', 'Merge lane', 'MORE · MERGE LANE'], ['/stats', 'Stats', 'MORE · STATS'], ['/scorecard', 'Scorecard', 'MORE · SCORECARD'], ['/lessons', 'Lessons', 'MORE · LESSONS'], ['/settings', 'Settings', 'MORE · SETTINGS']])('%s marks itself current in the header and in MORE', async (path, label, header) => {
+  it.each([['/merge-lane', 'Merge lane', 'MORE · MERGE LANE'], ['/stats', 'Stats', 'MORE · STATS'], ['/scorecard', 'Scorecard', 'MORE · SCORECARD'], ['/lessons', 'Lessons', 'MORE · LESSONS'], ['/nightly', 'Nightly review', 'MORE · NIGHTLY REVIEW'], ['/settings', 'Settings', 'MORE · SETTINGS']])('%s marks itself current in the header and in MORE', async (path, label, header) => {
     mount(path)
     const more = await screen.findByRole('button', { name: header })
     fireEvent.click(more)

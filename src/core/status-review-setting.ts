@@ -2,21 +2,20 @@
 /** The shared-prefs key the Settings card writes the review's setting under (a `settings:` key, so only the `status-review` service writes it). */
 export const STATUS_REVIEW_KEY = 'settings:status-review'
 
-/** docketship#317: the repair kinds the review can make, each behind its own switch. */
-export type StatusReviewRepairKind = 'settleFinished' | 'settleReplaced' | 'restartReview'
+/**
+ * The repairs the review makes on every run. `settleFinished`: settle a thread whose subject closed or merged. `settleReplaced`: settle a thread a newer one replaced. `restartReview`: start a review on the
+ * current head of a PR whose newest review names an older head. `retryStart`: press Retry on a row whose launch failed.
+ */
+export type StatusReviewRepairKind = 'settleFinished' | 'settleReplaced' | 'restartReview' | 'retryStart'
 
-/** `settleFinished`: settle a thread whose subject closed or merged. `settleReplaced`: settle a thread a newer one replaced. `restartReview`: start a review on the current head of a PR whose newest review names an older head. */
-export type StatusReviewRepairs = Record<StatusReviewRepairKind, boolean>
-
-/** The owner's setting: whether the review runs, the UTC time of day it runs at (`HH:MM`), and which repairs it makes. */
+/** The owner's setting: whether the review runs and the UTC time of day it runs at (`HH:MM`). A stored `repairs` from an earlier build is ignored. */
 export interface StatusReviewSetting {
   enabled: boolean
   time: string
-  repairs: StatusReviewRepairs
 }
 
-/** Off by default, and every repair off; 09:00 UTC when the owner turns it on without picking a time. */
-export const DEFAULT_STATUS_REVIEW: StatusReviewSetting = { enabled: false, time: '09:00', repairs: { settleFinished: false, settleReplaced: false, restartReview: false } }
+/** Off by default; 09:00 UTC when the owner turns it on without picking a time. */
+export const DEFAULT_STATUS_REVIEW: StatusReviewSetting = { enabled: false, time: '09:00' }
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/
 
@@ -31,12 +30,10 @@ export function readStatusReviewSetting(text: string | undefined): StatusReviewS
   try {
     const parsed: unknown = JSON.parse(text)
     if (typeof parsed !== 'object' || parsed === null) return DEFAULT_STATUS_REVIEW
-    const { enabled, time, repairs } = parsed as { enabled?: unknown; time?: unknown; repairs?: unknown }
-    const held = typeof repairs === 'object' && repairs !== null ? (repairs as Record<string, unknown>) : {}
+    const { enabled, time } = parsed as { enabled?: unknown; time?: unknown }
     return {
       enabled: enabled === true,
       time: typeof time === 'string' && statusReviewTimeProblem(time) === null ? time : DEFAULT_STATUS_REVIEW.time,
-      repairs: { settleFinished: held.settleFinished === true, settleReplaced: held.settleReplaced === true, restartReview: held.restartReview === true },
     }
   } catch {
     return DEFAULT_STATUS_REVIEW

@@ -10,8 +10,6 @@ import { serviceSchemas } from './schemas.ts'
 /** How many of the newest reports `find` lists. */
 const REPORTS_LISTED = 7
 
-const definedOnly = (repairs: Partial<Record<string, boolean>> | undefined): Record<string, boolean> => Object.fromEntries(Object.entries(repairs ?? {}).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'))
-
 type StatusReviewView = z.infer<typeof serviceSchemas['status-review']['find']['result']>
 type StatusReviewReport = StatusReviewView['reports'][number]
 
@@ -21,7 +19,7 @@ export interface StatusReviewHooks {
   sync: () => Promise<void>
   /** The `status-review` records of the review. */
   records: () => readonly AutomationRecord[]
-  /** docketship#318: writes one automation record (the card's `status-review-dismissed`). Absent: Dismiss on the morning card answers 501. */
+  /** Writes one automation record (the answer to a ready-approval card). Absent: answering the card is a 501. */
   record?: (record: AutomationRecord) => Promise<void>
 }
 
@@ -51,12 +49,9 @@ export class StatusReviewService {
 
   async save(data: unknown, _params: Params): Promise<StatusReviewView> {
     const parsed = serviceSchemas['status-review'].save.data.safeParse(data)
-    if (!parsed.success) throw new BadRequest('body takes enabled (true or false), time (HH:MM, 00:00 to 23:59, UTC) and optionally repairs (settleFinished, settleReplaced, restartReview: true or false)', { issues: parsed.error.issues })
+    if (!parsed.success) throw new BadRequest('body takes enabled (true or false) and time (HH:MM, 00:00 to 23:59, UTC)', { issues: parsed.error.issues })
     const writer = requireWriter(this.deps, 'the daily status review')
-    // A kind the save leaves out keeps the value stored, so a save that changes the time never turns a repair off or on.
-    const stored = readStatusReviewSetting((await this.deps.read())[STATUS_REVIEW_KEY])
-    const setting = { enabled: parsed.data.enabled, time: parsed.data.time, repairs: { ...stored.repairs, ...definedOnly(parsed.data.repairs) } }
-    await saving('the daily status review', () => writer.set(STATUS_REVIEW_KEY, JSON.stringify(setting)))
+    await saving('the daily status review', () => writer.set(STATUS_REVIEW_KEY, JSON.stringify(parsed.data)))
     await this.review?.sync()
     return this.view()
   }

@@ -30,20 +30,11 @@ interface HubStatusReviewSetting {
   time: string
 }
 
-/** docketship#323: the body of `POST /api/status-review:save`; `repairs` names only the kinds the save changes, and a kind left out keeps its stored value. */
-export interface HubStatusReviewSave extends HubStatusReviewSetting {
-  repairs?: Partial<HubStatusReviewRepairs>
-}
-
-/** docketship#317: which repairs the review makes; each kind is off until the owner turns it on. */
-interface HubStatusReviewRepairs {
-  settleFinished: boolean
-  settleReplaced: boolean
-  restartReview: boolean
-}
+/** The body of `POST /api/status-review:save`. */
+export type HubStatusReviewSave = HubStatusReviewSetting
 
 interface HubStatusReviewRepairResult {
-  repair: keyof HubStatusReviewRepairs
+  repair: 'settleFinished' | 'settleReplaced' | 'restartReview' | 'retryStart'
   subject: string
   threadId?: string
   result: 'repaired' | 'skipped' | 'failed' | 'capped' | 'left'
@@ -51,21 +42,21 @@ interface HubStatusReviewRepairResult {
 }
 
 interface HubStatusReviewStall {
-  kind: 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | 'thread-outlives-subject' | 'thread-superseded' | 'thread-ended-silent' | 'owner-step-waiting' | 'after-merge-step'
+  kind: 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | 'needs-approval' | 'start-failed' | 'thread-outlives-subject' | 'thread-superseded' | 'thread-ended-silent' | 'owner-step-waiting' | 'after-merge-step'
   subject: string
   threadId?: string
-  repair?: 'settle' | 'restart' | 'review'
+  repair?: 'settle' | 'restart' | 'review' | 'retry'
   headSha?: string
+  failure?: string
   held?: number
   detail: string
   clears: string
 }
 
-type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[]; repairs?: HubStatusReviewRepairResult[] } | { dueAt: string; kind: 'skipped'; error: string }
+type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[]; repairs?: HubStatusReviewRepairResult[]; stories?: string[] } | { dueAt: string; kind: 'skipped'; error: string }
 
 export interface HubStatusReviewView extends HubStatusReviewSetting {
-  repairs: HubStatusReviewRepairs
-  defaults: HubStatusReviewSetting & { repairs: HubStatusReviewRepairs }
+  defaults: HubStatusReviewSetting
   reports: HubStatusReviewReport[]
 }
 

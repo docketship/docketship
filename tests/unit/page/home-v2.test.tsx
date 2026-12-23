@@ -272,7 +272,7 @@ describe('HomeV2 phone menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu', hidden: true }))
     const panel = screen.getByRole('navigation', { name: 'Pages menu', hidden: true })
     const links = within(panel).getAllByRole('link', { hidden: true }).map((a) => a.textContent)
-    expect(links).toEqual(['Home', 'Needs you', 'Rows', 'Priority', 'Merge lane', 'Stats', 'Scorecard', 'Lessons', 'Settings', 'Docs', 'API'])
+    expect(links).toEqual(['Home', 'Needs you', 'Rows', 'Priority', 'Merge lane', 'Stats', 'Scorecard', 'Lessons', 'Nightly review', 'Settings', 'Docs', 'API'])
     expect(within(panel).queryByRole('group', { name: 'Repos in view', hidden: true })).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: /^Repos:/, hidden: true }))
     expect(within(panel).getByRole('group', { name: 'Repos in view', hidden: true })).toBeTruthy()

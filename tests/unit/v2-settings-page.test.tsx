@@ -6,7 +6,6 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PageHealth } from '../../src/core/page-rows-types.js'
 import type { ModelSelectConfig } from '../../src/model-select/types.js'
-import type { HubStatusReviewView } from '../../src/page/hub-setup-types.js'
 import { emptyHealth } from '../../src/page/page-state.js'
 import type { LimitsView, RepoSwitch, SettingsApi, SyncHealth } from '../../src/page/settings-types.js'
 import { logEvent, pickerLog } from '../../src/page/picker-log.js'
@@ -251,8 +250,7 @@ describe('SettingsV2 Autostart controls', () => {
   })
 
   it('shows the Daily status review toggle and time field, saves them, and shows the saved values after a reload (docketship#303)', async () => {
-    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
-    let held = { enabled: false, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off }, reports: [] as never[] }
+    let held = { enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] as never[] }
     const statusReview = vi.fn(async () => held)
     const saveStatusReview = vi.fn(async (setting: { enabled: boolean; time: string }) => { held = { ...held, ...setting }; return held })
     const first = mountOpen({ statusReview, saveStatusReview })
@@ -272,14 +270,10 @@ describe('SettingsV2 Autostart controls', () => {
     expect((within(reloaded).getByLabelText('Daily status review time (UTC)') as HTMLInputElement).value).toBe('07:45')
   })
 
-  it('refuses a time that is not HH:MM before it calls the hub, and lists the newest report (docketship#303)', async () => {
-    const statusReview = vi.fn(async () => ({
-      enabled: true, time: '09:00', repairs: { settleFinished: false, settleReplaced: false, restartReview: false }, defaults: { enabled: false, time: '09:00', repairs: { settleFinished: false, settleReplaced: false, restartReview: false } },
-      reports: [{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [{ kind: 'owner-blocker' as const, subject: 'story:acme/app#10', held: 3, detail: 'acme/app#10 waits on the owner and holds 3 stories', clears: 'answer the parked question' }] }],
-    }))
-    const { api } = mountOpen({ statusReview })
+  it('refuses a time that is not HH:MM before it calls the hub (docketship#303)', async () => {
+    const { api } = mountOpen()
     const panel = await card('Daily status review')
-    expect((await within(panel).findByText(/Last report/)).textContent).toContain('1 stall')
+    await within(panel).findByRole('switch', { name: 'Daily status review' })
     const time = within(panel).getByLabelText('Daily status review time (UTC)')
     fireEvent.change(time, { target: { value: '' } })
     await press(panel, 'Save time')
@@ -287,111 +281,12 @@ describe('SettingsV2 Autostart controls', () => {
     expect(api.saveStatusReview).not.toHaveBeenCalled()
   })
 
-  it('shows a switch for each nightly repair kind, reads it from the view, and saves only the kind clicked (docketship#323)', async () => {
-    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
-    let held = { enabled: true, time: '09:00', repairs: { ...off, settleReplaced: true }, defaults: { enabled: false, time: '09:00', repairs: off }, reports: [] as never[] }
-    const statusReview = vi.fn(async () => held)
-    const saveStatusReview = vi.fn(async (setting: { enabled: boolean; time: string; repairs?: Partial<typeof off> }) => { held = { ...held, ...setting, repairs: { ...held.repairs, ...setting.repairs } }; return held })
-    mountOpen({ statusReview, saveStatusReview })
-    const panel = await card('Daily status review')
-    const finished = await within(panel).findByRole('switch', { name: 'Settle finished threads' })
-    const replaced = within(panel).getByRole('switch', { name: 'Settle replaced threads' })
-    const restart = within(panel).getByRole('switch', { name: 'Restart outdated reviews' })
-    expect([finished, replaced, restart].map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
-    fireEvent.click(restart)
-    await waitFor(() => expect(saveStatusReview).toHaveBeenCalledWith({ enabled: true, time: '09:00', repairs: { restartReview: true } }))
-    await waitFor(() => expect(within(panel).getByRole('switch', { name: 'Restart outdated reviews' }).getAttribute('aria-checked')).toBe('true'))
-    fireEvent.click(within(panel).getByRole('switch', { name: 'Settle replaced threads' }))
-    await waitFor(() => expect(saveStatusReview).toHaveBeenLastCalledWith({ enabled: true, time: '09:00', repairs: { settleReplaced: false } }))
-  })
-
-  it('says each repair kind is off until the owner turns it on, and no longer says the review repairs nothing (docketship#323)', async () => {
+  it('has no repair switches and links to what each review did', async () => {
     mountOpen()
     const panel = await card('Daily status review')
-    await within(panel).findByRole('switch', { name: 'Settle finished threads' })
-    expect(panel.textContent).toContain('Each repair kind is off until you turn it on.')
-    expect(panel.textContent).not.toContain('It files nothing and repairs nothing.')
-  })
-
-  it('counts the repairs made, skipped, failed and left from the newest report only (docketship#323)', async () => {
-    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
-    const repair = (result: 'repaired' | 'skipped' | 'failed' | 'capped' | 'left', n: number) => ({ repair: 'settleFinished' as const, subject: `thread:t${n}`, result, detail: 'd' })
-    const statusReview = vi.fn(async () => ({
-      enabled: true, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off },
-      reports: [
-        { dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [], repairs: [repair('repaired', 1), repair('repaired', 2), repair('skipped', 3), repair('capped', 4), repair('failed', 5), repair('left', 6), repair('left', 7), repair('left', 8)] },
-        { dueAt: '2026-12-20T09:00:00.000Z', kind: 'report' as const, stalls: [], repairs: [repair('failed', 9)] },
-      ],
-    }))
-    mountOpen({ statusReview })
-    const panel = await card('Daily status review')
-    const line = await within(panel).findByText(/Last report/)
-    expect(line.textContent).toBe('Last report 2026-12-21 09:00 UTC: no stalls; repairs: 2 made, 2 skipped, 1 failed, 3 left')
-  })
-
-  it('counts zero repairs for a report that carries none (docketship#323)', async () => {
-    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
-    const statusReview = vi.fn(async () => ({
-      enabled: true, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off },
-      reports: [{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'report' as const, stalls: [{ kind: 'owner-blocker' as const, subject: 'story:acme/app#10', held: 3, detail: 'x', clears: 'y' }] }],
-    }))
-    mountOpen({ statusReview })
-    const panel = await card('Daily status review')
-    expect((await within(panel).findByText(/Last report/)).textContent).toBe('Last report 2026-12-21 09:00 UTC: 1 stall; repairs: 0 made, 0 skipped, 0 failed, 0 left')
-  })
-
-  describe('the report list (docketship#341)', () => {
-    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
-    const view = (reports: HubStatusReviewView['reports'], repairs = off): HubStatusReviewView => ({ enabled: true, time: '09:00', repairs, defaults: { enabled: false, time: '09:00', repairs: off }, reports })
-    const report = (day: number, extra: Record<string, unknown> = {}) => ({ dueAt: `2026-12-${day}T09:00:00.000Z`, kind: 'report' as const, stalls: [], repairs: [], ...extra })
-
-    it('lists the three newest of four reports, newest first, each with its time (test: 1)', async () => {
-      const statusReview = vi.fn(async () => view([report(21), report(20), report(19), report(18)]))
-      mountOpen({ statusReview })
-      const panel = await card('Daily status review')
-      const items = await within(panel).findAllByRole('listitem')
-      const reports = items.filter((item) => item.getAttribute('data-report') !== null)
-      expect(reports.map((item) => item.getAttribute('data-report'))).toEqual(['2026-12-21T09:00:00.000Z', '2026-12-20T09:00:00.000Z', '2026-12-19T09:00:00.000Z'])
-      expect(reports[0]!.textContent).toContain('2026-12-21 09:00 UTC')
-      expect(panel.textContent).not.toContain('2026-12-18 09:00 UTC')
-    })
-
-    it('lists under a report every stall with its detail and what clears it, and every repair with kind, subject and result (test: 1)', async () => {
-      const stall = { kind: 'thread-ended-silent' as const, subject: 'story:acme/app#10', detail: 'thread t1 ended with no outcome', clears: 'press Restart on the row' }
-      const made = { repair: 'settleFinished' as const, subject: 'thread:t2', result: 'repaired' as const, detail: 'settled' }
-      const failed = { repair: 'restartReview' as const, subject: 'pr:acme/app#11', result: 'failed' as const, detail: 'no head' }
-      const statusReview = vi.fn(async () => view([report(21, { stalls: [stall], repairs: [made, failed] })]))
-      mountOpen({ statusReview })
-      const panel = await card('Daily status review')
-      const item = (await within(panel).findAllByRole('listitem')).find((li) => li.getAttribute('data-report') !== null)!
-      expect(item.textContent).toContain('story:acme/app#10')
-      expect(item.textContent).toContain('thread t1 ended with no outcome')
-      expect(item.textContent).toContain('press Restart on the row')
-      expect(item.textContent).toContain('settleFinished thread:t2 repaired')
-      expect(item.textContent).toContain('restartReview pr:acme/app#11 failed')
-    })
-
-    it('shows a skipped report with its time and its error (test: 2)', async () => {
-      const statusReview = vi.fn(async () => view([{ dueAt: '2026-12-21T09:00:00.000Z', kind: 'skipped' as const, error: 'gh rate limit' }, report(20)]))
-      mountOpen({ statusReview })
-      const panel = await card('Daily status review')
-      const item = (await within(panel).findAllByRole('listitem')).find((li) => li.getAttribute('data-report') === '2026-12-21T09:00:00.000Z')!
-      expect(item.textContent).toContain('2026-12-21 09:00 UTC')
-      expect(item.textContent).toContain('skipped')
-      expect(item.textContent).toContain('gh rate limit')
-    })
-
-    it('shows a stall\'s repair value whether its repair switch is on or off (test: 3)', async () => {
-      const stalls = ['settle', 'restart', 'review'].map((repair, n) => ({ kind: 'thread-superseded' as const, subject: `story:acme/app#${n}`, repair: repair as 'settle' | 'restart' | 'review', detail: `d${n}`, clears: 'c' }))
-      for (const repairs of [off, { settleFinished: true, settleReplaced: true, restartReview: true }]) {
-        const statusReview = vi.fn(async () => view([report(21, { stalls })], repairs))
-        mountOpen({ statusReview })
-        const panel = await card('Daily status review')
-        const item = (await within(panel).findAllByRole('listitem')).find((li) => li.getAttribute('data-report') !== null)!
-        for (const [n, value] of ['settle', 'restart', 'review'].entries()) expect(within(item).getByText(new RegExp(`story:acme/app#${n}`)).closest('li')!.textContent).toContain(`repair: ${value}`)
-        cleanup()
-      }
-    })
+    const link = await within(panel).findByRole('link', { name: 'See what each review did' })
+    expect(link.getAttribute('href')).toBe('/nightly')
+    expect(within(panel).getAllByRole('switch')).toHaveLength(1)
   })
 
   it('saves the model table with the threshold, and resets it', async () => {

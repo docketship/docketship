@@ -1662,6 +1662,9 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   let statusRowsOf: (repo: string) => Promise<StatusReviewRow[]> = async () => []
   // docketship#317: the Review press of a PR row, bound once `callRow` exists below.
   let statusReviewPress: (prKey: string) => Promise<void> = async () => { throw new Error('the hub is not serving rows yet') }
+  let statusReviewRetry: (key: string) => Promise<void> = async () => { throw new Error('the hub is not serving rows yet') }
+  /** Why each ready story of a repo has not started, as the Priority page reads it. */
+  let readyNotesOf: (repo: string) => Promise<Array<[string, string | null]>> = async () => []
   /** The held issues, PRs, rows and threads of every registered repo, or of `only`. The review reads every repo; a repair's fresh read names the one repo of its case. */
   const collectStatus = async (only?: string): Promise<StatusReviewInput> => {
     const now = new Date((options.now ?? Date.now)())
@@ -1670,7 +1673,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     // docketship#316: the threads the hub holds, read once with the rows; the review lists mismatches with them.
     const threads = (await link.list()).map(threadFactsOf)
     const merged = ledger.ledger()
-    return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches: startedLaunches(merged), automation: merged.automation }
+    const readyNotes = new Map((await Promise.all((only === undefined ? github.repos() : [only]).map((repo) => readyNotesOf(repo)))).flat())
+    return { now, issues: held.issues, prs: held.prs, rows: rowLists.flat(), threads, launches: startedLaunches(merged), automation: merged.automation, readyNotes }
   }
   const statusRepairs = options.allowCommands !== true || options.automationOwner === undefined ? undefined : {
     heal,
@@ -1682,6 +1686,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     },
     settle: async (threadId: string, rule: 'settle-closed' | 'settle-superseded') => void (await link.command(threadId, 'settle', undefined, undefined, undefined, undefined, rule)),
     review: (prKey: string) => statusReviewPress(prKey),
+    retry: (key: string) => statusReviewRetry(key),
   }
   const statusReview = options.allowCommands !== true ? undefined : createStatusReview({
     deadlines: createRowDeadlines({
@@ -1709,6 +1714,8 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   const attemptRows = app.service('api/rows') as unknown as { abandonAttemptsOnBudgetStop(story: string): Promise<void> }
   const statusRowsService = app.service('api/rows') as unknown as { find(params: { query: object }): Promise<{ data: StatusReviewRow[] }> }
   statusRowsOf = async (repo) => (await statusRowsService.find({ query: { repo, $limit: 5000, $select: ['key', 'kind', 'state', 'presentation'] } })).data
+  const orderService = app.service('api/order') as unknown as { get(id: string): Promise<{ stories: Record<string, { state: string; note: string | null }> }> }
+  readyNotesOf = async (repo) => Object.entries((await orderService.get(encodeURIComponent(repo))).stories).flatMap(([ref, story]) => (story.state === 'ready' ? [[ref.toLowerCase(), story.note] as [string, string | null]] : []))
   void statusReview?.sync().catch((error: unknown) => options.log(`hub status-review: not armed: ${errorMessage(error)}`))
   abandonAttempts = (story) => attemptRows.abandonAttemptsOnBudgetStop(story)
   // docketship#2259: the launch class runs here while the hub holds `automation:owner:launch`; with the lease not held its pass sends nothing. Every effect is a launch verb, so it needs the command verbs on.
@@ -1722,6 +1729,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     return rowsService[op](data, { recordId: encodeURIComponent(key), ...flags })
   }
   statusReviewPress = async (prKey) => void (await callRow('review', prKey, { autostart: true }))
+  statusReviewRetry = async (key) => void (await callRow('retry', key, { autostart: true }))
   if (options.allowCommands === true && options.automationOwner !== undefined) {
     const prComments = createPrCommentHook({
       holds: () => options.automationOwner?.holds('launch') ?? Promise.resolve(false),
