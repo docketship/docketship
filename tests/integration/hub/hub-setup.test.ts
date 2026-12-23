@@ -418,6 +418,31 @@ describe('story-budget', () => {
   })
 })
 
+describe('server-stop (docketship#350)', () => {
+  const defaults = { minutes: 15, pinnedHours: null }
+
+  it('answers 15 minutes, and never for a pinned thread, when nothing is saved', async () => {
+    const r = await rig()
+    const res = await get(r, '/api/server-stop')
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(await res.json()).toEqual({ ...defaults, defaults })
+  })
+
+  it('saves both limits into settings:server-stop, and a reload reads them', async () => {
+    const r = await rig()
+    const res = await post(r, '/api/server-stop:save', { minutes: 45, pinnedHours: 72 })
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(JSON.parse((await records(r))['settings:server-stop'] ?? 'null')).toEqual({ minutes: 45, pinnedHours: 72 })
+    expect(await (await get(r, '/api/server-stop')).json()).toEqual({ minutes: 45, pinnedHours: 72, defaults })
+  })
+
+  it.each([{ minutes: 0, pinnedHours: null }, { minutes: 15, pinnedHours: 721 }, { minutes: 1.5, pinnedHours: null }, { minutes: 15 }, { minutes: 15, pinnedHours: null, extra: 1 }])('refuses %j and writes nothing', async (body) => {
+    const r = await rig()
+    expect((await post(r, '/api/server-stop:save', body)).status).toBe(400)
+    expect(await records(r)).not.toHaveProperty('settings:server-stop')
+  })
+})
+
 describe('status-review (docketship#303)', () => {
   it('answers the review off at 09:00 UTC when nothing is saved', async () => {
     const r = await rig()

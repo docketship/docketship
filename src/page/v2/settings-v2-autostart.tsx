@@ -6,8 +6,9 @@ import { cellProblem } from '../../model-select/cell-problem.js'
 import { ANY_ACCOUNT } from '../../model-select/lane.js'
 import { CATEGORIES, LANES, type Category, type ModelSelectConfig } from '../../model-select/types.js'
 import { errorText } from '../error-text.js'
+import { SERVER_STOP_MAX, serverStopProblems, type ServerStopSetting } from '../../core/server-stop.js'
 import { statusReviewTimeProblem } from '../../core/status-review-setting.js'
-import type { HubStatusReviewView, HubStoryBudgetView } from '../hub-setup-types.js'
+import type { HubServerStopView, HubStatusReviewView, HubStoryBudgetView } from '../hub-setup-types.js'
 import { REPO_MISSING, formatLocalTime, resetAhead } from '../rows-model.js'
 import { fromLimitsDraft, toLimitsDraft, clockText, type LimitsDraft } from '../settings-limits-card.js'
 import { catalogModel, draftFor, fromDraft as cellFromDraft, NOT_IN_T3, ROW_LABELS, toDraft as cellToDraft, type CellDraft } from '../settings-model-select-card.js'
@@ -732,6 +733,57 @@ export function StatusReviewCard({ api, discuss }: { api: Pick<SettingsApi, 'sta
                 )}
                 <Foot>
                   <Act kind="pill" busyText="SAVING…" doneText="Saved" task={() => save(view.enabled)}>Save time</Act>
+                </Foot>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </Panel>
+  )
+}
+
+/** docketship#350: how long a quiet thread's preview servers stay up. Both limits save together through `POST /api/server-stop:save`; `docketship server-stop` reads them each minute. */
+export function ServerStopCard({ api, discuss }: { api: Pick<SettingsApi, 'serverStop' | 'saveServerStop'>; discuss: Discuss }): JSX.Element {
+  const ids = useId()
+  const [view, setView] = useState<HubServerStopView | null>(null)
+  const [draft, setDraft] = useState({ minutes: '', pinnedHours: '' })
+  const [error, setError] = useState<string | null>(null)
+  const apply = useCallback((next: HubServerStopView) => {
+    setView(next)
+    setDraft({ minutes: String(next.minutes), pinnedHours: next.pinnedHours === null ? '' : String(next.pinnedHours) })
+  }, [])
+  const load = useCallback(async (): Promise<void> => {
+    apply(await api.serverStop())
+    setError(null)
+  }, [api, apply])
+  useEffect(() => void load().catch((e: unknown) => setError(errorText(e))), [load])
+  const setting: ServerStopSetting = { minutes: Number(draft.minutes), pinnedHours: draft.pinnedHours.trim() === '' ? null : Number(draft.pinnedHours) }
+  const problems = serverStopProblems(setting)
+  const row = 'display: flex; align-items: center; gap: 12px; min-height: 40px; border-top: 1px solid var(--v2-hairline); padding: 4px 0'
+  const label = 'font-weight: 600; min-width: 180px; flex: 0 1 260px'
+  return (
+    <Panel id="server-stop" label="Preview servers" title="Preview servers" style={CARD} onDiscuss={discuss}>
+      {(bubble) => (
+        <>
+          <Head bubble={bubble} title="PREVIEW SERVERS" />
+          <div style={st('margin-top: 8px')}>
+            <div style={st(NOTE)}>A preview server a thread started stops once the thread has been quiet this long. A pinned thread's servers stay up until you unpin it, unless you set a limit here.</div>
+            <ReadFail error={error} what="the preview server limits" retry={() => { setError(null); void load().catch((e: unknown) => setError(errorText(e))) }} />
+            {view === null && error === null ? <Skeleton label="preview servers" rows={2} rowHeight={20} gap={20} /> : null}
+            {view === null ? null : (
+              <>
+                <div style={st(row)}>
+                  <label htmlFor={`${ids}-minutes`} style={st(label)}>Stop after (minutes)</label>
+                  <Num id={`${ids}-minutes`} label="Stop after (minutes)" value={draft.minutes} onChange={(minutes) => setDraft((held) => ({ ...held, minutes }))} min={1} max={SERVER_STOP_MAX.minutes} width={100} error={problems.minutes} />
+                </div>
+                <div style={st(row)}>
+                  <label htmlFor={`${ids}-pinned`} style={st(label)}>Pinned threads, stop after (hours)</label>
+                  <Num id={`${ids}-pinned`} label="Pinned threads, stop after (hours)" value={draft.pinnedHours} onChange={(pinnedHours) => setDraft((held) => ({ ...held, pinnedHours }))} placeholder="never" min={1} max={SERVER_STOP_MAX.pinnedHours} width={100} error={problems.pinnedHours} />
+                </div>
+                <Foot>
+                  <Act kind="pill" busyText="SAVING…" doneText="Saved" disabled={problems.minutes !== null || problems.pinnedHours !== null} task={async () => apply(await api.saveServerStop(setting))}>Save preview servers</Act>
+                  <Act busyText="RESETTING…" doneText="Reset" task={async () => apply(await api.saveServerStop(view.defaults))}>Reset to defaults</Act>
                 </Foot>
               </>
             )}

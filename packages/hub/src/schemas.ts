@@ -1,5 +1,6 @@
 import { ThreadSchema } from '@docketship/contracts'
 import { z } from 'zod'
+import { SERVER_STOP_MAX } from '../../../src/core/server-stop.ts'
 import { MAX_ATTEMPTS, MIN_ATTEMPTS } from '../../../src/core/attempt-launch.ts'
 import { JournalQuerySchema, JournalReviewDataSchema, ThreadExportQuerySchema } from './journal-export.ts'
 import { JournalEventSchema } from './journal-event.ts'
@@ -815,6 +816,12 @@ const StatusReviewViewSchema = StatusReviewSettingSchema.extend({
   defaults: StatusReviewSettingSchema,
   reports: z.array(StatusReviewReportSchema).describe('The newest reports, newest first'),
 })
+/** docketship#350: how long a thread's preview servers stay up once the thread is quiet. */
+const ServerStopSettingSchema = z.strictObject({
+  minutes: z.number().int().min(1).max(SERVER_STOP_MAX.minutes).describe('Quiet minutes before the preview servers of an ordinary thread stop'),
+  pinnedHours: z.number().int().min(1).max(SERVER_STOP_MAX.pinnedHours).nullable().describe('Quiet hours before the preview servers of a pinned thread stop; null: never'),
+})
+const ServerStopViewSchema = ServerStopSettingSchema.extend({ defaults: ServerStopSettingSchema })
 /** docketship#2347: what the setup page shows. */
 const SetupViewSchema = z.object({
   github: z.object({ ok: z.boolean(), login: z.string().nullable(), problem: z.string().nullable() }).describe('Whether the hub machine is signed in to GitHub, and as whom'),
@@ -1565,6 +1572,10 @@ export const serviceSchemas = {
     find: { query: z.strictObject({}), result: WalkthroughViewSchema, summary: 'Whether to offer the first-run walkthrough, the repos it may file on, and where the sample story stands (filed, ready, running, pr-open, done)' },
     file: { data: WalkthroughFileDataSchema, result: WalkthroughFileResultSchema, summary: 'File one sample epic and one sample story on a repo the setup page watches, and record the story; with a story already recorded it files nothing and answers that story; a repo the setup page does not watch answers 400' },
     dismiss: { data: z.strictObject({}), result: OkSchema, summary: 'Stop offering the first-run walkthrough (`walkthrough:dismissed-at`)' },
+  },
+  'server-stop': {
+    find: { query: z.strictObject({}), result: ServerStopViewSchema, summary: 'The quiet time after which a thread\'s preview servers stop, for ordinary and for pinned threads, and the defaults' },
+    save: { data: ServerStopSettingSchema, result: ServerStopViewSchema, summary: 'Save the preview server limits into `settings:server-stop`' },
   },
   'status-review': {
     find: { query: z.strictObject({}), result: StatusReviewViewSchema, summary: 'The daily status review setting (on or off, UTC time of day), its defaults and the newest reports' },

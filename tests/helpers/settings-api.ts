@@ -1,6 +1,6 @@
 // A fake `SettingsApi` with every call a spy: the /v2/settings page and its router test mount it. Each override replaces one call.
 import { vi } from 'vitest'
-import type { HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from '../../src/page/hub-setup-types.js'
+import type { HubServerStopView, HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from '../../src/page/hub-setup-types.js'
 import type { LimitsView, PolicyCeilingView, SettingsApi, SyncHealth, TemplateEntry } from '../../src/page/settings-types.js'
 import type { TailnetAccess } from '../../src/host/tailnet-access.js'
 
@@ -29,6 +29,7 @@ const LIMITS_VIEW: LimitsView = {
 }
 
 const NO_REPAIRS = { settleFinished: false, settleReplaced: false, restartReview: false }
+const SERVER_STOP_VIEW: HubServerStopView = { minutes: 15, pinnedHours: null, defaults: { minutes: 15, pinnedHours: null } }
 const STATUS_REVIEW_VIEW: HubStatusReviewView = { enabled: false, time: '09:00', repairs: NO_REPAIRS, defaults: { enabled: false, time: '09:00', repairs: NO_REPAIRS }, reports: [] }
 const BUDGET_VIEW: HubStoryBudgetView = { limits: { launches: 6, turns: 40, hours: 8 }, defaults: { launches: 6, turns: 40, hours: 8 }, overridden: false, problems: [] }
 
@@ -66,6 +67,8 @@ export function fakeSettingsApi(over: Partial<SettingsApi> = {}) {
     storyBudget: vi.fn(async () => BUDGET_VIEW),
     saveStoryBudget: vi.fn(async () => BUDGET_VIEW),
     resetStoryBudget: vi.fn(async () => undefined),
+    serverStop: vi.fn(async () => SERVER_STOP_VIEW),
+    saveServerStop: vi.fn(async (setting) => ({ ...SERVER_STOP_VIEW, ...setting })),
     statusReview: vi.fn(async () => STATUS_REVIEW_VIEW),
     saveStatusReview: vi.fn(async (setting: HubStatusReviewSave) => ({ ...STATUS_REVIEW_VIEW, ...setting, repairs: { ...STATUS_REVIEW_VIEW.repairs, ...setting.repairs } })),
     repos: vi.fn(async () => [{ repo: 'acme/widgets', enabled: true }, { repo: 'acme/gadgets', enabled: false }]),

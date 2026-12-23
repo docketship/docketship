@@ -43,11 +43,12 @@ const press = async (scope: HTMLElement, name: string | RegExp): Promise<void> =
 describe('SettingsV2 cards', () => {
   it('renders every card of the General, Autostart and Templates sections, with the GitHub App write card among the General ones', async () => {
     mountOpen()
-    for (const name of ['Account and display', 'Automated GitHub writes', 'Passkeys', 'Signed-in browsers', 'Debug log', 'Policy ceiling', 'Thread limits', 'Story budget', 'Daily status review', 'Autostart models', 'Repos', 'Autostart repos', 'Templates']) {
+    for (const name of ['Account and display', 'Automated GitHub writes', 'Passkeys', 'Signed-in browsers', 'Debug log', 'Policy ceiling', 'Thread limits', 'Story budget', 'Daily status review', 'Preview servers', 'Autostart models', 'Repos', 'Autostart repos', 'Templates']) {
       expect(await card(name)).toBeTruthy()
     }
-    // the General section holds six cards here and the Autostart section six since docketship#303
-    expect(screen.getAllByText('6 CARDS').length).toBe(2)
+    // the General section holds six cards here and the Autostart section seven since docketship#350
+    expect(screen.getAllByText('6 CARDS').length).toBe(1)
+    expect(screen.getAllByText('7 CARDS').length).toBe(1)
   })
 
   it('words the status line from the viewer, the passkey config and the ceiling', async () => {
@@ -81,15 +82,16 @@ describe('SettingsV2 System card (docketship#5126)', () => {
     const order = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
     expect(order.indexOf('System')).toBe(order.indexOf('Signed-in browsers') + 1)
     expect(order.indexOf('Debug log')).toBeGreaterThan(order.indexOf('System'))
-    expect(screen.getAllByText('7 CARDS').length).toBe(1)
+    // General with the System card, and Autostart
+    expect(screen.getAllByText('7 CARDS').length).toBe(2)
   })
 
   it('leaves the card out when the api offers no health read or the page names no hub', async () => {
     mount({ systemHealth: vi.fn(async () => null) })
     await card('Account and display')
     await waitFor(() => expect(screen.queryByRole('region', { name: 'System' })).toBeNull())
-    // the General section holds six cards here and the Autostart section six since docketship#303
-    expect(screen.getAllByText('6 CARDS').length).toBe(2)
+    // the General section holds six cards here and the Autostart section seven since docketship#350
+    expect(screen.getAllByText('6 CARDS').length).toBe(1)
   })
 
   it('shows the failure text when the health read rejects', async () => {
@@ -227,6 +229,25 @@ describe('SettingsV2 Autostart controls', () => {
     await waitFor(() => expect(api.saveStoryBudget).toHaveBeenCalledWith({ launches: 9, turns: 40, hours: 8 }))
     await press(panel, 'Reset to defaults')
     await waitFor(() => expect(api.resetStoryBudget).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows both preview server limits, saves them, and saves an empty pinned limit as never (docketship#350)', async () => {
+    const { api } = mountOpen({})
+    const panel = await card('Preview servers')
+    const minutes = await within(panel).findByRole('spinbutton', { name: 'Stop after (minutes)' }) as HTMLInputElement
+    const pinned = within(panel).getByRole('spinbutton', { name: 'Pinned threads, stop after (hours)' }) as HTMLInputElement
+    expect([minutes.value, pinned.value, pinned.placeholder]).toEqual(['15', '', 'never'])
+    fireEvent.change(minutes, { target: { value: '30' } })
+    fireEvent.change(pinned, { target: { value: '72' } })
+    await press(panel, 'Save preview servers')
+    await waitFor(() => expect(api.saveServerStop).toHaveBeenCalledWith({ minutes: 30, pinnedHours: 72 }))
+    fireEvent.change(pinned, { target: { value: '' } })
+    await within(panel).findByRole('button', { name: 'Save preview servers' }, { timeout: 5000 })
+    await press(panel, 'Save preview servers')
+    await waitFor(() => expect(api.saveServerStop).toHaveBeenLastCalledWith({ minutes: 30, pinnedHours: null }))
+    fireEvent.change(minutes, { target: { value: '0' } })
+    expect(within(panel).getByRole('alert').textContent).toBe('Enter whole minutes, 1 to 1440.')
+    expect((await within(panel).findByRole('button', { name: 'Save preview servers' }, { timeout: 5000 }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows the Daily status review toggle and time field, saves them, and shows the saved values after a reload (docketship#303)', async () => {

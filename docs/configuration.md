@@ -304,6 +304,19 @@ recurring:
       - cmd: `pnpm audit` prints no vulnerabilities
 ```
 
+## Preview servers
+
+A thread that starts a preview or dev server runs `docketship server-stop --pid <pid>` once the server is up. The command starts a detached watcher and returns. The watcher stops the server once the thread has been quiet long enough; time while the thread works does not count.
+
+The owner sets two limits on the Settings page, in the "Preview servers" card. The setting lives in the shared prefs under `settings:server-stop`, and `POST /api/server-stop:save` writes it.
+
+| Limit | Field | Default | Range |
+|---|---|---|---|
+| Ordinary threads | `minutes` | 15 | 1 to 1440 |
+| Pinned threads | `pinnedHours` | `null` (never) | 1 to 720, or `null` |
+
+The watcher reads the thread and both limits from the hub each minute, so a pin, an unpin or a new limit applies to a server that already runs. It stops nothing while the hub does not answer. It signals a pid only while that pid still has the start time and command it had when the watcher was armed. While it runs, a file in `~/.claude/reaper-keep` (or `CLAUDE_REAPER_KEEP_DIR`) lists the server and the watcher, so a session cleanup hook that reads that directory leaves both alone.
+
 ## Daily status review
 
 The hub can run one review a day across every registered repo and write a report of stalls that no single row shows. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00", "repairs": { "settleFinished": false, "settleReplaced": false, "restartReview": false } }`, and `POST /api/status-review:save` writes it. A save that leaves `repairs` out, or names only some kinds, keeps the stored value of every kind it leaves out. The card has one switch for each kind ("Settle finished threads", "Settle replaced threads", "Restart outdated reviews"); a click saves only that kind. Its newest report line counts the repairs made, skipped (including those the 24-hour cap skipped), failed and left.

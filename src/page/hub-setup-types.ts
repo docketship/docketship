@@ -1,5 +1,6 @@
 // docketship#2347: what the hub's `setup` and `story-budget` services answer, as the setup page reads them. Types only, so the browser bundle carries none of the hub's code.
 import type { StoryBudgetLimits } from '../budget/story-budget-limits.js'
+import type { ServerStopSetting } from '../core/server-stop.js'
 import type { ModelTable } from '../model-select/types.js'
 
 export interface HubSetupView {
@@ -15,6 +16,11 @@ export interface HubSetupView {
   repos: Array<{ repo: string; watching: boolean; inRegistry: boolean }>
   reposProblem: string | null
   completedAt: string | null
+}
+
+/** docketship#350: the preview server limits, as the hub's `server-stop` service answers them. */
+export interface HubServerStopView extends ServerStopSetting {
+  defaults: ServerStopSetting
 }
 
 /** docketship#303: the daily status review's setting, and its newest reports as the hub's `status-review` service answers them. */

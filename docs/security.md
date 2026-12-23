@@ -156,6 +156,8 @@ A row with no `yes` is open to the shared bearer alone.
 | `seen:find` | yes | yes | yes |  |
 | `seen:get` | yes | yes | yes |  |
 | `seen:patch` | yes |  | yes |  |
+| `server-stop:find` | yes | yes | yes |  |
+| `server-stop:save` | yes |  | yes |  |
 | `sessions:find` | yes |  |  |  |
 | `sessions:revoke` | yes |  |  |  |
 | `setup-page:find` | yes | yes | yes |  |

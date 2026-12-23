@@ -118,7 +118,8 @@ describe('Settings API tokens card (#3373)', () => {
   it('counts the card in the General section head', async () => {
     mount(hubTokens())
     await card()
-    expect(screen.getAllByText('7 CARDS').length).toBe(1)
+    // General with this card, and Autostart (docketship#350)
+    expect(screen.getAllByText('7 CARDS').length).toBe(2)
   })
 })
 

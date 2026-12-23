@@ -85,6 +85,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   'setup-page': { find: READ, go: WRITE, pair: SESSION },
   walkthrough: { find: READ, ...writes(['file', 'dismiss']) },
   'story-budget': { find: READ, ...writes(['save', 'reset']) },
+  'server-stop': { find: READ, ...writes(['save']) },
   'status-review': { find: READ, ...writes(['save']) },
   'policy-ceiling': { find: READ },
   recurring: { find: READ },

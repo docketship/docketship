@@ -65,6 +65,8 @@ tags:
     description: The /api/setup-page group
   - name: walkthrough
     description: The /api/walkthrough group
+  - name: server-stop
+    description: The /api/server-stop group
   - name: status-review
     description: The /api/status-review group
   - name: story-budget
@@ -15369,6 +15371,197 @@ paths:
                     const: true
                 required:
                   - ok
+                additionalProperties: false
+        "400":
+          description: Invalid query, id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "401":
+          description: Missing or wrong credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "403":
+          description: The credential does not reach this route (the table in docs/security.md)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "404":
+          description: No such path or id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "405":
+          description: The service does not declare this method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+  /api/server-stop:
+    get:
+      tags:
+        - server-stop
+      operationId: server-stop.find
+      summary: The quiet time after which a thread's preview servers stop, for ordinary and for pinned threads, and the defaults
+      security:
+        - cookieAuth: []
+        - apiToken: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  minutes:
+                    type: integer
+                    minimum: 1
+                    maximum: 1440
+                    description: Quiet minutes before the preview servers of an ordinary thread stop
+                  pinnedHours:
+                    anyOf:
+                      - type: integer
+                        minimum: 1
+                        maximum: 720
+                      - type: "null"
+                    description: "Quiet hours before the preview servers of a pinned thread stop; null: never"
+                  defaults:
+                    type: object
+                    properties:
+                      minutes:
+                        type: integer
+                        minimum: 1
+                        maximum: 1440
+                        description: Quiet minutes before the preview servers of an ordinary thread stop
+                      pinnedHours:
+                        anyOf:
+                          - type: integer
+                            minimum: 1
+                            maximum: 720
+                          - type: "null"
+                        description: "Quiet hours before the preview servers of a pinned thread stop; null: never"
+                    required:
+                      - minutes
+                      - pinnedHours
+                    additionalProperties: false
+                required:
+                  - minutes
+                  - pinnedHours
+                  - defaults
+                additionalProperties: false
+        "400":
+          description: Invalid query, id or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "401":
+          description: Missing or wrong credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "403":
+          description: The credential does not reach this route (the table in docs/security.md)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "404":
+          description: No such path or id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+        "405":
+          description: The service does not declare this method
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeathersError"
+  /api/server-stop:save:
+    post:
+      tags:
+        - server-stop
+      operationId: server-stop.save
+      summary: Save the preview server limits into `settings:server-stop`
+      security:
+        - cookieAuth: []
+        - apiToken: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                minutes:
+                  type: integer
+                  minimum: 1
+                  maximum: 1440
+                  description: Quiet minutes before the preview servers of an ordinary thread stop
+                pinnedHours:
+                  anyOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 720
+                    - type: "null"
+                  description: "Quiet hours before the preview servers of a pinned thread stop; null: never"
+              required:
+                - minutes
+                - pinnedHours
+              additionalProperties: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  minutes:
+                    type: integer
+                    minimum: 1
+                    maximum: 1440
+                    description: Quiet minutes before the preview servers of an ordinary thread stop
+                  pinnedHours:
+                    anyOf:
+                      - type: integer
+                        minimum: 1
+                        maximum: 720
+                      - type: "null"
+                    description: "Quiet hours before the preview servers of a pinned thread stop; null: never"
+                  defaults:
+                    type: object
+                    properties:
+                      minutes:
+                        type: integer
+                        minimum: 1
+                        maximum: 1440
+                        description: Quiet minutes before the preview servers of an ordinary thread stop
+                      pinnedHours:
+                        anyOf:
+                          - type: integer
+                            minimum: 1
+                            maximum: 720
+                          - type: "null"
+                        description: "Quiet hours before the preview servers of a pinned thread stop; null: never"
+                    required:
+                      - minutes
+                      - pinnedHours
+                    additionalProperties: false
+                required:
+                  - minutes
+                  - pinnedHours
+                  - defaults
                 additionalProperties: false
         "400":
           description: Invalid query, id or body

@@ -224,6 +224,7 @@ The owner set these on 2026-11-05:
 | `/api/sessions` | `sessions`, `sessions/{id}` |
 | `/api/setup-page` | `setup-page` |
 | `/api/scorecard` | `scorecard:backfill` |
+| `/api/server-stop` | `server-stop` |
 | `/api/status-review` | `status-review` |
 | `/api/story-budget` | `story-budget` |
 | `/api/threads` | `threads`, `threads/{id}`, `threads/{id}/replay`, `threads/{id}/replay/export` |

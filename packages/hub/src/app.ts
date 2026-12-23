@@ -81,6 +81,7 @@ import { REPO_OFF_AT_PREFIX } from '../../../src/util/pref-keys.ts'
 import { AutostartReposService, LimitsService, ModelSelectService, PolicyCeilingService, TemplatesService, ViewsService, type CardDeps } from './settings-card-services.ts'
 import { RecurringListService, type RecurringListSource } from './recurring.ts'
 import { SetupPageService, StoryBudgetService } from './setup-services.ts'
+import { ServerStopService } from './server-stop-service.ts'
 import { reportOf, StatusReviewService, type StatusReviewHooks } from './status-review-service.ts'
 import { WalkthroughService } from './walkthrough-service.ts'
 import type { StageRow } from '../../../src/core/walkthrough-stage.ts'
@@ -255,6 +256,8 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   // docketship#2350: the first-run walkthrough files issues through `gh` and writes `walkthrough:story`; dismiss writes `walkthrough:dismissed-at`.
   walkthrough: ['file', 'dismiss'],
   'story-budget': ['save', 'reset'],
+  // docketship#350: the preview server limits write `settings:server-stop`.
+  'server-stop': ['save'],
   // docketship#303: the daily status review's setting writes `settings:status-review`.
   'status-review': ['save'],
   templates: ['save', 'reset'],
@@ -824,6 +827,7 @@ export const createHubApp = (options: HubOptions) => {
       },
     }),
     'story-budget': new StoryBudgetService(card),
+    'server-stop': new ServerStopService(card),
     'status-review': new StatusReviewService(card, options.statusReview),
     walkthrough: new WalkthroughService({
       card,

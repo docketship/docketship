@@ -5,7 +5,8 @@ import type { PageHealth } from '../core/page-rows-types.js'
 import type { AskAnswerResult, AskCardData } from './asks-api.js'
 import type { StoryBudgetLimits } from '../budget/story-budget-limits.js'
 import type { ProjectSummary } from '../config/project-path.js'
-import type { HubSetupView, HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from './hub-setup-types.js'
+import type { ServerStopSetting } from '../core/server-stop.js'
+import type { HubServerStopView, HubSetupView, HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from './hub-setup-types.js'
 import type { HubConfig } from './hub-reads.js'
 import { readHubConfig } from './hub-reads.js'
 import { failureText } from './hub-writes.js'
@@ -65,6 +66,10 @@ export interface HubSettings {
   policyCeiling(): Promise<PolicyCeilingView>
   storyBudget(): Promise<HubStoryBudgetView>
   saveStoryBudget(limits: Partial<StoryBudgetLimits>): Promise<HubStoryBudgetView>
+  /** docketship#350: `GET /api/server-stop`. */
+  serverStop(): Promise<HubServerStopView>
+  /** docketship#350: `POST /api/server-stop:save`; rejects with the hub's message on a limit out of range. */
+  saveServerStop(setting: ServerStopSetting): Promise<HubServerStopView>
   /** docketship#303: `GET /api/status-review`. */
   statusReview(): Promise<HubStatusReviewView>
   /** docketship#303: `POST /api/status-review:save`; rejects with the hub's message on a time that is not HH:MM. */
@@ -143,6 +148,8 @@ export function createHubSettings(config: HubConfig, deps: HubSettingsDeps = {})
     policyCeiling: () => readJson('/api/policy-ceiling'),
     storyBudget: () => readJson('/api/story-budget'),
     saveStoryBudget: (limits) => writeJson('/api/story-budget:save', limits),
+    serverStop: () => readJson('/api/server-stop'),
+    saveServerStop: (setting) => writeJson('/api/server-stop:save', setting),
     statusReview: () => readJson('/api/status-review'),
     saveStatusReview: (setting) => writeJson('/api/status-review:save', setting),
     resetStoryBudget: async () => void (await writeJson('/api/story-budget:reset')),

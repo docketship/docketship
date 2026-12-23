@@ -32,6 +32,8 @@ async function renderedSections(hubOnly: boolean): Promise<string[]> {
     saveLimits: vi.fn(),
     saveStoryBudget: vi.fn(),
     resetStoryBudget: vi.fn(),
+    serverStop: vi.fn(),
+    saveServerStop: vi.fn(),
     statusReview: vi.fn(),
     saveStatusReview: vi.fn(),
     saveModelSelect: vi.fn(),
