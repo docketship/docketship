@@ -335,6 +335,13 @@ describe('the hub runs the GitHub class (docketship#2257)', () => {
       expect(await r.stored()).toEqual([expect.objectContaining({ rule: 'close-claimed', value: expect.stringContaining('open PR #7') })])
     })
 
+    // docketship#346: a PR on the story branch whose body says `Refs #5` leaves the story open on GitHub, so it does not hold the close.
+    it('closes the story when the only open PR on its branch names it on a Refs line', async () => {
+      const r = await rig({ lease: true, threads: [DONE_CLAIM()], ghAnswers: (args) => (args[0] === 'pr' && args[1] === 'list' ? JSON.stringify([{ number: 7, headRefName: 'story/EPIC-5-the-thing', body: 'Refs #5' }]) : undefined) })
+      await r.runner.pass()
+      expect(r.closes()).toEqual([['issue', 'close', '5', '--repo', REPO, '--reason', 'completed']])
+    })
+
     it('closes the story when GitHub lists no open PR for it', async () => {
       const r = await rig({ lease: true, threads: [DONE_CLAIM()], ghAnswers: (args) => (args[0] === 'pr' && args[1] === 'list' ? JSON.stringify([{ number: 8, headRefName: 'story/EPIC-50-other', body: 'Closes #50' }]) : undefined) })
       await r.runner.pass()

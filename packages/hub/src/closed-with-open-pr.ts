@@ -9,10 +9,12 @@
 // docketship#3856: two open PRs can name one story, and one merges first. The merge closes the story and the other PR stays open, so both events above found a PR and reopened a story that was done.
 // Both events now read the story's `closedByPullRequestsReferences` (the store holds open PRs only) and each PR's live state; a merged PR among them means the story closed by delivery and nothing reopens.
 // A story a thread closed by hand while its own PR is still open has no merged PR, and still reopens.
+// docketship#346: a PR on the story's branch whose body names the story on a `Refs` or `Part of` line leaves it open (GitHub links no close), so it closes nothing here. The same rule
+// ({@link prClosesStory}) holds the hub's `closeStory` and the row's Close verb ({@link openPrClosing}), which refuse a close while an open PR closes the story.
 import { HEAL_INVARIANTS } from '../../../src/core/heal.ts'
 import { prKeyOf, storyKeyOf, type PrSnapshot } from '../../../src/core/model.ts'
 import { closingIssuesFromBody } from '../../../src/github-mirror/closing-keywords.ts'
-import { storyNumberOfBranch } from '../../../src/core/story-branch.ts'
+import { prClosesStory, storyNumberOfBranch } from '../../../src/core/story-branch.ts'
 import { isPromotionPr } from '../../../src/core/facts.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
 import type { HubHeal } from './heal.ts'
@@ -46,14 +48,18 @@ const errorText = (error: unknown): string => (error instanceof Error ? error.me
 /** The comment the reopened story carries. */
 const commentFor = (pr: PrSnapshot): string => `Reopened by the hub's self-heal: PR #${pr.number} is open and closes this story. Close it again by merging or closing that PR.`
 
-/** The open PR of `repo` that closes story `number`: by its closing list, its body, or a `story/<N>-` or `story/<EPIC>-<N>-` head branch. */
+/** The open PR of `repo` that closes story `number` ({@link prClosesStory}). */
 function prClosing(prs: readonly PrSnapshot[], repo: string, number: number): PrSnapshot | undefined {
-  const story = storyKeyOf(repo, number)
-  return prs.find((pr) => {
-    if (pr.repo.toLowerCase() !== repo.toLowerCase()) return false
-    if (pr.closes.includes(story) || closingIssuesFromBody(pr.body, repo).includes(number)) return true
-    return storyNumberOfBranch(pr.headRef) === number
-  })
+  return prs.find((pr) => pr.repo.toLowerCase() === repo.toLowerCase() && prClosesStory(pr, repo, number))
+}
+
+/** The number of an open PR of `repo` that closes story `number` ({@link prClosesStory}), read live from GitHub; undefined when none does. A failed read throws. */
+export async function openPrClosing(gh: Pick<GitHubPort, 'run'>, repo: string, number: number): Promise<number | undefined> {
+  const out = (await gh.run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,body'], { repo })).stdout
+  const prs = JSON.parse(out) as Array<{ number?: unknown; headRefName?: unknown; body?: unknown }>
+  if (!Array.isArray(prs)) return undefined
+  const found = prs.find((pr) => typeof pr.headRefName === 'string' && prClosesStory({ headRef: pr.headRefName, body: typeof pr.body === 'string' ? pr.body : '' }, repo, number))
+  return typeof found?.number === 'number' ? found.number : undefined
 }
 
 interface ClosedByRef {
@@ -104,7 +110,8 @@ export function createClosedWithOpenPr(options: ClosedWithOpenPrOptions): Closed
     async onPrOpened(pr) {
       // A promotion PR's body lists the stories it ships, all of them closed on purpose.
       if (isPromotionPr(pr)) return
-      const numbers = [...new Set([...closingIssuesFromBody(pr.body ?? '', pr.repo), ...[storyNumberOfBranch(pr.headRef)].filter((n): n is number => n !== null)])]
+      const body = pr.body ?? ''
+      const numbers = [...new Set([...closingIssuesFromBody(body, pr.repo), ...[storyNumberOfBranch(pr.headRef)].filter((n): n is number => n !== null)])].filter((n) => prClosesStory({ headRef: pr.headRef, body }, pr.repo, n))
       for (const number of numbers) {
         try {
           if (options.holds !== undefined && !(await options.holds())) return

@@ -1,7 +1,7 @@
 // docketship#2610 (reqts/self-healing.md) invariant `closed-with-open-pr`: `close-claimed` closed 17 docketship stories while their PRs were open, because a PR delivered by webhook carried no closing list.
 // The events are the hub's own story close and a webhook `issues closed` delivery. When an open PR in the store closes the story (its body says `Closes #N`, its closing list names it, or its head branch is
 // `story/<N>-...`), the hub reopens the story through its `gh` and posts one comment. It never merges or closes a PR and never edits a body. No test reaches `gh`, git or T3.
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createGithubRunner } from '../../../packages/hub/src/automation-github.ts'
 import { testRowFeed } from '../../helpers/hub-row-feed.ts'
 import { createClosedWithOpenPr } from '../../../packages/hub/src/closed-with-open-pr.ts'
@@ -10,6 +10,7 @@ import { DEFAULT_REPO_POLICY, type AutomationAction, type PrSnapshot } from '../
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
 import { healRig } from '../../helpers/hub-heal-rig.ts'
 import { issue, MIN, pr, REPO, STORY, T0, THREAD, iso } from '../../helpers/runtime-fixtures.ts'
+import { keyOf as rigKeyOf, post as rigPost, rig as hubRig, stopRigs } from '../../helpers/hub-rig.ts'
 
 const COMMENT = (n: number): string => `Reopened by the hub's self-heal: PR #${n} is open and closes this story. Close it again by merging or closing that PR.`
 /** A PR delivered by webhook: its body names the story, and the closing list is empty. */
@@ -325,6 +326,83 @@ describe('closed-with-open-pr (docketship#2610)', () => {
       await expect(closed.onStoryClosed({ repo: REPO, number: 5 })).resolves.toBeUndefined()
       expect(heal.warns.join('\n')).toContain('rate limited')
       expect(await heal.heals('closed-with-open-pr')).toEqual([])
+    })
+  })
+
+  // docketship#346: two stories of a private repo reopened after the owner closed them, though their PRs say `Refs #N` and leave the story open. Each sat on a
+  // `story/E865-<N>-` branch, and the check matched the branch alone. A `Refs` or `Part of` line for the story in the body outranks the branch.
+  describe('a PR on the story branch whose body names the story on a Refs line (docketship#346)', () => {
+    const REFS_PR = (): PrSnapshot => pr({ closes: [], body: 'Builds the list half of the story.\n\nRefs #5', headRef: 'story/E865-5-the-list' })
+
+    it('onStoryClosed leaves the story closed and writes no heal record', async () => {
+      const r = await rig({ prs: [REFS_PR()] })
+      await r.closed.onStoryClosed({ repo: REPO, number: 5 })
+      expect(r.writes()).toEqual([])
+      expect(await r.heal.heals('closed-with-open-pr')).toEqual([])
+    })
+
+    it('onPrOpened leaves the story closed and writes no heal record, for `Refs` and `Part of` lines in any case', async () => {
+      for (const body of ['Builds part of it.\n\nrefs #5', 'Part of #5']) {
+        const heal = await healRig()
+        const calls: string[][] = []
+        const gh = { run: async (args: string[]) => (calls.push([...args]), { stdout: JSON.stringify(args.includes(CLOSED_BY) ? { [CLOSED_BY]: [] } : { state: 'CLOSED', stateReason: 'COMPLETED' }), stderr: '' }) }
+        const closed = createClosedWithOpenPr({ heal: heal.heal, github: async () => ({ prs: [] }), gh })
+        await closed.onPrOpened({ repo: REPO, number: 7, headRef: 'story/E865-5-the-list', baseRef: 'develop', body })
+        expect(calls.filter((c) => c[0] === 'issue' && c[1] !== 'view')).toEqual([])
+        expect(await heal.heals('closed-with-open-pr')).toEqual([])
+      }
+    })
+
+    it('still reopens when the same body also says "Closes #5"', async () => {
+      const r = await rig({ prs: [pr({ closes: [], body: 'Refs #5\n\nCloses #5', headRef: 'story/E865-5-the-list' })] })
+      await r.closed.onStoryClosed({ repo: REPO, number: 5 })
+      expect(r.calls.filter((c) => c[1] === 'reopen')).toHaveLength(1)
+    })
+
+    it('still reopens when the Refs line names another story', async () => {
+      const r = await rig({ prs: [pr({ closes: [], body: 'Refs #6', headRef: 'story/E865-5-the-list' })] })
+      await r.closed.onStoryClosed({ repo: REPO, number: 5 })
+      expect(r.calls.filter((c) => c[1] === 'reopen')).toHaveLength(1)
+    })
+  })
+
+  // docketship#346: the owner pressed the row's Close on two stories of a private repo while a PR with `Closes #N` was open for each. The heal reopened each
+  // story within 3 seconds and the owner closed it again. The verb now reads GitHub's open PRs first and refuses the close, as the hub's own `closeStory` does (#2695).
+  describe('the row Close verb on a story an open PR closes (docketship#346)', () => {
+    afterEach(stopRigs)
+    const listing = (prs: Array<{ number: number; headRefName: string; body: string }>) => {
+      const calls: string[][] = []
+      return { calls, gh: { run: async (args: readonly string[]) => (calls.push([...args]), { stdout: args[0] === 'pr' && args[1] === 'list' ? JSON.stringify(prs) : '', stderr: '' }) } }
+    }
+
+    it.each([
+      ['a "Closes #7" body', { number: 41, headRefName: 'fix/thing', body: 'Closes #7' }],
+      ['a head branch naming the story', { number: 41, headRefName: 'story/E865-7-the-thing', body: '' }],
+    ])('answers 409 naming the PR for %s, closes nothing and reopens nothing', async (_name, open) => {
+      const { calls, gh } = listing([open])
+      const r = await hubRig({ gh })
+      const res = await rigPost(r, rigKeyOf(7), 'close')
+      expect(res.status).toBe(409)
+      expect(((await res.json()) as { message: string }).message).toContain('PR #41')
+      expect(calls.filter((c) => c[0] === 'issue' && (c[1] === 'close' || c[1] === 'reopen'))).toEqual([])
+    })
+
+    it('answers 409 for a dropped close too', async () => {
+      const { calls, gh } = listing([{ number: 41, headRefName: 'fix/thing', body: 'Closes #7' }])
+      const r = await hubRig({ gh })
+      expect((await rigPost(r, rigKeyOf(7), 'close', { as: 'dropped' })).status).toBe(409)
+      expect(calls.filter((c) => c[0] === 'issue' && c[1] === 'close')).toEqual([])
+    })
+
+    it.each([
+      ['no open PR names the story', []],
+      ['the only open PR names it on a Refs line', [{ number: 41, headRefName: 'story/E865-7-the-thing', body: 'Refs #7' }]],
+      ['the open PR closes another story', [{ number: 42, headRefName: 'story/E865-70-other', body: 'Closes #70' }]],
+    ])('closes the story when %s', async (_name, prs) => {
+      const { calls, gh } = listing(prs)
+      const r = await hubRig({ gh })
+      expect((await rigPost(r, rigKeyOf(7), 'close')).status).toBe(200)
+      expect(calls.filter((c) => c[0] === 'issue' && c[1] === 'close')).toEqual([['issue', 'close', '7', '--repo', 'acme/app', '--reason', 'completed']])
     })
   })
 })

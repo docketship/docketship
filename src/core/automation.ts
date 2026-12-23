@@ -31,7 +31,7 @@ import { activeRun, classifyEnding, currentThread, newestAssistantMessage, newes
 import { overlapCount } from './pr-overlap.js'
 import { fingerprintOfValue, nextActor, nudgeFingerprintOfValue, progressFingerprint, wakeVerdict } from './wake-gate.js'
 import { deferredEnd, isCalendarDate } from '../../packages/core/src/story-rows.js'
-import { storyNumberOfBranch } from './story-branch.js'
+import { prClosesStory, storyNumberOfBranch } from './story-branch.js'
 import { currentOwner, ownerName } from './owner.js'
 import { isBriefCurrent, type Brief } from './brief.js'
 import { rewriteInstruction, storedBriefProblems } from './brief-rewrite.js'
@@ -846,7 +846,8 @@ function openPrNamingStory(input: DueInput, storyKey: SubjectKey): { pr: PrSnaps
   for (const pr of input.prs) {
     if (pr.repo.toLowerCase() !== issue.repo.toLowerCase()) continue
     if (pr.closes.includes(storyKey)) return { pr, by: 'its closing list' }
-    if (storyNumberOfBranch(pr.headRef) === issue.number) return { pr, by: `its head branch ${pr.headRef}` }
+    // docketship#346: a body that names the story on a `Refs` or `Part of` line leaves it open, whatever the branch says.
+    if (prClosesStory(pr, issue.repo, issue.number)) return { pr, by: storyNumberOfBranch(pr.headRef) === issue.number ? `its head branch ${pr.headRef}` : 'its body' }
   }
   return null
 }
