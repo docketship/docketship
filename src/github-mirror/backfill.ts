@@ -107,6 +107,16 @@ export function heldIsNewer(held: Pick<MirrorIssue, 'updatedAt'> | undefined, re
 /** docketship#4829: true when the held copy waits on an open blocker, listed or only counted. */
 const hasOpenBlocker = (issue: MirrorIssue): boolean => (issue.unlistedBlockers ?? 0) > 0 || (issue.blockedBy ?? []).some((blocker) => blocker.state === 'open')
 
+/** docketship#316: true when the issue stores a linked PR (`ext.prs`, the picker's shape) as OPEN and `openPrs` does not hold it: the PR merged or closed, and that moved no `updatedAt` of the issue. */
+const hasStaleLink = (issue: MirrorIssue, openPrs: ReadonlySet<number>): boolean => {
+  const prs = issue.ext?.prs
+  return Array.isArray(prs) && prs.some((pr: unknown) => typeof pr === 'object' && pr !== null && 'state' in pr && pr.state === 'OPEN' && 'number' in pr && typeof pr.number === 'number' && !openPrs.has(pr.number))
+}
+
+/** docketship#316: the most issues one pass reads for a stale PR link, and how long an issue GitHub still answers OPEN for (a PR of another repo, or an answer that lags the merge) waits for its next read. */
+const LINK_READS_PER_PASS = 25
+const LINK_REREAD_MS = 6 * 3_600_000
+
 /** The newest `updatedAt` among `issues` (the cursor of a since read), or null when none parses. */
 function newestUpdatedAt(issues: readonly Pick<MirrorIssue, 'updatedAt'>[]): string | null {
   let newest: string | null = null
@@ -144,6 +154,8 @@ export function createBackfiller({ store, source, now = Date.now, cooldownMs = 6
   const sweptAt = new Map<string, number>()
   /** #3143: when each repo's blocked issues last had their blockers read again. A restart empties it, so the first since read after one reads them. */
   const blockersAt = new Map<string, number>()
+  /** docketship#316: when each issue (`repo#number`) was last read for a stale PR link. */
+  const linksAt = new Map<string, number>()
   /** #3377: per repo, the issue numbers `needsReread` already had read alone in this process. An issue GitHub answers without the field is not read on every pass. */
   const rereadNumbers = new Map<string, Set<number>>()
 
@@ -249,6 +261,25 @@ export function createBackfiller({ store, source, now = Date.now, cooldownMs = 6
     if (!failed) blockersAt.set(key, now())
   }
 
+  /** docketship#316: the since read's issues, each one with a stale PR link read alone and replaced. A failed read keeps the held copy, logs, and is tried on the next pass. */
+  const sweepLinks = async (repo: string, issues: readonly MirrorIssue[], openPrs: ReadonlySet<number>): Promise<MirrorIssue[]> => {
+    if (source.issue === undefined) return [...issues]
+    const byNumber = new Map(issues.map((issue) => [issue.number, issue]))
+    const idOf = (number: number): string => `${repo.toLowerCase()}#${number}`
+    const due = issues.filter((issue) => hasStaleLink(issue, openPrs) && now() - (linksAt.get(idOf(issue.number)) ?? Number.NEGATIVE_INFINITY) >= LINK_REREAD_MS)
+    for (const held of due.slice(0, LINK_READS_PER_PASS)) {
+      try {
+        const read = await source.issue(repo, held.number)
+        linksAt.set(idOf(held.number), now())
+        if (read === null) byNumber.delete(held.number)
+        else if (!heldIsNewer(held, read)) byNumber.set(held.number, read)
+      } catch (error) {
+        log(`[mirror] ${repo}: reading the linked PRs of #${held.number} failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    return [...byNumber.values()]
+  }
+
   const run = async (repo: string, force: boolean, whole: boolean, cursor: string | undefined): Promise<BackfillResult> => {
     const currentIssues = await store.loadIssues(repo)
     const currentPrs = await store.loadPrs(repo)
@@ -263,11 +294,12 @@ export function createBackfiller({ store, source, now = Date.now, cooldownMs = 6
     // #2646: a since read lists only this repo's changed issues, so the marker refs (blockers in other repos) are resolved again for the issues it now holds. A failed read leaves the held refs.
     const sinceRefs = sinceIssues !== null && pickerMeta && source.markerRefs !== undefined ? ((await source.markerRefs(repo, sinceIssues, meta?.defaultBranch ?? null)) ?? undefined) : undefined
     const sinceRunPrs = sinceIssues !== null && pickerMeta && source.runPrs !== undefined ? ((await source.runPrs(repo, sinceIssues, meta?.defaultBranch ?? null)) ?? undefined) : undefined
-    const [nextIssues, nextWork] = await Promise.all([
+    const [readNext, nextWork] = await Promise.all([
       sinceIssues !== null && meta !== null ? Promise.resolve({ issues: sinceIssues, etag: meta.etag, defaultBranch: meta.defaultBranch, markerRefs: sinceRefs, runPrs: sinceRunPrs }) : source.issues(repo),
       !pickerMeta || source.work === undefined ? source.prs(repo).then((prs) => ({ prs, branches: undefined })) : source.work(repo),
     ])
     const nextPrs = nextWork.prs
+    const nextIssues = sinceIssues === null ? readNext : { ...readNext, issues: await sweepLinks(repo, readNext.issues, new Set(nextPrs.map((pr) => pr.number))) }
     // #2473: an issue the mirror holds at a newer `updatedAt` than the list read keeps the held copy.
     // A delivery that landed while the read ran (a link under an epic, a new issue) is newer than the read, whatever `updatedAt` says (GitHub does not bump a child's `updatedAt` for a sub-issue link), so the copy the delivery wrote stays.
     const latestIssues = await store.loadIssues(repo)

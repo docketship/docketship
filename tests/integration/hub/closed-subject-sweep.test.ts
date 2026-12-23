@@ -10,7 +10,7 @@ import { sweepCandidates } from '../../../src/core/closed-sweep.js'
 import { readRelatedSubjects } from '../../../packages/hub/src/github-read/pr-state.js'
 import { setRepoAliases } from '../../../src/core/repo-alias.js'
 import { createSettleRunner } from '../../../packages/hub/src/automation-settle.ts'
-import { DEFAULT_REPO_POLICY, type AutomationRecord, type IssueFacts, type LaunchRecord, type PrSnapshot, type Row, type SnoozeRecord, type ThreadFacts } from '../../../src/core/model.js'
+import { DEFAULT_REPO_POLICY, type AutomationRecord, type IssueFacts, type LaunchRecord, type PrSnapshot, type Row, type SnoozeRecord, type ThreadFacts, type ThreadLaunch } from '../../../src/core/model.js'
 import { threadIdFor } from '../../../src/core/work.js'
 import { issue, iso, message, MIN, pr, REPO, run, STORY, T0, THREAD, thread } from '../../helpers/runtime-fixtures.js'
 import { withRowFeed } from '../../helpers/hub-row-feed.js'
@@ -22,6 +22,7 @@ const asked = (over: Partial<ThreadFacts> = {}): ThreadFacts => thread({ message
 interface Options {
   threads?: ThreadFacts[]
   launches?: LaunchRecord[]
+  threadLaunches?: ThreadLaunch[]
   snoozes?: SnoozeRecord[]
   adopted?: Record<string, never>
   issues?: IssueFacts[]
@@ -43,7 +44,7 @@ function rig(options: Options = {}) {
     sources: withRowFeed({
       github: () => ({ issues: options.issues ?? [], prs: options.prs ?? [], envs: [], problem: null }),
       threads: async () => threads,
-      ledger: () => ({ launches: options.launches ?? [launch()], adopted: options.adopted ?? {}, snoozes: options.snoozes ?? [], automation: [...records.values()] }),
+      ledger: () => ({ launches: options.launches ?? [launch()], ...(options.threadLaunches === undefined ? {} : { threadLaunches: options.threadLaunches }), adopted: options.adopted ?? {}, snoozes: options.snoozes ?? [], automation: [...records.values()] }),
       policy: () => ({ repos: { [REPO]: { ...DEFAULT_REPO_POLICY } } }),
     }, () => new Date(clock.at)),
     holds: async () => true,
@@ -68,6 +69,17 @@ describe('closed-subject sweep (docketship#5286)', () => {
     await r.runner.pass()
     expect(r.settled).toEqual([{ threadId: THREAD, rule: 'settle-closed' }])
     expect([...r.records.values()]).toMatchObject([{ rule: 'settle-closed', status: 'sent' }])
+  })
+
+  it('settles a thread whose story launched a newer thread since, from the record kept per thread', async () => {
+    const newer = launch({ threadId: threadIdFor(STORY, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc') })
+    const kept: ThreadLaunch = { threadId: THREAD, subjectKey: STORY, kind: 'start', createdAt: iso(-60 * MIN), autostart: true }
+    const without = rig({ launches: [newer] })
+    await without.runner.pass()
+    expect(without.settled).toEqual([])
+    const r = rig({ launches: [newer], threadLaunches: [kept] })
+    await r.runner.pass()
+    expect(r.settled).toEqual([{ threadId: THREAD, rule: 'settle-closed' }])
   })
 
   it('settles a thread of a merged PR that ended silently', async () => {

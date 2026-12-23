@@ -2,7 +2,7 @@
 // or the owner step that clears it. Nothing here repairs: the result is a list. Pure: no clock, no I/O.
 // Every repair entry skips a thread the owner may hold (`ownerHoldsThread`): pinned, running, asking, started or typed in by the owner, or with facts the hub could not read.
 import { ownerHoldsThread } from './closed-sweep.js'
-import type { AutomationRecord, IssueFacts, LaunchRecord, PrSnapshot, Row, SubjectKey, ThreadFacts } from './model.js'
+import type { AutomationRecord, IssueFacts, PrSnapshot, Row, SubjectKey, ThreadFacts, ThreadLaunch } from './model.js'
 import { storyNumberOfBranch } from './story-branch.js'
 import { newestAssistantMessage, subjectOf } from './work.js'
 
@@ -32,7 +32,7 @@ interface ThreadReviewInput {
   rows: readonly StatusReviewRow[]
   /** Every thread the hub holds. Absent or empty: no thread entry is listed. */
   threads?: readonly ThreadFacts[]
-  launches?: readonly LaunchRecord[]
+  launches?: readonly ThreadLaunch[]
   automation?: readonly AutomationRecord[]
 }
 
@@ -55,9 +55,15 @@ export function reviewThreadStalls(input: ThreadReviewInput): ThreadStall[] {
   const threadOf = new Map(threads.map((t) => [t.threadId, t]))
   const launches = input.launches ?? []
   const sent = new Set((input.automation ?? []).flatMap((r) => (r.messageId != null ? [r.messageId] : [])))
-  // The issue a merged PR closed, by the PR's key.
+  // The PRs an issue was finished by: its merged ones, and on a closed issue each linked PR the snapshot holds no open PR for. The stored link of a merged PR can still read open.
+  const openPrs = new Set(input.prs.map((pr) => lower(pr.key)))
+  const finishedPrs = (issue: IssueFacts): string[] => [
+    ...(issue.mergedPrs ?? []).map((n) => lower(`pr:${issue.repo}#${n}`)),
+    ...(issue.state === 'closed' ? issue.closingPrs.map((p) => lower(`pr:${p.repo}#${p.number}`)).filter((key) => !openPrs.has(key)) : []),
+  ]
+  // The issue a finished PR closed, by the PR's key.
   const mergedInto = new Map<string, IssueFacts>()
-  for (const issue of input.issues) for (const n of issue.mergedPrs ?? []) mergedInto.set(lower(`pr:${issue.repo}#${n}`), issue)
+  for (const issue of input.issues) for (const key of finishedPrs(issue)) mergedInto.set(key, issue)
   // The subjects an open PR is or names: a thread of one is not past its work.
   const named = new Set<string>()
   for (const pr of input.prs) {
@@ -80,7 +86,7 @@ export function reviewThreadStalls(input: ThreadReviewInput): ThreadStall[] {
   const afterMerge: ThreadStall[] = []
   const afterMergeIssues = new Set<string>()
   for (const issue of input.issues) {
-    const merged = (issue.mergedPrs ?? []).length > 0
+    const merged = finishedPrs(issue).length > 0
     const mine = threads.filter((t) => !held(t) && t.settledAt === null && issueOfSubject(subjectOf(t.threadId) ?? ('' as SubjectKey))?.key === issue.key)
     const naming = merged ? mine.find((t) => AFTER_MERGE.test(newestAssistantMessage(t, false)?.text ?? '')) : undefined
     const bullet = (issue.closedAsks ?? []).length > 0

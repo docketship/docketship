@@ -6,7 +6,7 @@ import type { AttemptLaunch } from '../../../src/core/attempt-launch.ts'
 import type { Row, SnoozeRecord, SubjectKey } from '../../../src/core/model.ts'
 import { createEffectClaims, type ClaimInspection, type EffectClaims } from '../../../src/state/effect-claims.ts'
 import { isThisHub } from './claim-stuck.ts'
-import { abandonSharedAttempt, adoptShared, announceLedgerChange, deleteSharedSnooze, dismissSharedLaunch, putAutostartLaunch, putSharedLaunch, putSharedSnooze, unadoptShared, AUTOSTART_LAUNCH_SET, type AutostartLaunch, type SharedLaunch } from '../../../src/launch/shared-ledger.ts'
+import { abandonSharedAttempt, adoptShared, announceLedgerChange, deleteSharedSnooze, dismissSharedLaunch, putAutostartLaunch, putSharedLaunch, putSharedSnooze, THREAD_LAUNCH_SET, unadoptShared, AUTOSTART_LAUNCH_SET, type AutostartLaunch, type SharedLaunch } from '../../../src/launch/shared-ledger.ts'
 import { announceQueueChange, deleteQueuedPress, putQueuedPress, queuedBodyOf, restampQueuedPress, topStampOf } from '../../../src/launch/shared-start-queue.ts'
 import type { SeenKind, SeenSnapshot } from '../../../src/page/seen-model.ts'
 import { createSeenStore, SEEN_SET } from '../../../src/state/seen-store.ts'
@@ -29,7 +29,7 @@ export type { SeenKind, SeenSnapshot }
  * The sets and logs the hub writes: the ledger's `snooze`, `launch` and `adopted` sets with their change log, the start queue with its log, the viewers' `seen` set, the bridges' `prefs` set with its change log (docketship#2359),
  * and the row log: its action attempts, and its core transitions with the snapshot and last-transition sets and the one-minute claim a transition takes (`rowlog:claim:<digest>`, set and, after a failed append, deleted).
  */
-const WRITABLE_SETS = ['snooze', 'launch', 'adopted', AUTOSTART_LAUNCH_SET, START_QUEUE_SET, SEEN_SET, ROW_LOG_SUBJECT_SET, ROW_LOG_SNAPSHOT_SET, ROW_LOG_TRANSITION_SET, ROW_LOG_AUTOMATION_SET, PREFS_SET]
+const WRITABLE_SETS = ['snooze', 'launch', 'adopted', AUTOSTART_LAUNCH_SET, THREAD_LAUNCH_SET, START_QUEUE_SET, SEEN_SET, ROW_LOG_SUBJECT_SET, ROW_LOG_SNAPSHOT_SET, ROW_LOG_TRANSITION_SET, ROW_LOG_AUTOMATION_SET, PREFS_SET]
 const WRITABLE_LEASES = ['start-queue:claim:*', 'effect:*']
 const ROW_LOG_STREAMS = ['rowlog:action:*', 'rowlog:core:*', 'rowlog:automation:*', 'rowlog-autostarts:*']
 const WRITABLE_LOGS = ['ledger:changes', 'start-queue:changes', `${SEEN_SET}:changes`, ...ROW_LOG_STREAMS, PREFS_LOG]

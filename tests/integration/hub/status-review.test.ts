@@ -123,7 +123,7 @@ describe('daily status review', () => {
     w.input.issues = [closedIssue()]
     w.input.prs = []
     w.input.threads = [t]
-    w.input.launches = [{ threadId: t.threadId, subjectKey: STORY, kind: 'start', commandId: 'c1', attempts: 1, branch: null, createdAt: t.createdAt, attemptedAt: t.createdAt, sentAt: t.createdAt, step: 'thread', errorCode: null, errorText: null, dismissedAt: null, autostart: true }]
+    w.input.launches = [{ threadId: t.threadId, subjectKey: STORY, kind: 'start', createdAt: t.createdAt, autostart: true }]
     const hub = w.hub('hub-a')
     await hub.review.sync()
     await hub.advance(NINE)

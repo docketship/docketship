@@ -3,7 +3,7 @@
 // docketship#5398: a thread the owner launched, pressed on or replied to from the picker is held until it has been quiet for `OWNER_QUIET_MS`.
 
 import { threadRowsOf } from './automation.js'
-import { isSettledRun, type AutomationRecord, type GithubSnapshot, type LaunchRecord, type Row, type SnoozeRecord, type SubjectKey, type ThreadFacts } from './model.js'
+import { isSettledRun, type AutomationRecord, type GithubSnapshot, type Row, type SnoozeRecord, type SubjectKey, type ThreadFacts, type ThreadLaunch } from './model.js'
 import { openSubagents, subjectOf } from './work.js'
 import { storyOfSubject } from './attempt-launch.js'
 import { aliasSubject } from './repo-alias.js'
@@ -34,7 +34,7 @@ export interface SweepCandidate {
 
 export interface SweepInput {
   threads: readonly ThreadFacts[]
-  launches: readonly LaunchRecord[]
+  launches: readonly ThreadLaunch[]
   adopted: Readonly<Record<string, unknown>>
   snoozes: readonly SnoozeRecord[]
   automation: readonly AutomationRecord[]
@@ -82,7 +82,7 @@ function threadHeld(thread: ThreadFacts, now: Date): boolean {
  * docketship#316: true when no repair may touch the thread, whatever its subject reads. The thread's own conditions (`threadHeld`) hold it, and so does any sign that the owner started it
  * or typed in it: no launch record, a cleanup launch, a launch autostart did not press, or a user message the server sent that no record of `sent` names. No quiet period lifts the hold.
  */
-export function ownerHoldsThread(thread: ThreadFacts, launches: readonly LaunchRecord[], sent: ReadonlySet<string>, now: Date): boolean {
+export function ownerHoldsThread(thread: ThreadFacts, launches: readonly ThreadLaunch[], sent: ReadonlySet<string>, now: Date): boolean {
   if (threadHeld(thread, now)) return true
   const own = launches.filter((l) => l.threadId === thread.threadId)
   return own.length === 0 || own.some((l) => l.kind === 'cleanup' || l.autostart !== true) || !(thread.serverUserMessages ?? []).every((id) => sent.has(id))
