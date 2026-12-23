@@ -4,7 +4,8 @@ import type { ThreadLimits } from '../limits/store.js'
 import type { ProviderInstance } from '../config/config.js'
 import type { ModelSelectConfig, ModelTable } from '../model-select/types.js'
 import type { ProjectSummary } from '../config/project-path.js'
-import type { HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from './hub-setup-types.js'
+import type { ServerStopSetting } from '../core/server-stop.js'
+import type { HubServerStopView, HubStatusReviewSave, HubStatusReviewView, HubStoryBudgetView } from './hub-setup-types.js'
 import type { ThreadResult } from './page-state.js'
 import type { TailnetAccess } from '../host/tailnet-access.js'
 import type { Viewer } from './views-api.js'
@@ -81,6 +82,10 @@ export interface SettingsApi {
   saveStoryBudget(limits: Partial<StoryBudgetLimits>): Promise<HubStoryBudgetView>
   /** docketship#2417: the hub's `POST /api/story-budget:reset`: drops the saved budget. */
   resetStoryBudget(): Promise<void>
+  /** docketship#350: the hub's `GET /api/server-stop`, how long a quiet thread's preview servers stay up. */
+  serverStop(): Promise<HubServerStopView>
+  /** docketship#350: the hub's `POST /api/server-stop:save`; resolves with the view as it stands, rejects with the hub's message. */
+  saveServerStop(setting: ServerStopSetting): Promise<HubServerStopView>
   /** docketship#303: the hub's `GET /api/status-review`, the daily status review's setting and newest reports. */
   statusReview(): Promise<HubStatusReviewView>
   /** docketship#303: the hub's `POST /api/status-review:save`; resolves with the view as it stands, rejects with the hub's message. */

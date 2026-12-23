@@ -12,7 +12,7 @@ import type { Viewer } from '../views-api.js'
 import { startThread, type AskWhy } from './busy.js'
 import { DASH, MoreLinks, st, StatusLine, useHiddenNeeds, useV2Theme, V2Frame } from './frame.js'
 import { useRepoFilter } from '../use-repo-filter.js'
-import { AutostartReposCard, LimitsCard, ModelsCard, ReposCard, StatusReviewCard, StoryBudgetCard } from './settings-v2-autostart.js'
+import { AutostartReposCard, LimitsCard, ModelsCard, ReposCard, ServerStopCard, StatusReviewCard, StoryBudgetCard } from './settings-v2-autostart.js'
 import { AccountCard, ApiTokensCard, CeilingCard, DebugLogCard, GhAppWriteCard, PasskeysCard, SessionsCard } from './settings-v2-general.js'
 import { attentionItems, cappedCount, signedInText } from './settings-v2-model.js'
 import { SectionHead } from './settings-v2-parts.js'
@@ -245,10 +245,11 @@ export function SettingsV2({ api, askWhy, repos, storage, loadBuild = loadLiveBu
               <DebugLogCard discuss={discuss} />
             </div>
           </Advanced>
-          <SectionHead id="autostart" title="AUTOSTART" cap="6 CARDS" />
+          <SectionHead id="autostart" title="AUTOSTART" cap="7 CARDS" />
           <LimitsCard api={api} discuss={discuss} />
           <StoryBudgetCard api={api} discuss={discuss} />
           <StatusReviewCard api={api} discuss={discuss} />
+          <ServerStopCard api={api} discuss={discuss} />
           <ModelsCard api={api} discuss={discuss} />
           <ReposCard api={api} onChanged={() => setReposVersion((v) => v + 1)} discuss={discuss} />
           <AutostartReposCard api={api} refresh={reposVersion} discuss={discuss} />

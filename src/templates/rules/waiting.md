@@ -1,1 +1,2 @@
 - {{waitRules}}
+- Preview servers: once a preview or dev server this thread started is up, run `docketship server-stop --pid <pid>` with its PID. The watcher stops the server after the thread has been quiet for the limit in Settings, and leaves a pinned thread's server up. Never arm a `sleep <n>; kill <pid>` timer: it cannot see a pin.

@@ -18,7 +18,7 @@ describe('docketship --help (#3307)', () => {
   it('lists every command with --all', () => {
     const help = helpText(true)
     expect(COMMANDS.filter((c) => !help.includes(c.usage))).toEqual([])
-    expect(COMMANDS).toHaveLength(55)
+    expect(COMMANDS).toHaveLength(56)
   })
 
   it('parses --help --all, and still runs a hidden command by name', () => {

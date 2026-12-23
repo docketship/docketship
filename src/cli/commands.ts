@@ -212,6 +212,16 @@ export const COMMANDS: CliCommand[] = [
     },
   },
   {
+    name: 'server-stop',
+    usage: 'server-stop --pid <pid> [--pid <pid>] [--thread <id>]',
+    hidden: true,
+    // docketship#350: stops a thread's preview servers once the thread is quiet, on the limits Settings holds; a pinned thread's servers stay up.
+    run: async (argv, { entryUrl }) => {
+      const [{ serverStopMain }, { nodeServerStopPorts }, { ports }, { fileURLToPath }] = await Promise.all([import('./commands/server-stop-cli.js'), import('../adapters/server-stop.js'), import('../ports/index.js'), import('node:url')])
+      return serverStopMain(argv, io, nodeServerStopPorts(ports().env, fileURLToPath(entryUrl)))
+    },
+  },
+  {
     name: 'tailnet',
     hidden: true,
     usage: 'tailnet recover [--dry-run] [--json]',

@@ -1,10 +1,10 @@
 # Thread-side CLI commands
 
-Eleven `docketship` subcommands that a working thread runs from a shell: `doctor` checks the registry, `mirror sync` fills the GitHub mirror, `story related` lists overlapping stories, `brief post` stores a thread's `## For James` block as a marked comment, `run post` stores a thread's Run step as a marked comment, `raptor candidates` lists unused exports, `swarm` runs one journey many times on a remote machine, `tailnet recover` brings a dead tailnet back, and `t3-links` lists when each T3 link expires.
+Twelve `docketship` subcommands that a working thread runs from a shell: `doctor` checks the registry, `mirror sync` fills the GitHub mirror, `story related` lists overlapping stories, `brief post` stores a thread's `## For James` block as a marked comment, `run post` stores a thread's Run step as a marked comment, `raptor candidates` lists unused exports, `swarm` runs one journey many times on a remote machine, `tailnet recover` brings a dead tailnet back, and `t3-links` lists when each T3 link expires.
 
 ## Covers
 
-- subcommands: doctor, health, mirror, story, raptor, rule, row-log, metrics, swarm, tailnet, t3-links, brief, run, settle-flag-backfill, close-claimed-audit, blocked-claims-audit, repo-rename
+- subcommands: doctor, health, mirror, story, raptor, rule, row-log, metrics, swarm, tailnet, server-stop, t3-links, brief, run, settle-flag-backfill, close-claimed-audit, blocked-claims-audit, repo-rename
 
 ## Sub-features
 
@@ -23,6 +23,7 @@ Eleven `docketship` subcommands that a working thread runs from a shell: `doctor
 - `repo-rename <old owner/repo> <new owner/repo> [--dry-run] [--local] [--config <path>] [--state-store <url>] [--hub-store <path>]` moves every stored key and value from the old repo slug to the new one (hub store, state store, the registry file's `tracker`, a `repoAliases` entry in the config) and prints a count per key family; `--dry-run` writes nothing and is safe against a live hub, `--local` touches only this machine's registry and alias, and a second run changes nothing. The journal and leases keep the old slug.
 - `close-claimed-audit [--days <n>] [--journal <file>]` lists the stories the hub's `close-claimed` rule closed in the last N days (default 14), each with the claiming thread's branch and launch record, from the hub's journal (or a JSONL file), and prints "N closed by a non-claimant, M by a claimant"; it reopens nothing (#3248).
 - `blocked-claims-audit [--t3-db <path>]` lists the stories whose newest claimant thread ended on a blocked story, from T3's state db and GitHub REST lists, and prints "N listed, M lose autoClose, K closed with no merged PR"; it changes nothing (#4631).
+- `server-stop --pid <pid> [--pid <pid>] [--thread <id>]` starts a detached watcher that stops a thread's preview servers once the thread is quiet for the limit in Settings, prints the watcher's pid and the limits, and leaves a pinned thread's servers up (docketship#350).
 - `tailnet recover [--dry-run] [--json]` diagnoses the tailnet links to studio and macbook (BackendState, ping, https `/health`), then runs `tailscale up`, restarts Tailscale.app by its captured pid, and runs one tailnet-serve pass, stopping at the first step after which both answer. A peer the tailnet reports offline is not a fault here. Exit 0 healthy or recovered, 1 not recovered, 2 bad arguments, 3 Tailscale needs login (docketship#2386).
 - `t3-links [--within <days>] [--json] [--notify] [--t3 <path>]` runs `t3 environment list --json` and prints each T3 environment link's expiry, its days left and the `t3 environment link ... --pairing-code <code> --access <level>` command that renews it (docketship#2542). Exit 0 when no link expires within the window (7 days by default), 1 when one has expired or will, 2 on a bad argument, 3 when `t3 environment list` cannot be read. With `--notify` (docketship#2603), exit 1 or 3 also posts a macOS notification naming the link and its days left. `t3-links install [--hour <0-23>] [--t3 <path>]` writes the `com.docketship.t3-links` LaunchAgent that runs `t3-links --notify` daily at that hour (9 by default) and at load; it does not load the job.
 

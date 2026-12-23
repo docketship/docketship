@@ -147,6 +147,7 @@ The hub's own SQLite file (`src/adapters/hub-store.ts`, `reqts/hub-event-derive.
 | `docketship-<name>.stdout.log` | file | runtime | machine | `~/.claude/conductor-state` | The launchd stdout log of the bridge, agent or hub (`<name>`). | |
 | `docketship-<name>.stderr.log` | file | runtime | machine | `~/.claude/conductor-state` | The launchd stderr log of the bridge, agent or hub (`<name>`). | |
 | `<slug>-<sha>.log` | file | runtime | machine | `stateDir/batch-logs` | The whole output of one red local batch check (`<slug>` is the check name, `batch-test` for `batch/test`) on the candidate sha `<sha>`; the Fix brief of a batch-blamed PR names it (docketship#5151). Not pruned. | |
+| `watch.log` | file | runtime | machine | `stateDir/server-stop` | What each detached `docketship server-stop` watcher prints; one `<uuid>.json` beside it per running watcher names the thread and its servers (docketship#350). | |
 | `tailnet-recover.log` | file | runtime | machine | stateDir | One line per non-dry run of `docketship tailnet recover`: time, the steps taken, the outcome (docketship#2386). | |
 | `docketship-t3-links.log` | file | runtime | machine | `~/Library/Logs` | The daily T3 link expiry check's launchd log (`t3-links install`, docketship#2603). | |
 | `<sessionId>.json` | file | runtime | machine | `$TMPDIR/docketship-ask-gate` | The ask-gate hook's count of repeated questions in one Claude session on this machine. | |
