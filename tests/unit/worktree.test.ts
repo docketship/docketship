@@ -1,4 +1,4 @@
-import { chmodSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -499,5 +499,53 @@ describe('worktreeHolderLookup', () => {
     const runSync = vi.fn(() => ({ stdout: '', stderr: '' }))
     worktreeHolderLookup({ run: async () => ({ stdout: '', stderr: '' }), runSync })(join(tmpdir(), 'gone'), 'story/1')
     expect(runSync).toHaveBeenCalledWith(['worktree', 'list', '--porcelain'], tmpdir(), { timeoutMs: 5_000 })
+  })
+})
+
+// docketship#361: Spotlight indexes every linked worktree under `.worktrees/` and feeds `fseventsd` path churn; `.metadata_never_index` stops it.
+describe('prepareWorktree Spotlight marker (#361)', () => {
+  const create = () =>
+    fakeGit({
+      worktree: (args) => (args[1] === 'list' ? { stdout: '' } : {}),
+      'show-ref': () => ({ throws: true }),
+      fetch: () => ({}),
+      'symbolic-ref': () => ({ throws: true }),
+      'rev-parse': () => ({ stdout: 'main\n' }),
+    })
+
+  it('creates .metadata_never_index in <projectRoot>/.worktrees/ on macOS', async () => {
+    const projectRoot = tmpDir('never-index-')
+    await prepareWorktree(create().git, projectRoot, option, undefined, undefined, undefined, { platform: 'darwin' })
+
+    expect(existsSync(join(projectRoot, '.worktrees', '.metadata_never_index'))).toBe(true)
+  })
+
+  it('leaves an existing marker in place on a second call', async () => {
+    const projectRoot = tmpDir('never-index-twice-')
+    const marker = join(projectRoot, '.worktrees', '.metadata_never_index')
+    await prepareWorktree(create().git, projectRoot, option, undefined, undefined, undefined, { platform: 'darwin' })
+    await prepareWorktree(create().git, projectRoot, option, undefined, undefined, undefined, { platform: 'darwin' })
+
+    expect(existsSync(marker)).toBe(true)
+  })
+
+  it('writes no marker on another platform, or when the caller names none', async () => {
+    const linux = tmpDir('never-index-linux-')
+    const unnamed = tmpDir('never-index-unnamed-')
+    await prepareWorktree(create().git, linux, option, undefined, undefined, undefined, { platform: 'linux' })
+    await prepareWorktree(create().git, unnamed, option)
+
+    expect(existsSync(join(linux, '.worktrees', '.metadata_never_index'))).toBe(false)
+    expect(existsSync(join(unnamed, '.worktrees', '.metadata_never_index'))).toBe(false)
+  })
+
+  it('warns and still creates the worktree when the marker cannot be written', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const projectRoot = tmpDir('never-index-blocked-')
+    writeFileSync(join(projectRoot, '.worktrees'), 'a file where the directory belongs')
+    await expect(prepareWorktree(create().git, projectRoot, option, undefined, undefined, undefined, { platform: 'darwin' })).resolves.toMatchObject({ worktreeCreated: true })
+
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('.metadata_never_index'))
+    warnSpy.mockRestore()
   })
 })

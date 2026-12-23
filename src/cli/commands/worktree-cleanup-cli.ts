@@ -109,11 +109,11 @@ function parseWorktrees(porcelain: string): Entry[] {
 }
 
 /**
- * The issue number a branch names, else null: `story/E615-654-title` (any prefix: `answer/`, `unblock/`) or a bare `unblock/151-title`.
- * Ladder ids (`story/PICKER-472-...`, `story/6-26-...`, `unblock/7-31-...`) are not GitHub issue numbers.
+ * The issue number a branch names, else null: `story/E615-654-title` (any prefix: `answer/`, `unblock/`), `story/288-2066-title` (a numeric epic, #361),
+ * or a bare `unblock/151-title`. Ladder ids (`story/PICKER-472-...`, `unblock/7-31-...`) are not GitHub issue numbers.
  */
 function issueOfBranch(branch: string): number | null {
-  const match = /^[a-z]+\/E\d+-(\d+)-/.exec(branch) ?? /^(?!story\/)[a-z]+\/(\d+)-\D/.exec(branch)
+  const match = /^[a-z]+\/E\d+-(\d+)-/.exec(branch) ?? /^story\/\d+-(\d+)-\D/.exec(branch) ?? /^(?!story\/)[a-z]+\/(\d+)-\D/.exec(branch)
   return match === null ? null : Number(match[1])
 }
 
@@ -220,7 +220,7 @@ export async function cleanupFinishedWorktrees(options: WorktreeCleanupOptions):
   const result: WorktreeCleanupResult = { outcomes: [], removed: 0, kept: 0, wouldRemove: 0 }
   for (const entry of entries) {
     if (!worktreeRoots.has(dirname(realPath(entry.dir))) || basename(entry.dir) === PICKER_LIVE) continue
-    const verdict = await judge(git, entry, prsByBranch, closedIssues, openIssues, live, idleDays, now)
+    const verdict = await judge(git, entry, { prs, prsByBranch, closedIssues, openIssues, live, idleDays, now })
     if (verdict.action === 'keep') {
       result.kept++
       result.outcomes.push({ dir: entry.dir, branch: entry.branch, why: verdict.why, outcome: 'kept' })
@@ -303,42 +303,57 @@ export async function runWorktreeCleanup(argv: string[], io: WorktreeCleanupIo):
   }
 }
 
-async function judge(
-  git: GitRunner,
-  entry: Entry,
-  prsByBranch: Map<string, PrInfo[]>,
-  closedIssues: Set<number>,
-  openIssues: Set<number>,
-  live: Set<string>,
-  idleDays: number,
-  now: number,
-): Promise<{ action: 'remove' | 'keep'; why: string }> {
+interface JudgeInputs {
+  prs: PrInfo[]
+  prsByBranch: Map<string, PrInfo[]>
+  closedIssues: Set<number>
+  openIssues: Set<number>
+  live: Set<string>
+  idleDays: number
+  now: number
+}
+
+/** Milliseconds since the last activity in `dir`; 0 when no time reads, so an unreadable worktree never counts as idle. */
+async function idleMillis(git: GitRunner, dir: string, now: number): Promise<number> {
+  const last = await lastActivitySeconds(git, dir)
+  return last === null ? 0 : now - last * 1000
+}
+
+async function judge(git: GitRunner, entry: Entry, inputs: JudgeInputs): Promise<{ action: 'remove' | 'keep'; why: string }> {
+  const { prs, prsByBranch, closedIssues, openIssues, live, idleDays, now } = inputs
   const keep = (why: string) => ({ action: 'keep' as const, why })
-  if (entry.branch === null) return keep('detached HEAD, no story branch')
   if (entry.locked !== null) return keep(`locked: ${entry.locked}`)
   if (entry.prunable) return keep('directory missing')
-  const branchPrs = prsByBranch.get(entry.branch) ?? []
-  const finished = finishedReason(entry.branch, branchPrs, closedIssues)
-  const issue = issueOfBranch(entry.branch)
+  // #361: a detached HEAD (a review thread's `git checkout FETCH_HEAD`) names no branch, so it has no PR, issue or finished story; the guards and idleness decide.
+  const { branch } = entry
+  const branchPrs = branch === null ? [] : (prsByBranch.get(branch) ?? [])
+  const finished = branch === null ? null : finishedReason(branch, branchPrs, closedIssues)
+  const issue = branch === null ? null : issueOfBranch(branch)
   if (finished !== null && issue !== null && openIssues.has(issue)) return keep(`issue #${issue} still open`)
   if (live.has(realPath(entry.dir))) return keep('live thread')
   try {
     if ((await git.run(['status', '--porcelain'], entry.dir)).stdout.trim() !== '') return keep('uncommitted changes')
-    if (await hasUnpushedCommits(git, entry.dir, branchPrs)) {
+    // A detached HEAD counts as pushed when a PR's head is exactly that commit (a review thread checked out the PR head); no ancestry scan over every PR.
+    const head = branch === null ? (await git.run(['rev-parse', 'HEAD'], entry.dir)).stdout.trim() : null
+    const pushedPrs = branch === null ? prs.filter((pr) => pr.headRefOid === head) : branchPrs
+    if (await hasUnpushedCommits(git, entry.dir, pushedPrs)) {
       // #5329: a merged story's leftover commits are most often the pre-rebase copy of what the PR pushed. `git worktree remove`
       // keeps `refs/heads/<branch>`, so the commits stay reachable and the worktree's files go.
-      if (finished === 'PR merged') return { action: 'remove', why: `PR merged; unpushed commits stay on branch ${entry.branch}` }
+      if (finished === 'PR merged') return { action: 'remove', why: `PR merged; unpushed commits stay on branch ${branch}` }
+      // #361: the same holds for a closed story issue once the worktree has sat idle past the threshold.
+      if (issue !== null && finished === `issue #${issue} closed` && (await idleMillis(git, entry.dir, now)) > idleDays * DAY_MS) {
+        return { action: 'remove', why: `${finished}; unpushed commits stay on branch ${branch}` }
+      }
       return keep('unpushed commits')
     }
     if (finished !== null) return { action: 'remove', why: finished }
     // #1234: not finished, but every guard passed; remove it when it has sat idle longer than the threshold (an open PR's branch is on GitHub).
-    const last = await lastActivitySeconds(git, entry.dir)
-    const idleMs = last === null ? 0 : now - last * 1000
+    const idleMs = await idleMillis(git, entry.dir, now)
     if (idleMs > idleDays * DAY_MS) return { action: 'remove', why: `idle ${Math.floor(idleMs / DAY_MS)} days` }
   } catch (error) {
     return keep(firstLine(error))
   }
-  return keep('story not finished')
+  return keep(branch === null ? `detached HEAD, idle under ${idleDays} days` : 'story not finished')
 }
 
 export function worktreeCleanupMain(argv: string[]): Promise<number> {

@@ -8,6 +8,7 @@ import { errorMessage } from '../util/errors.js'
 export { SLOW_GIT_TIMEOUT_MS, nodeGitRunner, type GitRunner }
 
 const FETCH_TIMEOUT_MS = 60_000
+const NEVER_INDEX_MARKER = '.metadata_never_index'
 /** #517: how long a Start waits on `git fetch origin` before it branches from the refs already fetched. Only a Start's own `fetch origin` refreshes a project's refs: `launchd/update.ts` fetches `origin develop` for the bridge's own checkout alone. */
 // #603: 3 s, because `fetch` took 0.4 to 0.5 s of a 0.6 to 0.8 s worktree step in every logged Start, and the picker's goal is a thread within 10 s.
 export const FETCH_WAIT_MS = 3_000
@@ -322,6 +323,18 @@ export interface PrepareProbes {
   liveThreadAt?(dir: string): boolean
   /** #1928: where a leftover directory at the worktree path goes. Absent: the directory stays and `worktree add` fails as before. */
   quarantine?: { stateDir: string; now(): string }
+  /** #361: the host platform. `darwin` makes a launch drop `.metadata_never_index` into `<projectRoot>/.worktrees/`, so Spotlight skips every linked worktree. Absent: no marker. */
+  platform?: NodeJS.Platform
+}
+
+/** #361: Spotlight indexes every linked worktree and feeds `fseventsd` path churn; this empty file in the worktrees directory stops it. Best-effort: a failure warns and the launch goes on. */
+async function markNeverIndex(worktreesDir: string): Promise<void> {
+  try {
+    await mkdir(worktreesDir, { recursive: true })
+    await writeFile(join(worktreesDir, NEVER_INDEX_MARKER), '', { flag: 'a' })
+  } catch (error) {
+    console.warn(`could not write ${NEVER_INDEX_MARKER} in ${worktreesDir}: ${errorMessage(error)}`)
+  }
 }
 
 /** #1928: true when `git worktree list --porcelain` names a worktree below `dir`, such as a nested `owner/repo#1000-…`. */
@@ -407,6 +420,7 @@ async function prepareWorktreeOnce(
   }
 
   if (probes.quarantine !== undefined) await quarantineLeftoverDir(dir, list.stdout, probes.quarantine)
+  if (probes.platform === 'darwin') await markNeverIndex(join(projectRoot, '.worktrees'))
 
   // INBOX-8 (#27): a PR's own head branch: fetch it from origin, then check out a local branch tracking it.
   const remoteRef = `refs/remotes/origin/${branch}`
