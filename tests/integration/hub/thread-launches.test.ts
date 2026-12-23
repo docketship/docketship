@@ -59,6 +59,16 @@ describe('syncThreadLaunches', () => {
     expect(records).toEqual([{ threadId: A, subjectKey: PR, kind: 'fix', createdAt: iso(-2 * DAY), autostart: true }])
   })
 
+  it('reads the log of a story and an epic under the name the hub writes it: the subject without its kind', async () => {
+    for (const kind of ['story', 'epic'] as const) {
+      const id = threadIdFor(`${kind}:${REPO}#7`, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+      const { records, reads } = await sync([press({ op: 'start', resultThreadId: id })], { facts: { threadId: id } })
+      expect(reads).toEqual([`${REPO}#7`])
+      expect(records).toEqual([{ threadId: id, subjectKey: `${kind}:${REPO}#7`, kind: 'start', createdAt: iso(-2 * DAY), autostart: true }])
+    }
+    expect((await sync([press()])).reads).toEqual([PR])
+  })
+
   it.each<[string, ReturnType<typeof press>[]]>([
     ['the log names another thread', [press({ resultThreadId: B })]],
     ['the owner pressed the launch', [press({ actor: 'owner', args: {} })]],
