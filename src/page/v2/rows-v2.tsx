@@ -478,6 +478,7 @@ function MoreMenu({ page, autostart, onAutostart, autostartBusy }: { page: UsePi
       {link('/stats', 'Stats')}
       {link('/scorecard', 'Scorecard')}
       {link('/lessons', 'Lessons')}
+      {link('/nightly', 'Nightly review')}
       {group('ROW TOOLS')}
       <button type="button" className="v2-menu-item" onClick={onAutostart} disabled={autostart === null || autostartBusy.phase === 'busy'} aria-busy={autostartBusy.phase === 'busy' ? 'true' : undefined} data-testid="v2-autostart"><span><BusyLabel phase={autostartBusy.phase} busyText="Saving…" doneText="Saved">Autostart mode</BusyLabel></span><span style={st('color: var(--v2-muted)')}>{autostart === null ? <>{'– '}<span>not read yet</span></> : autostart.paused ? 'paused ▾' : 'auto ▾'}</span></button>
       <BusyError phase={autostartBusy.phase} error={autostartBusy.error} />

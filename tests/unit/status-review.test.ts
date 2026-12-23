@@ -92,4 +92,19 @@ describe('reviewStalls', () => {
     const stalls = reviewStalls({ ...f, issues: [f.issues[0]!, ...closed] })
     expect(stalls.map((s) => s.kind)).not.toContain('owner-blocker')
   })
+
+  it('groups a ready story by why it has not started: no label asks the owner, a named wait lists nothing, and no reason at all is a defect', () => {
+    const idle = (n: number) => story(n, { updatedAt: iso(-2 * DAY) })
+    const stalls = reviewStalls({
+      now: NOW, prs: [], issues: [1, 2, 3, 4].map(idle), rows: [1, 2, 3, 4].map((n) => storyRow(n, 'ready')),
+      readyNotes: new Map([[`${REPO}#1`, 'not approved'], [`${REPO}#2`, 'slots full'], [`${REPO}#3`, null]]),
+    })
+    expect(stalls.map((s) => [s.kind, s.subject])).toEqual([['needs-approval', `story:${REPO}#1`], ['ready-no-thread', `story:${REPO}#3`]])
+  })
+
+  it('lists a failed start with its failure code, and leaves a disabled provider to the owner', () => {
+    const failed = (n: number, why: 'internal' | 'config-blocked'): StatusReviewRow => ({ ...storyRow(n, 'needs-you'), state: { kind: 'busy', facts: { kind: 'ready' }, work: { kind: 'failed', launch: { threadId: `t${n}`, kind: 'start' }, why, at: iso(-DAY) } } })
+    const stalls = reviewStalls({ now: NOW, prs: [], issues: [story(1), story(2)], rows: [failed(1, 'internal'), failed(2, 'config-blocked')] })
+    expect(stalls).toEqual([expect.objectContaining({ kind: 'start-failed', subject: `story:${REPO}#1`, repair: 'retry', failure: 'internal' })])
+  })
 })

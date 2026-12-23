@@ -27,6 +27,7 @@ export const NON_DECISION_RULES: ReadonlySet<string> = new Set([
   // docketship#303: the hub's daily status review records one per due day, under an effect claim; no runner decides it.
   'status-review',
   // docketship#318: a press of Dismiss on the morning status-review card writes one, keyed by the report's due instant; no runner decides it.
+  'ready-approval-answered',
   'status-review-dismissed',
   // docketship#4824: the hub's settle runner writes one when a repo's policy gains or drops `verify`; the derive reads it, no runner decides it.
   'verify-armed',

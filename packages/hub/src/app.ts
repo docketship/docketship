@@ -77,6 +77,8 @@ import { HubResourceService } from './hub-resource-service.ts'
 import type { HeapReader } from './hub-resource-live.ts'
 import { DoctorService, PrefsService, ProjectsService, ProvidersService, UpdaterService, ViewerService, type SettingsOptions } from './settings-services.ts'
 import { DISABLED_REPOS_KEY, parseDisabledRepos } from '../../../src/state/prefs-store.ts'
+import { ensureLabels } from '../../../src/github-writes/ensure-labels.ts'
+import type { GitHubPort } from '../../../src/ports/types.ts'
 import { REPO_OFF_AT_PREFIX } from '../../../src/util/pref-keys.ts'
 import { AutostartReposService, LimitsService, ModelSelectService, PolicyCeilingService, TemplatesService, ViewsService, type CardDeps } from './settings-card-services.ts'
 import { RecurringListService, type RecurringListSource } from './recurring.ts'
@@ -354,9 +356,13 @@ const toFeathersError = (error: unknown): FeathersError => {
 }
 
 /** docketship#4304: when each repo was switched off, from the `repo-off-at:<repo>` prefs (lowercase repo to ISO instant); an empty value (the repo is on again) is left out. */
-/** docketship#318: the nightly review's reports and records, as the rows service reads them for the morning card. */
-function statusReviewCardOf(hooks: StatusReviewHooks): NonNullable<RowsOptions['statusReviewCard']> {
-  return { reports: () => hooks.records().flatMap((record) => reportOf(record) ?? []), records: hooks.records, ...(hooks.record === undefined ? {} : { record: hooks.record }) }
+/** The nightly review's reports and records, as the rows service reads them for the ready-approval cards. With `gh`, an Approve press adds the label to each story. */
+function statusReviewCardOf(hooks: StatusReviewHooks, gh: Pick<GitHubPort, 'run'> | undefined): NonNullable<RowsOptions['statusReviewCard']> {
+  const approve = gh === undefined ? undefined : async (repo: string, numbers: readonly number[]): Promise<void> => {
+    await ensureLabels(gh, repo, ['approved'], { repo })
+    for (const number of numbers) await gh.run(['api', `repos/${repo}/issues/${number}/labels`, '-X', 'POST', '-f', 'labels[]=approved'], { repo })
+  }
+  return { reports: () => hooks.records().flatMap((record) => reportOf(record) ?? []), records: hooks.records, ...(hooks.record === undefined ? {} : { record: hooks.record }), ...(approve === undefined ? {} : { approve }) }
 }
 
 function repoOffAtOf(prefs: Readonly<Record<string, string>>): Map<string, string> {
@@ -673,7 +679,7 @@ export const createHubApp = (options: HubOptions) => {
   const lessonPolicy = (repo: string) => lessonPolicyOf(lessonPolicies(), repo)
   const lessonVerbs = lessonStore === undefined ? undefined : createLessonPromotions({ lessons: lessonStore, gh: options.githubWrites?.gh, now: pageNow, policy: lessonPolicy })
   const lessonCards = lessonStore === undefined || lessonVerbs === undefined ? {} : { lessons: { facts: () => lessonStore.cardFacts(lowestPromoteHelped(lessonPolicies())), version: () => lessonStore.version(), carriedBrief: (story: string, threadId: string | null) => lessonStore.carriedBrief(story, threadId), verbs: lessonVerbs, autoPromotes: (repo: string) => options.lessonAutoPromote === true && !(options.rows?.disabledRepos?.() ?? []).some((off) => off.toLowerCase() === repo.toLowerCase()) && lessonPromoteMax(options.rows?.policy?.(), options.rows?.autostartRepos?.() ?? null, repo) !== null } }
-  const rowsService = createRowsService({ ...lessonCards, github, threads: link, ...(options.launch === undefined ? {} : { launch: { options: options.launch, sentModels, gh: options.launch.gh ?? options.githubWrites?.gh, lessons: options.lessons } }), ...(options.log === undefined ? {} : { log: options.log }), fixPath: options.allowCommands === true, rerunsChecks: (options.launch?.gh ?? options.githubWrites?.gh) !== undefined, ...(options.githubWrites === undefined ? {} : { githubWrites: { ...options.githubWrites, ...(options.buildId === undefined || options.githubWrites.buildId !== undefined ? {} : { buildId: options.buildId }) }, reviewedSha: (key: string) => options.githubWrites?.reviewed.get(key) ?? null }), verbs: { link, reportedLaunches: (machineId) => new Set(link.reported().find((m) => m.machineId === machineId)?.ledger?.launches.flatMap((l) => (typeof l.threadId === 'string' ? [l.threadId] : [])) ?? []), ...(options.automation === undefined ? {} : { automation: options.automation }), ...(followUpModel === undefined ? {} : { followUpModel }) }, ...(options.statusReview === undefined ? {} : { statusReviewCard: statusReviewCardOf(options.statusReview) }), repoOffAt: async () => repoOffAtOf(await card.read()), turnRepoOn: async (repo, params) => { await repoSettings.switch({ repo, enabled: true }, params) }, ...options.rows })
+  const rowsService = createRowsService({ ...lessonCards, github, threads: link, ...(options.launch === undefined ? {} : { launch: { options: options.launch, sentModels, gh: options.launch.gh ?? options.githubWrites?.gh, lessons: options.lessons } }), ...(options.log === undefined ? {} : { log: options.log }), fixPath: options.allowCommands === true, rerunsChecks: (options.launch?.gh ?? options.githubWrites?.gh) !== undefined, ...(options.githubWrites === undefined ? {} : { githubWrites: { ...options.githubWrites, ...(options.buildId === undefined || options.githubWrites.buildId !== undefined ? {} : { buildId: options.buildId }) }, reviewedSha: (key: string) => options.githubWrites?.reviewed.get(key) ?? null }), verbs: { link, reportedLaunches: (machineId) => new Set(link.reported().find((m) => m.machineId === machineId)?.ledger?.launches.flatMap((l) => (typeof l.threadId === 'string' ? [l.threadId] : [])) ?? []), ...(options.automation === undefined ? {} : { automation: options.automation }), ...(followUpModel === undefined ? {} : { followUpModel }) }, ...(options.statusReview === undefined ? {} : { statusReviewCard: statusReviewCardOf(options.statusReview, options.githubWrites?.gh) }), repoOffAt: async () => repoOffAtOf(await card.read()), turnRepoOn: async (repo, params) => { await repoSettings.switch({ repo, enabled: true }, params) }, ...options.rows })
   const readinessService = createReadinessService(options.readiness, () => (options.now === undefined ? new Date() : new Date(options.now())))
   const healthService = createHealthService({ github, threads: link, rows: options.rows ?? {}, rowsService, ...options.health })
   sources.push({ path: 'api/rows', changes: rowsService.changes, rebase: rowsService.rebase, wakeAt: rowsService.wakeAt }, healthLiveSource('api/system', () => healthService.find({}), () =>

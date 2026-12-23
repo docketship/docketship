@@ -448,8 +448,7 @@ describe('status-review (docketship#303)', () => {
     const r = await rig()
     const res = await get(r, '/api/status-review')
     expect(res.status, await res.clone().text()).toBe(200)
-    const off = { settleFinished: false, settleReplaced: false, restartReview: false }
-    expect(await res.json()).toEqual({ enabled: false, time: '09:00', repairs: off, defaults: { enabled: false, time: '09:00', repairs: off }, reports: [] })
+    expect(await res.json()).toEqual({ enabled: false, time: '09:00', defaults: { enabled: false, time: '09:00' }, reports: [] })
   })
 
   it('saves the setting into settings:status-review, re-arms the review, and a reload reads the saved values', async () => {
@@ -458,24 +457,12 @@ describe('status-review (docketship#303)', () => {
     const res = await post(r, '/api/status-review:save', { enabled: true, time: '07:45' })
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ enabled: true, time: '07:45', reports: [] })
-    expect(JSON.parse((await records(r))['settings:status-review'] ?? 'null')).toEqual({ enabled: true, time: '07:45', repairs: { settleFinished: false, settleReplaced: false, restartReview: false } })
+    expect(JSON.parse((await records(r))['settings:status-review'] ?? 'null')).toEqual({ enabled: true, time: '07:45' })
     expect(hooks.syncs).toEqual(['sync'])
     expect(await (await get(r, '/api/status-review')).json()).toMatchObject({ enabled: true, time: '07:45' })
   })
 
-  it('saves each repair kind on its own switch, and a save that names no repairs keeps the ones stored', async () => {
-    const r = await rig({ statusReview: { syncs: [] as string[], records: [] as AutomationRecord[] } })
-    const saved = await post(r, '/api/status-review:save', { enabled: true, time: '07:45', repairs: { settleReplaced: true } })
-    expect(saved.status, await saved.clone().text()).toBe(200)
-    expect(await saved.json()).toMatchObject({ repairs: { settleFinished: false, settleReplaced: true, restartReview: false } })
-    // A second save that sets one kind leaves the others as stored; a save with no repairs changes none.
-    await post(r, '/api/status-review:save', { enabled: true, time: '07:45', repairs: { restartReview: true } })
-    await post(r, '/api/status-review:save', { enabled: false, time: '08:00' })
-    expect(JSON.parse((await records(r))['settings:status-review'] ?? 'null')).toEqual({ enabled: false, time: '08:00', repairs: { settleFinished: false, settleReplaced: true, restartReview: true } })
-    expect(await (await get(r, '/api/status-review')).json()).toMatchObject({ enabled: false, repairs: { settleFinished: false, settleReplaced: true, restartReview: true } })
-  })
-
-  it('refuses a time that is not HH:MM, a missing switch, an unknown key and a repair that is not a boolean, and writes nothing', async () => {
+  it('refuses a time that is not HH:MM, a missing switch and an unknown key, and writes nothing', async () => {
     const r = await rig()
     for (const body of [{ enabled: true, time: '25:00' }, { enabled: true, time: '9:00' }, { time: '09:00' }, { enabled: true, time: '09:00', every: 2 }, { enabled: true, time: '09:00', repairs: { settleFinished: 'yes' } }, { enabled: true, time: '09:00', repairs: { mergePrs: true } }]) expect((await post(r, '/api/status-review:save', body)).status).toBe(400)
     expect(await records(r)).toEqual({})

@@ -1,9 +1,11 @@
 // docketship#303: the daily status review. It reads state the hub already holds (issues, PRs, derived rows) and lists the stalls that no single row shows: an owner-waiting story that holds other stories,
 // a red PR whose MoSCoW review names an older head, a row that reads "checks failing" while GitHub reports every check on the head passing, and a ready story no thread has started in a day.
 // docketship#316 adds the thread kinds (`status-review-threads.ts`): a thread that outlives its subject, one its row no longer carries, a row whose thread ended with no outcome, an owner step
-// that waited over 3 days, and an after-merge step a merged PR left. It repairs nothing; each stall names the hub verb or owner step that clears it. Pure: no clock, no I/O.
+// that waited over 3 days, and an after-merge step a merged PR left. A launch that failed is `start-failed`, and a ready story that only lacks the `approved` label is `needs-approval`.
+// It repairs nothing; each stall names the hub verb or owner step that clears it. Pure: no clock, no I/O.
 import type { AutomationRecord, IssueFacts, PrSnapshot, SubjectKey, ThreadFacts, ThreadLaunch } from './model.js'
 import { failsMoscowReview } from './process-checks.js'
+import { NOT_APPROVED } from './story-state.js'
 import { reviewThreadStalls, type StatusReviewRow, type ThreadStallKind } from './status-review-threads.js'
 
 export type { StatusReviewRow }
@@ -21,7 +23,7 @@ export const STATUS_REVIEW_DEPENDENTS_MIN = 2
 /** A ready story reports once it has sat idle (no change to its issue) for more than this long. */
 const STATUS_REVIEW_READY_IDLE_MS = 24 * 60 * 60_000
 
-type StallKind = 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | ThreadStallKind
+type StallKind = 'owner-blocker' | 'stale-review' | 'checks-disagree' | 'ready-no-thread' | 'needs-approval' | 'start-failed' | ThreadStallKind
 
 interface Stall {
   kind: StallKind
@@ -30,9 +32,11 @@ interface Stall {
   /** The thread a thread kind is about; absent on every other kind and on an owner step no thread carries. */
   threadId?: string
   /** The repair the hub would make: `settle` or `restart` a thread, or start a `review` on a stale one. docketship#317 makes `settle` and `review` once the owner turns the kind on; `restart` stays a list entry. Absent on every other kind and on an owner step. */
-  repair?: 'settle' | 'restart' | 'review'
+  repair?: 'settle' | 'restart' | 'review' | 'retry'
   /** The PR head a `stale-review` stall names; absent on every other kind. */
   headSha?: string
+  /** The failure code a `start-failed` stall's launch ended with; absent on every other kind. */
+  failure?: string
   /** How many open stories an `owner-blocker` holds; absent on every other kind. */
   held?: number
   /** docketship#318: the instant (ISO) an owner step began to wait, so the morning card can show its age. Set on `owner-blocker`, `owner-step-waiting` and `after-merge-step`; absent on every other kind. */
@@ -52,6 +56,11 @@ export interface StatusReviewInput {
   threads?: readonly ThreadFacts[]
   launches?: readonly ThreadLaunch[]
   automation?: readonly AutomationRecord[]
+  /**
+   * Why each ready story has not started (`readyNote`), by lowercase `owner/repo#N`: null when autostart should have started it. Absent: unknown, and every idle ready story lists as `ready-no-thread`;
+   * a story the map does not hold is left out.
+   */
+  readyNotes?: ReadonlyMap<string, string | null>
 }
 
 const PASSING = new Set(['success', 'neutral', 'skipped'])
@@ -132,6 +141,13 @@ function readyNoThread(input: StatusReviewInput): Stall[] {
     if (issue === undefined || issue.state !== 'open') continue
     const idleMs = input.now.getTime() - Date.parse(issue.updatedAt)
     if (!(idleMs > STATUS_REVIEW_READY_IDLE_MS)) continue
+    const note = input.readyNotes === undefined ? null : input.readyNotes.get(refOf(issue))
+    if (note === NOT_APPROVED) {
+      stalls.push({ kind: 'needs-approval', subject: row.key, detail: `${refOf(issue)} is ready, and its repo starts only stories labeled approved`, clears: `add the approved label to ${issue.url}` })
+      continue
+    }
+    // Any other reason (slots full, autostart off or paused, a load hold) is one the hub gave on purpose, so the story is not stuck.
+    if (note !== null) continue
     stalls.push({
       kind: 'ready-no-thread',
       subject: row.key,
@@ -142,8 +158,23 @@ function readyNoThread(input: StatusReviewInput): Stall[] {
   return stalls
 }
 
+/** Rows whose launch failed. A disabled provider instance is left out: only the owner can enable it, and the hub retries by itself once it is. */
+function failedStarts(input: StatusReviewInput): Stall[] {
+  return input.rows.flatMap((row): Stall[] => {
+    if (!isRetriedNightly(row)) return []
+    return [{ kind: 'start-failed', subject: row.key, repair: 'retry', failure: row.state.work.why, detail: `${row.key.slice(row.key.indexOf(':') + 1)} did not start (${row.state.work.why})`, clears: `press Retry on ${row.key}` }]
+  })
+}
+
+type FailedRow = { state: { kind: 'busy'; work: { kind: 'failed'; why: string } } }
+
+/** True for a row whose launch failed for a reason the nightly review retries. */
+export function isRetriedNightly<R extends Pick<StatusReviewRow, 'state'>>(row: R): row is R & FailedRow {
+  return row.state.kind === 'busy' && row.state.work.kind === 'failed' && row.state.work.why !== 'config-blocked'
+}
+
 /** Every stall in the state, grouped by kind in the order of {@link StallKind}, each group in subject order. */
 export function reviewStalls(input: StatusReviewInput): Stall[] {
   const bySubject = (a: Stall, b: Stall): number => a.subject.localeCompare(b.subject)
-  return [...ownerBlockers(input), ...staleReviews(input).sort(bySubject), ...checksDisagree(input).sort(bySubject), ...readyNoThread(input).sort(bySubject), ...reviewThreadStalls(input)]
+  return [...ownerBlockers(input), ...staleReviews(input).sort(bySubject), ...checksDisagree(input).sort(bySubject), ...readyNoThread(input).sort(bySubject), ...failedStarts(input).sort(bySubject), ...reviewThreadStalls(input)]
 }

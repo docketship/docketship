@@ -4,7 +4,7 @@ import { HEAL_INVARIANTS, escalationDue, filingDue, healCounts, healEntries, hea
 import type { AutomationRecord } from '../../../src/core/model.js'
 
 const NOW = new Date('2026-11-09T12:00:00Z')
-const NO_REPAIRS = { 'record-not-final': 0, 'issue-stale': 0, 'claim-stuck': 0, 'merge-stalled': 0, 'batch-tree-mismatch': 0, 'batch-failed': 0, 'queue-ejected': 0, superseded: 0, 'cause-cleared': 0, 'merge-cause-cleared': 0, 'closed-with-open-pr': 0, 'epic-closed-unverified': 0, 'ci-startup-failure': 0, 'question-on-closed-story': 0, 'question-on-closed-pr': 0, 'status-review-settle-finished': 0, 'status-review-settle-replaced': 0, 'status-review-restart-review': 0, 'hub-resource': 0 }
+const NO_REPAIRS = { 'record-not-final': 0, 'issue-stale': 0, 'claim-stuck': 0, 'merge-stalled': 0, 'batch-tree-mismatch': 0, 'batch-failed': 0, 'queue-ejected': 0, superseded: 0, 'cause-cleared': 0, 'merge-cause-cleared': 0, 'closed-with-open-pr': 0, 'epic-closed-unverified': 0, 'ci-startup-failure': 0, 'question-on-closed-story': 0, 'question-on-closed-pr': 0, 'status-review-settle-finished': 0, 'status-review-settle-replaced': 0, 'status-review-restart-review': 0, 'status-review-retry-start': 0, 'ready-not-started': 0, 'checks-disagree': 0, 'hub-resource': 0 }
 const H = 3_600_000
 const at = (hoursAgo: number): string => new Date(NOW.getTime() - hoursAgo * H).toISOString()
 const heal = (invariant: string, subject: string, hoursAgo: number, cause = 'c'): AutomationRecord => healRecord({ subject, invariant, cause, at: at(hoursAgo) })

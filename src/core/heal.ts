@@ -173,6 +173,21 @@ export const HEAL_INVARIANTS: Readonly<Record<string, HealInvariantInfo>> = {
     reversal: 'Stop the review thread from its row; the PR keeps its earlier review and reads as before',
     test: 'tests/integration/hub/status-review.test.ts',
   },
+  'status-review-retry-start': {
+    repair: 'Pressed Retry on a row whose start had failed, from the nightly status review',
+    reversal: 'Stop the thread from its row; the start that failed ran no work',
+    test: 'tests/integration/hub/status-review.test.ts',
+  },
+  'ready-not-started': {
+    repair: 'Noted a ready story that autostart had a free slot for and did not start',
+    reversal: 'None needed: the note changed nothing on GitHub or in T3',
+    test: 'tests/integration/hub/status-review.test.ts',
+  },
+  'checks-disagree': {
+    repair: 'Noted a PR row that read "checks failing" while every check on its head passed on GitHub',
+    reversal: 'None needed: the note changed nothing on GitHub or in T3',
+    test: 'tests/integration/hub/status-review.test.ts',
+  },
   'hub-resource': {
     repair: 'Wrote a CPU profile or heap snapshot to the hub state dir',
     reversal: 'Delete the file under heal/ in the hub state dir; no hub state changed',

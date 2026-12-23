@@ -69,7 +69,7 @@ const LOGIN_TRACKED_MAX = 1000
 const TUNNEL_BODY_MAX_BYTES = 1024 * 1024
 /** `POST /account/password`. The ceiling keeps a request from making the hub hash a huge string. */
 const PasswordBodySchema = z.object({ password: z.string().min(PASSWORD_MIN_LENGTH).max(256) })
-const SHELL_PATHS: ReadonlySet<string> = new Set(['/', '/rows', '/settings', '/setup', '/stats', '/priority', '/needs', '/lessons', '/scorecard', '/merge-lane', '/v2', '/v2/rows', '/v2/priority', '/v2/stats', '/v2/setup', '/v2/lessons', '/v2/merge-lane', '/v2/scorecard', '/v2/needs', '/v2/settings'])
+const SHELL_PATHS: ReadonlySet<string> = new Set(['/', '/rows', '/settings', '/setup', '/stats', '/priority', '/needs', '/lessons', '/scorecard', '/merge-lane', '/nightly', '/v2', '/v2/rows', '/v2/priority', '/v2/stats', '/v2/setup', '/v2/lessons', '/v2/merge-lane', '/v2/scorecard', '/v2/needs', '/v2/nightly', '/v2/settings'])
 
 const sign = (secret: string, expiresAt: number): string => createHmac('sha256', secret).update(`docketship-hub-session-v2.${expiresAt}`).digest('hex')
 

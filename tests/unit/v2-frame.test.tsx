@@ -254,7 +254,7 @@ describe('useBusy timeout (#5462)', () => {
 })
 
 const banner = (): ReturnType<typeof within> => within(screen.getAllByRole('banner')[0] as HTMLElement)
-const MORE_PAGES: ReadonlyArray<readonly [string, string]> = [['Merge lane', '/merge-lane'], ['Stats', '/stats'], ['Scorecard', '/scorecard'], ['Lessons', '/lessons'], ['Settings', '/settings']]
+const MORE_PAGES: ReadonlyArray<readonly [string, string]> = [['Merge lane', '/merge-lane'], ['Stats', '/stats'], ['Scorecard', '/scorecard'], ['Lessons', '/lessons'], ['Nightly review', '/nightly'], ['Settings', '/settings']]
 
 describe('V2Frame navigation (#5467)', () => {
   it('links the docketship logo to Home', () => {

@@ -15618,24 +15618,6 @@ paths:
                     type: string
                     pattern: ^([01]\d|2[0-3]):[0-5]\d$
                     description: The UTC time of day the review runs, HH:MM
-                  repairs:
-                    type: object
-                    properties:
-                      settleFinished:
-                        type: boolean
-                        description: True when the review settles a thread whose story or PR closed or merged
-                      settleReplaced:
-                        type: boolean
-                        description: True when the review settles a thread a newer thread on the same story replaced
-                      restartReview:
-                        type: boolean
-                        description: True when the review starts a review on the current head of a PR whose newest review names an older head
-                    required:
-                      - settleFinished
-                      - settleReplaced
-                      - restartReview
-                    additionalProperties: false
-                    description: Which repairs the review makes; each kind is off until the owner turns it on
                   defaults:
                     type: object
                     properties:
@@ -15646,28 +15628,9 @@ paths:
                         type: string
                         pattern: ^([01]\d|2[0-3]):[0-5]\d$
                         description: The UTC time of day the review runs, HH:MM
-                      repairs:
-                        type: object
-                        properties:
-                          settleFinished:
-                            type: boolean
-                            description: True when the review settles a thread whose story or PR closed or merged
-                          settleReplaced:
-                            type: boolean
-                            description: True when the review settles a thread a newer thread on the same story replaced
-                          restartReview:
-                            type: boolean
-                            description: True when the review starts a review on the current head of a PR whose newest review names an older head
-                        required:
-                          - settleFinished
-                          - settleReplaced
-                          - restartReview
-                        additionalProperties: false
-                        description: Which repairs the review makes; each kind is off until the owner turns it on
                     required:
                       - enabled
                       - time
-                      - repairs
                     additionalProperties: false
                   reports:
                     type: array
@@ -15692,6 +15655,8 @@ paths:
                                       - stale-review
                                       - checks-disagree
                                       - ready-no-thread
+                                      - needs-approval
+                                      - start-failed
                                       - thread-outlives-subject
                                       - thread-superseded
                                       - thread-ended-silent
@@ -15704,14 +15669,18 @@ paths:
                                     description: The thread a thread kind is about; absent on an owner step no thread carries
                                     type: string
                                   repair:
-                                    description: The repair the hub would make; the review makes `settle` and `review` when the owner turned that kind on
+                                    description: The repair that clears it; the review makes every one but `restart`
                                     type: string
                                     enum:
                                       - settle
                                       - restart
                                       - review
+                                      - retry
                                   headSha:
                                     description: The PR head a stale-review stall names
+                                    type: string
+                                  failure:
+                                    description: The failure code of a start-failed launch
                                     type: string
                                   held:
                                     description: How many open stories an owner-blocker holds
@@ -15745,6 +15714,7 @@ paths:
                                       - settleFinished
                                       - settleReplaced
                                       - restartReview
+                                      - retryStart
                                   subject:
                                     type: string
                                   threadId:
@@ -15757,7 +15727,7 @@ paths:
                                       - failed
                                       - capped
                                       - left
-                                    description: "`left` is a settle the 25-thread cap left for the next run"
+                                    description: "`left` is a repair a cap left for the next run"
                                   detail:
                                     type: string
                                 required:
@@ -15766,11 +15736,18 @@ paths:
                                   - result
                                   - detail
                                 additionalProperties: false
+                            stories:
+                              default: []
+                              description: The URL of each docketship story the run filed
+                              type: array
+                              items:
+                                type: string
                           required:
                             - dueAt
                             - kind
                             - stalls
                             - repairs
+                            - stories
                           additionalProperties: false
                         - type: object
                           properties:
@@ -15790,7 +15767,6 @@ paths:
                 required:
                   - enabled
                   - time
-                  - repairs
                   - defaults
                   - reports
                 additionalProperties: false
@@ -15848,20 +15824,6 @@ paths:
                   type: string
                   pattern: ^([01]\d|2[0-3]):[0-5]\d$
                   description: The UTC time of day the review runs, HH:MM
-                repairs:
-                  description: The kinds to change; a kind left out keeps its stored value
-                  type: object
-                  properties:
-                    settleFinished:
-                      type: boolean
-                      description: True when the review settles a thread whose story or PR closed or merged
-                    settleReplaced:
-                      type: boolean
-                      description: True when the review settles a thread a newer thread on the same story replaced
-                    restartReview:
-                      type: boolean
-                      description: True when the review starts a review on the current head of a PR whose newest review names an older head
-                  additionalProperties: false
               required:
                 - enabled
                 - time
@@ -15881,24 +15843,6 @@ paths:
                     type: string
                     pattern: ^([01]\d|2[0-3]):[0-5]\d$
                     description: The UTC time of day the review runs, HH:MM
-                  repairs:
-                    type: object
-                    properties:
-                      settleFinished:
-                        type: boolean
-                        description: True when the review settles a thread whose story or PR closed or merged
-                      settleReplaced:
-                        type: boolean
-                        description: True when the review settles a thread a newer thread on the same story replaced
-                      restartReview:
-                        type: boolean
-                        description: True when the review starts a review on the current head of a PR whose newest review names an older head
-                    required:
-                      - settleFinished
-                      - settleReplaced
-                      - restartReview
-                    additionalProperties: false
-                    description: Which repairs the review makes; each kind is off until the owner turns it on
                   defaults:
                     type: object
                     properties:
@@ -15909,28 +15853,9 @@ paths:
                         type: string
                         pattern: ^([01]\d|2[0-3]):[0-5]\d$
                         description: The UTC time of day the review runs, HH:MM
-                      repairs:
-                        type: object
-                        properties:
-                          settleFinished:
-                            type: boolean
-                            description: True when the review settles a thread whose story or PR closed or merged
-                          settleReplaced:
-                            type: boolean
-                            description: True when the review settles a thread a newer thread on the same story replaced
-                          restartReview:
-                            type: boolean
-                            description: True when the review starts a review on the current head of a PR whose newest review names an older head
-                        required:
-                          - settleFinished
-                          - settleReplaced
-                          - restartReview
-                        additionalProperties: false
-                        description: Which repairs the review makes; each kind is off until the owner turns it on
                     required:
                       - enabled
                       - time
-                      - repairs
                     additionalProperties: false
                   reports:
                     type: array
@@ -15955,6 +15880,8 @@ paths:
                                       - stale-review
                                       - checks-disagree
                                       - ready-no-thread
+                                      - needs-approval
+                                      - start-failed
                                       - thread-outlives-subject
                                       - thread-superseded
                                       - thread-ended-silent
@@ -15967,14 +15894,18 @@ paths:
                                     description: The thread a thread kind is about; absent on an owner step no thread carries
                                     type: string
                                   repair:
-                                    description: The repair the hub would make; the review makes `settle` and `review` when the owner turned that kind on
+                                    description: The repair that clears it; the review makes every one but `restart`
                                     type: string
                                     enum:
                                       - settle
                                       - restart
                                       - review
+                                      - retry
                                   headSha:
                                     description: The PR head a stale-review stall names
+                                    type: string
+                                  failure:
+                                    description: The failure code of a start-failed launch
                                     type: string
                                   held:
                                     description: How many open stories an owner-blocker holds
@@ -16008,6 +15939,7 @@ paths:
                                       - settleFinished
                                       - settleReplaced
                                       - restartReview
+                                      - retryStart
                                   subject:
                                     type: string
                                   threadId:
@@ -16020,7 +15952,7 @@ paths:
                                       - failed
                                       - capped
                                       - left
-                                    description: "`left` is a settle the 25-thread cap left for the next run"
+                                    description: "`left` is a repair a cap left for the next run"
                                   detail:
                                     type: string
                                 required:
@@ -16029,11 +15961,18 @@ paths:
                                   - result
                                   - detail
                                 additionalProperties: false
+                            stories:
+                              default: []
+                              description: The URL of each docketship story the run filed
+                              type: array
+                              items:
+                                type: string
                           required:
                             - dueAt
                             - kind
                             - stalls
                             - repairs
+                            - stories
                           additionalProperties: false
                         - type: object
                           properties:
@@ -16053,7 +15992,6 @@ paths:
                 required:
                   - enabled
                   - time
-                  - repairs
                   - defaults
                   - reports
                 additionalProperties: false

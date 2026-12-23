@@ -341,7 +341,7 @@ export function EmergencyBand({ items }: { items: readonly EmergencyItem[] }): J
   )
 }
 
-export type V2PageId = 'home' | 'rows' | 'priority' | 'stats' | 'lessons' | 'merge-lane' | 'scorecard' | 'needs' | 'settings'
+export type V2PageId = 'home' | 'rows' | 'priority' | 'stats' | 'lessons' | 'merge-lane' | 'scorecard' | 'needs' | 'nightly' | 'settings'
 
 /** The path a nav link opens. */
 export function navHref(page: V2PageId): string {
@@ -396,9 +396,9 @@ export interface V2FrameProps {
 /** The pages' links in the hamburger panel, by label. */
 const BURGER_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['home', 'Home'], ['needs', 'Needs you'], ['rows', 'Rows'], ['priority', 'Priority']]
 /** The pages that sit under MORE rather than in the nav, in the order every menu lists them (docketship#5467: one list, so no menu drops one). */
-const MORE_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['merge-lane', 'Merge lane'], ['stats', 'Stats'], ['scorecard', 'Scorecard'], ['lessons', 'Lessons'], ['settings', 'Settings']]
+const MORE_PAGES: ReadonlyArray<readonly [V2PageId, string]> = [['merge-lane', 'Merge lane'], ['stats', 'Stats'], ['scorecard', 'Scorecard'], ['lessons', 'Lessons'], ['nightly', 'Nightly review'], ['settings', 'Settings']]
 /** The header names the MORE page on screen beside MORE. */
-const MORE_PAGE_LABEL: Partial<Record<V2PageId, string>> = { 'merge-lane': 'MERGE LANE', stats: 'STATS', scorecard: 'SCORECARD', lessons: 'LESSONS', settings: 'SETTINGS' }
+const MORE_PAGE_LABEL: Partial<Record<V2PageId, string>> = { 'merge-lane': 'MERGE LANE', stats: 'STATS', scorecard: 'SCORECARD', lessons: 'LESSONS', nightly: 'NIGHTLY REVIEW', settings: 'SETTINGS' }
 const BURGER_MORE: ReadonlyArray<readonly [string, string]> = [...MORE_PAGES.map(([id, label]) => [navHref(id), label] as const), ['/docs', 'Docs'], ['/api/docs', 'API']]
 
 /** The MORE menu's page links, Docs and API: what every page but Rows hands `V2Frame` as `moreMenu` (Rows lists the same pages inside its own menu). The page on screen is marked current. */

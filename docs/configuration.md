@@ -319,16 +319,20 @@ The watcher reads the thread and both limits from the hub each minute, so a pin,
 
 ## Daily status review
 
-The hub can run one review a day across every registered repo and write a report of stalls that no single row shows. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00", "repairs": { "settleFinished": false, "settleReplaced": false, "restartReview": false } }`, and `POST /api/status-review:save` writes it. A save that leaves `repairs` out, or names only some kinds, keeps the stored value of every kind it leaves out. The card has one switch for each kind ("Settle finished threads", "Settle replaced threads", "Restart outdated reviews"); a click saves only that kind. Its newest report line counts the repairs made, skipped (including those the 24-hour cap skipped), failed and left.
+The hub can run one review a day across every registered repo. It cleans up what it can, files a docketship story for a problem that keeps coming back, and asks the owner only what neither can settle. The review is off by default. The owner turns it on and sets its time of day (UTC) on the Settings page, in the Autostart section's "Daily status review" card. The setting lives in the shared prefs under `settings:status-review` as `{ "enabled": true, "time": "09:00" }`, and `POST /api/status-review:save` writes it. A `repairs` object stored by an earlier build is ignored.
 
-The report lists nine kinds of stall, each by subject key with the hub verb or owner step that clears it. The last five compare agent threads with rows and issues; a thread entry also carries the `threadId` and the `repair` the hub would make (`settle` or `restart`); a `stale-review` entry carries `repair: review` and the `headSha` it names:
+The `/nightly` page says what each of the last seven reviews did, in plain words with links. It has no buttons: nothing on it waits for the owner.
+
+The report lists eleven kinds of stall, each by subject key with the hub verb or owner step that clears it. The last five compare agent threads with rows and issues; a thread entry also carries the `threadId` and the `repair` the hub would make (`settle` or `restart`); a `stale-review` entry carries `repair: review` and the `headSha` it names:
 
 | Kind | What it reports |
 |---|---|
 | `owner-blocker` | An open story that waits on the owner (a `needs-decision` label, a `## Parked` bullet, or a needs-you row) and holds two or more open stories through `blocked_by` links, with the count of stories it holds. |
 | `stale-review` | An open PR that fails `moscow-review` while its newest `<!-- docketship:reviewed <sha> -->` comment names a sha other than its head. |
 | `checks-disagree` | A PR row that reads "checks failing" while every check on its head passes on GitHub. |
-| `ready-no-thread` | A ready story with no thread whose issue has not changed for more than 24 hours. |
+| `ready-no-thread` | A ready story with no thread whose issue has not changed for more than 24 hours, and that the hub has no reason for (`readyNote` in `src/core/story-state.ts` is null). A story that waits for a slot, or whose repo has autostart off, is not listed. |
+| `needs-approval` | A ready story, idle as long, whose repo starts only stories labeled `approved`. |
+| `start-failed` | A row whose launch failed, for any reason but a disabled provider instance. Repair: `retry`. |
 | `thread-outlives-subject` | An unsettled thread whose story is closed, or whose PR is merged. Repair: `settle`. |
 | `thread-superseded` | An unsettled thread on an open story whose row now carries a newer thread. Repair: `settle`. |
 | `thread-ended-silent` | An open story row whose thread ended with no outcome (no report, no `WAITING ON` line, no question). Repair: `restart`. |
@@ -337,21 +341,30 @@ The report lists nine kinds of stall, each by subject key with the hub verb or o
 
 A thread entry never lists a thread the owner may hold: a pinned thread, a "Do not settle" thread, a thread with a run, a streaming message, an open subagent or an open question, a thread the owner started (no launch record for the thread, or a launch autostart did not press) or typed in (including a server-sent user message that no hub record names), a thread opened or visited in the last 24 hours, and a thread whose facts the hub could not read (owner typing unknown, server-sent messages not listed, or a failed environment read). A thread of a story with an open PR that names it is not listed either.
 
-The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review files nothing on GitHub, restarts no story, closes no issue and merges no PR.
+The hub writes one `status-review` automation record per due day, keyed by the due instant, under the effect claim `effect:status-review:report:<dueAt>`, so two hubs write one report. `GET /api/status-review` lists the newest seven reports. A hub that was down across several due days reports for the newest one only. The review closes no issue and merges no PR.
 
 ### Repairs
 
-Three repair kinds each have a switch in `repairs`, and all three are off until the owner turns them on after reading the reports. A kind that is off lists its cases and sends nothing.
+Every review makes these repairs:
 
-| Switch | Case it repairs | What the hub sends |
+| Repair | Case | What the hub sends |
 |---|---|---|
 | `settleFinished` | A `thread-outlives-subject` entry. | A `settle` of the thread under the `settle-closed` rule, which the agent refuses for a thread the owner opened in the last day. |
 | `settleReplaced` | A `thread-superseded` entry. | A `settle` of the older thread under the `settle-superseded` rule. |
 | `restartReview` | A `stale-review` entry. | The Review press of the PR row, which starts a review on the current head. |
+| `retryStart` | A `start-failed` entry. | The Retry press of the row. |
 
-Each repair runs through the hub's heal path (`packages/hub/src/heal.ts`): one repair per subject and cause per 24 hours, with a `heal:status-review-settle-finished`, `heal:status-review-settle-replaced` or `heal:status-review-restart-review` record written before the send. The cause is the thread id for a settle and the head sha for a review. The hub reads the thread, the row and the PR again right before each repair and skips a case that no longer reads the same. A hub that does not hold the `settle` class (a settle) or the `launch` class (a review) sends nothing. One run settles at most 25 threads; the rest are listed as `left` for the next run. The report's `repairs` list names each action with its `result`: `repaired`, `skipped`, `failed`, `capped` (the 24-hour cap held) or `left`.
+The two settles and the review run through the hub's heal path (`packages/hub/src/heal.ts`): one repair per subject and cause per 24 hours, with a `heal:<invariant>` record written before the send. A Retry writes a `heal:status-review-retry-start` record stamped with the due instant. The hub reads the thread, the row and the PR again right before each repair and skips a case that no longer reads the same. A hub that does not hold the `settle` class (a settle) or the `launch` class (a review or a retry) sends nothing. One run settles at most 25 threads and retries at most 10 starts. The report's `repairs` list names each action with its `result`: `repaired`, `skipped`, `failed`, `capped` (the 24-hour cap held) or `left` (for the next run).
 
-The newest report raises one Needs you card, `env:status-review`. The card lists the report's owner steps (stall kinds `owner-blocker`, `owner-step-waiting` and `after-merge-step`) oldest first, each with its age and a link to its row, then a count of the repairs the report names (`repairs`, written by the repairing story docketship#317) per kind. A report with no owner step and no repair raises no card, and the next report replaces the card. Dismiss (`POST /api/rows/env:status-review:dismiss`) writes a `status-review-dismissed` record keyed by the report's due instant, so the card stays away until the next report.
+While reviews are reporting, a row whose start failed sits in Waiting ("The nightly review tries again") and keeps its Retry button. It returns to Needs you when no review has reported for 36 hours.
+
+### Stories
+
+The review records three defects of docketship itself: a start that failed again (`start-failed-<code>`), a `ready-no-thread` story (`ready-not-started`) and a `checks-disagree` row (`checks-disagree`). Three subjects in one night, or one subject on two nights in a week, file one `self-heal` story labeled `approved`. While that story is open, a later night comments on it. The report's `stories` list holds the URL of each story it filed.
+
+### The question
+
+A repo with three or more `needs-approval` stories raises one Needs you card, `env:<owner/repo>@ready-approval`, that lists them. "Approve all" adds the `approved` label to each. "Leave them" labels nothing. Either answer writes a `ready-approval-answered` record with the issue numbers, and the hub does not ask about those stories again.
 
 ## local.json
 

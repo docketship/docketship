@@ -68,6 +68,9 @@ export interface ReadyGate {
   backlog?: { open: number; max: number }
 }
 
+/** The note of a ready story that lacks the `approved` label its repo's policy requires; the nightly review groups these stories into one question. */
+export const NOT_APPROVED = 'not approved'
+
 /**
  * docketship#3151: why a ready story has not started, as the text its row shows; null when autostart would start it as soon as a pass runs.
  * The first reason that holds wins: the repo's autostart is off, the story lacks the `approved` label the policy requires, autostart is paused, the machine's load is above its limit, every Claude account is at the weekly launch cap (docketship#4934),
@@ -75,7 +78,7 @@ export interface ReadyGate {
  */
 export function readyNote(labels: readonly string[], gate: ReadyGate): string | null {
   if (gate.autostart === null) return 'autostart off'
-  if (gate.autostart.labels.includes('approved') && !labels.includes('approved')) return 'not approved'
+  if (gate.autostart.labels.includes('approved') && !labels.includes('approved')) return NOT_APPROVED
   if (gate.paused) return 'autostart paused'
   if (gate.loadHold) return 'load hold'
   if (gate.usageHold === true) return 'usage hold'

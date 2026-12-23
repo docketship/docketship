@@ -23,6 +23,7 @@ import { HomeV2, type HomeV2Props } from './home-v2.js'
 import { LessonsV2, type LessonsV2Props } from './lessons-v2.js'
 import { MergeLaneV2, type MergeLaneV2Props } from './merge-lane-v2.js'
 import { NeedsV2, type NeedsV2Props } from './needs-v2.js'
+import { NightlyV2 } from './nightly-v2.js'
 import { PriorityV2 } from './priority-v2.js'
 import { RowsV2 } from './rows-v2.js'
 import { SetupV2, type SetupV2Props } from './setup-v2.js'
@@ -36,7 +37,7 @@ import { StatsV2, type StatsV2Props } from './stats-v2.js'
 // Back/Forward come back through `popstate`. A link to any path outside the built /v2 pages (the current pages at `/`, `/rows`, `/stats`, `/lessons`,
 // and the system pages) keeps its normal full load.
 
-export type V2RouteId = 'home' | 'rows' | 'priority' | 'stats' | 'setup' | 'lessons' | 'merge-lane' | 'scorecard' | 'needs' | 'settings'
+export type V2RouteId = 'home' | 'rows' | 'priority' | 'stats' | 'setup' | 'lessons' | 'merge-lane' | 'scorecard' | 'needs' | 'nightly' | 'settings'
 
 const ROUTES: Readonly<Record<string, V2RouteId>> = {
   '/rows': 'rows',
@@ -47,6 +48,7 @@ const ROUTES: Readonly<Record<string, V2RouteId>> = {
   '/merge-lane': 'merge-lane',
   '/scorecard': 'scorecard',
   '/needs': 'needs',
+  '/nightly': 'nightly',
   '/settings': 'settings',
 }
 
@@ -115,7 +117,7 @@ export interface V2AppProps {
 
 /** The title each page sets on the document; Home keeps the bare product name. */
 const PAGE_TITLE: Readonly<Record<V2RouteId, string>> = {
-  home: 'docketship', rows: 'Rows', priority: 'Priority', stats: 'Stats', setup: 'Setup', lessons: 'Lessons', 'merge-lane': 'Merge lane', scorecard: 'Scorecard', needs: 'Needs you', settings: 'Settings',
+  home: 'docketship', rows: 'Rows', priority: 'Priority', stats: 'Stats', setup: 'Setup', lessons: 'Lessons', 'merge-lane': 'Merge lane', scorecard: 'Scorecard', needs: 'Needs you', nightly: 'Nightly review', settings: 'Settings',
 }
 const titleOf = (page: V2RouteId | null): string => (page === null ? 'No page · docketship' : page === 'home' ? PAGE_TITLE.home : `${PAGE_TITLE[page]} · docketship`)
 
@@ -291,6 +293,7 @@ export function V2App({ home, rows, priority, stats, setup, lessons, mergeLane, 
   if (page === 'scorecard') return wrap(<ScorecardV2 {...scorecard} repo={new URLSearchParams(at.search).get('repo')} askWhy={home.askWhy} storage={home.storage} />)
   // The link's query is the Needs page's scope, read when the page mounts, so a new query (Clear repo, back, forward) mounts it again.
   if (page === 'needs') return wrap(<NeedsV2 key={at.search} {...needs} askWhy={home.askWhy} storage={home.storage} />)
+  if (page === 'nightly') return wrap(<NightlyV2 {...settings} {...(home.storage === undefined ? {} : { storage: home.storage })} />)
   if (page === 'settings') return wrap(<SettingsV2 {...settings} askWhy={home.askWhy} storage={home.storage} />)
   return wrap(<HomeV2 {...home} />)
 }
