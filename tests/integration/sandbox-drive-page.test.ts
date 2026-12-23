@@ -60,19 +60,23 @@ describe.skipIf(!runnable)('sandbox hub page in Chromium (#2801)', () => {
     const started = JSON.parse(up.stdout) as { url: string; port: number; stateDir: string }
     expect(started.port).not.toBe(8974)
 
-    // docketship#3130: the hub fills its rows when the fake agent reports its threads (`packages/hub/src/sandbox.ts:236-239`), which under full-suite load can come after the first snapshot. Read again until the fixture row shows, like the banner test below.
-    const deadline = Date.now() + 30_000
-    let snapshot = docketship('drive', 'snapshot')
-    while (Date.now() < deadline && snapshot.status === 0 && !(JSON.parse(snapshot.stdout) as DriveSnapshot).rows.some((r) => r.key === 'story:acme/widgets#5')) snapshot = docketship('drive', 'snapshot')
-    expect(snapshot.status, snapshot.stderr).toBe(0)
-    const page = JSON.parse(snapshot.stdout) as DriveSnapshot
-    expect(page.url.startsWith(started.url)).toBe(true)
-    expect(page.rows.length).toBeGreaterThanOrEqual(1)
-    expect(page.rows.map((r) => r.key)).toContain('story:acme/widgets#5')
-    // The owner, 2026-11-16: the home shows no ask cards (the decisions are reviewed one at a time at /needs), so the snapshot reads none there.
-    expect(page.asks ?? []).toEqual([])
-
-    const down = docketship('sandbox', 'down')
+    // docketship#362: `down` runs in `finally`, so a failed assertion above it still stops the hub and the fake T3 instead of leaving a pair polling under PID 1.
+    let down: ReturnType<typeof docketship> | undefined
+    try {
+      // docketship#3130: the hub fills its rows when the fake agent reports its threads (`packages/hub/src/sandbox.ts:236-239`), which under full-suite load can come after the first snapshot. Read again until the fixture row shows, like the banner test below.
+      const deadline = Date.now() + 30_000
+      let snapshot = docketship('drive', 'snapshot')
+      while (Date.now() < deadline && snapshot.status === 0 && !(JSON.parse(snapshot.stdout) as DriveSnapshot).rows.some((r) => r.key === 'story:acme/widgets#5')) snapshot = docketship('drive', 'snapshot')
+      expect(snapshot.status, snapshot.stderr).toBe(0)
+      const page = JSON.parse(snapshot.stdout) as DriveSnapshot
+      expect(page.url.startsWith(started.url)).toBe(true)
+      expect(page.rows.length).toBeGreaterThanOrEqual(1)
+      expect(page.rows.map((r) => r.key)).toContain('story:acme/widgets#5')
+      // The owner, 2026-11-16: the home shows no ask cards (the decisions are reviewed one at a time at /needs), so the snapshot reads none there.
+      expect(page.asks ?? []).toEqual([])
+    } finally {
+      down = docketship('sandbox', 'down')
+    }
     expect(down.status, down.stderr).toBe(0)
     expect(existsSync(started.stateDir)).toBe(false)
     if (existsSync(LSOF)) {

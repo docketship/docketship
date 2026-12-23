@@ -8,6 +8,7 @@ import { ports } from '../ports/index.js'
 import { createViewOps } from '../templates/view-ops.js'
 import { writeJson } from '../state/json-file.js'
 import { ThreadSchema, type AgentLinkThread } from '@docketship/contracts'
+import { SANDBOX_IDLE_ENV, sandboxIdleMs, startSandboxWatchdog, type SandboxWatchdog } from './watchdog.js'
 import { SANDBOX_REMOTE_ENV_ID, SANDBOX_REMOTE_LABEL, SANDBOX_REMOTE_MACHINE, SANDBOX_REPO, sandboxGraph, sandboxPaths, sandboxStartQueue } from './fixtures.js'
 
 const PROBE_TIMEOUT_MS = 800
@@ -51,7 +52,10 @@ export async function runSandboxHubMain(args: string[], { pageScriptPath, pageSt
   mkdirSync(tmpRoot, { recursive: true })
   // Loaded here, not at the top: the hub's sandbox imports node:sqlite, which prints an ExperimentalWarning on every command that loads it (#2324).
   const { startHubSandbox } = await import('../../packages/hub/src/sandbox.ts')
+  // docketship#362: the watchdog starts after the hub is ready; a request that arrives before it exists is the readiness wait of `sandbox up`, which needs no idle clock.
+  let watchdog: SandboxWatchdog | undefined
   const hub = await startHubSandbox({
+    onRequest: () => watchdog?.touch(),
     tmpRoot,
     token: randomUUID(),
     now: () => new Date(ports().clock.now()),
@@ -75,5 +79,7 @@ export async function runSandboxHubMain(args: string[], { pageScriptPath, pageSt
   })
   writeJson(join(dir, 'hub.ready'), { pid: process.pid, url: hub.url, port: Number(new URL(hub.url).port), token: hub.token })
   const exit = (): never => process.exit(0)
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void hub.stop().then(exit, exit))
+  const shutdown = (): void => void hub.stop().then(exit, exit)
+  watchdog = startSandboxWatchdog({ dir, idleMs: sandboxIdleMs(ports().env.get(SANDBOX_IDLE_ENV)), onExpire: shutdown })
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, shutdown)
 }

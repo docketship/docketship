@@ -38,6 +38,8 @@ export interface HubSandboxOptions {
   log: (message: string) => void
   /** Whether the sandbox hub holds a fake GitHub App broker. Default true; false makes `:token` answer 503. */
   appBroker?: boolean
+  /** docketship#362: called for every HTTP request the hub's listener receives (not the in-process agents' websocket traffic), so a caller can tell an idle sandbox from a used one. */
+  onRequest?: () => void
   /**
    * docketship#2801: the picker page the hub serves over a fixture issue graph, which `docketship sandbox up` reads with `drive` and `journey:` runs. Absent: the hub serves `/api` only.
    * The graph goes to the mirror the rows derive from, in place of the `sandbox/repo` issue; `startQueue` is the subject keys whose Start waits in the queue; `views` keeps the page's saved views.
@@ -348,6 +350,7 @@ export async function startHubSandbox(options: HubSandboxOptions): Promise<HubSa
     // #2074: the agent dials 127.0.0.1, so the hub binds it; on a wildcard bind another process can take 127.0.0.1 on the same port.
     const listening = await app.listen(0, '127.0.0.1')
     server = listening
+    if (options.onRequest !== undefined) listening.on('request', options.onRequest)
     if (!listening.listening) await new Promise<void>((resolve, reject) => { listening.once('listening', resolve); listening.once('error', reject) })
     const address = listening.address()
     if (address === null || typeof address === 'string') throw new Error('the sandbox hub has no TCP port')
