@@ -134,8 +134,8 @@ export interface PageApi {
   themeReportedAt(): Promise<string | null>
   /** docketship#1375, docketship#2362: the hub's `POST /api/system:fix-error` (the bridge's `/api/errors/fix` on a page with no hub), which starts a Fix thread from an error toast's key, text and detail, with no row behind it. */
   fixError(error: { key: string; text: string; detail?: string; investigate?: boolean }): Promise<ThreadResult>
-  /** The Settings card's repo switch (`POST /api/repo-settings:switch` on a hub page): an unreadable repo's banner turns the repo off. Absent in a fake that does not switch repos. */
-  setRepoEnabled?(repo: string, enabled: boolean): Promise<unknown>
+  /** The Settings card's repo switch (`POST /api/repo-settings:switch` on a hub page): an unreadable repo's banner turns the repo off, with `remind` so a card offers to turn it back on. Absent in a fake that does not switch repos. */
+  setRepoEnabled?(repo: string, enabled: boolean, remind?: boolean): Promise<unknown>
   /** PICKER-61, docketship#2362: the hub's `POST /api/system:refresh` (the bridge's `/api/refresh` on a page with no hub), asking the hub to drop its cached GitHub graphs and rescan; new rows arrive over the stream. */
   refresh(): Promise<void>
   /** Loads `GET /api/limits/providers?project=`: the provider/model catalog, valid runtime modes, and the project's config defaults. */

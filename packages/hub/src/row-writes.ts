@@ -106,8 +106,8 @@ export interface RowWrites extends RowLogWrites {
     /** docketship#2360: removes the key's record (a Settings card's reset) and names the key in `prefs:changes`. */
     delete(key: string): Promise<void>
   }
-  /** docketship#2362: turns a repo on or off in the shared `repos:disabled` pref and names the key in `prefs:changes`, as a bridge's `setRepoEnabled` does. */
-  setRepoEnabled(repo: string, enabled: boolean): Promise<void>
+  /** docketship#2362: turns a repo on or off in the shared `repos:disabled` pref and names the key in `prefs:changes`, as a bridge's `setRepoEnabled` does. `remind`: an autostart repo switched off raises the card that offers to turn it back on. */
+  setRepoEnabled(repo: string, enabled: boolean, remind?: boolean): Promise<void>
   /** Loads the `seen` set and follows it, so a viewer's record written by a bridge reads here, and the row log's saved snapshots. */
   start(): Promise<void>
   stop(): Promise<void>
@@ -168,11 +168,12 @@ export function createRowWrites(deps: RowWritesDeps): RowWrites {
   const effects = createEffectClaims({ store, holder, warn: deps.warn, now: deps.now, sameHolder: (other) => isThisHub(other, deps.host), onHeld: async (claim) => (await deps.onHeld?.(claim)) ?? false })
   return {
     effects,
-    async setRepoEnabled(repo, enabled) {
+    async setRepoEnabled(repo, enabled, remind = false) {
       const held = z.object({ value: z.string() }).safeParse((await store.getRecords(PREFS_SET, [DISABLED_REPOS_KEY]))[DISABLED_REPOS_KEY])
       const wasOff = parseDisabledRepos(held.success ? held.data.value : undefined).includes(repo.toLowerCase())
-      // docketship#4304: the instant a repo went off, for the needs card of an autostart repo left off; a press that changes nothing keeps the first instant.
-      const offAt = enabled ? '' : wasOff ? undefined : iso()
+      // docketship#4304: the instant a repo went off by the unreadable-repo banner, for the needs card of an autostart repo left off; a press that changes nothing keeps the first instant.
+      // A press of the repo's own switch clears it: the owner meant it, so no card asks to undo it.
+      const offAt = enabled || !remind ? '' : wasOff ? undefined : iso()
       await store.putRecords(PREFS_SET, {
         [DISABLED_REPOS_KEY]: { value: nextDisabledValue(held.success ? held.data.value : undefined, repo, enabled) },
         ...(offAt === undefined ? {} : { [repoOffAtKey(repo)]: { value: offAt } }),

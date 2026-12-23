@@ -21,7 +21,6 @@ import { isSnoozableDate, SNOOZE_KEYS, tomorrowDate } from '../snooze-until.js'
 import { StartAttemptsBox, useAttemptRoom, type StartAttempts } from '../start-attempts.js'
 import { HealV2 } from './heal-v2.js'
 import { AttemptCompare } from '../components/attempt-compare.js'
-import { ALL_REPOS } from '../repo-filter.js'
 import type { ViewId } from '../view-ids.js'
 import type { ListedView } from '../views-api.js'
 import type { GroupBy } from '../view-pref.js'
@@ -451,11 +450,10 @@ type Absent = 'unloaded' | 'no-repo' | null
 const PRIMARY_VIEWS = VIEW_CHIPS.filter((v) => v.id === 'everything' || v.id === 'prs')
 const MORE_VIEWS = VIEW_CHIPS.filter((v) => !PRIMARY_VIEWS.includes(v))
 
-const ABSENT_TEXT: Record<NonNullable<Absent>, string> = { unloaded: 'Rows have not loaded yet. Press Refresh to read them.', 'no-repo': 'No repo is in view. Pick one in the repo filter above.' }
+const ABSENT_TEXT: Record<NonNullable<Absent>, string> = { unloaded: 'Rows have not loaded yet. Press Refresh to read them.', 'no-repo': 'Every repo is off. Tick one in the REPOS menu above.' }
 
 /** What an empty section says, with the next step: each id's own words. */
-function EmptyHint({ id, absent, onShowAllRepos }: { id: RowsV2SectionId; absent: Absent; onShowAllRepos: (() => void) | null }): JSX.Element {
-  if (absent === 'no-repo' && onShowAllRepos !== null) return <>{ABSENT_TEXT[absent]} <button type="button" className="v2-ghost" onClick={onShowAllRepos}>Show all repos</button></>
+function EmptyHint({ id, absent }: { id: RowsV2SectionId; absent: Absent }): JSX.Element {
   if (absent !== null) return <>{ABSENT_TEXT[absent]}</>
   if (id === 'blocked') return <>Nothing waits on you.</>
   if (id === 'running') return <>No thread is running. Start one from Ready to start.</>
@@ -744,11 +742,11 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
 
   return (
     <StoryPathLoad.Provider value={loadStoryPath ?? loadStoryLifecycle}>
-    <V2Frame active="rows" variant="sub" choice={choice} onPick={pick} knownRepos={knownRepos} repoFilter={repoFilter} loadBuild={loadBuild} hiddenNeeds={hiddenNeeds} emergencies={emergencies} moreMenu={<MoreMenu page={page} autostart={autostartState} onAutostart={pauseOrResume} autostartBusy={autostartBusy} />}>
+    <V2Frame active="rows" variant="sub" choice={choice} onPick={pick} knownRepos={knownRepos} loadBuild={loadBuild} hiddenNeeds={hiddenNeeds} emergencies={emergencies} moreMenu={<MoreMenu page={page} autostart={autostartState} onAutostart={pauseOrResume} autostartBusy={autostartBusy} />}>
       {!page.rowsLoaded ? (
         <StatusLine state="NOT READ" red={false} lead="ROWS NOT READ">no row has loaded yet</StatusLine>
       ) : noRepoInView ? (
-        <StatusLine state="NO REPOS" red={false} lead="NO REPOS IN VIEW">pick a repo in the repo filter to list its rows</StatusLine>
+        <StatusLine state="NO REPOS" red={false} lead="EVERY REPO IS OFF">tick a repo in the REPOS menu to turn it on</StatusLine>
       ) : (
         <StatusLine state={blocked > 0 ? 'BLOCKED' : 'CLEAR'} red={false} lead={`${blocked} BLOCKED ON YOU`} cached={!page.synced}>
           {model.blockedFixes === 0 ? null : <><span className="v2-dotted" title="Red PRs and red environments the hub already runs a Fix on. Home's Needs panel and the Needs page do not count them.">{`${model.blockedFixes} ${model.blockedFixes === 1 ? 'is a fix' : 'are fixes'} the hub runs`}</span>{' · '}</>}
@@ -850,7 +848,7 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
                 </div>
               )}
               {!stateMode || viewGroups === null ? null : viewGroups.length === 0 ? (
-                <div style={st('font-size: 12px; color: var(--v2-faint); padding: 14px 0')}>{absent !== null ? ABSENT_TEXT[absent] : chosenView === 'one-epic' && view.viewEpic === null ? 'Pick an epic.' : 'Nothing here.'}{absent === 'no-repo' ? <> <button type="button" className="v2-ghost" onClick={() => repoFilter.setFilter(ALL_REPOS)}>Show all repos</button></> : absent === null && !(chosenView === 'one-epic' && view.viewEpic === null) ? <> <button type="button" className="v2-ghost" onClick={() => chooseView(null)}>Back to the default view</button></> : null}</div>
+                <div style={st('font-size: 12px; color: var(--v2-faint); padding: 14px 0')}>{absent !== null ? ABSENT_TEXT[absent] : chosenView === 'one-epic' && view.viewEpic === null ? 'Pick an epic.' : 'Nothing here.'}{absent === null && !(chosenView === 'one-epic' && view.viewEpic === null) ? <> <button type="button" className="v2-ghost" onClick={() => chooseView(null)}>Back to the default view</button></> : null}</div>
               ) : viewGroups.map((group, index) => {
                 const shown = moreGroups.has(group.key) ? group.entries : group.entries.slice(0, VIEW_GROUP_SHOWN)
                 return (
@@ -891,7 +889,7 @@ export function RowsV2({ initial, api, askWhy, now: fixedNow, storage, selection
                       </div>
                     )}
                     {first ? <ColumnHeads /> : null}
-                    {shown.length === 0 ? <div style={st('font-size: 12px; color: var(--v2-faint); border-top: 1px solid var(--v2-hairline); padding: 14px 0')}>{section.entries.length === 0 && total > 0 ? <>No row matches the filter.{first ? <> <button type="button" className="v2-ghost" onClick={() => page.setFilter('')}>Clear filter</button></> : null}</> : <EmptyHint id={section.id} absent={absent} onShowAllRepos={first ? () => repoFilter.setFilter(ALL_REPOS) : null} />}</div> : shown.map((item, rowIndex) => <RowLine key={item.entry.row.key} entry={item.entry} section={section.id} rowIndex={rowIndex} settledLabel={item.settledLabel} onSettled={recordSettled} page={page} now={nowIso} rowLog={view.rowLog} expand={expand} />)}
+                    {shown.length === 0 ? <div style={st('font-size: 12px; color: var(--v2-faint); border-top: 1px solid var(--v2-hairline); padding: 14px 0')}>{section.entries.length === 0 && total > 0 ? <>No row matches the filter.{first ? <> <button type="button" className="v2-ghost" onClick={() => page.setFilter('')}>Clear filter</button></> : null}</> : <EmptyHint id={section.id} absent={absent} />}</div> : shown.map((item, rowIndex) => <RowLine key={item.entry.row.key} entry={item.entry} section={section.id} rowIndex={rowIndex} settledLabel={item.settledLabel} onSettled={recordSettled} page={page} now={nowIso} rowLog={view.rowLog} expand={expand} />)}
                     {section.id === 'blocked' && solo === null ? (
                       <div style={st('display: flex; justify-content: space-between; border-top: 1px solid var(--v2-hairline); padding-top: 12px')}>
                         {section.entries.length > BLOCKED_SHOWN ? <button type="button" className="v2-cap" style={st(linkStyle)} onClick={() => setAllBlocked((a) => !a)}>{allBlocked ? '‹ SHOW FEWER' : `SHOW ${section.entries.length - BLOCKED_SHOWN} MORE ›`}</button> : <span />}

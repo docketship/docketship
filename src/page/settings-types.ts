@@ -93,7 +93,7 @@ export interface SettingsApi {
   /** #905, docketship#2362: the hub's `GET /api/repo-settings`, every repo with its switch. */
   repos(): Promise<RepoSwitch[]>
   /** #905, docketship#2362: the hub's `PATCH /api/repo-settings/{repo}`: resolves with the list as it stands; rejects with the hub's message. */
-  setRepoEnabled(repo: string, enabled: boolean): Promise<RepoSwitch[]>
+  setRepoEnabled(repo: string, enabled: boolean, remind?: boolean): Promise<RepoSwitch[]>
   /** The hub's `GET /api/repo-settings/offered`: the GitHub repos its gh lists that the registry lacks, and gh's failure text when the list is empty or partial. */
   offeredRepos(): Promise<OfferedRepos>
   /** The hub's `POST /api/repo-settings:add`: adds each repo to the registry and switches it on; resolves with the list as it stands, rejects with the hub's message. */

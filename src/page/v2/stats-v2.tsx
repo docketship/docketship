@@ -272,7 +272,6 @@ export function StatsV2({ api, askWhy, repos, storage, now = browserClock, loadB
       choice={choice}
       onPick={pick}
       knownRepos={knownRepos}
-      repoFilter={repoFilter}
       loadBuild={loadBuild}
       hiddenNeeds={hiddenNeeds}
       repoScope="Steps cover every repo. The repo filter does not narrow this page."

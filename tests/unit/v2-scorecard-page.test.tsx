@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship v2 Scorecard (reqts/v2-subpages.md S3): /v2/scorecard?repo= reads the same hub scorecard as /scorecard. The cards run worst-versus-normal first; with no repo the page offers a repo picker; the Recurring card folds; the events list folds.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ScorecardDay, ScorecardEvent } from '../../src/core/scorecard.js'
@@ -225,12 +226,13 @@ describe('ScorecardV2 picker and the repo filter', () => {
     expect(picker.textContent).not.toContain('/v2/')
   })
 
-  it('lists only the repos the header filter shows and says how many it hides', async () => {
-    history.replaceState(null, '', '/scorecard?repos=acme/app')
+  it('lists only the repos that are on and says how many are off', async () => {
+    history.replaceState(null, '', '/scorecard')
+    onlyReposOn('acme/app')
     mount({ repo: null })
     const picker = await screen.findByRole('region', { name: 'Which repo?' })
     await waitFor(() => expect(within(picker).getAllByRole('link').map((l) => l.getAttribute('data-repo'))).toEqual([REPO]))
-    expect(within(picker).getByText('2 repos are hidden by the repo filter.')).toBeTruthy()
+    expect(within(picker).getByText('2 repos are off.')).toBeTruthy()
   })
 
   it('prints no hidden-repos line when the filter shows every repo', async () => {
@@ -258,7 +260,8 @@ describe('ScorecardV2 hidden repos (docketship#5357)', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
   it('counts the owner-queue rows of repos the filter hides under the repo filter', async () => {
-    history.replaceState(null, '', '/v2/scorecard?repos=acme/app')
+    history.replaceState(null, '', '/v2/scorecard')
+    onlyReposOn('acme/app')
     mount({ loadBuild: async () => null, loadAttention })
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
   })

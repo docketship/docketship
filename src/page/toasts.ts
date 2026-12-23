@@ -178,7 +178,7 @@ export function useToasts(api: Pick<PageApi, 'fixError' | 'setRepoEnabled'>, toa
   }
   const turnOff = (repo: string): void => {
     setConfirmingOff(null)
-    void api.setRepoEnabled?.(repo, false).catch((e: unknown) => console.warn(errorMessage(e)))
+    void api.setRepoEnabled?.(repo, false, true).catch((e: unknown) => console.warn(errorMessage(e)))
   }
   const dismiss = (t: ToastSpec): void => (t.onDismiss === undefined ? setDismissed((s) => new Set(s).add(t.key)) : t.onDismiss())
   // A dismissed state-derived toast (keyed by its text) stays hidden until its text changes; a toast whose problem went away drops out of the set.

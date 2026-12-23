@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // reqts/picker-stable-layout.md: stable header/repo-filter geometry, in-place settled rows, stale-while-revalidate cache, and non-shifting busy buttons.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EnvView } from '../../packages/hub/src/env-service.js'
 import type { PageRow } from '../../src/core/page-rows-types.js'
 import type { PageApi, RowsEvent } from '../../src/page/page-state.js'
-import { ALL_REPOS } from '../../src/page/repo-filter.js'
 import { BusyLabel } from '../../src/page/v2/busy.js'
 import { V2Frame } from '../../src/page/v2/frame.js'
 import { HomeV2, StalledRows } from '../../src/page/v2/home-v2.js'
@@ -25,7 +25,6 @@ const ENV: EnvView = {
   workLeft: { days: null, estimate: false, addEpicBy: null, epics: [], repos: [] },
 }
 
-const repoFilterStub = { filter: ALL_REPOS, setFilter: () => undefined, includes: () => true } as unknown as Parameters<typeof V2Frame>[0]['repoFilter']
 
 beforeEach(() => {
   localStorage.clear()
@@ -39,7 +38,7 @@ afterEach(() => {
 describe('Track 1: stable header, repo filter, and shared knownRepos', () => {
   it('keeps the nav floating right with natural MORE width and a 104px minimum desktop repo filter slot', () => {
     render(
-      <V2Frame active="rows" choice="system" onPick={() => undefined} knownRepos={['acme/app', 'acme/lib']} repoFilter={repoFilterStub} moreMenu={<span>menu</span>}>
+      <V2Frame active="rows" choice="system" onPick={() => undefined} knownRepos={['acme/app', 'acme/lib']} moreMenu={<span>menu</span>}>
         body
       </V2Frame>,
     )
@@ -172,7 +171,7 @@ describe('Track 2: acted rows stay dimmed in place until refresh', () => {
 })
 
 describe('Track 3: stale-while-revalidate and keepPrevious on repo filter change', () => {
-  it('keeps Home panels rendered instead of dropping to skeletons when toggling the repo filter', async () => {
+  it('keeps Home panels rendered instead of dropping to skeletons when a repo is turned off', async () => {
     let resolveFiltered: (env: EnvView) => void = () => undefined
     const loadEnv = vi.fn((repos?: string | null) =>
       repos === null || repos === undefined
@@ -182,11 +181,8 @@ describe('Track 3: stale-while-revalidate and keepPrevious on repo filter change
     render(<HomeV2 {...v2Props({ loadEnv })} />)
     await waitFor(() => expect(screen.getByTestId('v2-fleet').textContent).toContain('BUSY'))
 
-    // Open repo filter and uncheck one repo so envRepos changes from null to a filtered list.
-    const banner = within(screen.getByRole('banner'))
-    fireEvent.click(banner.getByRole('button', { name: /^Repos:/ }))
-    const checkboxes = banner.getAllByRole('checkbox')
-    fireEvent.click(checkboxes[0]!)
+    // One repo off changes envRepos from null to a list.
+    onlyReposOn('acme/other')
 
     // While the filtered env read is still in flight, Fleet keeps its previous data and draws no skeleton.
     await waitFor(() => expect(loadEnv).toHaveBeenCalledTimes(2))

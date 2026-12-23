@@ -6,6 +6,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttentionRow } from '../../src/core/attention.js'
+import { holdRepoSwitches } from '../../src/page/repo-switches.js'
 import { NeedsV2 } from '../../src/page/v2/needs-v2.js'
 import { memoryStorage } from '../helpers/memory-storage.js'
 
@@ -21,7 +22,8 @@ const priority = { repos: async () => [], load: async () => { throw new Error('n
 describe('the components setup resets the page state a test leaves behind (docketship#5530)', () => {
   it('a test leaves another repo in the URL and in storage', () => {
     history.replaceState(null, '', '/v2/rows?repo=Example-Org/example-app')
-    localStorage.setItem('picker.repos', JSON.stringify({ all: false, repos: ['example-org/example-app'] }))
+    localStorage.setItem('picker.probe', '1')
+    holdRepoSwitches([{ repo: 'example-org/example-app', enabled: true }, { repo: 'acme/app', enabled: false }])
     sessionStorage.setItem('picker:probe', '1')
     expect(location.search).toBe('?repo=Example-Org/example-app')
   })

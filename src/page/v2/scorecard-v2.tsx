@@ -271,7 +271,7 @@ function Picker({ lines, hidden, error, onRetry, discuss }: { lines: PickerLine[
               <span style={st('color: var(--v2-muted)')} aria-hidden="true">›</span>
             </a>
           ))}
-          {hidden === 0 ? null : <p data-testid="v2-sc-hidden" style={st('margin: 10px 0 0; font-size: 12px; color: var(--v2-faint)')}>{`${hidden} ${hidden === 1 ? 'repo is' : 'repos are'} hidden by the repo filter.`}</p>}
+          {hidden === 0 ? null : <p data-testid="v2-sc-hidden" style={st('margin: 10px 0 0; font-size: 12px; color: var(--v2-faint)')}>{`${hidden} ${hidden === 1 ? 'repo is' : 'repos are'} off.`}</p>}
           <div className="v2-sc-cap" style={st('margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--v2-hairline); letter-spacing: 0.04em')}>{'A SCORECARD LINK CARRIES ITS REPO: '}<span style={st(`font-family: ${MONO}; letter-spacing: 0`)}>/scorecard?repo=owner/name</span></div>
         </>
       )}
@@ -403,7 +403,6 @@ export function ScorecardV2({ repo, load, loadAll, loadRecurring, repos, servedR
       choice={choice}
       onPick={pick}
       knownRepos={knownRepos}
-      repoFilter={repoFilter}
       loadBuild={loadBuild}
       hiddenNeeds={hiddenNeeds}
       moreMenu={<MoreLinks active="scorecard" />}

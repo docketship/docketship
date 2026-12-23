@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // docketship#5163 (reqts/home-hierarchy.md, "States" and "Interaction"): every number on the /v2 home says when it is old, every item starts a thread, and a number
 // with a definition shows it.
+import { onlyReposOn } from '../../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { HomeV2, type HomeV2Props } from '../../../src/page/v2/home-v2.js'
@@ -93,7 +94,7 @@ describe('what a failed order read leaves alone', () => {
   })
 
   it('stamps no panel for a failing repo the filter hides', async () => {
-    localStorage.setItem('picker.repos', JSON.stringify({ all: false, repos: ['acme/app'] }))
+    onlyReposOn('acme/app')
     let calls = 0
     const priority = { ...v2Priority(), repos: async () => ['acme/app', 'acme/other'], load: async (repo: string) => { if (repo === 'acme/other' && (calls += 1) > 1) throw new Error('403'); return v2Order } }
     render(<HomeV2 {...v2Props({ priority, envPollMs: 20 })} />)

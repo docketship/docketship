@@ -1178,6 +1178,9 @@ paths:
                   description: "`owner/repo` as the hub serves it, any case"
                 enabled:
                   type: boolean
+                remind:
+                  description: "With `enabled: false`: raise a Needs-you card that offers to turn an autostart repo back on. The unreadable-repo banner sends it; a press of the repo's own switch does not"
+                  type: boolean
               required:
                 - repo
                 - enabled

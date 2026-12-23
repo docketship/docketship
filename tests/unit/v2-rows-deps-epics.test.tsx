@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // /v2/rows Group by Deps draws epic rows as nodes beside story rows, one edge per `blockedBy` link (#5168; mockup reqts/mockups/v2-subpages/rows-views.html).
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PageRow } from '../../src/core/page-rows-types.js'
@@ -127,7 +128,8 @@ describe('/v2/rows bodies respect the repo and URL filters (docketship#5458)', (
   afterEach(() => localStorage.clear())
 
   it('leaves out an epic of a repo the filter hides, even when it has done stories, and keeps a finished epic of a repo in view', () => {
-    history.replaceState(null, '', '/v2/rows?repos=o/r')
+    history.replaceState(null, '', '/v2/rows')
+    onlyReposOn('o/r')
     mountRows(MIXED)
     fireEvent.click(group('EPIC'))
     const heads = screen.getAllByTestId('v2-epic-header').map((h) => h.textContent ?? '')
@@ -161,13 +163,13 @@ describe('/v2/rows bodies respect the repo and URL filters (docketship#5458)', (
   })
 
   it('narrows the DEPS cards to the repo filter and to the page URL', () => {
-    history.replaceState(null, '', '/v2/rows?repos=o/r')
+    history.replaceState(null, '', '/v2/rows')
+    onlyReposOn('o/r')
     mountRows(MIXED)
     fireEvent.click(group('DEPS'))
     expect(screen.getAllByTestId('v2-dep-card').map((c) => c.getAttribute('data-node-id'))).toEqual(['o/r#1', 'o/r#2'])
     cleanup()
-    history.replaceState(null, '', '/v2/rows')
-    localStorage.clear()
+    onlyReposOn('o/r', 'x/y')
     mountRows(MIXED, { urlFilter: { repo: 'x/y' } })
     fireEvent.click(group('DEPS'))
     expect(screen.getAllByTestId('v2-dep-card').map((c) => c.getAttribute('data-node-id')).every((id) => id?.startsWith('x/y#'))).toBe(true)
@@ -208,7 +210,8 @@ describe('/v2/rows bodies respect the repo and URL filters (docketship#5458)', (
   it('reads the lifecycle of the one repo the filter shows, or of the repo the page URL names', async () => {
     const SUMMARY = { stories: 0, stageMoves: [], topPaths: [], slowestPaths: [], loops: [], flags: [], needsYou: { entries: 0, totalMs: 0, byStatus: [], byCause: [] }, stuck: [], board: [], boardStatuses: [] } as LifecycleSummary
     const load = vi.fn(async (_q: LifecycleQuery) => SUMMARY)
-    history.replaceState(null, '', '/v2/rows?repos=o/r')
+    history.replaceState(null, '', '/v2/rows')
+    onlyReposOn('o/r')
     mountRows(MIXED, { loadLifecycle: load })
     fireEvent.click(screen.getByRole('button', { name: 'FLOW' }))
     await waitFor(() => expect(load).toHaveBeenCalled())
@@ -227,7 +230,8 @@ describe('/v2/rows bodies respect the repo and URL filters (docketship#5458)', (
     const SUMMARY = { stories: 0, stageMoves: [], topPaths: [], slowestPaths: [], loops: [], flags: [], needsYou: { entries: 0, totalMs: 0, byStatus: [], byCause: [] }, stuck: [], board: [], boardStatuses: [] } as LifecycleSummary
     const load = vi.fn(async (_q: LifecycleQuery) => SUMMARY)
     const three = [...MIXED, storyIn(60, 'z/w', 'third repo story', null)]
-    history.replaceState(null, '', '/v2/rows?repos=o/r,x/y')
+    history.replaceState(null, '', '/v2/rows')
+    onlyReposOn('o/r', 'x/y')
     mountRows(three, { loadLifecycle: load })
     fireEvent.click(screen.getByRole('button', { name: 'FLOW' }))
     await waitFor(() => expect(load).toHaveBeenCalled())

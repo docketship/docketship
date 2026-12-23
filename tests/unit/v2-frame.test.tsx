@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The /v2 frame's MORE menu foot (build) and repo filter notice (hidden needs).
-import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DASH, EMERGENCY_KINDS, EmergencyBand, navHref, Panel, PanelErrorBoundary, useRead, V2Frame, type EmergencyItem, type EmergencyKind } from '../../src/page/v2/frame.js'
 import { BUSY_TIMEOUT_MS, useBusy } from '../../src/page/v2/busy.js'
@@ -8,12 +8,12 @@ import { useUndoable } from '../../src/page/use-undoable.js'
 import { Toggle } from '../../src/page/v2/settings-v2-parts.js'
 import { readFileSync } from 'node:fs'
 import { READ_TIMEOUT_MS } from '../../src/page/v2/read-cache.js'
-import { ALL_REPOS } from '../../src/page/repo-filter.js'
+import { holdRepoSwitches } from '../../src/page/repo-switches.js'
+import { settingsApi } from '../../src/page/settings-api.js'
 import './../helpers/test-owner.js'
 
-const repoFilter = { filter: ALL_REPOS, setFilter: () => undefined, includes: () => true } as unknown as Parameters<typeof V2Frame>[0]['repoFilter']
 const frame = (extra: { loadBuild?: () => Promise<string | null>; hiddenNeeds?: number | { total: number; byRepo: Readonly<Record<string, number>> }; knownRepos?: string[]; repoScope?: string; emergencies?: readonly EmergencyItem[] }, active: Parameters<typeof V2Frame>[0]['active'] = 'rows') =>
-  render(<V2Frame active={active} choice="system" onPick={() => undefined} knownRepos={['o/a']} repoFilter={repoFilter} moreMenu={<span>menu</span>} {...extra}>body</V2Frame>)
+  render(<V2Frame active={active} choice="system" onPick={() => undefined} knownRepos={['o/a']} moreMenu={<span>menu</span>} {...extra}>body</V2Frame>)
 afterEach(cleanup)
 
 describe('V2Frame', () => {
@@ -35,12 +35,10 @@ describe('V2Frame', () => {
     expect(within(screen.getAllByRole('banner')[0] as HTMLElement).getByTestId('v2-hidden-needs').textContent).toBe('3 hidden need you')
   })
 
-  it('names the hidden repos and their counts in the notice tooltip and the filter menu', () => {
+  it('names the hidden repos and their counts in the notice tooltip', () => {
     frame({ hiddenNeeds: { total: 3, byRepo: { 'acme/app': 2, 'acme/lib': 1 } }, knownRepos: ['acme/app', 'acme/lib'] })
     const banner = within(screen.getAllByRole('banner')[0] as HTMLElement)
-    expect(banner.getByTestId('v2-hidden-needs').getAttribute('title')).toBe('Waiting on the owner in hidden repos: acme/app 2, acme/lib 1')
-    fireEvent.click(banner.getByRole('button', { name: /^Repos:/ }))
-    expect(banner.getByText('acme/app (2 need you)')).toBeTruthy()
+    expect(banner.getByTestId('v2-hidden-needs').getAttribute('title')).toBe('Waiting on the owner in repos that are off: acme/app 2, acme/lib 1')
   })
 
   it('shows a loading label, not "0 OF 0 REPOS", until the repo list has loaded', () => {
@@ -48,15 +46,13 @@ describe('V2Frame', () => {
     expect(within(screen.getAllByRole('banner')[0] as HTMLElement).getByRole('button', { name: /^Repos:/ }).textContent).toBe('REPOS… ▾')
   })
 
-  it('says no repos are known, with a Settings link, in place of All and None when the repo list is empty', () => {
+  it('says no repos are known, with a Settings link, when the repo list is empty', () => {
     frame({ knownRepos: [] })
     const banner = within(screen.getAllByRole('banner')[0] as HTMLElement)
     fireEvent.click(banner.getByRole('button', { name: /^Repos:/ }))
-    const group = banner.getByRole('group', { name: 'Repos in view' })
+    const group = banner.getByRole('group', { name: 'Repos docketship works in' })
     expect(within(group).getByText('No repos read yet')).toBeTruthy()
     expect(within(group).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(navHref('settings'))
-    expect(within(group).queryByRole('button', { name: 'All' })).toBeNull()
-    expect(within(group).queryByRole('button', { name: 'None' })).toBeNull()
   })
 
   it('shows no notice for a zero count', () => {
@@ -301,25 +297,25 @@ describe('RepoFilter dismiss (#5467)', () => {
   const open = (): void => {
     frame({ knownRepos: ['o/a', 'o/b'] })
     fireEvent.click(banner().getByRole('button', { name: /^Repos:/ }))
-    expect(banner().getByRole('group', { name: 'Repos in view' })).toBeTruthy()
+    expect(banner().getByRole('group', { name: 'Repos docketship works in' })).toBeTruthy()
   }
 
   it('closes on Escape', () => {
     open()
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(banner().queryByRole('group', { name: 'Repos in view' })).toBeNull()
+    expect(banner().queryByRole('group', { name: 'Repos docketship works in' })).toBeNull()
   })
 
   it('closes on a click outside the filter', () => {
     open()
     fireEvent.mouseDown(document.body)
-    expect(banner().queryByRole('group', { name: 'Repos in view' })).toBeNull()
+    expect(banner().queryByRole('group', { name: 'Repos docketship works in' })).toBeNull()
   })
 
   it('stays open on a click inside the checklist', () => {
     open()
     fireEvent.mouseDown(banner().getByRole('checkbox', { name: 'o/a' }))
-    expect(banner().getByRole('group', { name: 'Repos in view' })).toBeTruthy()
+    expect(banner().getByRole('group', { name: 'Repos docketship works in' })).toBeTruthy()
   })
 })
 
@@ -481,5 +477,44 @@ describe('44x44 px hit areas (docketship#5466, interface rule 1)', () => {
     cleanup()
     render(<Toggle checked={false} label="Autostart" onToggle={async () => undefined} />)
     expect(screen.getByRole('switch', { name: 'Autostart' }).classList.contains('v2-hit')).toBe(true)
+  })
+})
+
+describe('the REPOS menu is the repo switch', () => {
+  const list = [{ repo: 'o/a', enabled: true }, { repo: 'o/b', enabled: true }, { repo: 'o/off', enabled: false }]
+  const open = (): ReturnType<typeof within> => {
+    act(() => holdRepoSwitches(list))
+    frame({ knownRepos: ['o/a', 'o/b'] })
+    fireEvent.click(banner().getByRole('button', { name: /^Repos:/ }))
+    return within(banner().getByRole('group', { name: 'Repos docketship works in' }))
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  it('lists every repo the hub serves, a repo that is off unticked, with no button that flips them all', () => {
+    const menu = open()
+    expect((menu.getAllByRole('checkbox') as HTMLInputElement[]).map((box) => box.checked)).toEqual([true, true, false])
+    expect(menu.getByText('o/off · off')).toBeTruthy()
+    expect(banner().getByRole('button', { name: 'Repos: 2 of 3 repos' })).toBeTruthy()
+    expect(menu.queryAllByRole('button')).toEqual([])
+  })
+
+  it('turns a repo off on the hub when it is unticked, and shows it off once the hub has answered', async () => {
+    let answer: (list: Array<{ repo: string; enabled: boolean }>) => void = () => undefined
+    const press = vi.spyOn(settingsApi, 'setRepoEnabled').mockReturnValue(new Promise((resolve) => { answer = resolve }))
+    const menu = open()
+    fireEvent.click(menu.getByRole('checkbox', { name: 'o/b' }))
+    await waitFor(() => expect(press).toHaveBeenCalledWith('o/b', false))
+    const saving = menu.getByRole('checkbox', { name: 'o/b · saving…' }) as HTMLInputElement
+    expect([saving.checked, saving.disabled]).toEqual([true, true])
+    await act(async () => answer(list.map((r) => (r.repo === 'o/b' ? { ...r, enabled: false } : r))))
+    expect((menu.getByRole('checkbox', { name: 'o/b · off' }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('keeps the repo on and says so when the hub refuses', async () => {
+    vi.spyOn(settingsApi, 'setRepoEnabled').mockRejectedValue(new Error('HTTP 503'))
+    const menu = open()
+    fireEvent.click(menu.getByRole('checkbox', { name: 'o/b' }))
+    expect((await menu.findByRole('alert')).textContent).toBe('o/b was not turned off: HTTP 503')
+    expect((menu.getByRole('checkbox', { name: 'o/b' }) as HTMLInputElement).checked).toBe(true)
   })
 })

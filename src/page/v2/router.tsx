@@ -18,7 +18,6 @@ import type { ViewsApi } from '../views-api.js'
 import { FRAME, KnownReposContext, MoreLinks, StatusLine, st, useV2Theme, V2Frame } from './frame.js'
 import { readEntry, writeEntry } from './read-cache.js'
 import { knownRepoNames } from '../repo-filter.js'
-import { useRepoFilter } from '../use-repo-filter.js'
 import { HomeV2, type HomeV2Props } from './home-v2.js'
 import { LessonsV2, type LessonsV2Props } from './lessons-v2.js'
 import { MergeLaneV2, type MergeLaneV2Props } from './merge-lane-v2.js'
@@ -124,9 +123,8 @@ const titleOf = (page: V2RouteId | null): string => (page === null ? 'No page ·
 /** A page-shaped message inside the frame (header, nav, one `main`), for a screen that is no page: a status line and what the owner can do next. docketship#5467: these were bare text before. */
 function V2Notice({ active, state, lead, storage, children }: { active: Parameters<typeof V2Frame>[0]['active']; state: string; lead: string; storage: Storage | undefined; children: ReactNode }): JSX.Element {
   const { choice, pick } = useV2Theme(storage)
-  const repoFilter = useRepoFilter()
   return (
-    <V2Frame active={active} variant="sub" choice={choice} onPick={pick} knownRepos={[]} repoFilter={repoFilter} moreMenu={<MoreLinks active={active} />}>
+    <V2Frame active={active} variant="sub" choice={choice} onPick={pick} knownRepos={[]} moreMenu={<MoreLinks active={active} />}>
       <StatusLine state={state} red={false} lead={lead}>{null}</StatusLine>
       {children}
     </V2Frame>
@@ -139,14 +137,13 @@ const ROWS_SKELETON_ROWS = 6
 /** The Rows route while the first read has no answer: the frame with Rows marked, `Reading rows…` in its status line; after 20 s it says so and offers a reload. */
 function RowsPending({ storage }: { storage: Storage | undefined }): JSX.Element {
   const { choice, pick } = useV2Theme(storage)
-  const repoFilter = useRepoFilter()
   const [silent, setSilent] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setSilent(true), 20_000)
     return () => clearTimeout(timer)
   }, [])
   return (
-    <V2Frame active="rows" variant="sub" choice={choice} onPick={pick} knownRepos={[]} repoFilter={repoFilter} moreMenu={<MoreLinks active="rows" />}>
+    <V2Frame active="rows" variant="sub" choice={choice} onPick={pick} knownRepos={[]} moreMenu={<MoreLinks active="rows" />}>
       <StatusLine state="LOADING" red={false} lead="ROWS">Reading rows…</StatusLine>
       <div data-testid="v2-rows-pending" aria-busy="true" style={st(`${FRAME} padding: 22px 26px`)}>
         <Skeleton label="row sections" rows={ROWS_SKELETON_ROWS} rowHeight={52} gap={12} />

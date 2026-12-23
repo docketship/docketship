@@ -19,6 +19,7 @@ import { MONO, Panel, st } from './frame.js'
 import { startVisiblePoll } from './visible-poll.js'
 import { CARD, type Discuss } from './settings-v2-general.js'
 import { limitsProblems, thresholdProblem, totalColumnLabel, totalColumnName } from './settings-v2-model.js'
+import { holdRepoSwitches } from '../repo-switches.js'
 import { Act, Fail, Foot, Head, NOTE, Num, Sel, Tag, Toggle, Warn } from './settings-v2-parts.js'
 import { Skeleton } from './skeleton.js'
 import { Advanced } from './remembered-open.js'
@@ -493,7 +494,9 @@ export function ReposCard({ api, onChanged, discuss }: { api: Pick<SettingsApi, 
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const flip = (repo: string, next: boolean): Promise<unknown> => {
     const run = queue.current.then(async () => {
-      setRepos(await api.setRepoEnabled(repo, next))
+      const list = await api.setRepoEnabled(repo, next)
+      setRepos(list)
+      holdRepoSwitches(list)
       onChanged?.()
     })
     queue.current = run.catch(() => undefined)

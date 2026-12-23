@@ -327,7 +327,6 @@ export function LessonsV2({ api, askWhy, repos, storage, now = browserClock, loa
       choice={choice}
       onPick={pick}
       knownRepos={knownRepos}
-      repoFilter={repoFilter}
       loadBuild={loadBuild}
       hiddenNeeds={hiddenNeeds}
       moreMenu={<MoreLinks active="lessons" />}
@@ -401,7 +400,7 @@ export function LessonsV2({ api, askWhy, repos, storage, now = browserClock, loa
                 {groups.length === 0 ? (
                   <>
                     <div style={st('font-weight: 600; letter-spacing: 0.04em')}>{titleOf.toUpperCase()}{bubble}</div>
-                    <p style={st('margin: 12px 0 8px; font-size: 12px; color: var(--v2-faint)')}>{quiet && model.total === 0 ? (hiddenLessons > 0 ? `${plural(hiddenLessons, 'lesson', 'lessons')} hidden by the repo filter` : 'No lesson is stored yet.') : <>No lesson matches these filters. {clearButton}</>}</p>
+                    <p style={st('margin: 12px 0 8px; font-size: 12px; color: var(--v2-faint)')}>{quiet && model.total === 0 ? (hiddenLessons > 0 ? `${plural(hiddenLessons, 'lesson', 'lessons')} in repos that are off` : 'No lesson is stored yet.') : <>No lesson matches these filters. {clearButton}</>}</p>
                   </>
                 ) : null}
                 {groups.map((id, index) => {

@@ -61,7 +61,7 @@ async function rig(autostart: string[] | null = ['acme/app']): Promise<Rig> {
 
 interface Card { key: string; title: string; presentation: { section: string; label: string; decision?: { question: string; options: Array<{ op: string; label: string }> } } }
 const needs = async (r: Rig): Promise<Card[]> => ((await (await fetch(`${r.base}/api/rows?section=needs-you&$limit=500`, { headers: auth })).json()) as { data: Card[] }).data
-const switchRepo = (r: Rig, repo: string, enabled: boolean): Promise<Response> => fetch(`${r.base}/api/repo-settings:switch`, { method: 'POST', headers: auth, body: JSON.stringify({ repo, enabled }) })
+const switchRepo = (r: Rig, repo: string, enabled: boolean, remind = true): Promise<Response> => fetch(`${r.base}/api/repo-settings:switch`, { method: 'POST', headers: auth, body: JSON.stringify({ repo, enabled, ...(enabled ? {} : { remind }) }) })
 const prefs = async (r: Rig): Promise<Record<string, string>> => Object.fromEntries(Object.entries(await r.shared.getAllRecords('prefs')).map(([key, record]) => [key, (record as { value: string }).value]))
 
 describe('the needs card of an autostart repo that is switched off (docketship#4304)', () => {
@@ -87,13 +87,11 @@ describe('the needs card of an autostart repo that is switched off (docketship#4
     expect(await needs(none)).toEqual([])
   })
 
-  it('says the time was not recorded for a repo switched off before the hub kept it', async () => {
+  it('holds no card for an autostart repo the owner turned off by its own switch', async () => {
     const r = await rig()
-    await r.shared.putRecords('prefs', { 'repos:disabled': { value: '["acme/app"]' } })
-    await fetch(`${r.base}/api/system:refresh`, { method: 'POST', headers: auth, body: '{}' }).catch(() => undefined)
-    await switchRepo(r, 'acme/lib', true)
-    const [card] = await needs(r)
-    expect(card?.presentation.label).toBe('Switched off at a time the hub did not record')
+    await switchRepo(r, 'acme/app', false, false)
+    expect((await prefs(r))['repos:disabled']).toBe('["acme/app"]')
+    expect(await needs(r)).toEqual([])
   })
 
   it('turns the repo on when the card is pressed, drops the card, and journals the press', async () => {

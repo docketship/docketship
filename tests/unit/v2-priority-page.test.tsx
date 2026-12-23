@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship#5082: the /v2/priority page reads the same order service as /priority and keeps its functions: repo choice, drag reorder, Select with move actions, and the blocker rule.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import type { ComponentProps } from 'react'
@@ -554,7 +555,8 @@ describe('PriorityV2 build and hidden repos (docketship#5170)', () => {
   })
 
   it('counts the owner-queue rows of repos the filter hides under the repo filter', async () => {
-    history.replaceState(null, '', '/v2/priority?repos=acme/app')
+    history.replaceState(null, '', '/v2/priority')
+    onlyReposOn('acme/app')
     mount({}, undefined, undefined, { loadBuild: async () => null, loadAttention: async () => [needRow('acme/app', 1), needRow('acme/lib', 2)] })
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
   })

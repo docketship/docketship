@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // docketship#5082: /v2/lessons reads and presses the same hub routes as /lessons (`LessonsApi`) and keeps its functions: a chip per state and per repo, Accept on a proposed lesson, Retire on an active one, and no control that edits a lesson.
+import { onlyReposOn } from '../helpers/repo-switches.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -132,7 +133,8 @@ describe('LessonsV2 (docketship#5082)', () => {
 
   it('narrows to the repos the header filter has in view', async () => {
     localStorage.clear()
-    history.replaceState(null, '', '/v2/lessons?repos=acme%2Fapp')
+    history.replaceState(null, '', '/v2/lessons')
+    onlyReposOn('acme/app')
     try {
       await mount(fakeApi([pageLesson(1), pageLesson(2, { repo: 'acme/app' }), pageLesson(3, { repo: '*' })]))
       expect(ids()).toEqual(['L-2', 'L-3'])
@@ -143,10 +145,11 @@ describe('LessonsV2 (docketship#5082)', () => {
 
   it('says how many lessons the repo filter hides when it hides them all, not that none is stored', async () => {
     localStorage.clear()
-    history.replaceState(null, '', '/v2/lessons?repos=acme%2Fapp')
+    history.replaceState(null, '', '/v2/lessons')
+    onlyReposOn('acme/app')
     try {
       await mount(fakeApi([pageLesson(1, { repo: 'acme/other' }), pageLesson(2, { repo: 'acme/other' })]))
-      expect(screen.getByText('2 lessons hidden by the repo filter')).toBeTruthy()
+      expect(screen.getByText('2 lessons in repos that are off')).toBeTruthy()
       expect(screen.queryByText('No lesson is stored yet.')).toBeNull()
     } finally {
       history.replaceState(null, '', '/')
@@ -180,7 +183,8 @@ describe('LessonsV2 hidden repos (docketship#5357)', () => {
   afterEach(() => history.replaceState(null, '', '/'))
 
   it('counts the owner-queue rows of repos the filter hides under the repo filter', async () => {
-    history.replaceState(null, '', '/v2/lessons?repos=acme/app')
+    history.replaceState(null, '', '/v2/lessons')
+    onlyReposOn('acme/app')
     await mount(undefined, undefined, { loadBuild: async () => null, loadAttention })
     expect((await screen.findByTestId('v2-hidden-needs')).textContent).toBe('1 hidden need you')
   })

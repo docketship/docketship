@@ -413,8 +413,11 @@ describe('repo-settings', () => {
     const off = await post(r, '/api/repo-settings:switch', { repo: 'ACME/app', enabled: false })
     expect(off.status).toBe(200)
     expect(await off.json()).toMatchObject([{ repo: 'acme/app', enabled: false }, { repo: 'acme/lib', enabled: true }])
-    // docketship#4304: the switch also stamps when the repo went off, for the needs card of an autostart repo left off.
-    expect(await records(r)).toEqual({ 'repos:disabled': '["acme/app"]', 'repo-off-at:acme/app': NOW.toISOString() })
+    // No instant: the owner's own switch raises no card that offers to undo it.
+    expect(await records(r)).toEqual({ 'repos:disabled': '["acme/app"]', 'repo-off-at:acme/app': '' })
+    await post(r, '/api/repo-settings:switch', { repo: 'acme/app', enabled: true })
+    await post(r, '/api/repo-settings:switch', { repo: 'acme/app', enabled: false, remind: true })
+    expect((await records(r))['repo-off-at:acme/app']).toBe(NOW.toISOString())
     const on = await post(r, '/api/repo-settings:switch', { repo: 'Acme/App', enabled: true })
     expect(await on.json()).toMatchObject([{ repo: 'acme/app', enabled: true }, { repo: 'acme/lib', enabled: true }])
     expect(await records(r)).toEqual({ 'repos:disabled': '[]', 'repo-off-at:acme/app': '' })

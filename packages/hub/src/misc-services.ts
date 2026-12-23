@@ -168,12 +168,12 @@ export class RepoSettingsService {
   async switch(data: unknown, params: Params): Promise<RepoSetting[]> {
     const parsed = serviceSchemas['repo-settings'].switch.data.safeParse(data)
     if (!parsed.success) throw new BadRequest('body needs a repo string and an enabled boolean', { issues: parsed.error.issues })
-    const { repo: wanted, enabled } = parsed.data
+    const { repo: wanted, enabled, remind } = parsed.data
     const repo = this.github.repos().find((name) => name.toLowerCase() === wanted.toLowerCase())
     if (repo === undefined) throw new NotFound(`this hub serves no GitHub repo ${wanted}`)
     if (this.writes === undefined) throw new NotImplemented('This hub has no shared store to write the repo switch to')
     const wasEnabled = !(await this.disabled()).includes(repo.toLowerCase())
-    await this.writes.setRepoEnabled(repo, enabled)
+    await this.writes.setRepoEnabled(repo, enabled, remind === true)
     await this.settle?.()
     await this.journalSwitch(repo, enabled, wasEnabled, params)
     return this.list()
