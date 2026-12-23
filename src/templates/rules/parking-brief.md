@@ -14,10 +14,10 @@ A brief that asks {{owner.name}} to do any hands-on step carries a sixth part af
   - Changes: the resources the commands change, or `read-only`.
   - Paste back: the output this thread needs (for example the last 30 lines, or the resource summary).
   ```bash
-  cd infra/platform
+  cd ~/work/platform/infra/platform
   pulumi up --stack prod
   ```
-The fenced block holds the exact commands, one per line, and nothing else. Its first command is a `cd` into the directory the commands run from (`cd ~` when any directory works); `brief post` refuses a Run block that starts with anything else. A brief with a `- Run:` part recommends running it: the `(Recommended)` option is the one that means the owner runs the step, and the card replaces that option with the Run steps. When Claude recommends against running, the brief carries no `- Run:` part. "{{owner.name}} runs `pulumi up`" in Why owner or Evidence, with no `- Run:` part, leaves {{owner.name}} with nothing to copy. Options never carry the command. A step with no command (a form in a browser) lists numbered lines (`1. Open ...`) in place of the fenced block, with the page's URL under Where; the card shows them as steps with an `I did this` button.
+The fenced block holds the exact commands, one per line, and nothing else. Its first command is a `cd` to an absolute path or a `~/` path (`cd ~` when any directory works), so the block runs from any terminal; `brief post` refuses a Run block that starts with a relative `cd`, `cd -` or anything else. The path above is an example: the thread writes its own repo checkout's absolute path. A brief with a `- Run:` part recommends running it: the `(Recommended)` option is the one that means the owner runs the step, and the card replaces that option with the Run steps. When Claude recommends against running, the brief carries no `- Run:` part. "{{owner.name}} runs `pulumi up`" in Why owner or Evidence, with no `- Run:` part, leaves {{owner.name}} with nothing to copy. Options never carry the command. A step with no command (a form in a browser) lists numbered lines (`1. Open ...`) in place of the fenced block, with the page's URL under Where; the card shows them as steps with an `I did this` button.
 
 A step that runs after a PR merges is a `- Run:` part with `When: after #<PR> merges`. The question never folds the merge and the step into one ask ("run this after the merge, or drop it?"). The hub holds the card until the PR merges, and the PR's own card asks for the merge.
 

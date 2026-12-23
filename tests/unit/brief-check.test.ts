@@ -62,8 +62,19 @@ describe('brief check: the Run block starts with cd', () => {
     expect(checkBrief(withRun(['cd ~', 'aws sts get-caller-identity']))).toEqual([])
   })
 
-  it('passes a Run block whose first line is a # comment and second is cd', () => {
-    expect(checkBrief(withRun(['# apply prod', 'cd infra/platform', 'pulumi up --stack prod']))).toEqual([])
+  it('passes a Run block whose first line is a # comment and second is an absolute cd', () => {
+    expect(checkBrief(withRun(['# apply prod', 'cd ~/work/platform/infra/platform', 'pulumi up --stack prod']))).toEqual([])
+  })
+
+  it.each(['cd infra/platform', 'cd -', 'cd ../platform', 'cd "$base/wt"'])('fails a Run block that starts with the relative `%s`', (line) => {
+    const problems = checkBrief(withRun([line, 'pulumi up --stack prod']))
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain(`\`${line}\``)
+    expect(problems[0]).toContain('absolute path')
+  })
+
+  it.each(['cd /srv/work/platform', 'cd "$HOME/work/platform"', 'cd ~'])('passes a Run block that starts with `%s`', (line) => {
+    expect(checkBrief(withRun([line, 'pulumi up --stack prod']))).toEqual([])
   })
 
   it('ignores a shell fence in Evidence when the brief has no Run part', () => {

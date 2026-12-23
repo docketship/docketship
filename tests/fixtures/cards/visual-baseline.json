@@ -1,0 +1,436 @@
+{
+  "approved-card-stale-keeps-live-card": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "asking-over-held-pr": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "asking-over-parked-story": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "asking-over-red-pr": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "ended-claims-done": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "ended-errored": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "ended-missing": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "ended-question-free-prose": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "ended-question-lettered": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "ended-question-production-data": {
+    "390": [
+      "V3",
+      "V6",
+      "V8"
+    ],
+    "1280": [
+      "V3",
+      "V6",
+      "V8"
+    ]
+  },
+  "ended-question-with-brief": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "env-red-branch-head": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "epic-activate-proposed": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "epic-verify-all-stories-closed": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "failed-held-relaunch": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "lesson-promote": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "lesson-promote-stale-rule-pr": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "pr-closing-closed": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "pr-mergeable": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "pr-red-fix-note-stale-checker": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "pr-verify-failed": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "pr-verify-unrun": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "stalled-no-first-reply": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "stalled-quiet": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-answer-bare-class-tag": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-answer-budget-park": {
+    "390": [
+      "V3",
+      "V6"
+    ],
+    "1280": [
+      "V3",
+      "V6"
+    ]
+  },
+  "story-answer-looks-done": {
+    "390": [
+      "V3",
+      "V6"
+    ],
+    "1280": [
+      "V3",
+      "V6"
+    ]
+  },
+  "story-answer-no-question": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "story-answer-parked-twice": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-answer-run-after-merge": {
+    "390": [
+      "V8"
+    ],
+    "1280": [
+      "V8"
+    ]
+  },
+  "story-answer-run-after-merge-closed": {
+    "390": [
+      "V8"
+    ],
+    "1280": [
+      "V8"
+    ]
+  },
+  "story-answer-run-block": {
+    "390": [
+      "V8"
+    ],
+    "1280": [
+      "V8"
+    ]
+  },
+  "story-answer-steps-block": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-approve-owner-inputs": {
+    "390": [
+      "V6",
+      "V8"
+    ],
+    "1280": [
+      "V6",
+      "V8"
+    ]
+  },
+  "story-approve-spec": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "story-closed-with-owner-items": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-comparing-attempts": {
+    "390": [
+      "V3",
+      "V6"
+    ],
+    "1280": [
+      "V3",
+      "V6"
+    ]
+  },
+  "story-define": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-deploy-wait-run-step": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-done-claimed-unticked": {
+    "390": [
+      "V3",
+      "V6"
+    ],
+    "1280": [
+      "V3",
+      "V6"
+    ]
+  },
+  "story-repro": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-review": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "story-verify-failed": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "waiting-on-budget-grant": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "waiting-on-held-pr-other-ask": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "waiting-on-imperative-task": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "waiting-on-last-message-repo-files": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "waiting-on-last-message-steps": {
+    "390": [
+      "V6",
+      "V8"
+    ],
+    "1280": [
+      "V6",
+      "V8"
+    ]
+  },
+  "waiting-on-plain-question": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "waiting-on-red-pr-merge-ask": {
+    "390": [
+      "V3"
+    ],
+    "1280": [
+      "V3"
+    ]
+  },
+  "waiting-on-secret-question": {
+    "390": [
+      "V6"
+    ],
+    "1280": [
+      "V6"
+    ]
+  },
+  "waiting-on-verified-epic": {
+    "390": [
+      "V3",
+      "V6"
+    ],
+    "1280": [
+      "V3",
+      "V6"
+    ]
+  }
+}
