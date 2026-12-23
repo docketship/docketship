@@ -78,6 +78,7 @@ A minimal file, adapted from `config.example.json`:
 | `archiveQuietThreads` | boolean | not set; nothing is archived | `true` archives, in T3, a thread docketship settled with no open question, so it leaves the project list. |
 | `checkoutRoots` | array of strings, at least one | not set; setup scans `Sites`, `code`, `src`, `dev`, `projects` and `work` under `~/` | Directories where this Mac keeps git checkouts; setup records the answer. |
 | `maxThreads` | positive integer | not set | The cap on threads running at once, as setup records it. The hub's launch step queues a start at the cap. |
+| `maxConcurrentChecks` | positive integer | `2` | The most Done-when checks this machine's agent runs at once. A check over the cap waits for a free slot; its time limit still counts while it waits. |
 | `modelSelect` | object | none | Rules for the Auto model pick. See "modelSelect". |
 | `openrouter` | object (strict) | none | The weekly OpenRouter allowance. See "openrouter". |
 | `answerPass` | object (strict) | none; every question reaches you | A command that answers routine thread questions. See "Command blocks". |

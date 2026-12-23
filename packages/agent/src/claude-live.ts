@@ -73,6 +73,7 @@ export function createClaudeCodeAgent(options: ClaudeCodeAgentOptions): AgentT3 
     openThread: async () => noT3(),
     environmentId: () => null,
     warn: (message) => console.warn(message),
+    ...(config.maxConcurrentChecks === undefined ? {} : { maxConcurrentChecks: config.maxConcurrentChecks }),
     checks: options.checks ?? createCheckRuns({ projects: registry.registryProjects, execute: executeDoneCheck, io: realDoneCheckIo, now: () => new Date(), batchLogDir: join(config.stateDir, BATCH_LOG_DIR) }),
     verify: createVerifyRuns(),
     machine: realMachineOps({ config, hub: options.hub }),
