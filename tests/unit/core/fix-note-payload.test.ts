@@ -39,6 +39,7 @@ const PAYLOADS: ReadonlyArray<readonly [string, FixNotePayload, FixNoteClass]> =
   ['done-when-rewrite', { kind: 'done-when-rewrite', subject: 'story #2261' }, { kind: 'done-when-rewrite', subject: 'story #2261' }],
   ['hygiene-one-fix', { kind: 'hygiene-one-fix' }, { kind: 'hygiene-one-fix' }],
   ['merge-held', { kind: 'merge-held', holds: 'auth / migration' }, { kind: 'merge-held', holds: 'auth / migration' }],
+  ['new-pr-wait', { kind: 'new-pr-wait' }, { kind: 'new-pr-wait' }],
 ]
 
 describe('classifyFixNote reads a typed payload with no regex match', () => {

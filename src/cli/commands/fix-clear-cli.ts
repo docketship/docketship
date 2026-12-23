@@ -26,8 +26,8 @@ const HUB_TIMEOUT_MS = 10_000
 /** The reasons on a red PR that a Fix thread clears: a failed check or a merge conflict. */
 const CLEARABLE = new Set(['checks', 'conflict'])
 
-/** The Fix-note classes (`classifyFixNote`) whose Fix waits on a person, on the launch cap, on a spent relaunch, on a provider quota (docketship#5439) or on a Claude sign-in (docketship#5521): a Fix thread alone does not clear the row (docketship#3260, `reqts/auto-fix.md`). */
-const GATED_NOTE_KINDS = new Set(['story-wait', 'spent', 'attempts-spent', 'asked-james', 'asked-person', 'pr-label', 'done-when-rewrite', 'relaunch-lost', 'merge-held', 'hygiene-one-fix', 'quota', 'auth'])
+/** The Fix-note classes (`classifyFixNote`) whose Fix waits on a person, on the launch cap, on a spent relaunch, on a provider quota (docketship#5439), on a Claude sign-in (docketship#5521) or on the new-PR wait (docketship#342): a Fix thread alone does not clear the row (docketship#3260, `reqts/auto-fix.md`). */
+const GATED_NOTE_KINDS = new Set(['story-wait', 'spent', 'attempts-spent', 'asked-james', 'asked-person', 'pr-label', 'done-when-rewrite', 'relaunch-lost', 'merge-held', 'hygiene-one-fix', 'quota', 'auth', 'new-pr-wait'])
 
 interface BlockingRow {
   ref: string

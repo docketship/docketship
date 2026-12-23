@@ -30,6 +30,8 @@ const RELAUNCH_LOST = 'Fix thread is not listed in T3 after its relaunch'
 const REVIEW_RELAUNCH_LOST = 'Review thread is not listed in T3 after its relaunch'
 const AUTH_END = "Thread stopped: Claude could not sign in (run `claude auth login` on the thread's machine)"
 const HYGIENE_ONE_FIX = 'hygiene still red after its one automatic Fix'
+/** docketship#2, #342: the prose note of a PR inside the new-PR wait (`NEW_PR_NOTE` in src/launch/autostart.ts); an older hub writes it with no marker. */
+const NEW_PR_WAIT = 'this PR opened minutes ago; its author thread may not have linked it yet'
 
 /** Why a launch-fault note says the Fix did not start. */
 function faultCauseOf(note: string): FixFaultCause {
@@ -60,6 +62,7 @@ export function legacyFixNoteOf(text: string): FixNotePayload | null {
   const quota = QUOTA_END.exec(text)
   if (quota !== null) return { kind: 'quota', provider: quota[1]!, ...(quota[2] === undefined ? {} : { resetAt: quota[2] }) }
   if (text === HYGIENE_ONE_FIX) return { kind: 'hygiene-one-fix' }
+  if (text === NEW_PR_WAIT) return { kind: 'new-pr-wait' }
   const ended = readFixEnded(text)
   if (ended?.kind === 'james') return { kind: 'asked-james', text: ended.text }
   if (ended?.kind === 'person') return { kind: 'asked-person', text: ended.text }

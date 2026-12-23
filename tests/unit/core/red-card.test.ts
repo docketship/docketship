@@ -159,6 +159,20 @@ describe('redDecision on a PR whose own label holds its Fix', () => {
   })
 })
 
+// docketship#342: the new-PR wait note keeps the card words it had as prose, so the card text does not change when the note carries a typed kind.
+describe('redDecision on a PR inside the new-PR wait', () => {
+  const p = { section: 'needs-you', need: 'fix', primary: 'fix', label: 'Red: checks failing', actions: [{ op: 'fix' }, { op: 'close-pr' }] } as unknown as Presentation
+  const prose = 'this PR opened minutes ago; its author thread may not have linked it yet'
+  it('reads the note to the owner, for the prose note and the marked one', () => {
+    for (const note of [prose, `${prose} <!-- docketship:fix-note {"kind":"new-pr-wait"} -->`]) {
+      const d = redDecision(p, note)
+      expect(d.question).toBe('Red: checks failing. Fix again?')
+      expect(d.why).toBe(`The Fix note reads: ${prose}.`)
+      expect(d.options.map((o) => o.op)).toEqual(['fix', 'close-pr'])
+    }
+  })
+})
+
 // docketship#3260: a row whose three Fix attempts all ended gets the spent-Fix card, since automation launches no more on that head sha.
 describe('redDecision on a PR whose three Fix attempts ended', () => {
   const p = { section: 'needs-you', need: 'fix', primary: 'fix', label: 'Red: checks failing', actions: [{ op: 'fix' }, { op: 'close-pr' }] } as unknown as Presentation

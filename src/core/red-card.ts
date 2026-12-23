@@ -183,6 +183,12 @@ export function redDecision(p: Presentation, fixNote: string | null | undefined,
         options: [...openIt, ...option('close-pr')],
       }
     }
+    case 'new-pr-wait':
+      return {
+        question: `Red: ${reasons}. Fix again?`,
+        why: 'The Fix note reads: this PR opened minutes ago; its author thread may not have linked it yet.',
+        options: fixThenClose,
+      }
     case 'bridge-wait':
     case 'other':
       return {
