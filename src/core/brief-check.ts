@@ -40,15 +40,18 @@ export function recommendationProblems(recommendation: string, groups: readonly 
   return opens ? [] : [`the Recommendation opens with "${lead}" but the option marked (Recommended) is "${label}"; open the Recommendation with that label word for word`]
 }
 
-/** The owner, 2026-11-23: the paste block names where it runs from. The problem when the block's first command is not a `cd`; an empty list when it is, or when the block holds no Run. */
+/** A `cd` to an absolute path, a `~` path or a `$HOME` path: the only forms that work from any terminal (reqts/needs-card-visual-audit.md, V8). */
+const ABSOLUTE_CD = /^cd\s+["']?(\/|~|\$HOME\/)/
+
+/** The owner, 2026-11-23: the paste block names where it runs from, and from any terminal (V8, 2026-12-22). The problem when the block's first command is not a `cd` to an absolute or `~` path; an empty list when it is, or when the block holds no Run. */
 function runCdProblems(block: string): string[] {
   // The Run part is the last part of a brief, so the check reads from its label on; a shell fence in Evidence is not part of it.
   const lines = block.split('\n')
   const at = lines.findIndex((l) => runLabelOf(l) !== null)
   if (at < 0) return []
   const first = parseOwnerRun(lines.slice(at).join('\n'))?.commands.find((c) => !c.startsWith('#'))
-  if (first === undefined || /^cd\s+\S/.test(first)) return []
-  return [`the Run block's first command is \`${first}\`: start the block with a \`cd\` line into the directory the commands run from (\`cd ~\` for a step that runs from any directory)`]
+  if (first === undefined || ABSOLUTE_CD.test(first)) return []
+  return [`the Run block's first command is \`${first}\`: start the block with a \`cd\` line into an absolute path or a \`~/\` path, so it works from any terminal (\`cd ~\` for a step that runs from any directory)`]
 }
 
 /** The brief parts the card shows to its reader as written to "you". Evidence quotes logs and comments, and Run holds commands, so neither is read. */

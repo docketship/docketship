@@ -371,6 +371,12 @@ export const COMMANDS: CliCommand[] = [
     run: async (argv) => (await import('./commands/brief-cli.js')).briefMain(argv),
   },
   {
+    name: 'card-audit',
+    hidden: true,
+    usage: 'card-audit snapshot [--hub <url>] [--out <dir>] [--bundle <dir>] | card-audit grade <run-dir> [--vision]',
+    run: async (argv) => (await import('./commands/card-audit-cli.js')).cardAuditMain(argv),
+  },
+  {
     name: 'run',
     hidden: true,
     usage: 'run post <owner/repo> <number> --file <json> | run backfill [--apply] [--config <path>]',

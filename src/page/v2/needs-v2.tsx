@@ -857,7 +857,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
     return (
       <Panel id="decision-card" label="Decision card" title="Decision card" style={`${FRAME} padding: 0; position: relative`} onDiscuss={discussPanel}>
         {(bubble) => (
-          <div ref={cardRef} tabIndex={-1} data-testid="v2-needs-card">
+          <div ref={cardRef} tabIndex={-1} data-testid="v2-needs-card" data-row-key={row.key ?? ''}>
             <div className="v2-nd-grid">
               <section data-region="ask" className="v2-nd-left v2-nd-ask">
                 <Cap>ASK</Cap>
