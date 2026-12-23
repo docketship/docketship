@@ -2,6 +2,7 @@
 // Shadow run: this module makes no GitHub call and writes nothing. It computes no state; every parser it
 // calls is the one `classify` and the picker already use, so a difference in the shadow log is a real difference.
 
+import { closingIssuesFromBody } from '../../../../src/github-mirror/closing-keywords.js'
 import { storyKeysRefsIn } from './pr-body-refs.js'
 import {
   epicKeyOf,
@@ -491,8 +492,9 @@ export function withHeldBlockerStates(issues: IssueFacts[]): IssueFacts[] {
 /**
  * Adds to each issue's `closingPrs` the open PRs whose own closing list names it, or whose body names it with `refs #N`. An issue's PR list is read with the issue, so a PR opened since that read
  * is missing there while the PR read already names the issue (2026-11-08: the hub closed 10 stories as done-claimed with their PRs still open).
+ * `defaultBranchOf` is a repo's default branch, or null when unknown.
  */
-function withPrSideClosers(issues: IssueFacts[], prs: readonly PrSnapshot[]): IssueFacts[] {
+function withPrSideClosers(issues: IssueFacts[], prs: readonly PrSnapshot[], defaultBranchOf: (repo: string) => string | null): IssueFacts[] {
   const closers = new Map<string, PrRef[]>()
   const add = (key: string, pr: PrSnapshot): void => {
     const lower = key.toLowerCase()
@@ -504,6 +506,10 @@ function withPrSideClosers(issues: IssueFacts[], prs: readonly PrSnapshot[]): Is
   for (const pr of prs) {
     for (const key of pr.closes) add(key, pr)
     for (const key of storyKeysRefsIn(pr.body, pr.repo)) add(key, pr)
+    // docketship#358: GitHub fills a PR's closing list only for a PR into the default branch, so a stacked PR with `Closes #N` has `closes: []` and its story reads Ready. The body's closing keyword
+    // makes the PR the story's open work; the PR's own `closes` stays as GitHub reads it, so merging a stacked PR into a feature branch does not close the story.
+    const defaultBranch = defaultBranchOf(pr.repo)
+    if (defaultBranch !== null && pr.baseRef !== defaultBranch) for (const number of closingIssuesFromBody(pr.body, pr.repo)) add(storyKeyOf(pr.repo, number), pr)
   }
   if (closers.size === 0) return issues
   return issues.map((issue) => {
@@ -598,7 +604,7 @@ export function createGithubSource(deps: GithubSourceDeps): GithubSource {
       withSha.set(pr, next)
       return next
     })
-    return { issues: steady(issues, withPrSideClosers(resolved, prs)), prs, envs: prCache.envs, problem }
+    return { issues: steady(issues, withPrSideClosers(resolved, prs, (repo) => graphOf.get(repo)?.defaultBranch ?? null)), prs, envs: prCache.envs, problem }
   }
   return {
     snapshot(): GithubSnapshot {
