@@ -71,7 +71,7 @@ Grade 3 of 5.
 2. `goal-stop-cap.ts` (378 lines) holds five rules in one decision path (`evaluateGoalStop` `:263`): parked marker, settle or `WAITING ON JAMES` ending, wake after push, unchanged fingerprint, turn budget. Its tests need transcript fixtures for each.
 3. Both hooks fail open and exit 0 on any error (`ask-gate.ts:321-324`, `goal-stop-cap.ts:369-371`), and print to stderr only; a broken hook is invisible in the thread.
 4. The hook decides on the thread's transcript, but a provider without hooks gets the same rules from `src/core/provider-guard.ts:102` (`guardActions` reaches `evaluateAskGate` through `askDenial` at `:116`, and the hub's automation runner calls `guardActions` at `packages/hub/src/automation-budget.ts:213`). One rule set, two readers (transcript and thread facts).
-5. The two shims source `hooks/find-node.sh` (`hooks/ask-gate.sh:11`, `hooks/goal-stop-cap.sh:11`, #2013), and the paths it scans (`vite-plus`, `~/.nvm`) belong to one machine.
+5. The three shims source `hooks/find-node.sh` (`hooks/ask-gate.sh:11`, `hooks/goal-stop-cap.sh:11`, #2013; `hooks/gh-app-write.sh`, which exits before it for a payload that cannot name `gh`, #360), and the paths it scans (`vite-plus`, `~/.nvm`) belong to one machine.
 6. `commands/dag.md`, `next.md`, `status.md` call `~/.claude/bin/*` scripts that live in `tools/conductor/bin/` of this repo, linked by hand (`ls -la ~/.claude/bin`). The commands belong to a different surface from the hooks but share a directory name. (deleted in chore/docketship-audit-cleanup)
 7. The word "hook" covers three things: Claude Code hooks (`src/hooks`), the git `pre-push` hook (`.githooks/pre-push`), and the `hooks/` directory of shims. The repo-root `hooks/` holds shims, not hook logic.
 

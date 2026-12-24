@@ -8,7 +8,8 @@ if [ -z "$node_bin" ]; then
   node_bin=$(
     for p in "$HOME"/.local/share/vite-plus/js_runtime/node/*/bin/node "$HOME"/.nvm/versions/node/v2[4-9]*/bin/node; do
       [ -x "$p" ] || continue
-      v=$(basename "$(dirname "$(dirname "$p")")")
+      d=${p%/bin/node}
+      v=${d##*/}
       echo "${v#v} $p"
     done | sort -V | tail -1 | cut -d' ' -f2-
   )
