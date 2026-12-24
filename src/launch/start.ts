@@ -343,7 +343,7 @@ async function pickModel(ctx: AttemptContext, policyRead: Promise<ModelPolicyRes
 async function placeWorktree(ctx: AttemptContext, shell: T3Shell, projectId: string, settings: ThreadSettings): Promise<Prepared['placement']> {
   const { deps, spec, option, root, timer } = ctx
   const target = spec.targetFor?.(option)
-  const worktree = await timer.timed('worktree', () => prepareWorktree(timer.git, root, option, settings.baseBranch, spec.branchPrefix, target, { liveThreadAt: (dir) => liveThreadBoundTo(shell, projectId, dir), quarantine: { stateDir: deps.config.stateDir, now: deps.now } }))
+  const worktree = await timer.timed('worktree', () => prepareWorktree(timer.git, root, option, settings.baseBranch, spec.branchPrefix, target, { liveThreadAt: (dir) => liveThreadBoundTo(shell, projectId, dir), quarantine: { stateDir: deps.config.stateDir, now: deps.now }, platform: process.platform }))
   // BRIEF-8 (#110): the Start runner's branch prefix is `story`; every other runner's prefix names its action.
   await timer.timed('marker', () => writeThreadMarker(timer.git, worktree.dir, { id: option.id, action: spec.branchPrefix === 'story' ? 'start' : spec.branchPrefix, writtenAt: deps.now() }))
   return { worktreePath: worktree.dir, branch: worktree.branch }

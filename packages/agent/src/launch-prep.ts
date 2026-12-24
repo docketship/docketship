@@ -117,6 +117,7 @@ export function createLaunchPrep(w: LaunchWorktrees | undefined, newId: () => st
         {
           liveThreadAt,
           quarantine: { stateDir: wt.stateDir, now: wt.now },
+          platform: process.platform,
         },
       ).catch((error: unknown) => {
         if (error instanceof WorktreeBusyError) throw new CommandError('conflict', error.message)

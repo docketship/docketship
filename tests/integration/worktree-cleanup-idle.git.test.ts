@@ -149,3 +149,33 @@ describe('docketship worktree-cleanup --idle-days', () => {
     expect(bad.code).toBe(2)
   })
 })
+
+// docketship#361: real git, so `git worktree remove` is seen to keep `refs/heads/*` and a detached checkout is a real detached HEAD.
+describe('cleanupFinishedWorktrees detached HEAD and numeric-epic branches (#361)', () => {
+  it('removes a clean detached worktree at a pushed commit idle 8 days, and keeps a dirty one', async () => {
+    const clean = join(root, '.worktrees', 'review-clean')
+    const dirty = join(root, '.worktrees', 'review-dirty')
+    const head = git(root, 'rev-parse', 'HEAD')
+    git(root, 'update-ref', 'refs/remotes/origin/main', head)
+    git(root, 'worktree', 'add', '-q', '--detach', clean, head)
+    git(root, 'worktree', 'add', '-q', '--detach', dirty, head)
+    writeFileSync(join(dirty, 'scratch.txt'), 'unsaved')
+    const result = await cleanupFinishedWorktrees(options({ days: 8 }))
+
+    const why = Object.fromEntries(result.outcomes.map((o) => [o.dir, `${o.outcome}: ${o.why}`]))
+    expect(why).toEqual({ [clean]: 'removed: idle 8 days', [dirty]: 'kept: uncommitted changes' })
+    expect(existsSync(clean)).toBe(false)
+    expect(existsSync(dirty)).toBe(true)
+  })
+
+  it('removes a worktree on story/288-2066-foo with unpushed commits once issue 2066 is closed and idle 8 days, and keeps the branch ref', async () => {
+    const wt = addWorktree('288-2066-foo', 'story/288-2066-foo', false)
+    const result = await cleanupFinishedWorktrees({ ...options({ days: 8 }), closedIssues: async () => new Set([2066]) })
+
+    expect(result.outcomes).toEqual([
+      { dir: wt.dir, branch: 'story/288-2066-foo', why: 'issue #2066 closed; unpushed commits stay on branch story/288-2066-foo', outcome: 'removed' },
+    ])
+    expect(existsSync(wt.dir)).toBe(false)
+    expect(git(root, 'rev-parse', 'refs/heads/story/288-2066-foo')).toBe(wt.head)
+  })
+})
