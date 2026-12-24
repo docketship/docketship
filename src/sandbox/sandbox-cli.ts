@@ -37,6 +37,8 @@ function childEnv(stateDir: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     ...(env.TMPDIR === undefined ? {} : { TMPDIR: env.TMPDIR }),
     NODE_NO_WARNINGS: '1',
     DOCKETSHIP_SANDBOX: '1',
+    // docketship#362: the idle limit the children's watchdog reads.
+    ...(env.DOCKETSHIP_SANDBOX_IDLE_MS === undefined ? {} : { DOCKETSHIP_SANDBOX_IDLE_MS: env.DOCKETSHIP_SANDBOX_IDLE_MS }),
     GIT_AUTHOR_NAME: 'sandbox', GIT_AUTHOR_EMAIL: 'sandbox@example.com', GIT_COMMITTER_NAME: 'sandbox', GIT_COMMITTER_EMAIL: 'sandbox@example.com',
   }
 }

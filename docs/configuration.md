@@ -453,6 +453,7 @@ A thread runs helper subcommands of the bundled `cli.js`. Each variable below re
 |---|---|---|
 | `DOCKETSHIP_GH_BIN` | the `gh` on `PATH` | The `gh` program the `goal-stop-cap` hook runs. |
 | `DOCKETSHIP_SANDBOX_DIR` | the pointer file written by `sandbox up` | The sandbox directory that `sandbox` and `drive` commands act on; `--dir` beats it. |
+| `DOCKETSHIP_SANDBOX_IDLE_MS` | `1800000` (30 minutes) | Read by `sandbox up`, which passes it to the hub and fake T3 children. Each child exits when no HTTP request has arrived for this many milliseconds, or when its state directory no longer exists. A value that is not a positive integer gives the default. |
 
 ### Variables docketship sets
 
