@@ -38,7 +38,7 @@ packages/hub/src/row-launch-verbs.ts denylist denylist identifier or legacy toke
 packages/hub/src/row-thread-verbs.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 packages/hub/src/rows/page-rows.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 packages/hub/src/rows/row-log.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
-src/cli/commands/fix-clear-cli.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
+src/core/fix-clear.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/config/registry.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/core/attempt-group.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
 src/core/card-text.ts denylist denylist identifier or legacy token in lower or upper case (`james_only`, `needs-james`, `WAIT_JAMES`; docketship#3294 renames the tags, docketship#31 lists them)
