@@ -166,3 +166,34 @@ describe('numeric-epic story branches', () => {
     expect(removed).toEqual([])
   })
 })
+
+// docketship#364: story/GETS-361-... and story/141-... branches named no issue, so closed-story worktrees stayed on disk.
+describe('KEY-N and bare-number story branches', () => {
+  it('removes a clean, non-live worktree on story/GETS-361-foo whose issue 361 is closed', async () => {
+    const wt: FakeWorktree = { name: 'gets-361-foo', branch: 'story/GETS-361-foo', idleDays: 1 }
+    const { git, removed } = fakeRepo([wt])
+    const result = await cleanupFinishedWorktrees(options(git, { closed: [361] }))
+
+    expect(result.outcomes[0]).toMatchObject({ branch: 'story/GETS-361-foo', why: 'issue #361 closed', outcome: 'removed' })
+    expect(removed).toEqual([dirOf(wt)])
+  })
+
+  it('removes a clean, non-live worktree on story/141-foo whose issue 141 is closed', async () => {
+    const wt: FakeWorktree = { name: '141-foo', branch: 'story/141-foo', idleDays: 1 }
+    const { git, removed } = fakeRepo([wt])
+    const result = await cleanupFinishedWorktrees(options(git, { closed: [141] }))
+
+    expect(result.outcomes[0]).toMatchObject({ branch: 'story/141-foo', why: 'issue #141 closed', outcome: 'removed' })
+    expect(removed).toEqual([dirOf(wt)])
+  })
+
+  it('keeps a recently active KEY-N or bare-number story worktree whose issue is not closed', async () => {
+    const key: FakeWorktree = { name: 'gets-362-open', branch: 'story/GETS-362-open', idleDays: 1 }
+    const bare: FakeWorktree = { name: '142-open', branch: 'story/142-open', idleDays: 1 }
+    const { git, removed } = fakeRepo([key, bare])
+    const result = await cleanupFinishedWorktrees(options(git, { closed: [361, 141] }))
+
+    expect(result.outcomes.map((o) => o.outcome)).toEqual(['kept', 'kept'])
+    expect(removed).toEqual([])
+  })
+})

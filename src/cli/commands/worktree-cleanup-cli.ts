@@ -4,10 +4,10 @@
 // so a merged story's worktrees go without anyone typing the command (#1115).
 import { existsSync, realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { storyNumberOfBranch } from '../../core/story-branch.js'
 import { ports } from '../../ports/index.js'
 import { defaultT3DbPath, queryLiveWorktreePaths, queryThreadWorktreePaths, withT3Db } from '../../t3/db.js'
 import { nodeGitRunner, SLOW_GIT_TIMEOUT_MS, type GitRunner } from '../../launch/worktree.js'
-
 import { errorMessage } from '../../util/errors.js'
 const USAGE = 'usage: docketship worktree-cleanup <repo dir> <owner/repo> [--root <dir>]... [--idle-days <n>] [--apply]\n'
 /** The checkout the picker runs from; a cleanup never touches it. */
@@ -110,11 +110,11 @@ function parseWorktrees(porcelain: string): Entry[] {
 
 /**
  * The issue number a branch names, else null: `story/E615-654-title` (any prefix: `answer/`, `unblock/`), `story/288-2066-title` (a numeric epic, #361),
- * or a bare `unblock/151-title`. Ladder ids (`story/PICKER-472-...`, `unblock/7-31-...`) are not GitHub issue numbers.
+ * a bare `unblock/151-title`, and a `story/` branch that {@link storyNumberOfBranch} reads (`story/GETS-361-...`, `story/141-...`, docketship#364). A legacy ladder id under `unblock/` (`unblock/7-31-...`) is not a GitHub issue number.
  */
 function issueOfBranch(branch: string): number | null {
   const match = /^[a-z]+\/E\d+-(\d+)-/.exec(branch) ?? /^story\/\d+-(\d+)-\D/.exec(branch) ?? /^(?!story\/)[a-z]+\/(\d+)-\D/.exec(branch)
-  return match === null ? null : Number(match[1])
+  return match === null ? storyNumberOfBranch(branch) : Number(match[1])
 }
 
 function realPath(path: string): string {
