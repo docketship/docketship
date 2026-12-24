@@ -157,6 +157,8 @@ export const ConfigSchema = z.object({
   /** docketship#4725: the ssh host of the other Mac. `docketship audit-daily` reads that Mac's owner leak denylist over ssh and reports whether the two copies hold the same terms. Absent: no comparison. A value `ssh` would read as an option fails the config. */
   leakDenylistPeer: z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/).optional(),
   /** docketship#2700: the hub's answer pass runs this command with the pass's brief on stdin and reads one JSON decision from stdout (`answerPrompt`, `parseAnswer`: src/core/answer-pass.ts), for example `["claude", "-p", "--model", "claude-sonnet-5-5"]`. Absent: no pass; every question reaches the owner. */
+  /** docketship#370: the hub counts its repo's `develop` merges each UTC day and, on a day with 20 or more, posts the clear-day result (`fix-clear: clear on a N-merge day` or `fix-clear: not clear`) as one comment on this epic. Absent: the hub posts nothing. */
+  clearDay: z.object({ repo: z.string().regex(/^[^/\s]+\/[^/\s]+$/), epic: z.number().int().positive() }).strict().optional(),
   answerPass: z.object({ command: z.array(z.string().min(1)).min(1), timeoutMs: z.number().int().positive().optional() }).strict().optional(),
   /** docketship#4222: the hub's curator runs this command once per settled thread, the prompt on stdin and one JSON delta on stdout (`curatorPrompt`, `parseCuratorStdout`: src/core/curator-prompt.ts), for example `["claude", "-p", "--model", "claude-sonnet-5-5"]`. Absent: the hub runs no curator and prints a `curator: off` line at start. */
   curator: z.object({ command: z.array(z.string().min(1)).min(1), timeoutMs: z.number().int().positive().optional() }).strict().optional(),

@@ -65,6 +65,7 @@ import { stuckWritesWith } from './stuck-automation.ts'
 import { createIssueStale, type MergedPr } from './issue-stale.ts'
 import { createLessonCredit, ghMergedPrFacts } from './lesson-credit.ts'
 import { createMergeLanding } from './merge-landing.ts'
+import { createClearDay } from './clear-day.ts'
 import { createRecurring, createRecurringFiler } from './recurring.ts'
 import { createStatusReview } from './status-review.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
@@ -303,6 +304,10 @@ export interface HubServeOptions {
   backfillIntervalMs?: number
   /** #2632: milliseconds between the checks that pick the repos past the staleness limit; the first check runs at start. Default 1 minute. */
   backfillCheckMs?: number
+  /** docketship#370: the repo and epic whose clear-day result the hub records (`clear-day.ts`). Needs commands on and a `gh`. Absent: the hub records nothing. */
+  clearDay?: { repo: string; epic: number }
+  /** docketship#370: milliseconds between two clear-day passes. Default `DEFAULT_CLEAR_DAY_CHECK_MS`. */
+  clearDayCheckMs?: number
   /** docketship#3446: milliseconds between two looks for a question to park. Default `DEFAULT_PARK_CHECK_MS`. */
   parkCheckMs?: number
   /** docketship#5139: the period of the pass that merges carried Merge presses. Default 30 s. */
@@ -350,6 +355,8 @@ export const DEFAULT_BACKFILL_CHECK_MS = 60_000
 export const DEFAULT_USAGE_PASS_MS = 300_000
 /** docketship#3446: how often the hub looks for a pending question past `parkAfterMinutes`. The setting is in minutes, so a minute's lag parks a thread at most a minute late. */
 export const DEFAULT_PARK_CHECK_MS = 60_000
+/** docketship#370: a quiet day costs one `gh pr list` per pass, so a pass every 15 minutes records a busy day within 15 minutes of its 20th merge. */
+export const DEFAULT_CLEAR_DAY_CHECK_MS = 15 * 60_000
 /** docketship#5139: how often the carried Merge presses are read; a pass with none makes no GitHub call. */
 const DEFAULT_PRESS_PASS_MS = 30_000
 export const DEFAULT_BACKFILL_SPACING_MS = 5_000
@@ -1714,6 +1721,20 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   const attemptRows = app.service('api/rows') as unknown as { abandonAttemptsOnBudgetStop(story: string): Promise<void> }
   const statusRowsService = app.service('api/rows') as unknown as { find(params: { query: object }): Promise<{ data: StatusReviewRow[] }> }
   statusRowsOf = async (repo) => (await statusRowsService.find({ query: { repo, $limit: 5000, $select: ['key', 'kind', 'state', 'presentation'] } })).data
+  // docketship#370: epic #80's clear-day result, recorded by the hub on a busy day. It reads the page rows `GET /api/rows` serves, in process.
+  const clearDay =
+    options.clearDay === undefined || options.allowCommands !== true || options.gh === undefined
+      ? undefined
+      : createClearDay({
+          repo: options.clearDay.repo,
+          epic: options.clearDay.epic,
+          gh: options.gh,
+          rows: async (repo) => (await statusRowsService.find({ query: { repo, $limit: 5000, $select: ['key', 'kind', 'state', 'presentation', 'fixNote'] } })).data,
+          now: () => new Date((options.now ?? Date.now)()),
+          ...(options.buildId === undefined ? {} : { buildId: options.buildId }),
+          holds: () => options.automationOwner?.holds('github') ?? Promise.resolve(false),
+          warn: options.log,
+        })
   const orderService = app.service('api/order') as unknown as { get(id: string): Promise<{ stories: Record<string, { state: string; note: string | null }> }> }
   readyNotesOf = async (repo) => Object.entries((await orderService.get(encodeURIComponent(repo))).stories).flatMap(([ref, story]) => (story.state === 'ready' ? [[ref.toLowerCase(), story.note] as [string, string | null]] : []))
   void statusReview?.sync().catch((error: unknown) => options.log(`hub status-review: not armed: ${errorMessage(error)}`))
@@ -2041,6 +2062,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
   }
   const stopBackfillLoop = startLoop(backfillPass, options.backfillCheckMs ?? DEFAULT_BACKFILL_CHECK_MS)
   const stopParkLoop = parkWaiting === undefined ? undefined : startLoop(() => parkWaiting?.pass(), options.parkCheckMs ?? DEFAULT_PARK_CHECK_MS)
+  const stopClearDayLoop = clearDay === undefined ? undefined : startLoop(() => void clearDay.run(), options.clearDayCheckMs ?? DEFAULT_CLEAR_DAY_CHECK_MS)
   const stopPressLoop = pressPass === undefined ? undefined : startLoop(pressPass, options.pressPassMs ?? DEFAULT_PRESS_PASS_MS)
   void backfillPass()
   // docketship#2610 `hub-resource`: the hub samples its own process (one item, so principle 0 allows its timer). A listening hub is already up, so the first sample comes at a random offset inside one period.
@@ -2071,6 +2093,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       stopBackfillLoop()
       stopUsageLoop?.()
       stopParkLoop?.()
+      stopClearDayLoop?.()
       stopPressLoop?.()
       stopStoreRetry?.()
       stopJournalLoop?.()

@@ -9,6 +9,7 @@ import { RUN_OUTPUT_COMMENT, runCommentText } from '../../../src/core/run-step.j
 import { notACommandMarker, skippedCmdLineMarker } from '../../../src/done-check/done-check.js'
 import { statusCommentText } from '../../../src/producer/common/status-comment.js'
 import { unsetVariableComment } from '../../../src/github-writes/post-merge.js'
+import { clearDayBody } from '../../../packages/hub/src/clear-day.js'
 import { MARKER_COMMENT_KINDS, commentBodyOf, isMarkerComment } from '../../../packages/hub/src/marker-comment.js'
 
 // One real writer call per kind; the key is the kind's name.
@@ -23,6 +24,7 @@ const WRITTEN: Record<string, string> = {
   'cmd-line-skipped': `${skippedCmdLineMarker('abc1234')}\ndocketship done-check at \`abc1234\` skipped this Done-when line`,
   'done-check': composeDoneCheckComment('docketship done-check at `abc1234` (node 24): 1 passed, 0 failed, 0 unrunnable of 1\n', null),
   'cmd-lint-backfill': `<!-- docketship:cmd-lint-backfill -->\ndocketship#3484: done-check would run these lines`,
+  'clear-day': clearDayBody('2026-12-24', 'clear', 20, [], 'abc1234'),
   'marked-reviewed': 'Marked reviewed by alice in docketship at abc1234.',
   'post-merge-unset': unsetVariableComment({ subject: 'pr:o/r#9', repo: 'o/r', pr: 9, mergeSha: 'abc1234', repoDir: '/x' }, [{ item: 'cmd: post-deploy `psql "$DATABASE_URL"` exits 0', reason: 'the command reads $DATABASE_URL' }]).body,
 }
