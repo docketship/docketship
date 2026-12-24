@@ -34,6 +34,8 @@ export const MARKER_COMMENT_KINDS: readonly MarkerCommentKind[] = [
   // docketship#5402: the done-check comment opens with its head line, so its marker ends it.
   { name: 'done-check', matches: (body) => body.trimEnd().endsWith(DONE_CHECK_COMMENT_MARKER) },
   { name: 'post-merge-unset', matches: opensWith('post-merge-unset') },
+  // docketship#370: the hub's clear-day result on epic #80's configured epic.
+  { name: 'clear-day', matches: opensWith('clear-day') },
   // `src/github-writes/merge-pr.ts` posts this note, with no marker, when Mark reviewed is pressed.
   { name: 'marked-reviewed', matches: (body) => body.startsWith('Marked reviewed by ') },
 ]

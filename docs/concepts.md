@@ -185,6 +185,7 @@ On a day with 20 or more merges into `develop`, the fix rows of Needs you hold n
 - `fix-clear` exits 3 when the hub or `gh` does not answer.
 - A row gated on a person or the launch cap does not count against the rule: a Fix that ended waiting on someone, a held or blocked story, a merge hold, a spent Fix budget, a provider quota, a lost Claude sign-in, a thread that is live and asking a question, or a pull request younger than the new-PR wait (10 minutes), which the hub launches no Fix on yet. `fix-clear` prints how many it left out.
 - A stacked pull request does not count either. Its Fix waits for its base branch to merge.
+- The hub records the result itself where the config sets `clearDay` (`repo` and `epic`). Every 15 minutes it counts the repo's `develop` merges since 00:00 UTC. On a day with 20 or more, it applies the same rule to the Fix rows and posts one comment on the epic: `fix-clear: clear on a N-merge day`, or `fix-clear: not clear` with each pull request a Fix thread can clear. The comment holds the date and the hub's build id. The hub posts each result once per day, so epic verification does not depend on someone running `fix-clear` on a busy day. A day with fewer than 20 merges posts nothing.
 
 ## Threads
 

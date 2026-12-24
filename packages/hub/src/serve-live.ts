@@ -539,6 +539,8 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     messageInputs: messageInputsOf({ personalDir, gh: ports().github, warn: (message) => console.warn(message) }),
     // docketship#4222: the curator runs only where the config names a model command.
     ...(curatorOptions === undefined ? {} : { curator: curatorOptions }),
+    // docketship#370: the clear-day record runs only where the config names the epic.
+    ...(config.clearDay === undefined ? {} : { clearDay: config.clearDay }),
     // docketship#2700: the answer pass runs only where the config names a model command.
     ...(config.answerPass === undefined ? {} : { answerPass: { answerer: createCommandAnswerer(config.answerPass.command as [string, ...string[]], config.answerPass.timeoutMs) } }),
     journalDir: join(config.stateDir, 'hub-journal'),

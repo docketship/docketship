@@ -1,7 +1,7 @@
 // docketship#2885: `docketship fix-clear <owner/repo>` evaluates epic #1602's clear-day condition: on a day with 20 or more develop merges,
 // the Fix section holds no row whose only reason is a conflict or a red check that a Fix thread can clear. It reads the hub's rows and
 // `gh`'s merge count itself, so the epic's day half needs no the owner comment.
-import { classifyFixNote } from '../../core/red-card.js'
+import { blockingOf, countMerges, mergeListArgs, MIN_MERGES, type BlockingRow } from '../../core/fix-clear.js'
 import { hubTargetOf, type HubTargetSource } from '../../config/env-file.js'
 import type { GitHubPort } from '../../ports/index.js'
 import { ghPort } from '../../producer/issue-graph/fetch.js'
@@ -19,46 +19,10 @@ export interface FixClearIo extends HubTargetSource {
 }
 
 const USAGE = 'usage: docketship fix-clear <owner/repo>\n'
-/** A day with this many develop merges is one the Fix section is a fair test on (epic #1602's `## Done when`). */
-const MIN_MERGES = 20
 const PAGE_SIZE = 1000
 const HUB_TIMEOUT_MS = 10_000
-/** The reasons on a red PR that a Fix thread clears: a failed check or a merge conflict. */
-const CLEARABLE = new Set(['checks', 'conflict'])
-
-/** The Fix-note classes (`classifyFixNote`) whose Fix waits on a person, on the launch cap, on a spent relaunch, on a provider quota (docketship#5439), on a Claude sign-in (docketship#5521) or on the new-PR wait (docketship#342): a Fix thread alone does not clear the row (docketship#3260, `reqts/auto-fix.md`). */
-const GATED_NOTE_KINDS = new Set(['story-wait', 'spent', 'attempts-spent', 'asked-james', 'asked-person', 'pr-label', 'done-when-rewrite', 'relaunch-lost', 'merge-held', 'hygiene-one-fix', 'quota', 'auth', 'new-pr-wait'])
-
-interface BlockingRow {
-  ref: string
-  reasons: string[]
-  /** True when the row's thread is live and asking a question (docketship#329), or the row's Fix note says a person (a held or blocked story, a merge hold the Fix asked the owner to press or one that stops the escalated Fix, a person the Fix ended waiting on) or the spent launch cap gates its Fix. A provider quota end gates it too (docketship#5439), and so does a Claude authentication end (docketship#5521). */
-  gated: boolean
-}
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/**
- * docketship#329: a row whose thread is live and asking a question waits on that answer, and the Fix scan launches nothing on a busy row (src/launch/autostart.ts),
- * so it writes the row no note. A question that quotes the hub's credential 403 still sorts the card into the `fix` lane (src/core/present.ts).
- */
-const isAsking = (state: unknown): boolean => isRecord(state) && state.kind === 'busy' && isRecord(state.work) && state.work.kind === 'asking'
-
-/** A needs-you Fix row for a PR whose reasons are all clearable and whose base is no other open PR's branch; null for every other row. `gated` marks the row `fixNote` says a person or the launch cap holds. */
-function blockingOf(row: unknown): BlockingRow | null {
-  if (!isRecord(row) || row.kind !== 'pr' || typeof row.key !== 'string') return null
-  const presentation = row.presentation
-  if (!isRecord(presentation) || presentation.section !== 'needs-you' || presentation.need !== 'fix') return null
-  const state = row.state
-  const facts = isRecord(state) ? state.facts : undefined
-  if (!isRecord(facts) || facts.kind !== 'red' || !Array.isArray(facts.why) || facts.why.length === 0) return null
-  // A stacked PR's Fix waits for its base to merge (epic #1602, "A PR whose base is another open PR's branch gets no Fix until that base merges").
-  if (facts.stackedOn !== undefined) return null
-  const reasons = facts.why.filter((w): w is string => typeof w === 'string')
-  if (reasons.length !== facts.why.length || !reasons.every((r) => CLEARABLE.has(r))) return null
-  const note = typeof row.fixNote === 'string' ? row.fixNote : null
-  return { ref: row.key.replace(/^[a-z]+:/, ''), reasons, gated: GATED_NOTE_KINDS.has(classifyFixNote(note).kind) || isAsking(state) }
-}
 
 async function readRows(hub: { url: string; token: string }, fetcher: typeof fetch): Promise<unknown[]> {
   const base = hub.url.replace(/\/+$/, '')
@@ -79,10 +43,7 @@ async function readRows(hub: { url: string; token: string }, fetcher: typeof fet
 }
 
 function developMerges(repo: string, day: string, gh: Pick<GitHubPort, 'runSync'>): number {
-  const out = gh.runSync(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', 'develop', '--search', `merged:>=${day}`, '--json', 'number', '--limit', '500']).stdout
-  const parsed: unknown = JSON.parse(out)
-  if (!Array.isArray(parsed)) throw new Error(`gh pr list for ${repo} did not answer a list`)
-  return parsed.length
+  return countMerges(repo, gh.runSync(mergeListArgs(repo, day)).stdout)
 }
 
 /** 0: no blocking Fix row. 1: at least one. 2: usage. 3: the hub or gh did not answer, so nothing is known. */

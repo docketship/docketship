@@ -82,6 +82,7 @@ A minimal file, adapted from `config.example.json`:
 | `modelSelect` | object | none | Rules for the Auto model pick. See "modelSelect". |
 | `openrouter` | object (strict) | none | The weekly OpenRouter allowance. See "openrouter". |
 | `answerPass` | object (strict) | none; every question reaches you | A command that answers routine thread questions. See "Command blocks". |
+| `clearDay` | object (strict): `repo` (`owner/repo`), `epic` (issue number) | none; the hub records nothing | The repo and epic the hub posts the clear-day result on. See "Clear days" in `concepts.md`. |
 | `curator` | object (strict) | none; no settled thread proposes lessons | A command that reads one settled thread's PR facts and prints lessons to propose. See "Command blocks". |
 | `leakDenylistPeer` | string (an `ssh` host) | not set; no comparison | `docketship audit-daily` reads `~/.config/docketship/leak-denylist.txt` on this host over `ssh -o BatchMode=yes` and adds a `## Leak denylists` line to its digest: `match`, `split` with both sha256 values, or `not compared` with the reason. No term is printed. A host name that holds a term is withheld. |
 | `designJudge` | object (strict) | built-in `claude -p` command with Read access on the screenshot directory | The command `docketship design judge` runs. See "Command blocks". |
