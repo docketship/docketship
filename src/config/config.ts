@@ -146,6 +146,8 @@ export const ConfigSchema = z.object({
   archiveQuietThreads: z.boolean().optional(),
   /** ONBOARD-14 (#223): where this machine's git checkouts live; `docketship init` asks and writes it. Absent: the wizard scans the usual code directories. */
   checkoutRoots: z.array(z.string().min(1)).min(1).optional(),
+  /** docketship#363: the most done-check runs this machine's agent runs at once; a run over the cap waits for a free slot. Absent: 2. */
+  maxConcurrentChecks: z.number().int().positive().optional(),
   /** ONBOARD-14 (#223): max threads running at once, as `docketship init` records it. The hub's launch verbs queue a Start at the cap (ONBOARD-252, #252). */
   maxThreads: z.number().int().positive().optional(),
   /** docketship#734: the autostart model selector. `threshold` is the 7-day percent at which the active claude-swap account stops keeping the Claude lane open (default 70); a 5-hour window at 100% or a sentinel account also leaves the Claude lane. `table` replaces cells of the tier x lane default. */

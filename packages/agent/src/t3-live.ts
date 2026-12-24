@@ -106,6 +106,7 @@ export async function realT3(env: NodeJS.ProcessEnv, hub: string, readConfig: ()
       // docketship#4221: the transcript digest the hub's curator reads; the transcript stays on this machine.
       digest: (threadId) => readThreadDigest(defaultT3DbPath(), threadId),
       ...archiveQuietOption(config),
+      ...(config.maxConcurrentChecks === undefined ? {} : { maxConcurrentChecks: config.maxConcurrentChecks }),
       checks: createCheckRuns({ projects: registryProjects, execute: executeDoneCheck, io: realDoneCheckIo, now: () => new Date(), batchLogDir: join(config.stateDir, BATCH_LOG_DIR) }),
       // docketship#4089: a repo's verify command, run in the worktree that holds a thread's branch.
       verify: createVerifyRuns(),

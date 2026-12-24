@@ -6,8 +6,8 @@ import { RunError, type RunOptions, type RunResult } from '../ports/types.ts'
 
 const commandLine = (file: string, args: readonly string[]): string => [file, ...args].join(' ')
 
-/** How long an aborted process group has to exit on SIGTERM before it gets SIGKILL. */
-const ABORT_KILL_GRACE_MS = 5000
+/** How long an aborted process group has to exit on SIGTERM before it gets SIGKILL. docketship#363: `docker stop` waits 10 s for a container, so a test script's EXIT trap needs more than 10 s to stop its throwaway containers; 5 s killed the script first and leaked them. */
+const ABORT_KILL_GRACE_MS = 15_000
 const DEFAULT_MAX_BUFFER = 1024 * 1024
 
 /**
