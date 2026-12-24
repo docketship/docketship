@@ -134,12 +134,12 @@ describe('docketship worktree-cleanup', () => {
     expect(existsSync(wt.dir)).toBe(false)
   })
 
-  it('reads the story issue from an answer/ or unblock/ branch, and not from a legacy ladder id', async () => {
+  it('reads the story issue from an answer/ or unblock/ branch and a story/KEY-N branch, and not from the legacy ladder id unblock/7-22-ladder', async () => {
     const answer = addWorktree('e1-20-answer', 'answer/E1-20-answer')
     const unblock = addWorktree('21-unblock', 'unblock/21-unblock')
     const ladder = addWorktree('7-22-ladder', 'unblock/7-22-ladder')
-    const legacy = addWorktree('picker-23-legacy', 'story/PICKER-23-legacy')
-    for (const [branch, wt] of [['answer/E1-20-answer', answer], ['unblock/21-unblock', unblock], ['unblock/7-22-ladder', ladder], ['story/PICKER-23-legacy', legacy]] as const) {
+    const keyed = addWorktree('picker-23-keyed', 'story/PICKER-23-keyed')
+    for (const [branch, wt] of [['answer/E1-20-answer', answer], ['unblock/21-unblock', unblock], ['unblock/7-22-ladder', ladder], ['story/PICKER-23-keyed', keyed]] as const) {
       markPushed(branch, wt.head)
     }
     const result = await run(['--apply'], { closedIssues: [7, 20, 21, 22, 23] })
@@ -147,8 +147,9 @@ describe('docketship worktree-cleanup', () => {
     expect(result.out).toContain('(answer/E1-20-answer: issue #20 closed)')
     expect(result.out).toContain('(unblock/21-unblock: issue #21 closed)')
     expect(existsSync(ladder.dir)).toBe(true)
-    expect(existsSync(legacy.dir)).toBe(true)
-    expect(result.out).toContain('removed 2, kept 2')
+    expect(result.out).toContain('(story/PICKER-23-keyed: issue #23 closed)')
+    expect(existsSync(keyed.dir)).toBe(false)
+    expect(result.out).toContain('removed 3, kept 1')
   })
 
   it('keeps and names a worktree with uncommitted changes', async () => {
