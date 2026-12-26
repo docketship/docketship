@@ -124,7 +124,7 @@ export function createAnswerPass(options: AnswerPassOptions): AnswerPass {
   async function pass(threadId: string, subject: AskSubject, question: string, askedAt: string, fromHeld: boolean, questions: Questions): Promise<void> {
     const { repo, number: story } = subject
     const list = options.ownerOnly(repo) ?? OWNER_ONLY_DEFAULT
-    const kind = keptWithOwner(question, list, subject.kind)
+    const kind = keptWithOwner(question, list)
     const key = `${threadId}|${askedAt}`
     if (kind !== null) {
       left.add(key)
@@ -223,7 +223,7 @@ export function createAnswerPass(options: AnswerPassOptions): AnswerPass {
       started += 1
       lastStartedAt = now().toISOString()
       // The mask is set before this handler returns, so the row's next read already hides the question.
-      const kept = keptWithOwner(asked.text, options.ownerOnly(subject.repo) ?? OWNER_ONLY_DEFAULT, subject.kind) !== null
+      const kept = keptWithOwner(asked.text, options.ownerOnly(subject.repo) ?? OWNER_ONLY_DEFAULT) !== null
       if (!kept) setMask(next.threadId, true)
       const run = pass(next.threadId, subject, asked.text, asked.askedAt, fromHeld, asked.questions)
       const tracked = run.finally(() => running.delete(tracked))
@@ -250,7 +250,7 @@ export function createAnswerPass(options: AnswerPassOptions): AnswerPass {
           const asked = thread.openUserInput
           const subject = passSubjectOf(subjectOf(thread.threadId), options.policy)
           if (asked === null || asked === undefined || subject === null || (thread.openAsk !== null && thread.openAsk !== undefined)) continue
-          if (keptWithOwner(asked.text, options.ownerOnly(subject.repo) ?? OWNER_ONLY_DEFAULT, subject.kind) !== null) continue
+          if (keptWithOwner(asked.text, options.ownerOnly(subject.repo) ?? OWNER_ONLY_DEFAULT) !== null) continue
           const key = `${thread.threadId}|${asked.askedAt}`
           handled.delete(key)
           left.delete(key)
