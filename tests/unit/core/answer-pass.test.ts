@@ -136,9 +136,20 @@ describe('the approval-rule classes', () => {
     'The fix writes to ~/.config, outside the worktree. Go ahead?',
     'Does this change the hub throughput enough to matter?',
     'Open question: needs-decision label',
+    'Run the script with --dry-run to preview the diff?',
+    'Merge the PR in acme/spend-tool?',
+    'Spend $10 on a one-off evaluation run?',
+    'This one-off API check costs $0.75. Proceed?',
   ]
   it.each(claudes)('leaves %j to Claude', (question) => {
     expect(ownerOnlyMatch(question, OWNER_ONLY_DEFAULT)).toBeNull()
+  })
+
+  it('keeps explicit spend at or above $25 and recurring spend of any amount with the owner', () => {
+    expect(ownerOnlyMatch('Run the one-off batch for $25?', OWNER_ONLY_DEFAULT)).toBe('spend')
+    expect(ownerOnlyMatch('Spend $40 on the evaluation run?', OWNER_ONLY_DEFAULT)).toBe('spend')
+    expect(ownerOnlyMatch('Add a $10/month seat to the workspace?', OWNER_ONLY_DEFAULT)).toBe('spend')
+    expect(ownerOnlyMatch('Owner-only: spend\nRun a $5 check?', OWNER_ONLY_DEFAULT)).toBe('spend')
   })
 
   it('leaves a plain design question to the answer pass', () => {

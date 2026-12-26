@@ -6,6 +6,7 @@ import type { ActionOp, EnvSnapshot, GithubSnapshot, IssueFacts, IssueRef, Polic
 import { fixNoteText } from '../../../contracts/src/fix-note-text.ts'
 import { fixSkipNeedsPerson, PICKED_NOTE } from '../../../../src/core/fix-skip-note.js'
 import { addresseeOf, forViewer, threadOwnerOf, withThreadOwner, type Viewer } from '../../../../src/core/addressee.js'
+import type { ApprovalGate } from '../../../../src/core/approvals.js'
 import { decisionFor } from '../../../../src/core/decision.js'
 import { withDeployWait, type DeployWait } from '../../../../src/core/deploy-wait.js'
 import { moveToNeedsYou } from '../../../../src/core/present.js'
@@ -147,6 +148,8 @@ interface BuildPageRowsInput {
   only?: SubjectKey
   /** TEAM-2 (#43): who is looking. A Needs-you row addressed to someone else moves to Waiting. Absent: every row stays as derived. */
   viewer?: Viewer
+  /** Repo `approvals:` policy gates, so Needs-you rows waiting on an active gate address its reviewers. Absent: none. */
+  approvalsOf?: (repo: string) => readonly ApprovalGate[] | undefined
   /** docketship#2873: the rows of the last build that took this object, with what each read. A row whose inputs are the same is handed out again; ignored with `only`. Absent: every row is built. */
   reuse?: PageRowReuse
 }
@@ -159,6 +162,8 @@ interface PageRowInputs {
   pr: PrSnapshot | undefined
   /** Compared by value through `HeldPageRow.viewerKey`, since the viewer reader returns a new object on each read. */
   viewer: Viewer | undefined
+  /** The repo's `approvals:` gates, read only when a viewer is set; compared by value through `HeldPageRow.approvalsKey`. */
+  approvals: readonly ApprovalGate[] | undefined
   /** The thread records on the row's subject, read only when a viewer is set; compared by value through `HeldPageRow.recordsKey`. */
   threadRecords: readonly ThreadRecord[]
   /** Whether the row's thread takes Reply, Settle and Stop; undefined for a row with no thread or no reachability reader. */
@@ -194,6 +199,7 @@ interface PageRowInputs {
 interface HeldPageRow {
   inputs: PageRowInputs
   viewerKey: string
+  approvalsKey: string
   recordsKey: string
   row: PageRow
 }
@@ -211,7 +217,7 @@ export const createPageRowReuse = (seal?: (row: PageRow) => PageRow): PageRowReu
 /** Every input but the two compared by value is the same value or object. A field added to `PageRowInputs` is compared here without a list to keep. */
 function sameInputs(held: PageRowInputs, next: PageRowInputs): boolean {
   for (const key of Object.keys(next) as Array<keyof PageRowInputs>) {
-    if (key === 'viewer' || key === 'threadRecords') continue
+    if (key === 'viewer' || key === 'approvals' || key === 'threadRecords') continue
     if (held[key] !== next[key]) return false
   }
   return true
@@ -230,8 +236,8 @@ function withoutThreadCommands(row: Row): Row {
   return { ...row, presentation: { ...rest, actions: kept, ...(next === undefined ? {} : { primary: next }) } }
 }
 
-function viewedRowOf(r: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, viewer: Viewer | undefined, records: readonly ThreadRecord[], reachable: boolean | undefined): Row {
-  const addressed = viewer === undefined ? r : forViewer(r, addresseeOf(r, issue, pr), viewer)
+function viewedRowOf(r: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, viewer: Viewer | undefined, approvals: readonly ApprovalGate[] | undefined, records: readonly ThreadRecord[], reachable: boolean | undefined): Row {
+  const addressed = viewer === undefined ? r : forViewer(r, addresseeOf(r, issue, pr, approvals), viewer)
   // TEAM-3 (#44): another person's published thread on this story or PR reads as a note, not as work this viewer can start.
   const threadOwner = viewer === undefined ? null : threadOwnerOf(r, records, viewer)
   const owned = threadOwner === null ? addressed : withThreadOwner(addressed, threadOwner)
@@ -332,6 +338,7 @@ function pageRowGatherer(input: BuildPageRowsInput): (r: Row) => PageRowInputs {
       issue,
       pr,
       viewer: input.viewer,
+      approvals: input.viewer === undefined ? undefined : input.approvalsOf?.(r.repo),
       threadRecords: input.viewer === undefined ? [] : (input.threadRecordsFor?.(r.key) ?? []),
       reachable: threadId === null ? undefined : input.threadReachable?.(threadId),
       project: input.project(r.repo),
@@ -373,7 +380,7 @@ function assemblePageRow(i: PageRowInputs): PageRow {
   const pr = r.kind === 'pr' ? i.pr : undefined
   const labels = [...(facts?.labels ?? pr?.labels ?? [])]
   const reason = facts?.marker?.status === 'blocked' || facts?.marker?.status === 'needs-input' ? facts.marker.reason : null
-  const viewed = withReviewerNudge(withStaleRed(withHeldRedFix(withFixWait(viewedRowOf(r, i.issue, i.pr, i.viewer, i.threadRecords, i.reachable), i.fixNote, i.heldRelaunch), i.fixNote), i.staleRedDays), i.reviewerNudgeAt)
+  const viewed = withReviewerNudge(withStaleRed(withHeldRedFix(withFixWait(viewedRowOf(r, i.issue, i.pr, i.viewer, i.approvals, i.threadRecords, i.reachable), i.fixNote, i.heldRelaunch), i.fixNote), i.staleRedDays), i.reviewerNudgeAt)
   const colors = i.repoColors
   return {
     ...viewed,
@@ -426,9 +433,10 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   let built = 0
   const out = listed.map((r) => {
     const inputs = gather(r)
+    const approvalsKey = inputs.viewer === undefined || inputs.approvals === undefined || inputs.approvals.length === 0 ? '' : JSON.stringify(inputs.approvals)
     const recordsKey = inputs.viewer === undefined ? '' : JSON.stringify(inputs.threadRecords)
     const held = reuse.held.get(r.key)
-    if (held !== undefined && held.viewerKey === viewerKey && held.recordsKey === recordsKey && sameInputs(held.inputs, inputs)) {
+    if (held !== undefined && held.viewerKey === viewerKey && held.approvalsKey === approvalsKey && held.recordsKey === recordsKey && sameInputs(held.inputs, inputs)) {
       // docketship#3273: the held entry takes this build's inputs. They equal the held ones by value, but a string in them (the issue body above all) can be a new copy of the same text, and the
       // held inputs would keep the first copy alive beside the graph's current one.
       next.set(r.key, { ...held, inputs })
@@ -437,7 +445,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
     built += 1
     const made = assemblePageRow(inputs)
     const row = reuse.seal === undefined ? made : reuse.seal(made)
-    next.set(r.key, { inputs, viewerKey, recordsKey, row })
+    next.set(r.key, { inputs, viewerKey, approvalsKey, recordsKey, row })
     return row
   })
   reuse.held = next

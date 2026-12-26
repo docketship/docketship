@@ -57,7 +57,7 @@ function indexSiblings(siblings: readonly ServedRow[]): SiblingIndex {
 }
 
 /** The reason a card's question no longer holds, or null when it still does. `siblings` is every row the hub derived (hidden ones included; a hidden row is not open). */
-function staleReason(row: ServedRow, siblings: SiblingIndex): string | null {
+function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<string, LiveCardState>): string | null {
   const decision = row.presentation.decision
   if (decision === undefined) return null
   if (closedInText(decision.question)) return 'its question is closed in its own text'
@@ -73,6 +73,15 @@ function staleReason(row: ServedRow, siblings: SiblingIndex): string | null {
     if (red !== undefined) return `its question names PR #${n}, which now reads Red`
     // A closed story that still has a row is context or the subject of an approval (docketship#3875 asks the owner to approve three merged changes), so only a number with no row at all drops the card.
     if (rows.length === 0) return `its question names #${n}, which has no open row`
+    const ownCard = rows.find((s) => {
+      if (!s.key.startsWith('pr:') || s.presentation.section !== 'needs-you') return false
+      const checked = live?.get(s.key)?.state
+      return checked === undefined || checked === 'open'
+    })
+    if (ownCard !== undefined) {
+      const mutual = row.key.startsWith('pr:') && ownCard.presentation.decision !== undefined && mergeAskedNumbers(ownCard.presentation.decision.question).includes(own)
+      if (!mutual || own > n) return `PR #${n} already has its own card in Needs you`
+    }
   }
   return null
 }
@@ -122,15 +131,15 @@ export function withServedNeeds<T extends ServedRow>(rows: readonly T[], sibling
     const checked = live?.get(row.key)
     const gone = goneReason(row, checked)
     if (gone !== null) return { ...row, presentation: leave(row.presentation, gone, 'done', { kind: gone.startsWith('Merged') ? 'merged' : 'closed', ref: refOf(row.key), text: gone.startsWith('Merged') ? 'the PRs merged on GitHub' : 'the issues closed on GitHub' }) }
-    const served = servedRow(row, siblingIndex)
+    const served = servedRow(row, siblingIndex, live)
     return checked === undefined || served.presentation.section !== 'needs-you' ? served : { ...served, checkedAt: checked.checkedAt }
   })
 }
 
-function servedRow<T extends ServedRow>(row: T, siblings: () => SiblingIndex): T {
+function servedRow<T extends ServedRow>(row: T, siblings: () => SiblingIndex, live?: ReadonlyMap<string, LiveCardState>): T {
   {
     if (row.presentation.decision === undefined) return row
-    const stale = staleReason(row, siblings())
+    const stale = staleReason(row, siblings(), live)
     if (stale !== null) return { ...row, presentation: leave(row.presentation, `Waiting: ${stale}`) }
     return row
   }

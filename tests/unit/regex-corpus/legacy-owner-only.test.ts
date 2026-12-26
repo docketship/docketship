@@ -24,6 +24,10 @@ describe('positive: questions that fall under an owner-only class', () => {
     ['The mechanical tolerance on the bracket is off.', 'mech-eng'],
     ['Email the partner about the delay?', 'partner'],
     ['Upgrade the plan to cover the extra seats? It costs $40.', 'spend'],
+    ['Run the evaluation for $25?', 'spend'],
+    ['Run the benchmark for $1,200?', 'spend'],
+    ['Subscribe to the $10/month plan?', 'spend'],
+    ['Should the team pay for a new vendor license?', 'spend'],
     ['Owner-only: architecture\nWhich module owns the cache?', 'architecture'],
   ]
   for (const [question, kind] of READ) it(question.split('\n')[0]!, () => expect(ownerOnlyMatch(question, OWNER_ONLY_DEFAULT)).toBe(kind))
@@ -41,6 +45,12 @@ describe('negative: look-alikes that fall under no class', () => {
     'Is the main idea of the doc clear?',
     'Should the parser keep the trailing newline?',
     'Does the service name need a prefix?',
+    'Run the migration script with --dry-run to verify the output?',
+    'Should the dry run command print JSON or text?',
+    'Fix the broken build in acme/spend-tool?',
+    'Run a one-off test pass for $0.50?',
+    'Spend $5 on a one-off benchmark run?',
+    'Should the thread pay for a $12 test fixture?',
   ]
   for (const question of LOOK_ALIKES) it(question, () => expect(ownerOnlyMatch(question, OWNER_ONLY_DEFAULT)).toBeNull())
 

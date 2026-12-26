@@ -3,7 +3,7 @@ Owner-only gate: a thread asks {{owner.name}} (a question to {{owner.name}}, a `
 - `service-restart`: restarting a production service, or any step that causes an outage.
 - `network-outage`: a network outage on a machine.
 - `physical-action`: a step that needs sudo, hardware, a physical action, or a click in {{owner.name}}'s inbox (a confirmation email).
-- `spend`: spending money.
+- `spend`: spending $25 or more, or any recurring billing, plan upgrade, or subscription. One-off runs under $25 are decided by the thread and logged under `## Guesses`.
 - `production-merge`: merging or promoting into a production branch (`develop -> main`).
 - `epic-closure`: closing an epic.
 - `spec-approval`: approving a story's spec.
