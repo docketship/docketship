@@ -1,6 +1,6 @@
 // Row lifecycle (reqts/row-lifecycle.md §3.3, §4): a RowState becomes a section, a label and an action list.
 // Pure: the tables below are data; labels that carry a value are built by `workLabel` and `factsLabel`.
-import { asksBudgetGrant, decisionFor, type DecisionContext } from './decision.js'
+import { asksBudgetGrant, asksChoice, decisionFor, type DecisionContext } from './decision.js'
 import { reportsPassedVerification } from './epic-verified.js'
 import { configBlockedReason } from './config-block.js'
 import { onlyBlockers } from './blocker-hold.js'
@@ -831,21 +831,25 @@ export function present(
   }
   // The owner, 2026-11-11: every needs-you row carries a decision, not only a state name.
   if (p.section === 'needs-you') p = { ...p, decision: decisionFor(state, p, annotations.nudgeCapSpent === undefined ? subject.decision : { ...subject.decision, nudgeCapSpent: annotations.nudgeCapSpent }) }
-  return holdForRunWait(p, subject.decision, subject.kind)
+  return holdForRunWait(p, subject.decision, subject.kind, asksChoice(state))
 }
 
 const HELD_OPEN_OPS = ['open-pr', 'open', 'open-issue'] as const
 
 /**
  * A story card whose Run step waits on a PR that is still open moves to `waiting`: the PR's own card asks for the merge, and the step's card comes once it merged.
- * The row drops its need and card and keeps its other actions. Any other row is returned as it came.
+ * The row drops its need and card and keeps its other actions. A card that also asks the owner to decide something (`asks`) stays, without the step. Any other row is returned as it came.
  */
-function holdForRunWait(p: Presentation, context: DecisionContext | undefined, kind: SubjectKind): Presentation {
+function holdForRunWait(p: Presentation, context: DecisionContext | undefined, kind: SubjectKind, asks: boolean): Presentation {
   const d = p.decision
   // A PR row is the card that asks for the merge, so it is never held on its own PR.
   if (kind === 'pr' || p.section !== 'needs-you' || d === undefined) return p
   const wait = runWaitOf({ ...(d.run === undefined || context?.run == null ? {} : { run: context.run }), ...(d.ownerRun === undefined ? {} : { ownerRun: d.ownerRun }) }, context?.afterMerge)
   if (wait === null || wait.state !== 'open') return p
+  if (asks) {
+    const { run: _run, ownerRun: _ownerRun, ...question } = d
+    return { ...p, decision: question }
+  }
   const { need: _need, decision: _decision, primary: _primary, ...rest } = p
   const primary = HELD_OPEN_OPS.find((op) => p.actions.some((a) => a.op === op && a.disabled === undefined))
   return { ...rest, ...(primary === undefined ? {} : { primary }), section: 'waiting', label: heldLabel(wait.pr) }

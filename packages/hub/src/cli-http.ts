@@ -10,6 +10,8 @@ export interface TokenDeps {
   fetch: typeof fetch
   out(line: string): void
   err(line: string): void
+  /** Waits between tries; absent, a real timer. */
+  sleep?(ms: number): Promise<void>
 }
 
 const GH_TOKEN_USAGE = 'gh-token <owner/repo> [--json] [--url <url>] [--token <token>]'
@@ -198,8 +200,17 @@ function joinUrl(base: string, path: string): string | undefined {
 /** What one Feathers REST call came to: the body of a 2xx, or the exit code after the error was reported to stderr, with the HTTP status when the hub answered one. */
 export type Sent = { ok: true; text: string } | { ok: false; code: number; status?: number }
 
-/** One Feathers REST call. A Feathers error prints the body and a hint to stderr; `hints` override the generic hint of a status. */
-export async function send(method: 'GET' | 'POST', path: string, body: string | undefined, parsed: Parsed, deps: TokenDeps, hints: Readonly<Record<number, string>> = {}): Promise<Sent> {
+/** The waits before the second and third try of a call that is safe to repeat. A hub whose event loop stalls has answered again within 8 s (2026-12-24). */
+const RETRY_WAITS_MS: readonly number[] = [2_000, 8_000]
+
+/** One try: the hub's answer with its body, or the error that kept it from arriving. */
+type Try = { response: Response; text: string } | { error: unknown }
+
+/** True when no answer of the hub's own arrived: the connection failed, or a proxy in front of it answered with an empty body. The hub puts a body on every error it sends. */
+const unanswered = (t: Try): boolean => 'error' in t || (!t.response.ok && t.text.trim() === '')
+
+/** One Feathers REST call. A Feathers error prints the body and a hint to stderr; `hints` override the generic hint of a status. `retryWaits` repeats a call the hub never answered, so only a call that is safe to send twice passes it. */
+export async function send(method: 'GET' | 'POST', path: string, body: string | undefined, parsed: Parsed, deps: TokenDeps, hints: Readonly<Record<number, string>> = {}, retryWaits: readonly number[] = []): Promise<Sent> {
   const base = parsed.url ?? deps.env.DOCKETSHIP_HUB_URL
   // #3300: a named API token first; the shared hub token still works for one more minor version and says so.
   const named = deps.env.DOCKETSHIP_API_TOKEN
@@ -221,17 +232,29 @@ export async function send(method: 'GET' | 'POST', path: string, body: string | 
     deps.err(`the target ${path} does not stay on the hub at ${base}`)
     return { ok: false, code: USAGE_ERROR }
   }
-  let response: Response
-  try {
-    response = await deps.fetch(url, { method, headers, ...(body === undefined ? {} : { body }) })
-  } catch (error) {
-    deps.err(`could not reach ${base}: ${error instanceof Error ? error.message : String(error)}`)
+  const once = async (): Promise<Try> => {
+    try {
+      const response = await deps.fetch(url, { method, headers, ...(body === undefined ? {} : { body }) })
+      return { response, text: await response.text() }
+    } catch (error) {
+      return { error }
+    }
+  }
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
+  let tried = await once()
+  for (const wait of retryWaits) {
+    if (!unanswered(tried)) break
+    await sleep(wait)
+    tried = await once()
+  }
+  if ('error' in tried) {
+    deps.err(`could not reach ${base}: ${tried.error instanceof Error ? tried.error.message : String(tried.error)}`)
     deps.err('hint: start a hub with `docketship hub sandbox` or check --url')
     return { ok: false, code: 1 }
   }
-  const text = await response.text()
+  const { response, text } = tried
   if (response.ok) return { ok: true, text }
-  deps.err(text)
+  deps.err(text.trim() === '' ? `the hub at ${base} answered HTTP ${response.status} with an empty body` : text)
   const hint = hints[response.status] ?? HINTS[response.status]
   if (hint !== undefined) deps.err(`hint: ${hint}`)
   return { ok: false, code: 1, status: response.status }
@@ -270,7 +293,7 @@ export async function ghTokenCli(argv: readonly string[], deps: TokenDeps): Prom
     deps.err(`usage: ${GH_TOKEN_USAGE}`)
     return USAGE_ERROR
   }
-  const sent = await send('POST', `${base}:token`, '{}', parsed, deps, TOKEN_HINTS)
+  const sent = await send('POST', `${base}:token`, '{}', parsed, deps, TOKEN_HINTS, RETRY_WAITS_MS)
   if (!sent.ok) return sent.code
   let body: unknown
   try {

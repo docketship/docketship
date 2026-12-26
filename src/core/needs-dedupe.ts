@@ -12,8 +12,13 @@ const normalize = (text: string): string => text.replace(/\s+/g, ' ').trim().toL
 /** The first sentence: up to a `.`, `!` or `?` followed by a space or the end. */
 const firstSentence = (text: string): string => /^.*?[.!?](?:\s|$)/s.exec(text)?.[0] ?? text
 
-/** The question is closed in its own text: it opens with "(Answered" or its first sentence says "superseded". */
-export const closedInText = (question: string): boolean => question.trimStart().startsWith('(Answered') || /superseded/i.test(firstSentence(question))
+/** A first sentence that says its question is superseded. One that asks (`Is this superseded?`) or names the act still to do (`close PR 12 as superseded by #14`) is open. */
+function saysSuperseded(sentence: string): boolean {
+  return /superseded/i.test(sentence) && !sentence.includes('?') && !/^close\b/i.test(sentence.trimStart())
+}
+
+/** The question is closed in its own text: it opens with "(Answered" or its first sentence says it is superseded. */
+export const closedInText = (question: string): boolean => question.trimStart().startsWith('(Answered') || saysSuperseded(firstSentence(question))
 
 /** The group a row folds into, or null when it stands alone. A budget park groups per repo, any other question by its normalized text. */
 function groupOf(row: AttentionRow): string | null {
