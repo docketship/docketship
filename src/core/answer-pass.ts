@@ -53,9 +53,9 @@ export function passSubjectOf(subject: string | null | undefined, policy: (repo:
   return named === null || (named.kind === 'pr' && !firstCommentAllowed(policy(named.repo))) ? null : named
 }
 
-/** Why a question stays with the owner, or null: its owner-only class, or on a PR thread a merge hold, where a recommended option would read as the owner's merge approval. */
-export function keptWithOwner(question: string, list: readonly string[], kind: AskSubject['kind']): string | null {
-  return ownerOnlyMatch(question, list) ?? (kind === 'pr' && namesMergeHold(question) ? 'merge hold' : null)
+/** Why a question stays with the owner, or null: its owner-only class, or a merge hold on a story thread or a PR thread, where a recommended option would read as the owner's merge approval (docketship#382). */
+export function keptWithOwner(question: string, list: readonly string[]): string | null {
+  return ownerOnlyMatch(question, list) ?? (namesMergeHold(question) ? 'merge hold' : null)
 }
 
 /** What one pass writes under the story's (or PR's) `## Guesses`. */

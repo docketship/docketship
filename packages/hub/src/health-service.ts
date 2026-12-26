@@ -77,7 +77,7 @@ export const createHealthService = (deps: HealthDeps) => {
       return (await deps.threads.list()).flatMap((thread) => {
         const subject = passSubjectOf(subjectOf(thread.threadId), (repo) => deps.rows.policy?.().repos[repo.toLowerCase()])
         const asked = thread.openUserInput
-        return subject === null || asked === null || asked === undefined || (thread.openAsk !== null && thread.openAsk !== undefined) ? [] : [{ kind: subject.kind, repo: subject.repo, text: asked.text, askedAt: asked.askedAt }]
+        return subject === null || asked === null || asked === undefined || (thread.openAsk !== null && thread.openAsk !== undefined) ? [] : [{ repo: subject.repo, text: asked.text, askedAt: asked.askedAt }]
       })
     } catch {
       return []

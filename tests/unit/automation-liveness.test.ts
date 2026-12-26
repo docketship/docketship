@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { answerPassFault } from '../../src/core/automation-liveness.js'
 
 const NOW = new Date('2026-11-18T12:00:00.000Z')
-const question = (askedAt: string, text = 'Which backoff, 1 s or 2 s?', repo = 'acme/app') => ({ kind: 'story' as const, repo, text, askedAt })
+const question = (askedAt: string, text = 'Which backoff, 1 s or 2 s?', repo = 'acme/app') => ({ repo, text, askedAt })
 const base = { ownerOnly: () => undefined, now: NOW }
 
 describe('answerPassFault', () => {
@@ -41,11 +41,10 @@ describe('answerPassFault', () => {
     expect(fault).toBeNull()
   })
 
-  // docketship#4317: the pass leaves a PR thread's merge-hold question with the owner, so it waits for no pass.
-  it('counts a merge-hold question of a story thread and not one of a PR thread', () => {
+  // docketship#382: the pass leaves a merge-hold question with the owner, so it waits for no pass.
+  it('counts no merge-hold question of a thread', () => {
     const held = question('2026-11-18T11:00:00.000Z', 'The PR sits under a merge hold. Merge it now?')
-    expect(answerPassFault({ ...base, enabled: false, started: 0, questions: [held] })).not.toBeNull()
-    expect(answerPassFault({ ...base, enabled: false, started: 0, questions: [{ ...held, kind: 'pr' }] })).toBeNull()
+    expect(answerPassFault({ ...base, enabled: false, started: 0, questions: [held] })).toBeNull()
   })
 
   it('reads the repo\'s own owner-only list', () => {

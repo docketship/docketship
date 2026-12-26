@@ -1,6 +1,6 @@
 // docketship#2700 (reqts/answer-pass.md): the pure half of the answer pass. The owner-only list, the `## Guesses` entry, the model's reply parse.
 import { describe, expect, it } from 'vitest'
-import { answerDone, appendGuess, OWNER_ONLY_DEFAULT, ownerOnlyMatch, parseAnswer } from '../../../src/core/answer-pass.ts'
+import { answerDone, appendGuess, keptWithOwner, OWNER_ONLY_DEFAULT, ownerOnlyMatch, parseAnswer } from '../../../src/core/answer-pass.ts'
 
 describe('ownerOnlyMatch', () => {
   const cases: Array<[string, string]> = [
@@ -191,5 +191,20 @@ describe('a class the thread tagged on its own question', () => {
 
   it('does not change the default list', () => {
     expect(OWNER_ONLY_DEFAULT).toHaveLength(15)
+  })
+})
+
+// docketship#382: the live pass keeps a merge-hold question with the owner on a story thread as on a PR thread, so a recommended option never reads as the owner's merge approval.
+describe('keptWithOwner and a merge hold', () => {
+  const held = 'The PR sits under a merge hold. Merge it now?'
+  it('returns merge hold for a story thread question that names a merge hold', () => {
+    expect(keptWithOwner(held, OWNER_ONLY_DEFAULT)).toBe('merge hold')
+  })
+  it('reads merge_hold and merge-hold spellings the same way', () => {
+    expect(keptWithOwner('merge_hold matched src/core. Merge anyway?', OWNER_ONLY_DEFAULT)).toBe('merge hold')
+    expect(keptWithOwner('Merge-hold on the PR. Merge anyway?', OWNER_ONLY_DEFAULT)).toBe('merge hold')
+  })
+  it('leaves a question outside the list and with no merge hold to the pass', () => {
+    expect(keptWithOwner('Which backoff, 1 s or 2 s?', OWNER_ONLY_DEFAULT)).toBeNull()
   })
 })
