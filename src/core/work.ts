@@ -610,6 +610,13 @@ function newerFailedLaunch(launch: LaunchRecord, input: WorkInput): boolean {
   return launch.errorCode !== null && launch.dismissedAt === null && input.bound.every((t) => ms(launch.createdAt) > ms(t.createdAt)) && !supersededByClosingPr(launch, input)
 }
 
+/** `work` of a PR row, without a request the PR itself shows as done: a thread that waits on the owner to press Mark reviewed waits on nothing once the PR's current head is marked reviewed. */
+export function withoutDoneReviewAsk(work: Work, pr: Pick<PrSnapshot, 'headSha' | 'reviewedSha'>): Work {
+  if (work.kind !== 'ended' || work.ending.kind !== 'waiting-on' || work.ending.wait.kind !== OWNER_WAIT) return work
+  if (pr.reviewedSha === null || pr.reviewedSha !== pr.headSha || !/\bmark(?:ed)?\b.*\breviewed\b/i.test(work.ending.text)) return work
+  return { kind: 'none', last: work.thread }
+}
+
 /** The subject's newest launch by `createdAt`, the one `work()` reads; null for none. */
 export function newestLaunch(launches: readonly LaunchRecord[]): LaunchRecord | null {
   let newest: LaunchRecord | null = null

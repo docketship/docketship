@@ -1037,6 +1037,35 @@ describe('a ready story whose newest claimant thread wrote a blocked status is n
 })
 
 // docketship#3466: a conflicting PR row whose thread spent its nudge cap has no rebase reply left to wait for, so it returns to needs-you.
+// Live, 2026-12-25: the owner marked a PR reviewed, and its card went on asking for that press while the PR sat mergeable.
+describe('a PR row whose thread waits on the owner to mark it reviewed', () => {
+  const rowOf = (text: string, over: Partial<PrSnapshot>) => {
+    const snap = pr(10, over);
+    const id = threadIdFor(snap.key, 'u1');
+    const ended = thread(id, {
+      runs: [{ status: 'completed', ordinal: 1, requestedAt: iso(-20 * MIN), runId: null }],
+      messages: [{ id: 'm1', role: 'assistant', createdAt: iso(-2 * MIN), text, streaming: false, createdBy: null }],
+    });
+    return byKey(deriveRows(sources({ prs: [snap], threads: [ended], launches: [launch(snap.key, { threadId: id, kind: 'review' })] }), NOW).rows, snap.key);
+  };
+  const ASK = 'WAITING ON OWNER: press `Mark reviewed` on PR 10 (only the owner can record it)';
+  const head = pr(10).headSha;
+
+  it('drops the request once this head is marked reviewed, so the row reads the PR', () => {
+    const r = rowOf(ASK, { reviewedSha: head });
+    expect(r?.state.kind).toBe('idle');
+    expect(r?.state.facts.kind).toBe('mergeable');
+    expect(r?.presentation.label).not.toMatch(/mark reviewed/i);
+  });
+  it('keeps the request while the head is not reviewed, or only an older head is', () => {
+    expect(rowOf(ASK, {})?.state.kind).toBe('busy');
+    expect(rowOf(ASK, { reviewedSha: 'old' })?.state.kind).toBe('busy');
+  });
+  it('keeps any other request on a reviewed head', () => {
+    expect(rowOf('WAITING ON OWNER: run the migration for PR 10 on the server (Claude has no access)', { reviewedSha: head })?.state.kind).toBe('busy');
+  });
+});
+
 describe('a conflicting PR row whose thread ended waiting on the owner (#3466)', () => {
   const snap = pr(10, { mergeable: 'CONFLICTING' });
   const id = threadIdFor(snap.key, 'u1');

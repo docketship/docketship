@@ -45,7 +45,7 @@ import { present } from './present.js';
 import { createFullLookup, type SourceLookup } from './source-lookup.js';
 import { cleanupCoversOfSubject, isCutOff, retryStateOf } from './retry.js';
 import { closedPostMergeAsk } from './closed-post-merge-ask.js';
-import { activeRun, bind, claimsStoryDone, currentThread, lastActivityAt, newestAssistantMessage, nudgeCountOf, settledClaimsDone, work } from './work.js';
+import { activeRun, bind, claimsStoryDone, currentThread, lastActivityAt, newestAssistantMessage, nudgeCountOf, settledClaimsDone, withoutDoneReviewAsk, work } from './work.js';
 import { ownerName } from './owner.js'
 import { briefActivityOf } from './brief-activity.js'
 import { VERIFY_NOT_RUN_HOLD, noRunComesFor, uncheckedClaimThreads, verifyArmedSubject, verifyCloseHold, verifyFailureDetail, verifyFailureOf, verifyMergeHold, workingBuildThreadUntil } from './verify-gate.js'
@@ -664,7 +664,7 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     const entry = memo(pr.key, [pr, verifyHold, verifyUnreleased, attemptHold, closedIssues, repoPolicy, threadsRead(threads), launches, automationOf(threads), lookup.snoozeOf(pr.key), checksRead(threads), refusal, tries, stackedOn, queueEjected, batchFailed, clearedAt, laneHold, ownPrRecords, baseTip, threadsRead(storyThreads.flat()), taken.map((t) => t.relaunch ?? null)], () => {
       let facts: Facts = prFacts(pr, closedIssues, repoPolicy, now, refusal === null ? null : `merge refused: ${plainRefusal(refusal)}`, stackedOn, refusal === null || pr.headSha === null ? null : { sha: pr.headSha, tries }, queueEjected, laneHold, attemptHold, batchFailed);
       if (facts.kind === 'closed') return { row: null, busy: null };
-      const w = workFor(pr.key, threads, launches, repoPolicy);
+      const w = withoutDoneReviewAsk(workFor(pr.key, threads, launches, repoPolicy), pr);
       // docketship#4195: a Fix thread's done claim on this row runs the repo's verify command like a story build thread's does; a stopped gate asks the owner with the command and the output tail.
       if (repoPolicy.verify !== undefined && w.kind === 'ended' && w.ending.kind === 'claims-done' && launches.some((l) => l.threadId === w.thread.threadId && l.kind === 'fix')) {
         const failure = verifyFailureOf({ verify: repoPolicy.verify, threadId: w.thread.threadId, records: automationOf(threads) });
