@@ -1,6 +1,7 @@
 import { storyOfSubject } from './attempt-launch.js'
 import { hashOf } from './hash.js'
 import { ownerOnlyMatch } from './legacy-owner-only.js'
+import { namesMergeHold } from './merge-hold-text.js'
 import { ownerName } from './owner.js'
 import type { OpenQuestion, RepoPolicy } from './model.js'
 // docketship#2700 (reqts/answer-pass.md): the pure half of the answer pass. Pure: no I/O, no clock read.
@@ -52,11 +53,9 @@ export function passSubjectOf(subject: string | null | undefined, policy: (repo:
   return named === null || (named.kind === 'pr' && !firstCommentAllowed(policy(named.repo))) ? null : named
 }
 
-const MERGE_HOLD = /\bmerge[\s_-]*hold/i
-
 /** Why a question stays with the owner, or null: its owner-only class, or on a PR thread a merge hold, where a recommended option would read as the owner's merge approval. */
 export function keptWithOwner(question: string, list: readonly string[], kind: AskSubject['kind']): string | null {
-  return ownerOnlyMatch(question, list) ?? (kind === 'pr' && MERGE_HOLD.test(question) ? 'merge hold' : null)
+  return ownerOnlyMatch(question, list) ?? (kind === 'pr' && namesMergeHold(question) ? 'merge hold' : null)
 }
 
 /** What one pass writes under the story's (or PR's) `## Guesses`. */

@@ -117,6 +117,24 @@ describe('ask-gate rules', () => {
     expect(evaluateAskGate(facts({ question, mergeVerdict: 'held', hasPolicyMergeTrue: true })).kind).toBe('allow')
   })
 
+  // docketship#380: #131's Answer thread asked about a held merge and rule d denied it ("Policy line says merge=true, so this merge is Tier 0"). A PR a merge hold matches is the owner's to merge.
+  it.each([
+    ['Merge hold in the question', 'Merge hold: PR #140 touches infra/**. Should Claude squash-merge it into develop?', 'Merge PR'],
+    ['merge_hold in the question', 'PR #140 matches a merge_hold path. Should Claude merge it into develop?', 'Merge PR'],
+    ['merge hold in the header', 'Should Claude squash-merge PR #140 into develop?', 'Merge hold'],
+  ])('5d allows a merge question for a PR a merge hold matches, even with Policy merge=true: %s (#380)', (_shape, text, header) => {
+    expect(evaluateAskGate(facts({ question: q(text, header), hasPolicyMergeTrue: true })).kind).toBe('allow')
+  })
+
+  it('5d still denies a merge question that names no merge hold when the Policy line says merge=true (#380)', () => {
+    expect(denied(facts({ question: q('Should Claude squash-merge PR #140 into develop?', 'Merge PR'), hasPolicyMergeTrue: true }))).toBe('d')
+  })
+
+  it('5d lets the newest Merge line reading allowed outrank a merge hold named in the question (#818 beats #380)', () => {
+    const question = q('Merge hold: PR #140 touches infra/**. Should Claude squash-merge it into develop?', 'Merge PR')
+    expect(denied(facts({ question, mergeVerdict: 'allowed', hasPolicyMergeTrue: true }))).toBe('d')
+  })
+
   it.each([
     ['Docker', 'May Claude start Docker for the test run?'],
     ['/record', 'Should Claude type /record skip for the hook?'],
