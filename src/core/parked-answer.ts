@@ -1,6 +1,7 @@
 // reqts/parked-answer-pass.md: an idle story whose parked question is not on the owner-only list goes back to its story as an Answer launch. Pure.
 import { OWNER_ONLY_DEFAULT, ownerOnlyMatch, questionFingerprint } from './answer-pass.js'
 import { APPROVAL, NO_QUESTION } from './decision.js'
+import { namesMergeHold } from './merge-hold-text.js'
 import { isUnwrittenQuestion } from './park-question.js'
 import type { AutomationRecord, Row, SubjectKey } from './model.js'
 
@@ -38,6 +39,8 @@ export function pickParkedAnswers(input: ParkedAnswerInput): ParkedAnswerPick[] 
     if (facts.kind !== 'needs-owner' || facts.need !== 'answer' || facts.onClosed === true) return []
     const norm = facts.detail.trim().toLowerCase().replace(/[.?!:\s]+$/, '').trim()
     if (NO_QUESTION.has(norm) || APPROVAL.has(norm) || isUnwrittenQuestion(facts.detail)) return []
+    // docketship#380: a merge hold is the owner's to lift; an Answer thread would take "re-run hygiene, then merge" as its own decision.
+    if (namesMergeHold(facts.detail)) return []
     if (ownerOnlyMatch(facts.detail, input.ownerOnlyOf(row.repo) ?? OWNER_ONLY_DEFAULT) !== null) return []
     if (!input.gated(row.repo) || input.queued(row.key)) return []
     const fingerprint = questionFingerprint(facts.detail, input.ruleVersionOf(row.repo))

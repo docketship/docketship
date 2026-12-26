@@ -55,6 +55,17 @@ describe('pickParkedAnswers', () => {
     expect(OWNER_ONLY_DEFAULT).toContain('spend')
   })
 
+  // docketship#380: a parked merge hold went back to #131's thread as "yours to decide", with the default "re-run hygiene, then merge". A merge hold is the owner's call.
+  it.each([
+    ['an Owner-only line', 'Owner-only: merge hold\nPR #140 touches infra/**. Merge it, or keep holding?'],
+    ['a leading class tag', 'Merge hold. PR #140 touches infra/**; the default is to re-run hygiene, then merge.'],
+    ['the spelling merge_hold', 'PR #140 matches a merge_hold path (infra/**). Merge anyway?'],
+    ['a hyphen and mixed case', 'Merge-Hold on PR #140: merge it now?'],
+  ])('skips a parked merge hold: %s', (_shape, detail) => {
+    expect(pick({ rows: [rowOf(1, detail)] })).toEqual([])
+    expect(pick({ rows: [rowOf(1, detail)], ownerOnlyOf: () => ['spend'] })).toEqual([])
+  })
+
   it.each(['', 'needs-decision label', 'Needs input', 'open question.', 'approve?', 'Approve spec'])('skips the stand-in or approval ask "%s"', (detail) => {
     expect(pick({ rows: [rowOf(1, detail)] })).toEqual([])
   })

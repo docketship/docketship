@@ -2,6 +2,7 @@
 // or allow-after-denials from the question text and a few transcript facts. The rules are regexes (no LLM), so a deny is reproducible.
 // `src/hooks/ask-gate.ts` reads the transcript and prints the decision; `src/core/provider-guard.ts` applies the same rules to a provider with no hooks.
 import { MAIN_BRANCH, PREVIEW_REF, REFERS_ABOVE, SECRET_ASK, TIER0, TIER2_TRIGGER, TMP_PATH } from './legacy-ask-gate-patterns.js'
+import { namesMergeHold } from './merge-hold-text.js'
 import { ownerName as currentOwnerName } from './owner.js'
 import { mentionsOf, THE_OWNER } from './owner-mentions.js'
 /** Denials of one question text before the next identical call is allowed. */
@@ -118,7 +119,8 @@ const RULES: Array<[string, Check]> = [
       if (hit) return 'the question is Tier 0 (Docker or OrbStack start, /record, label, status, or a confirmation of Claude\'s own guess). Act, and list it under `Decided without asking:` in the final message.'
       // #818: the thread's own PR verdict outranks the repo-wide Policy line and the header. `held` is the one reading that lets a merge question reach the owner.
       if (f.mergeVerdict === 'allowed' && f.questions.some((q) => MERGE.test(q.question))) return 'the newest `Merge:` line in this thread reads allowed, so this merge is Tier 0 whatever the header says. Merge, and list it under `Decided without asking:`. A PR whose line reads `held (<reasons>)` still reaches ' + who(f) + '.'
-      const merge = f.mergeVerdict === 'held' ? undefined : f.questions.find((q) => MERGE.test(q.question) && !isHigh(q))
+      // docketship#380: a merge question that names a merge hold (in its text or header) is about a PR the owner merges; the Policy line does not make it Tier 0.
+      const merge = f.mergeVerdict === 'held' ? undefined : f.questions.find((q) => MERGE.test(q.question) && !isHigh(q) && !namesMergeHold(`${q.header ?? ''}\n${q.question}`))
       if (merge && f.hasPolicyMergeTrue) return 'the brief\'s Policy line says merge=true, so this merge is Tier 0. Merge, and list it under `Decided without asking:`. A merge the policy does not allow still reaches ' + who(f) + '.'
       return null
     },
