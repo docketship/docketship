@@ -3,7 +3,7 @@ import type { Server } from 'node:http'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createAgentLink, createHubApp, createHubGithub, createMemoryThreadStore } from '../../../packages/hub/src/index.ts'
 import type { Viewer } from '../../../src/core/addressee.js'
-import type { Row } from '../../../src/core/model.js'
+import { DEFAULT_REPO_POLICY, type PolicySnapshot, type Row } from '../../../src/core/model.js'
 import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-store-mirror.js'
 import type { MirrorMeta, MirrorPr } from '../../../src/github-mirror/types.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
@@ -23,15 +23,17 @@ afterAll(async () => {
   await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))))
 })
 
-const hub = async (viewer: () => Viewer | null) => {
+const hub = async (viewer: () => Viewer | null, over: { prs?: MirrorPr[]; policy?: PolicySnapshot } = {}) => {
   const state = createMemoryStateStore()
   const mirrorStore = createStateStoreMirrorStore({ store: state })
+  const prs = over.prs ?? PRS
   await mirrorStore.saveIssues(REPO, [], [], [])
-  await mirrorStore.savePrs(REPO, [...PRS], PRS.map((p) => p.number), [])
+  await mirrorStore.savePrs(REPO, [...prs], prs.map((p) => p.number), [])
   await mirrorStore.saveMeta(REPO, META)
   const github = createHubGithub({ store: state, repos: [REPO] })
   const link = createAgentLink({ store: createMemoryThreadStore(), timeoutMs: 1000, log: () => undefined, newId: () => 'req' })
-  const app = createHubApp({ token: TOKEN, version: '1', github, link, rows: { now: () => NOW, viewer } })
+  const policy = over.policy ?? { repos: {} }
+  const app = createHubApp({ token: TOKEN, version: '1', github, link, rows: { now: () => NOW, viewer, policy: () => policy } })
   const { server, base } = await listenHub(app)
   servers.push(server)
   return base
@@ -61,5 +63,25 @@ describe('hub rows service viewer (#2103)', () => {
     expect((await prRow(base))?.presentation.section).toBe('needs-you')
     viewer = { login: 'example-owner', role: 'maintainer' }
     expect((await prRow(base))?.presentation.section).toBe('waiting')
+  })
+
+  it('moves a PR carrying an active approvals gate label out of the maintainer inbox to the gate reviewers', async () => {
+    const gatedPr: MirrorPr = { ...PRS[0]!, labels: [{ name: 'needs-alice' }], ext: { ...PRS[0]!.ext!, author: 'example-owner' } }
+    const policy: PolicySnapshot = {
+      repos: {
+        [REPO]: {
+          ...DEFAULT_REPO_POLICY,
+          approvals: [{ id: 'domain-review', stage: 'pr', paths: [], labels: ['needs-alice'], reviewers: ['alice-dev'], clearedBy: 'label:domain-cleared', nudgeAfterMs: null, blocksStart: false, blocksMerge: true }],
+        },
+      },
+    }
+    const maintainerBase = await hub(() => ({ login: 'example-owner', role: 'maintainer' }), { prs: [gatedPr], policy })
+    const forMaintainer = await prRow(maintainerBase)
+    expect(forMaintainer?.presentation.section).toBe('waiting')
+    expect(forMaintainer?.presentation.label).toBe('Waiting on alice-dev')
+
+    const reviewerBase = await hub(() => ({ login: 'alice-dev', role: 'member' }), { prs: [gatedPr], policy })
+    const forReviewer = await prRow(reviewerBase)
+    expect(forReviewer?.presentation.section).toBe('needs-you')
   })
 })

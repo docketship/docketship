@@ -73,4 +73,30 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     const asked = row('story:o/r#2', 'story', { section: 'needs-you', need: 'answer', decision: { question: 'Close the story?', why: 'w', options: [], recommendation: 'yes, PR #161 merged' } as unknown as Presentation['decision'] })
     expect(withServedNeeds([asked], [asked])).toEqual([asked])
   })
+
+  it('collapses downstream cards asking to merge a PR that already has its own card in Needs you', () => {
+    const rootPr = row('pr:o/r#27', 'pr', { section: 'needs-you', need: 'merge', label: 'Review: touches infra/**', decision: { question: 'Merge PR #27?', why: 'w', options: [], pick: 'merge' } as unknown as Presentation['decision'] })
+    const childPr = row('pr:o/r#28', 'pr', { section: 'needs-you', need: 'answer', decision: { question: 'Merge PR #27 first so #28 can rebase?', why: 'w', options: [], pick: 'answer' } as unknown as Presentation['decision'] })
+    const childStory = card('story:o/r#9', 'Merge #27 to unblock story #9?')
+    const all = [rootPr, childPr, childStory]
+    const served = withServedNeeds(all, all)
+    expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting', 'waiting'])
+    expect(served[1]!.presentation.label).toBe('Waiting: PR #27 already has its own card in Needs you')
+    expect(served[2]!.presentation.label).toBe('Waiting: PR #27 already has its own card in Needs you')
+  })
+
+  it('does not collapse a card when the named PR is marked merged/closed by live refresh', () => {
+    const rootPr = row('pr:o/r#27', 'pr', { section: 'needs-you', need: 'merge', label: 'Review', decision: { question: 'Merge PR #27?', why: 'w', options: [] } as unknown as Presentation['decision'] })
+    const childStory = card('story:o/r#9', 'Merge #27 to unblock story #9?')
+    const live = new Map([['pr:o/r#27', { state: 'merged' as const, checkedAt: '2026-11-24T12:00:00.000Z' }]])
+    const served = withServedNeeds([rootPr, childStory], [rootPr, childStory], live)
+    expect(served.map((r) => r.presentation.section)).toEqual(['done', 'needs-you'])
+  })
+
+  it('keeps the lower-numbered PR when two PR cards mutually ask to merge each other', () => {
+    const prA = row('pr:o/r#27', 'pr', { section: 'needs-you', need: 'answer', decision: { question: 'Merge PR #28 first?', why: 'w', options: [] } as unknown as Presentation['decision'] })
+    const prB = row('pr:o/r#28', 'pr', { section: 'needs-you', need: 'answer', decision: { question: 'Merge PR #27 first?', why: 'w', options: [] } as unknown as Presentation['decision'] })
+    const served = withServedNeeds([prA, prB], [prA, prB])
+    expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting'])
+  })
 })

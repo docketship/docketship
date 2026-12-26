@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addresseeOf, forViewer, isAddressedTo, waitingOnLabel } from '../../../src/core/addressee.js'
+import type { ApprovalGate } from '../../../src/core/approvals.js'
 import type { IssueFacts, PrSnapshot, Row } from '../../../src/core/model.js'
 
 // TEAM-2 (#43): the addressing rules on single rows. The route-level cases live in tests/integration/needs-you-per-viewer.test.ts.
@@ -44,6 +45,60 @@ describe('addresseeOf', () => {
       },
     })
     expect(addresseeOf(reported, story(['dana-dev']), undefined)).toEqual({ logins: ['kiya-rah'], maintainers: false })
+  })
+
+  describe('approval gate reviewers', () => {
+    const gate = (over: Partial<ApprovalGate> = {}): ApprovalGate => ({
+      id: 'domain-review',
+      stage: 'pr',
+      paths: [],
+      labels: ['needs-alice', 'needs-bob'],
+      reviewers: ['alice-dev', 'bob-dev'],
+      clearedBy: 'label:domain-cleared',
+      nudgeAfterMs: null,
+      blocksStart: false,
+      blocksMerge: true,
+      ...over,
+    })
+
+    it('routes a PR with an active approval gate label to the gate reviewers (including red PRs in fix)', () => {
+      const redPr = prFacts({ labels: ['needs-alice'], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      expect(addresseeOf(row('pr', 'fix'), undefined, redPr, [gate()])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+      expect(addresseeOf(row('pr', 'review'), undefined, redPr, [gate()])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+    })
+
+    it('narrows to the matching reviewer when reviewerLabels maps labels to logins', () => {
+      const g = gate({ reviewerLabels: [{ login: 'alice-dev', label: 'needs-alice' }, { login: 'bob-dev', label: 'needs-bob' }] })
+      const pr = prFacts({ labels: ['needs-alice'], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      expect(addresseeOf(row('pr', 'fix'), undefined, pr, [g])).toEqual({ logins: ['alice-dev'], maintainers: false })
+    })
+
+    it('falls back to normal PR routing once the gate is cleared', () => {
+      const clearedPr = prFacts({ labels: ['needs-alice', 'domain-cleared'], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      expect(addresseeOf(row('pr', 'fix'), undefined, clearedPr, [gate()])).toEqual({ logins: ['example-owner'], maintainers: false })
+    })
+
+    it('routes a PR held by a closing story approval label even when the PR itself lacks the label', () => {
+      const heldPr = row('pr', 'review', { state: { kind: 'idle', facts: { kind: 'needs-review', holds: ['story label needs-alice'] }, t3: 'ok' } })
+      const pr = prFacts({ labels: [], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      expect(addresseeOf(heldPr, undefined, pr, [gate()])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+    })
+
+    it('routes a story matching a story/both approval gate to the gate reviewers, and routes ended busy rows with an active gate', () => {
+      const bothGate = gate({ stage: 'both' })
+      const storyIssue = { assignees: [], labels: ['needs-bob'] } as unknown as IssueFacts
+      expect(addresseeOf(row('story', 'answer'), storyIssue, undefined, [bothGate])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+
+      const endedPr = row('pr', 'fix', {
+        state: {
+          kind: 'busy',
+          facts: { kind: 'red', why: ['checks'] },
+          work: { kind: 'ended', thread: { threadId: 't' }, ending: { kind: 'errored', status: 'cancelled' }, draining: false },
+        },
+      })
+      const pr = prFacts({ labels: ['needs-alice'], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      expect(addresseeOf(endedPr, undefined, pr, [gate()])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+    })
   })
 })
 

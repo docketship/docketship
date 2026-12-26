@@ -43,7 +43,7 @@ const issue = (number: number, title: string, labels: string[]): MirrorIssue => 
   comments: [],
 })
 const ISSUES = [issue(7, 'Hub serves rows', ['story', 'approved']), issue(8, 'Another story', ['story', 'approved']), issue(9, 'Hub epic', ['epic'])]
-const pr = (checks: 'success' | 'failure', number = 40): MirrorPr => ({ number, title: 'feat: hub rows', state: 'open', draft: false, baseRef: 'develop', headRef: `story/9-other-${number}`, headSha: 'a'.repeat(40), updatedAt: '2026-11-04T09:00:00Z', labels: [], checks, ext: { url: `https://github.com/${REPO}/pull/${number}`, mergeable: 'MERGEABLE', closingIssues: [], body: '', reviewDecision: null, files: [], filesTruncated: false, author: 'dana-dev', authorIsBot: false } })
+const pr = (checks: 'success' | 'failure' | 'pending', number = 40): MirrorPr => ({ number, title: 'feat: hub rows', state: 'open', draft: false, baseRef: 'develop', headRef: `story/9-other-${number}`, headSha: 'a'.repeat(40), updatedAt: '2026-11-04T09:00:00Z', labels: [], checks, ext: { url: `https://github.com/${REPO}/pull/${number}`, mergeable: 'MERGEABLE', closingIssues: [], body: '', reviewDecision: null, files: [], filesTruncated: false, author: 'dana-dev', authorIsBot: false } })
 
 const STORY_8 = `story:${REPO}#8`
 const STORY_7 = `story:${REPO}#7`
@@ -399,16 +399,20 @@ describe('the hub serves a Needs card only with a recommendation and a live ques
     expect(kept.decision?.pick).toBe('answer')
   })
 
-  it('does not serve a card whose question names a PR that reads Red, or an issue with no open row', async () => {
+  it('does not serve a card whose question names a PR that reads Red, has its own Needs-you card, or has no open row', async () => {
     const naming = (n: number, ref: string) => parked(n, `Merge call ${n}`, `Should the team merge ${ref} now? Claude recommends yes, because the migration is ready.`)
-    const base = await hub({ checks: 'failure', extraIssues: [naming(12, 'PR 40'), naming(13, '#999'), naming(14, 'PR 41')], extraPrs: [pr('success', 41)], rows: AUTOSTART })
+    const base = await hub({ checks: 'failure', extraIssues: [naming(12, 'PR 40'), naming(13, '#999'), naming(14, 'PR 41'), naming(17, 'PR 42')], extraPrs: [pr('success', 41), pr('pending', 42)], rows: AUTOSTART })
     const red = await sectionOf(base, `story:${REPO}#12`)
     expect(red.section).toBe('waiting')
     expect(red.label).toMatch(/PR #40.*Red/)
     const gone = await sectionOf(base, `story:${REPO}#13`)
     expect(gone.section).toBe('waiting')
     expect(gone.label).toMatch(/#999.*no open row/)
-    expect((await sectionOf(base, `story:${REPO}#14`)).section).toBe('needs-you')
+    const dup = await sectionOf(base, `story:${REPO}#14`)
+    expect(dup.section).toBe('waiting')
+    expect(dup.label).toMatch(/PR #41 already has its own card in Needs you/)
+    expect((await sectionOf(base, `pr:${REPO}#41`)).section).toBe('needs-you')
+    expect((await sectionOf(base, `story:${REPO}#17`)).section).toBe('needs-you')
   })
 
   it('keeps a card on needs-you when its question names a merged or red PR it does not ask to merge', async () => {

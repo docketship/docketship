@@ -1,5 +1,7 @@
 // TEAM-2 (#43): who a Needs-you row is for. `addresseeOf` reads the rules in the story; `forViewer` moves a row that is for someone else
 // out of Needs you. Pure: the page-row builder passes in the facts and the viewer.
+import { evaluateApprovals, type ApprovalGate } from './approvals.js'
+import { matchesHoldGlob } from './facts.js'
 import type { IssueFacts, PrSnapshot, Row, ThreadRecord } from './model.js'
 
 /** What `viewer.ts` resolves for the person looking: their GitHub login and role. A guest is on no member list. */
@@ -15,21 +17,71 @@ export interface Addressee {
 }
 
 const sameLogin = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+const STORY_LABEL_PREFIX = 'story label '
+
+function gateLogins(gate: ApprovalGate, labels: readonly string[]): string[] {
+  if (gate.reviewerLabels === undefined || gate.reviewerLabels.length === 0) return [...gate.reviewers]
+  const have = new Set(labels.map((label) => label.toLowerCase()))
+  const matched = gate.reviewerLabels.filter((entry) => have.has(entry.label.toLowerCase())).map((entry) => entry.login)
+  return matched.length > 0 ? matched : [...gate.reviewers]
+}
+
+function dedupeLogins(logins: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const login of logins) {
+    const key = login.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(login)
+  }
+  return out
+}
+
+/** Reviewers named by an active, uncleared `approvals:` gate on this PR or story; null when no gate matches or names reviewers. */
+function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals: readonly ApprovalGate[] | undefined): Addressee | null {
+  if (approvals === undefined || approvals.length === 0) return null
+  let subject: { stage: 'story' | 'pr'; labels: readonly string[]; paths: readonly string[]; approved: boolean } | null = null
+  if (row.kind === 'pr' && pr !== undefined) {
+    const storyLabels = row.state.facts.kind === 'needs-review'
+      ? row.state.facts.holds.flatMap((h) => (h.startsWith(STORY_LABEL_PREFIX) ? [h.slice(STORY_LABEL_PREFIX.length)] : []))
+      : []
+    subject = { stage: 'pr', labels: [...pr.labels, ...storyLabels], paths: pr.files, approved: pr.reviewDecision === 'APPROVED' }
+  } else if ((row.kind === 'story' || row.kind === 'epic') && issue !== undefined) {
+    subject = { stage: 'story', labels: issue.labels, paths: [], approved: issue.labels.includes('approved') }
+  }
+  if (subject === null) return null
+  const verdict = evaluateApprovals(approvals, subject, new Date(0), subject.stage === 'pr' ? matchesHoldGlob : () => false)
+  if (verdict.active.length === 0) return null
+  const byId = new Map(approvals.map((gate) => [gate.id, gate]))
+  const logins = dedupeLogins(verdict.active.flatMap((active) => {
+    const gate = byId.get(active.id)
+    return gate === undefined ? active.reviewers : gateLogins(gate, subject.labels)
+  }))
+  return logins.length === 0 ? null : { logins, maintainers: false }
+}
 
 /**
  * Who a row in Needs you waits on; null when the rules do not address the row, so every viewer keeps it.
  *
- * - A running thread's row (state `busy`) is on this machine, so it stays with the machine's viewer.
+ * - A running thread's row (state `busy`) is on this machine, so it stays with the machine's viewer unless an ended thread reports a person wait or an active `approvals:` gate names reviewers.
+ * - A PR or story carrying an active, uncleared `approvals:` gate with named reviewers waits on those reviewers.
  * - An environment, and an epic in `verify`, wait on a maintainer.
  * - A story or epic waits on its assignees, or on a maintainer when it has none.
  * - A PR in `review` or `merge` waits on its requested reviewers, and on a maintainer when its author is a bot or nobody is asked.
  * - A PR in `fix` waits on its author, or on a maintainer when the author is a bot or unknown.
  */
-export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined): Addressee | null {
+export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals?: readonly ApprovalGate[]): Addressee | null {
   // #1075: a thread that reported `waitsOn: <login>` (a typed `docketship_report` person wait) addresses the row to that login, so it lands in their inbox.
   const wait = row.state.kind === 'busy' && row.state.work.kind === 'ended' && row.state.work.ending.kind === 'waiting-on' ? row.state.work.ending.wait : null
   if (wait !== null && wait.kind === 'person') return { logins: [wait.login], maintainers: false }
-  if (row.presentation.section !== 'needs-you' || row.state.kind === 'busy') return null
+  if (row.presentation.section !== 'needs-you') return null
+  if (row.state.kind === 'busy') {
+    if (row.state.work.kind !== 'ended') return null
+    return approvalAddressee(row, issue, pr, approvals)
+  }
+  const gated = approvalAddressee(row, issue, pr, approvals)
+  if (gated !== null) return gated
   const need = row.presentation.need
   switch (row.kind) {
     case 'env':

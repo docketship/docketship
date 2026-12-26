@@ -13,14 +13,27 @@ const KIND_PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
   'pr-review': [/\bneeds-review\b/i, /\bpr-review\b/i],
   'physical-action': [/\b(sudo|hardware|usb|plug(?:ged)? in|power cycle|physical(?:ly)?)\b/i, /\b(?:confirmation|verification) (?:email|link)\b/i, /\b(?:his|her|their|the owner's) inbox\b/i],
   // docketship#2958: the five classes the owner's approval rules add (reqts/picker-home-redesign.md, piece 3). Each pattern is narrow: a class matched by prose alone sends an ordinary question to the owner, so the `owner-only: <class>` first line is the usual route.
-  irreversible: [/\birreversibl[ey]\b/i, /\bdry[- ]run\b/i],
+  irreversible: [/\birreversibl[ey]\b/i, /\b(?:delete|drop|purge|wipe|destroy)\b[^.?\n]{0,40}\b(?:data|files?|branches?|tables?|records?|database|rows?|buckets?|volumes?)\b/i],
   'outside-worktree': [/\boutside (?:the |this |its |a )?(?:thread's )?(?:worktree|branch)\b/i],
   architecture: [/\barchitectur(?:e|al)\b[^.?\n]{0,40}\b(?:change|decision|shift|rewrite)\b/i, /\b(?:change|changes|changing)\b[^.?\n]{0,40}\barchitecture\b/i],
   // The owner, 2026-11-16: product and business calls, and changes that reach the mechanical engineering, stay the owner's.
   executive: [/\b(?:product|business|pricing|executive|strategic)\s+(?:decision|direction|call|strategy|priority)\b/i],
   'mech-eng': [/\bmechanical(?: engineering)?\b/i, /\bMechE\b/i],
   partner: [/\b(?:contact|email|message|notify|reach(?:es|ed|ing)? out to)\w*\b[^.?\n]{0,40}\bpartners?\b/i],
-  spend: [/\b(spend|spending|billing|purchase|subscribe|subscription|upgrade (?:the )?plan|pay(?:ing)? for|invoice)\b/i, /\$\s?\d/],
+}
+
+const SPEND_THRESHOLD_USD = 25
+const SPEND_ALWAYS = /\b(billing|purchase|subscribe|subscription|upgrade (?:the )?plan|invoice)\b/i
+const SPEND_RECURRING = /\b(month|monthly|year|yearly|annual|annually|recurring|per month|\/mo|plan)\b/i
+const SPEND_UNQUANTIFIED = /(?<![/-])\b(?:spend|spending|pay(?:ing)? for)\b(?![-/])/i
+const DOLLAR_AMOUNT = /\$\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?/g
+
+/** Recurring or account-level spend always stays owner-only; explicit one-off dollar amounts match only at or above $25, and hyphenated identifiers like `acme/spend-tool` do not match. */
+function matchesSpend(question: string): boolean {
+  if (SPEND_ALWAYS.test(question)) return true
+  const amounts = [...question.matchAll(DOLLAR_AMOUNT)].map((m) => Number(`${m[1]!.replace(/,/g, '')}.${m[2] ?? '0'}`))
+  if (amounts.length > 0) return SPEND_RECURRING.test(question) || amounts.some((amount) => amount >= SPEND_THRESHOLD_USD)
+  return SPEND_UNQUANTIFIED.test(question)
 }
 
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -50,6 +63,10 @@ export function ownerOnlyMatch(question: string, list: readonly string[]): strin
   const tagged = list.find((entry) => tags.includes(entry.toLowerCase()))
   if (tagged !== undefined) return tagged
   for (const entry of list) {
+    if (entry === 'spend') {
+      if (matchesSpend(question)) return entry
+      continue
+    }
     const patterns = KIND_PATTERNS[entry]
     if (patterns === undefined ? question.toLowerCase().includes(entry.toLowerCase()) : patterns.some((p) => p.test(question))) return entry
   }

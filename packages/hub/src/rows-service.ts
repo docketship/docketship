@@ -573,6 +573,7 @@ export const createRowsService = (deps: RowsDeps) => {
       return environmentId === undefined ? null : threadUrl(environmentId, threadId)
     })
     // docketship#182: the cards that carry a recommendation read, taken before `buildPageRows` drops the reads from the served rows.
+    const policyNow = deps.policy?.() ?? EMPTY_POLICY
     let pickCards: PageRow[] = []
     const rows = buildPageRows({
       rows: gated,
@@ -607,6 +608,7 @@ export const createRowsService = (deps: RowsDeps) => {
       now: at,
       threads,
       details: createPageDetails({ graphs: () => graphs, known: (repo) => deps.epicPrefixes?.(repo) }, pageDetails),
+      approvalsOf: (repo) => policyNow.repos[repo.toLowerCase()]?.approvals,
       ...(viewerNow === null ? {} : { viewer: viewerNow }),
       reuse: pageReuse,
     })
@@ -620,9 +622,8 @@ export const createRowsService = (deps: RowsDeps) => {
     await yieldToLoop()
     // Held frozen, so a request hands the rows out without a copy: each row is cloned and frozen once, when a compute builds it (`pageReuse`), and a row whose inputs held is the same frozen object.
     // docketship#4304: a repo on the autostart list that is switched off gets a card of its own. The card is no issue, so it joins after the GitHub checks above. docketship#4075: a lesson's row joins there too.
-    const lessonPolicies = deps.policy?.() ?? EMPTY_POLICY
-    const lessonCards = lessonRows(deps.lessons?.facts() ?? [], { now: at.getTime(), project: (repo) => projectOfRepo(projects, repo), threadUrlFor, policy: (repo) => lessonPolicyOf(lessonPolicies, repo), autoPromotes: (repo) => deps.lessons?.autoPromotes(repo) === true })
-    const frozen = await withRepoOffCards([...withCarriedLessons(rows, deps.lessons, at.getTime(), (repo) => lessonPolicyOf(lessonPolicies, repo)), ...lessonCards.rows.map((row) => frozenCopy(row))].map(withNightlyRetry(at)).concat(readyApprovalCards(rows)))
+    const lessonCards = lessonRows(deps.lessons?.facts() ?? [], { now: at.getTime(), project: (repo) => projectOfRepo(projects, repo), threadUrlFor, policy: (repo) => lessonPolicyOf(policyNow, repo), autoPromotes: (repo) => deps.lessons?.autoPromotes(repo) === true })
+    const frozen = await withRepoOffCards([...withCarriedLessons(rows, deps.lessons, at.getTime(), (repo) => lessonPolicyOf(policyNow, repo)), ...lessonCards.rows.map((row) => frozenCopy(row))].map(withNightlyRetry(at)).concat(readyApprovalCards(rows)))
     // docketship#2776: the count and the key lookup a launch press reads, made once per compute with the held rows, so a press lists no rows.
     return { rows: frozen, validUntil: threadsDown ? at.getTime() : Math.min(factsUntil, rowsUntil, lessonCards.nextChangeAt, deployWaitDue), core: new Map(derived.rows.map((row) => [row.key, row])), byKey: new Map(frozen.map((row) => [row.key, row])), running: runningThreadCount(frozen) }
   }
