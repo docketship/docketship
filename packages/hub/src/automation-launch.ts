@@ -137,6 +137,8 @@ export interface LaunchRunnerOptions {
   newId(): string
   /** docketship#4318: writes a story's question under `## Parked`, then labels it `needs-decision`. */
   parkStory?(story: string, question: ParkQuestion): Promise<void>
+  /** Closes a story whose looks-done dry run passed every Done-when item with no unrun or open owner items, posting `comment` first. Absent: falls back to parking the looks-done question. */
+  closeLooksDone?(story: string, comment: string): Promise<void>
   /** docketship#183: answers the parked looks-done question of a story (`story:owner/repo#N`) with the option to leave it open, once no merged PR closes or names the story. Absent: the bullet stays as it is. */
   retractLooksDone?(story: string): Promise<void>
   /** docketship#4678: answers the parked post-merge question of merge sha \`sha\` on a story (\`story:owner/repo#N\`) with the first option, once its fix thread has started; \`at\` is an ISO instant. Absent: the bullet stays as it is. */

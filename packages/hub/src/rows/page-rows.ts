@@ -18,7 +18,8 @@ import { extractTargetOf, withCardExtract, type CardExtract, type ExtractTarget 
 import { secondPersonDecision } from '../../../../src/core/card-lint.js'
 import { withInsight, type CardInsight } from '../../../../src/core/card-insight.js'
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
-import { fixWaitsOnStory, namingPersonStep, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStory } from '../../../../src/core/red-card.js'
+import { withAbsoluteCdDecision } from '../../../../src/core/owner-run.js'
+import { fixWaitsOnStory, namingPersonStep, staleRedDaysOf, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStaleRed, waitingOnStory } from '../../../../src/core/red-card.js'
 import { normalizeProject } from '../../../../src/config/project-path.js'
 import { aboutOf, goalOf, refsOf } from './issue-body-summary.js'
 import type { PageDown, PageEnvironment, PageHealth, PageRow, PageTier, PageUnreachable } from '../../../../src/core/page-rows-types.js'
@@ -170,6 +171,7 @@ interface PageRowInputs {
   epicLadderId: string | null
   body: string | null
   fixNote: string | null
+  staleRedDays: number | null
   heldRelaunch: string | null
   staleNote: string | null
   /** reqts/reviewer-nudge-72h.md: when the hub's reminder comment went out; null when none did. */
@@ -288,6 +290,12 @@ function withHeldRedFix(row: Row, fixNote: string | null): Row {
   return { ...row, presentation: needsPerson ? moveToNeedsYou(row.state, presentation, 'fix', { fixNote }) : presentation }
 }
 
+/** Moves an idle red PR untouched for 7 or more days out of needs-you into waiting. */
+function withStaleRed(row: Row, staleDays: number | null): Row {
+  const moved = waitingOnStaleRed(row.presentation, row.state, staleDays)
+  return moved === null ? row : { ...row, presentation: moved }
+}
+
 /** reqts/reviewer-nudge-72h.md: a PR row the hub reminded reads `<label> (reminder sent YYYY-MM-DD)`. The suffix follows the label, so `Waiting on <login>` still opens it. */
 function withReviewerNudge(row: Row, remindedAt: string | null): Row {
   if (remindedAt === null || !Number.isFinite(Date.parse(remindedAt))) return row
@@ -333,6 +341,7 @@ function pageRowGatherer(input: BuildPageRowsInput): (r: Row) => PageRowInputs {
       epicLadderId: epicNamed === undefined || epicFacts === undefined ? null : ladderIdOf(epicFacts.repo, epicFacts.number),
       body: facts === undefined ? null : (input.details?.body(facts.repo, facts.number) ?? null),
       fixNote: r.state.facts.kind === 'red' ? (input.fixNoteFor?.(r.key) ?? null) : null,
+      staleRedDays: r.kind === 'pr' ? staleRedDaysOf(r.state, pr?.checksAt ?? pr?.createdAt, input.now.getTime()) : null,
       heldRelaunch: r.state.facts.kind === 'red' ? (input.heldRelaunchFor?.(r.key) ?? null) : null,
       staleNote: input.staleNoteFor?.(r.key) ?? null,
       reviewerNudgeAt: r.kind === 'pr' ? (input.reviewerNudgeAtFor?.(r.key) ?? null) : null,
@@ -364,7 +373,7 @@ function assemblePageRow(i: PageRowInputs): PageRow {
   const pr = r.kind === 'pr' ? i.pr : undefined
   const labels = [...(facts?.labels ?? pr?.labels ?? [])]
   const reason = facts?.marker?.status === 'blocked' || facts?.marker?.status === 'needs-input' ? facts.marker.reason : null
-  const viewed = withReviewerNudge(withHeldRedFix(withFixWait(viewedRowOf(r, i.issue, i.pr, i.viewer, i.threadRecords, i.reachable), i.fixNote, i.heldRelaunch), i.fixNote), i.reviewerNudgeAt)
+  const viewed = withReviewerNudge(withStaleRed(withHeldRedFix(withFixWait(viewedRowOf(r, i.issue, i.pr, i.viewer, i.threadRecords, i.reachable), i.fixNote, i.heldRelaunch), i.fixNote), i.staleRedDays), i.reviewerNudgeAt)
   const colors = i.repoColors
   return {
     ...viewed,
@@ -411,7 +420,7 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   const reuse = input.only === undefined ? input.reuse : undefined
   // docketship#3795: a card needs its sibling rows (a PR it names reads Red, an issue it names is closed), so the served check runs after the rows are built; a held row object is never changed.
   const siblings = input.rows.filter((r) => !r.hidden)
-  if (reuse === undefined) return withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf)
+  if (reuse === undefined) return withAbsoluteCdRows(withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(listed.map((r) => assemblePageRow(gather(r))), input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf))
   const viewerKey = JSON.stringify(input.viewer ?? null)
   const next = new Map<SubjectKey, HeldPageRow>()
   let built = 0
@@ -433,7 +442,17 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   })
   reuse.held = next
   reuse.built = built
-  return withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf)
+  return withAbsoluteCdRows(withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf))
+}
+
+/** Ensures every Hands-on command block carries a full-path `cd` resolved against the row's local checkout directory (`row.project`). */
+function withAbsoluteCdRows(rows: PageRow[]): PageRow[] {
+  return rows.map((row) => {
+    const decision = row.presentation.decision
+    if (decision === undefined || row.project === '') return row
+    const next = withAbsoluteCdDecision(decision, row.project)
+    return next === decision ? row : { ...row, presentation: { ...row.presentation, decision: next } }
+  })
 }
 
 /** docketship#4067: a row an approved card names shows the card's words; a row it folds or clears leaves needs-you. */

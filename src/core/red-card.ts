@@ -258,3 +258,22 @@ export function waitingOnBridge(p: Presentation, state: RowState, fixNote: strin
   if (cls.kind !== 'bridge-wait') return null
   return leaveNeedsYou(p, `Red, Fix waits for ${bridgeWaitName(cls.wait)}: ${reasonsOf(p.label)}`)
 }
+
+/** Idle red PRs untouched for 7 days leave needs-you for waiting so abandoned PRs do not bury current work. */
+const STALE_RED_AFTER_MS = 7 * 24 * 60 * 60_000
+const DAY_MS = 24 * 60 * 60_000
+
+/** Whole quiet days for an idle red PR past the 7-day threshold, or null when active, not red or newer than 7 days. */
+export function staleRedDaysOf(state: RowState, updatedAt: string | null | undefined, nowMs: number): number | null {
+  if (state.kind !== 'idle' || state.facts.kind !== 'red' || updatedAt == null) return null
+  const at = Date.parse(updatedAt)
+  if (!Number.isFinite(at)) return null
+  const ageMs = nowMs - at
+  return ageMs >= STALE_RED_AFTER_MS ? Math.floor(ageMs / DAY_MS) : null
+}
+
+/** Moves an idle red PR quiet for 7 or more days out of needs-you into waiting, keeping Fix, Close PR and Open PR available. Null for any other row. */
+export function waitingOnStaleRed(p: Presentation, state: RowState, staleDays: number | null): Presentation | null {
+  if (staleDays === null || state.kind !== 'idle' || state.facts.kind !== 'red' || p.section !== 'needs-you') return null
+  return leaveNeedsYou(p, `Stale red (${staleDays}d quiet): ${reasonsOf(p.label)}`)
+}

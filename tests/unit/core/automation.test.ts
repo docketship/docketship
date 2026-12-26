@@ -646,6 +646,48 @@ describe('settle-on-done', () => {  it('is due when facts are closed and work en
       expect(run_({ threads: [t], launches: [launchOf(t, 'review', PR)], rows: [row(PR, held, unseenEnd(t))] })).toEqual([])
     })
 
+    it('settles a non-review dk. thread that claims done on a held PR row after the owner already replied, so Keep-it-held replies do not loop', () => {
+      const t = thread({
+        threadId: threadIdFor(PR, 'loop1'),
+        messages: [
+          msg({ id: 'a1', role: 'assistant', text: 'Keep it held?\nYOU CAN SETTLE THIS ISSUE NOW.', createdAt: ago(10 * MIN) }),
+          msg({ id: 'u1', role: 'user', createdBy: 'user', text: 'Keep it held', createdAt: ago(5 * MIN) }),
+          msg({ id: 'a2', role: 'assistant', text: 'Keeping it held.\nYOU CAN SETTLE THIS ISSUE NOW.', createdAt: ago(2 * MIN) }),
+        ],
+      })
+      const held: Facts = { kind: 'needs-review', holds: ['needs-review label', 'blocked by o/r#2'] }
+      expect(run_({ threads: [t], rows: [row(PR, held, ended(t, { kind: 'claims-done' }))] })).toEqual([{ rule: 'settle-on-done', threadId: t.threadId, subject: PR }])
+    })
+
+    it('settles a dk. thread that claims done on an epic row', () => {
+      const epicKey = 'epic:o/r#80'
+      const t = thread({ threadId: threadIdFor(epicKey, 'ep1') })
+      const epicRow: Row = { ...row(epicKey, { kind: 'ready' }, ended(t, { kind: 'claims-done' })), kind: 'epic' }
+      expect(run_({ threads: [t], rows: [epicRow] })).toEqual([{ rule: 'settle-on-done', threadId: t.threadId, subject: epicKey }])
+    })
+
+    it('sends a fix nudge automatically when a PR thread ended waiting on the owner and checks are red, up to nudgeCap, and skips process-only checks', () => {
+      const t = thread({ messages: [msg({ id: 'a1', role: 'assistant', text: 'WAITING ON OWNER: merge PR #7', createdAt: ago(10 * MIN) })] })
+      const ask = ended(t, { kind: 'waiting-on', pr: null, wait: { kind: 'james' }, text: 'press Mark reviewed, then Merge' })
+      const redChecks: Facts = { kind: 'red', why: ['checks'], failing: [{ name: 'test', line: null }] }
+      const snap = pr({ checks: 'failure', failingChecks: [{ name: 'test', signature: 'failure' }] })
+      const out = run_({ threads: [t], prs: [snap], rows: [row(PR, redChecks, ask)] })
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ rule: 'nudge', threadId: t.threadId, subject: PR, count: 1 })
+      expect((out[0] as { text?: string }).text).toContain('The PR has red checks (test).')
+      expect((out[0] as { text?: string }).text).toContain('Fix the red checks.')
+      // Process-only checks (hygiene, moscow-review) are not auto-nudged because the thread cannot clear them.
+      const processSnap = pr({ checks: 'failure', failingChecks: [{ name: 'moscow-review', signature: 'failure' }] })
+      const processRed: Facts = { kind: 'red', why: ['checks'], failing: [{ name: 'moscow-review', line: null }] }
+      expect(run_({ threads: [t], prs: [processSnap], rows: [row(PR, processRed, ask)] })).toEqual([])
+      // Respects nudgeCap: once spent, no further fix nudge goes out.
+      const spent = [
+        rec(t.threadId, 'nudge', { key: 'a0', value: 'old1' }),
+        rec(t.threadId, 'nudge', { key: 'a0b', value: 'old2' }),
+      ]
+      expect(due({ rows: [row(PR, redChecks, ask)], bound: new Map(), allThreads: new Map([[t.threadId, t]]), launches: [], automation: spent, prs: [snap], issues: [], budgets: { ...DEFAULT_BUDGETS, nudgeCap: 2 }, now: NOW })).toEqual([])
+    })
+
     it('sends a settled build thread no wake when its PR checks change', () => {
       const t = thread()
       const settled = thread({ settledAt: ago(MIN) })

@@ -3,6 +3,7 @@
 // The Run comment of docketship#3257 (`docketship:run`, a machine-built block with a gate) stays the richer form; this one is plain text a thread writes inside its brief.
 
 import { fenceOpen, headingOf, labelLine, type LabelLine, withoutBoldAndTicks, wholeCodeSpan, bulletBody } from './md-lines.js'
+import type { Decision } from './model.js'
 
 export interface OwnerRun {
   /** The commands to paste, one per entry, in order. Blank lines are dropped; `#` comment lines stay. */
@@ -101,4 +102,97 @@ export function parseOwnerRun(block: string): OwnerRun | null {
     return joined === '' ? null : joined
   }
   return { commands, ...(commands.length === 0 ? { steps } : {}), where: text('where'), when: text('when'), changes: text('changes'), pasteBack: text('pasteBack') }
+}
+
+const SAFE_SHELL_PATH = /^[A-Za-z0-9_./:@+-]+$/
+const quoteShellPath = (path: string): string => (SAFE_SHELL_PATH.test(path) ? path : `'${path.replace(/'/g, "'\\''")}'`)
+
+/** Parses a leading `cd <target><rest>` command into its unquoted target path and any trailing shell tokens (` && ...`), or null when `line` is not a `cd` command. */
+function parseLeadingCd(line: string): { target: string; rest: string } | null {
+  if (!line.startsWith('cd ') && !line.startsWith('cd\t')) return null
+  const after = line.slice(2).trimStart()
+  if (after === '') return null
+  const quote = after[0]
+  if (quote === '"' || quote === "'") {
+    const end = after.indexOf(quote, 1)
+    if (end < 0) return null
+    return { target: after.slice(1, end), rest: after.slice(end + 1) }
+  }
+  const sep = after.search(/[\s;&|]/)
+  return sep < 0 ? { target: after, rest: '' } : { target: after.slice(0, sep), rest: after.slice(sep) }
+}
+
+const isSelfContainedCommand = (line: string): boolean => line.startsWith('(') || line.startsWith('ssh ') || line.startsWith('ssh\t')
+const isAbsoluteOrDynamicTarget = (target: string): boolean =>
+  target === '' || target === '-' || target.startsWith('/') || target.startsWith('~') || target.startsWith('$') || target.startsWith('..') || target.includes('/..')
+
+/**
+ * Resolves relative `cd <subdir>` lines against the repo checkout's absolute `project` directory, or prepends `cd <project>` when a command list has no leading `cd`,
+ * so every Hands-on block can be copied and pasted from any terminal. Leaves already-absolute `cd`, `cd ~`, `ssh`, and `(...)` subshells untouched.
+ */
+export function withAbsoluteCd(commands: readonly string[], project: string): string[] {
+  const root = project.trim().replace(/\/+$/, '')
+  if (root === '' || commands.length === 0) return [...commands]
+  const first = commands.findIndex((line) => {
+    const t = line.trim()
+    return t !== '' && !t.startsWith('#')
+  })
+  if (first < 0) return [...commands]
+  const line = commands[first]!.trim()
+  if (isSelfContainedCommand(line)) return [...commands]
+  const cd = parseLeadingCd(line)
+  if (cd !== null) {
+    if (isAbsoluteOrDynamicTarget(cd.target)) return [...commands]
+    const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
+    const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
+    const out = [...commands]
+    out[first] = `cd ${quoteShellPath(abs)}${cd.rest}`
+    return out
+  }
+  const out = [...commands]
+  out.splice(first, 0, `cd ${quoteShellPath(root)}`)
+  return out
+}
+
+/** Applies {@link withAbsoluteCd} to a single (possibly multi-line) command block string. */
+export function withAbsoluteCdBlock(block: string, project: string): string {
+  if (project.trim() === '' || block.trim() === '') return block
+  return withAbsoluteCd(block.split('\n'), project).join('\n')
+}
+
+/** Normalizes every Hands-on command list on a card (`ownerRun.commands`, `lastMessage.commands`, `inputs[].command`) to open with a full-path `cd`. */
+export function withAbsoluteCdDecision(decision: Decision, project: string): Decision {
+  if (project.trim() === '') return decision
+  let changed = false
+  let ownerRun = decision.ownerRun
+  if (ownerRun !== undefined && ownerRun.commands.length > 0) {
+    const next = withAbsoluteCd(ownerRun.commands, project)
+    if (next.length !== ownerRun.commands.length || next.some((v, i) => v !== ownerRun!.commands[i])) {
+      ownerRun = { ...ownerRun, commands: next }
+      changed = true
+    }
+  }
+  let lastMessage = decision.lastMessage
+  if (lastMessage !== undefined && lastMessage.commands.length > 0) {
+    const next = lastMessage.commands.map((cmd) => withAbsoluteCdBlock(cmd, project))
+    if (next.some((v, i) => v !== lastMessage!.commands[i])) {
+      lastMessage = { ...lastMessage, commands: next }
+      changed = true
+    }
+  }
+  let inputs = decision.inputs
+  if (inputs !== undefined && inputs.some((item) => item.command !== undefined)) {
+    const next = inputs.map((item) => (item.command === undefined ? item : { ...item, command: withAbsoluteCdBlock(item.command, project) }))
+    if (next.some((v, i) => v.command !== inputs![i]!.command)) {
+      inputs = next
+      changed = true
+    }
+  }
+  if (!changed) return decision
+  return {
+    ...decision,
+    ...(ownerRun === undefined ? {} : { ownerRun }),
+    ...(lastMessage === undefined ? {} : { lastMessage }),
+    ...(inputs === undefined ? {} : { inputs }),
+  }
 }

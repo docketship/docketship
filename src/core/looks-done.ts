@@ -166,11 +166,24 @@ export interface LooksDoneReport {
   ownerOpen: string[]
 }
 
-/** `card` when every run item passed and at least one ran; an item that failed, or a story with nothing that can run, proves nothing. */
-export const looksDoneVerdict = (report: LooksDoneReport): 'card' | 'none' => (report.failing.length === 0 && report.passing.length > 0 ? 'card' : 'none')
+/** `close` only when every Done-when item ran and passed with no unrun items and no open `owner:` items; any failing, unrun or open owner item returns `none` so nothing closes prematurely and no "Leave the story open" card is parked. */
+export const looksDoneVerdict = (report: LooksDoneReport): 'close' | 'none' =>
+  report.failing.length === 0 && report.passing.length > 0 && report.notRun.length === 0 && report.ownerOpen.length === 0 ? 'close' : 'none'
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 const listed = (items: readonly string[]): string => items.map(oneLine).join('; ')
+
+/** The audit comment posted before auto-closing a story whose Done-when items all ran and passed on the default branch. */
+export function looksDoneCloseComment({ pr, sha, report }: { pr: number | null; sha: string; report: LooksDoneReport }): string {
+  const met = pr === null ? `at commit \`${sha}\` on the default branch` : `at merge commit \`${sha}\` (PR #${pr})`
+  return [
+    `Closed automatically: every Done-when item ran and passed ${met}.`,
+    '',
+    ...report.passing.map((item) => `- Passed: ${oneLine(item)}`),
+    '',
+    'Reopen this story if work remains.',
+  ].join('\n')
+}
 
 /** The park question a story that looks done gets. With an `owner:` item still open the default is to leave the story open: nothing closes it automatically. */
 export function looksDoneQuestion({ repo, story, pr, sha, report }: { repo: string; story: number; pr: number | null; sha: string; report: LooksDoneReport }): ParkQuestion {

@@ -1466,6 +1466,7 @@ describe('hub-resource: a held stale-checker answer forces no rows compute (#296
 
   it('runs a 2 s compute no more than the rest allows across 6 minutes with one red PR whose workflow changed after its check, so the hub-resource sampler captures no profile', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'Date', 'performance'] })
+    vi.setSystemTime(new Date('2026-11-06T12:00:00Z'))
     try {
       const state = createMemoryStateStore()
       const mirror = createStateStoreMirrorStore({ store: state })

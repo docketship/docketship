@@ -35,12 +35,12 @@ import { prClosesStory, storyNumberOfBranch } from './story-branch.js'
 import { currentOwner, ownerName } from './owner.js'
 import { isBriefCurrent, type Brief } from './brief.js'
 import { rewriteInstruction, storedBriefProblems } from './brief-rewrite.js'
-import { conflictAsked, conflictMergeHoldRebasable, conflictWaitRebasable } from './present.js'
-import { closedRefText, rebaseHeldText, rebaseText } from './rebase-text.js'
+import { conflictAsked, conflictMergeHoldRebasable, conflictWaitRebasable, redAsked } from './present.js'
+import { closedRefText, rebaseHeldText, rebaseText, redFixText } from './rebase-text.js'
 import { heldConflictFixOwed, isConflictOnly } from './held-conflict.js'
 import { readyChecks, withReadyChecks } from './checks.js'
 import { doneCheckWaitOf } from './done-check-gate.js'
-import { DEFAULT_FIX_SKIP_CHECKS } from './process-checks.js'
+import { DEFAULT_FIX_SKIP_CHECKS, processWaitOf } from './process-checks.js'
 import { approvalNudgeKey, approvalNudgesOfPr, approvalNudgesOfStory, type ApprovalNudge } from './approval-nudge.js'
 import { reviewerNudgeOf } from './reviewer-nudge.js'
 import { VERIFY_NOT_RUN_HOLD, VERIFY_UNPASSED_HOLD, verifyStepOf } from './verify-gate.js'
@@ -497,6 +497,21 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   const greenPrDone = work.kind === 'ended' && work.ending.kind === 'claims-done' && row.kind === 'pr' &&
     (facts.kind === 'auto' || facts.kind === 'mergeable' || facts.kind === 'closing-closed') &&
     (dkSubject === row.key || input.launches.some((l) => l.threadId === threadId && l.subjectKey === row.key))
+  // A non-review docketship thread on a held PR that ends done after the owner already replied (for example clicking "Keep it held") settles so the card does not loop back into "Says done".
+  const heldPrThread = input.allThreads.get(threadId)
+  const ownerRepliedBeforeDone = (() => {
+    if (heldPrThread === undefined) return false
+    const sent = new Set(ownOf(input, threadId).flatMap((r) => (r.messageId != null ? [r.messageId] : [])))
+    const assistants = heldPrThread.messages.filter((m) => m.role === 'assistant' && !m.streaming).map((m) => ms(m.createdAt))
+    if (assistants.length < 2) return false
+    const first = Math.min(...assistants)
+    const last = Math.max(...assistants)
+    return heldPrThread.messages.some((m) => m.role === 'user' && m.createdBy !== 'docketship' && !sent.has(m.id) && ms(m.createdAt) > first && ms(m.createdAt) < last)
+  })()
+  const heldPrNonReviewDone = work.kind === 'ended' && work.ending.kind === 'claims-done' && row.kind === 'pr' && facts.kind === 'needs-review' &&
+    ownerRepliedBeforeDone &&
+    (dkSubject === row.key || input.launches.some((l) => l.threadId === threadId && l.subjectKey === row.key)) &&
+    !input.launches.some((l) => l.threadId === threadId && l.kind === 'review')
   const claimsDone = work.kind === 'ended' && work.ending.kind === 'claims-done'
   // docketship#1688: a closed story settles a claims-done thread whether or not the owner opened it. An unseen thread that ended on a question, a cancelled question
   // or a WAITING ON also settles: the story closed under it and the question is moot (live 2026-11-09: #2436, #2454, epic #1132). Any other ending on a closed story
@@ -507,13 +522,15 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   const dkIssueClosed = claimsDone && dkSubject !== null && input.issues.some((i) => i.key === dkSubject && i.state === 'closed')
   // docketship#1688: a story thread that ends with the settle block while no PR closes the story has handed off nothing to wait on; the row reads done-claimed once it settles.
   const openStoryDone = claimsDone && row.kind === 'story' && facts.kind !== 'in-review' && !input.prs.some((p) => p.closes.includes(subject))
+  // A docketship thread on an epic row that ends with a done claim (not a verify thread's WAITING ON OWNER pass line) settles so the epic does not loop on "Says done".
+  const openEpicDone = claimsDone && row.kind === 'epic' && (dkSubject === row.key || input.launches.some((l) => l.threadId === threadId && l.subjectKey === row.key))
   // docketship#4335: a done claim on a story whose facts wait on the owner while an open PR closes it has nothing left for the thread to do; settling it replaces the "Says done" card
   // with the owner's question (live 2026-11-26: prediction#2757, an owner-only pr-review question hidden behind "Says done").
   const ownerHeldDone = claimsDone && row.kind === 'story' && facts.kind === 'needs-owner' && input.prs.some((p) => p.closes.includes(subject))
   const settleOnDone =
-    work.kind === 'ended' && (closedDone || dkIssueClosed || openStoryDone || ownerHeldDone || cleanupDone || handoffDone || greenPrDone) && !work.draining && !settledClaim(ownOf(input, threadId), threadId, input.allThreads.get(threadId))
+    work.kind === 'ended' && (closedDone || dkIssueClosed || openStoryDone || openEpicDone || ownerHeldDone || cleanupDone || handoffDone || greenPrDone || heldPrNonReviewDone) && !work.draining && !settledClaim(ownOf(input, threadId), threadId, input.allThreads.get(threadId))
   // docketship#4089: a repo that sets `verify` has a build thread's done claim checked by its command first; the claim settles once the command passed. A closed story, a closed issue and a cleanup settle as before.
-  const verifyPolicy = settleOnDone && (openStoryDone || ownerHeldDone || handoffDone || greenPrDone) && !(closedDone || dkIssueClosed || cleanupDone) ? input.policy?.repos[row.repo.toLowerCase()]?.verify : undefined
+  const verifyPolicy = settleOnDone && (openStoryDone || openEpicDone || ownerHeldDone || handoffDone || greenPrDone || heldPrNonReviewDone) && !(closedDone || dkIssueClosed || cleanupDone) ? input.policy?.repos[row.repo.toLowerCase()]?.verify : undefined
   const verifyThread = verifyPolicy === undefined ? undefined : input.allThreads.get(threadId)
   const verifyClaim = verifyThread === undefined ? '-' : (newestAssistantMessage(verifyThread, false)?.id ?? '-')
   const verifyStep = verifyStepOf({ verify: verifyPolicy, threadId, claim: verifyClaim, records: ownOf(input, threadId), now: input.now })
@@ -676,9 +693,12 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   }
   // A conflicting PR row's rebase nudge (below) goes ahead of the limit nudge: one nudge goes out per assistant message id, and a rewrite of the line is moot until the branch is rebased.
   const rebasePr = row.kind === 'pr' ? input.prs.find((p) => p.key === row.key) : undefined
+  const prRepoPolicy = rebasePr === undefined ? undefined : input.policy?.repos[rebasePr.repo.toLowerCase()]
+  const prSkipChecks = prRepoPolicy?.fixSkipChecks ?? DEFAULT_FIX_SKIP_CHECKS
   const heldConflict = rebasePr !== undefined && conflictMergeHoldRebasable(row.state)
   const heldRebase = heldConflict && heldRebaseDue(row, rebasePr, input)
   const rebaseRow = rebasePr !== undefined && (conflictAsked(row.state) || conflictWaitRebasable(row.state) || heldRebase)
+  const redFixRow = rebasePr !== undefined && redAsked(row.state, prRepoPolicy) && row.state.facts.kind === 'red' && processWaitOf(rebasePr, row.state.facts.why, prSkipChecks) === null
   // docketship#3256: a WAITING ON OWNER question whose first sentence breaks the 1b limits (`ending.limit`, set by #3252) gets one nudge that
   // carries that text. Same gates as the untyped nudge: once per assistant message id, under the cap, and only when the story's progress fingerprint moved.
   // A thread waiting on the owner that was nudged once and then answered gets no further limit or brief nudge: the ask stands, and a nudge only makes the thread repeat it.
@@ -691,7 +711,7 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   const nudgeBody = limitText !== undefined
     ? `Your last reply ended with a WAITING ON OWNER line, and ${limitText} Keep commands, paths, and links in the message body above the line, so the rewrite cuts none of them. Send the rewritten line as this turn's last line.`
     : unrecommended ? RECOMMENDATION_NUDGE : undefined
-  if (nudgeBody !== undefined && !rebaseRow && !heldConflict && !ownerAnswered && facts.kind !== 'closed' && threadFacts && latest && !latest.streaming && !work.draining && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !ownPrSettling && !pushed('nudge')) {
+  if (nudgeBody !== undefined && !rebaseRow && !redFixRow && !heldConflict && !ownerAnswered && facts.kind !== 'closed' && threadFacts && latest && !latest.streaming && !work.draining && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !ownPrSettling && !pushed('nudge')) {
     const prior = nudgeCountOf(threadFacts, ownOf(input, threadId))
     const messageId = newestAssistantMessage(threadFacts, false)?.id
     const answered = messageId !== undefined && hasRecord(ownOf(input, threadId), 'nudge', threadId, messageId)
@@ -710,7 +730,7 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   const briefProblems = storedBrief === null || storedBrief === undefined ? [] : storedBriefProblems(storedBrief.parts, storedBrief.questions)
   // docketship#5286: a compacted thread is sent only the rebase or closed-ref message, so the brief nudge does not take their place there.
   const compacted = threadFacts !== undefined && isIdleCompactMessage(newestMessage(threadFacts))
-  if (briefProblems.length > 0 && !((rebaseRow || blockerOwed) && compacted) && !heldConflict && !ownerAnswered && facts.kind !== 'closed' && threadFacts && latest && !latest.streaming && !work.draining && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !ownPrSettling && !pushed('nudge')) {
+  if (briefProblems.length > 0 && !((rebaseRow || redFixRow || blockerOwed) && compacted) && !redFixRow && !heldConflict && !ownerAnswered && facts.kind !== 'closed' && threadFacts && latest && !latest.streaming && !work.draining && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !ownPrSettling && !pushed('nudge')) {
     const prior = nudgeCountOf(threadFacts, ownOf(input, threadId))
     const messageId = newestAssistantMessage(threadFacts, false)?.id
     const answered = messageId !== undefined && hasRecord(ownOf(input, threadId), 'nudge', threadId, messageId)
@@ -723,12 +743,22 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   if (rebasePr !== undefined && rebaseRow && threadFacts && latest && !latest.streaming && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !pushed('nudge')) {
     const prior = nudgeCountOf(threadFacts, ownOf(input, threadId))
     const messageId = newestAssistantMessage(threadFacts, false)?.id
-    const rebaseFingerprint = progressFingerprint(rebasePr, undefined, input.policy?.repos[rebasePr.repo.toLowerCase()]?.checks)
+    const rebaseFingerprint = progressFingerprint(rebasePr, undefined, prRepoPolicy?.checks)
     // docketship#4417: the head sha, not the assistant message id, bounds this nudge. A limit or brief nudge sent before the conflict appeared already names the newest reply, and the reply may never change.
     // docketship#5334: a rebase nudge answers the reply it names. Once the thread replied again at the same head sha (it did not push, or the base moved under an unchanged head), the PR still conflicts and the row still reads Rebasing, so the next reply earns another nudge, until the cap spends (the row then asks the owner).
     const rebaseSent = ownOf(input, threadId).some((r) => r.rule === 'nudge' && (r.value === rebaseFingerprint || fingerprintOfValue(r.value) === rebaseFingerprint) && (messageId === undefined || r.key === messageId))
     if (prior < input.budgets.nudgeCap && !rebaseSent) {
       push('nudge', { rule: 'nudge', threadId, subject, count: prior + 1, ...(messageId === undefined ? {} : { messageId }), fingerprint: rebaseFingerprint, text: heldRebase ? rebaseHeldText(rebasePr.baseRef) : rebaseText(rebasePr.baseRef) }, true)
+    }
+  }
+  // A PR row whose checks, status, queue entry or batch run went red while its thread ended waiting on the owner sends the thread back to fix automatically, once per head sha and reply under the nudge cap.
+  if (rebasePr !== undefined && redFixRow && row.state.facts.kind === 'red' && threadFacts && latest && !latest.streaming && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !pushed('nudge')) {
+    const prior = nudgeCountOf(threadFacts, ownOf(input, threadId))
+    const messageId = newestAssistantMessage(threadFacts, false)?.id
+    const redFingerprint = progressFingerprint(rebasePr, undefined, prRepoPolicy?.checks)
+    const redSent = ownOf(input, threadId).some((r) => r.rule === 'nudge' && (r.value === redFingerprint || fingerprintOfValue(r.value) === redFingerprint) && (messageId === undefined || r.key === messageId))
+    if (prior < input.budgets.nudgeCap && !redSent) {
+      push('nudge', { rule: 'nudge', threadId, subject, count: prior + 1, ...(messageId === undefined ? {} : { messageId }), fingerprint: redFingerprint, text: redFixText(row.state.facts.why, row.state.facts.failing) }, true)
     }
   }
   if (blocker !== null && blockerOwed && threadFacts && latest && !latest.streaming && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !pushed('nudge')) {

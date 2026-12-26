@@ -349,3 +349,39 @@ describe('isClaudeAuthError', () => {
     expect(isClaudeAuthError('Provider returned 500: internal error')).toBe(false)
   })
 })
+
+describe('stale idle red PRs leave needs-you after 7 quiet days', () => {
+  const buildAt = (checksAt: string, nowIso: string) => {
+    const pr = prSnapshot('acme/widgets', 2075, { title: 'feat: old red PR', checks: 'failure', failingChecks: [{ name: 'test', signature: 'failure' }], createdAt: checksAt, checksAt })
+    const feed = rowFeed({ prs: [pr] })
+    const sources = feed.pageRows.sources()
+    if (sources === null) throw new Error('no sources')
+    const rows = buildPageRows({
+      rows: feed.pageRows.rows(),
+      github: sources.github,
+      project: () => '',
+      threadUrlFor: () => null,
+      laggingRepos: new Set(),
+      now: new Date(nowIso),
+    })
+    const row = rows.find((r) => r.key === 'pr:acme/widgets#2075')
+    if (row === undefined) throw new Error('no row')
+    return row
+  }
+
+  it('moves an idle red PR untouched for 7 or more days to waiting, keeping fix and close-pr actions', () => {
+    const row = buildAt('2026-12-10T00:00:00Z', '2026-12-26T12:00:00Z')
+    expect(row.presentation.section).toBe('waiting')
+    expect(row.presentation.need).toBeUndefined()
+    expect(row.presentation.decision).toBeUndefined()
+    expect(row.presentation.primary).toBe('open-pr')
+    expect(row.presentation.label).toBe('Stale red (16d quiet): checks failing')
+    expect(row.presentation.actions.map((a) => a.op)).toEqual(expect.arrayContaining(['fix', 'close-pr', 'open-pr']))
+  })
+
+  it('keeps an idle red PR quiet for fewer than 7 days in needs-you', () => {
+    const row = buildAt('2026-12-22T00:00:00Z', '2026-12-26T12:00:00Z')
+    expect(row.presentation.section).toBe('needs-you')
+    expect(row.presentation.need).toBe('fix')
+  })
+})

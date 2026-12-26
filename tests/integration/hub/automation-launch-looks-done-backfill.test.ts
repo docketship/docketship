@@ -31,10 +31,11 @@ interface RigInput {
   machine?: string | null
 }
 
-function rig(input: RigInput) {
+function rig(input: RigInput & { autoClose?: boolean }) {
   const automation: AutomationRecord[] = [...(input.automation ?? [])]
   const runs: Array<{ story: number; sha: string; backfill: boolean | undefined }> = []
   const parked: Array<{ story: string; question: ParkQuestion }> = []
+  const closed: Array<{ story: string; comment: string }> = []
   const retracted: string[] = []
   let head = input.head === undefined ? HEAD : input.head
   let ids = 0
@@ -63,6 +64,7 @@ function rig(input: RigInput) {
     automation: { record: async (_id, record) => void automation.push(record), mark: async () => undefined },
     newId: () => `id-${(ids += 1)}`,
     parkStory: async (story, question) => void parked.push({ story, question }),
+    ...(input.autoClose === true ? { closeLooksDone: async (story, comment) => void closed.push({ story, comment }) } : {}),
     retractLooksDone: async (story) => void retracted.push(story),
     postMergeGh: { noteOnce: async () => undefined, comment: async () => undefined, closingStories: async () => [], body: async () => '', commitTime: async () => HEAD_TIME },
     checks: {
@@ -83,7 +85,7 @@ function rig(input: RigInput) {
     await runner.pass()
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
-  return { pass, runs, parked, retracted, automation, moveHead: (sha: string) => void (head = sha) }
+  return { pass, runs, parked, closed, retracted, automation, moveHead: (sha: string) => void (head = sha) }
 }
 
 const open = (n: number, over: Partial<IssueFacts> = {}): IssueFacts => issueFacts(REPO, n, { hasDoneWhen: true, createdAt: '2026-12-01T00:00:00Z', ...over })
@@ -158,6 +160,19 @@ describe('looks-done backfill: the hub dry-runs the open stories a merge met bef
     await r.pass()
     expect(r.runs.map((run) => run.story)).toEqual([11])
     expect(r.parked.map((p) => p.story)).toEqual([storyKey(11)])
+  })
+
+  it('auto-closes stories whose Done-when items all ran and passed when closeLooksDone is wired, and parks nothing', async () => {
+    const r = rig({ issues: [open(11), open(12), open(13)], failing: [12], autoClose: true })
+    await r.pass()
+    expect(r.closed.map((c) => c.story)).toEqual([storyKey(11), storyKey(13)])
+    expect(r.closed[0]?.comment).toContain(HEAD)
+    expect(r.parked).toEqual([])
+    expect(r.automation.filter((a) => a.rule === 'looks-done' && a.value !== null).map((a) => [a.threadId, a.key, a.value])).toEqual([
+      [storyKey(11), looksDoneBackfillKey(HEAD), 'closed'],
+      [storyKey(12), looksDoneBackfillKey(HEAD), 'none'],
+      [storyKey(13), looksDoneBackfillKey(HEAD), 'closed'],
+    ])
   })
 
   it('answers a parked looks-done question on a story filed after the commit its dry run read, and leaves the others (docketship#183)', async () => {
