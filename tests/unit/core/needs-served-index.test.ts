@@ -56,6 +56,8 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
   // 2026-12-22: 15 open questions had left needs-you because their text named a merged PR, a red PR, a comment id or another repo's PR.
   it.each([
     ['a merged PR as evidence', 'Story #2 looks done after PR #161: close it?'],
+    ['a request to close a PR as superseded', 'close PR 3750 as superseded by #3986'],
+    ['a question whether something is superseded', 'Is this PR superseded by the new parser?'],
     ['a PR that already merged', 'PR 1701 already merged. Close the story now?'],
     ['a red PR that waits on the answer', 'Approve the source? Until then the check on PR #50 fails.'],
     ['a comment id', 'Will the reviewer answer Q1 to Q6 in PR comment #7892612543?'],

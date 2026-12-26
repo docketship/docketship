@@ -767,6 +767,23 @@ const WAITING_STEP = /^(?:restart|issue|grant|send|ask|open|check|confirm|post|p
 // `tagged` is the question before `splitTag` took its class tag off (reqts/answer-pass-reads-tag.md): a `physical-action.` tag makes the question a step though the text names none.
 const isOwnerStep = (question: string, tagged: string): boolean => IMPERATIVE.test(question) || ((IMPERATIVE_STATEMENT.test(question) || ((WAITING_STEP.test(question) || isImperativeClause(question)) && !SECRET_STEP.test(question))) && !question.includes('?')) || ownerOnlyMatch(tagged, ['physical-action']) !== null
 
+/** The question the row's thread or issue puts to the owner, without the machine comment after it; null when it asks none. */
+function askedText(state: RowState): string | null {
+  const work = state.kind === 'busy' ? state.work : null
+  const text = work?.kind === 'asking' ? work.question
+    : work?.kind === 'ended' && work.ending.kind === 'question' ? work.ending.text
+      : state.facts.kind === 'needs-owner' && state.facts.need === 'answer' ? state.facts.detail : null
+  return text === null ? null : (text.split('<!--')[0] ?? '').trim()
+}
+
+/** True when the row asks the owner to decide something, and not only to run a step (`Run this after the merge, or drop it?`). Such a question can be answered while the card's Run step still waits on a PR. */
+export function asksChoice(state: RowState): boolean {
+  const text = askedText(state)
+  if (text === null) return false
+  const { question } = splitTag(breaksOf(text))
+  return question.includes('?') && !isOwnerStep(plainQuestion(question), text)
+}
+
 /** docketship#57: a thread's own question that fails the question lint (no verb, or three words or fewer) gets a question the hub drafts from the ending; the thread's words ride along for the Story fold. docketship#110: an owner step (`Press "Mark reviewed"`) is linted too, so a step of three words or fewer gets the step and the PR or story. */
 function draftedAsk(frame: Frame, subject: string): { question: string; words: string; tag?: string } | null {
   if (frame.threadAsk === undefined) return null

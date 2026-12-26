@@ -98,3 +98,31 @@ describe('decisionFor with the PR lists', () => {
     expect(d.question).toBe(QUESTION)
   })
 })
+
+// Live, 2026-12-24: two stories asked the owner to decide something while their after-merge step waited on an open PR, and the hold hid the question with the step.
+describe('a question for the owner beside a step that waits on a PR', () => {
+  const ASK = 'Should Dana and Lee hold maintain instead of admin on this repository?'
+  const run = { step: parseRunComment('<!-- docketship:run {"when":{"kind":"after-merge","pr":77,"base":"develop"},"where":{"machine":"build-box","repo":"o/r"},"command":"make x","changes":"the stack"} -->')!, prState: 'open' as const }
+  const afterMerge = { open: [77], merged: [], closed: [] }
+  const parked = { kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail: ASK } } as unknown as RowState
+  const show = (s: RowState, decision: object) => present(s, annotations, policy, { kind: 'story', number: 5, decision: { title: 'Count', ...decision } } as never)
+
+  it.each([
+    ['a Run marker', { run }],
+    ['a brief Run step', { brief: brief('after #77 merges'), afterMerge }],
+  ])('stays in needs-you and leaves out the step that cannot run yet: %s', (_name, decision) => {
+    const p = show(parked, decision)
+    expect(p.section).toBe('needs-you')
+    expect(p.decision?.question).toBe(ASK)
+    expect(p.decision?.run).toBeUndefined()
+    expect(p.decision?.ownerRun).toBeUndefined()
+    expect(needsVerdict({ key: 'story:o/r#5', kind: 'story', repo: 'o/r', presentation: p, state: parked } as never, {}).bucket).not.toBe('hands-on')
+  })
+
+  it('stays when the thread ended on the parked question', () => {
+    const ended = { kind: 'busy', work: { kind: 'ended', thread: { threadId: 't1' }, ending: { kind: 'question', text: ASK, parked: true }, draining: false }, facts: { kind: 'needs-owner', need: 'answer', detail: ASK } } as unknown as RowState
+    const p = show(ended, { run })
+    expect(p.section).toBe('needs-you')
+    expect(p.decision?.question).toBe(ASK)
+  })
+})
