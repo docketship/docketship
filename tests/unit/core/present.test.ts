@@ -962,10 +962,23 @@ describe('a conflicting PR whose thread ended waiting on the owner (docketship#3
     expect(p.actions.map((a) => a.op)).toContain('discuss')
   })
 
-  it('keeps the card for red checks without a conflict', () => {
-    const p = present(busy(ask, { kind: 'red', why: ['checks'] }), none, DEFAULT_REPO_POLICY, prSubject)
-    expect(p.section).toBe('needs-you')
-    expect(p.decision).toBeDefined()
+  it('presents outside needs-you as Fixing for fixable red checks without a conflict, and returns to needs-you once nudges are spent', () => {
+    for (const why of [['checks'], ['stale-status'], ['queue-ejected'], ['batch-failed']] as const) {
+      const p = present(busy(ask, { kind: 'red', why: [...why] }), none, DEFAULT_REPO_POLICY, prSubject)
+      expect(p.section).toBe('waiting')
+      expect(p.label).toMatch(/^Fixing:/)
+      expect(p.decision).toBeUndefined()
+      expect(p.need).toBeUndefined()
+      expect(p.actions.map((a) => a.op)).not.toContain('merge')
+    }
+    const spent = present(busy(ask, { kind: 'red', why: ['checks'] }), { ...none, nudgeCapSpent: 2 }, DEFAULT_REPO_POLICY, prSubject)
+    expect(spent.section).toBe('needs-you')
+    expect(spent.label).toBe('Red unresolved: the thread used its 2 nudges')
+    expect(spent.decision).toBeDefined()
+    // Process-only checks (moscow-review, hygiene) stay in needs-you because the thread cannot clear them.
+    const processOnly = present(busy(ask, { kind: 'red', why: ['checks'], failing: [{ name: 'moscow-review', line: null }] }), none, DEFAULT_REPO_POLICY, prSubject)
+    expect(processOnly.section).toBe('needs-you')
+    expect(processOnly.decision).toBeDefined()
   })
 
   it('leaves a merge-hold ask on the stale-ask presentation of #3204', () => {

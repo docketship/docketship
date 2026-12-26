@@ -11,6 +11,7 @@ import type {
   Action, ActionOp, BusyWork, Ending, Facts, Need, Presentation, PresentAnnotations, RepoPolicy, RowState, Section, SourceProblem, SubjectKind,
 } from './model.js'
 import { ownerName } from './owner.js'
+import { DEFAULT_FIX_SKIP_CHECKS } from './process-checks.js'
 import { VERIFY_NOT_RUN_HOLD, VERIFY_UNPASSED_HOLD } from './verify-gate.js'
 import { heldSince, triesAt } from './hold-stamp.js'
 import { heldLabel, runWaitOf } from './run-wait.js'
@@ -597,6 +598,21 @@ export function conflictAsked(state: RowState): boolean {
 }
 
 /**
+ * A PR row whose facts read red for a fixable non-conflict reason (red checks, stuck status, queue ejection or batch failure) while its thread ended waiting on the owner
+ * (not a merge-hold ask, which #3204 owns, and not process-only checks such as `moscow-review` or `hygiene`, which a thread cannot clear). The hub sends the thread back to fix
+ * automatically (`rowCandidates` in `automation.ts`), so the owner does not click `heldRedReply`.
+ */
+export function redAsked(state: RowState, policy?: Pick<RepoPolicy, 'fixSkipChecks'>): boolean {
+  if (state.kind !== 'busy' || state.work.kind !== 'ended' || state.work.ending.kind !== 'waiting-on' || state.work.ending.wait.kind !== 'james' || state.work.draining) return false
+  if (state.facts.kind !== 'red' || state.facts.why.includes('conflict') || mergeHoldAsked(state)) return false
+  if (!state.facts.why.some((why) => why === 'checks' || why === 'stale-status' || why === 'queue-ejected' || why === 'batch-failed')) return false
+  const skip = policy?.fixSkipChecks ?? DEFAULT_FIX_SKIP_CHECKS
+  const failing = state.facts.failing ?? []
+  if (state.facts.why.length === 1 && state.facts.why[0] === 'checks' && failing.length > 0 && failing.every((f) => skip.some((s) => s.toLowerCase() === f.name.toLowerCase()))) return false
+  return true
+}
+
+/**
  * reqts/conflict-rebase-launch.md: a PR row whose facts read red with `conflict` while its thread ended waiting on a merge or a person (not CI).
  * The wait does not need the branch to stay as it is, so the hub sends the thread the same rebase reply as {@link conflictAsked}, once per head sha. The row keeps its own label (who or what it waits on).
  */
@@ -617,6 +633,12 @@ export function conflictMergeHoldRebasable(state: RowState): boolean {
 function rebasingPresentation(state: Extract<RowState, { kind: 'busy' }>): Presentation {
   const own = workPresentation(state.work).actions.filter((a) => a.op !== 'open-pr' && a.op !== 'merge' && a.op !== 'settle')
   return { section: 'waiting', primary: 'open-pr', label: 'Rebasing: the thread resolves the conflict with its base', actions: [...own, act('open-pr')] }
+}
+
+/** The row of a red PR whose thread is sent back automatically to fix its checks or status. No card; Open and Reply stay for the owner who wants to look. */
+function fixingPresentation(state: Extract<RowState, { kind: 'busy' }>): Presentation {
+  const own = workPresentation(state.work).actions.filter((a) => a.op !== 'open-pr' && a.op !== 'merge' && a.op !== 'settle')
+  return { section: 'waiting', primary: 'open-pr', label: 'Fixing: the thread clears what blocks the merge', actions: [...own, act('open-pr')] }
 }
 
 /** docketship#3204: a PR row whose thread asked the owner to merge a held PR and whose facts have since gone red. The ask is stale: the Fix scan treats the row like an idle red row, and the row leaves needs-you. */
@@ -696,6 +718,9 @@ export function present(
   // docketship#3466: the hub sends no rebase reply once the thread used its nudge cap, so the row asks the owner instead of reading Rebasing.
   if (state.kind === 'busy' && subject.kind === 'pr' && conflictAsked(state)) {
     p = annotations.nudgeCapSpent === undefined ? rebasingPresentation(state) : { ...p, label: `Conflict unresolved: the thread used its ${annotations.nudgeCapSpent} nudges` }
+  }
+  if (state.kind === 'busy' && subject.kind === 'pr' && redAsked(state, policy)) {
+    p = annotations.nudgeCapSpent === undefined ? fixingPresentation(state) : { ...p, label: `Red unresolved: the thread used its ${annotations.nudgeCapSpent} nudges` }
   }
 
   // The owner's own rebase press: a conflicting PR whose thread stopped sends the same canned instruction the hub's conflict

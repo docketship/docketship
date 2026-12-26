@@ -117,12 +117,13 @@ describe('looksDonePlan (docketship#167)', () => {
 describe('looksDoneVerdict and looksDoneQuestion (docketship#167)', () => {
   const report = (over: Partial<Parameters<typeof looksDoneVerdict>[0]> = {}) => ({ passing: ['`cmd:` `node dist/cli.js health` exits 0'], failing: [], notRun: [], ownerOpen: [], ...over })
 
-  it('shows a card when every run item passed and at least one ran', () => {
-    expect(looksDoneVerdict(report())).toBe('card')
-    expect(looksDoneVerdict(report({ ownerOpen: ['`owner:` open the card'] }))).toBe('card')
+  it('returns close only when every item ran and passed with no unrun or open owner items, and none otherwise', () => {
+    expect(looksDoneVerdict(report())).toBe('close')
+    expect(looksDoneVerdict(report({ ownerOpen: ['`owner:` open the card'] }))).toBe('none')
+    expect(looksDoneVerdict(report({ notRun: ['`journey:` picker/needs-card'] }))).toBe('none')
   })
 
-  it('shows no card when an item failed or no item ran', () => {
+  it('returns none when an item failed or no item ran', () => {
     expect(looksDoneVerdict(report({ failing: ['`cmd:` x'] }))).toBe('none')
     expect(looksDoneVerdict(report({ passing: [] }))).toBe('none')
   })

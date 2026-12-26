@@ -11,7 +11,7 @@ import { healBlocked, healRecord, type HealInput } from '../../../src/core/heal.
 import { restoreFailedValue, stuckOf, stuckThreadId } from '../../../src/core/retry.ts'
 import { pickWakeRepeats } from '../../../src/core/wake-gate.ts'
 import { postMergeFixText, postMergeQuestion, wakeRepeatQuestion, type ParkQuestion } from '../../../src/core/park-question.ts'
-import { looksDoneBackfillKey, looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, pickLooksDoneRetractions, looksDoneAsks } from '../../../src/core/looks-done.ts'
+import { looksDoneBackfillKey, looksDoneCloseComment, looksDoneKey, looksDoneQuestion, looksDoneVerdict, pickLooksDone, pickLooksDoneBackfill, pickLooksDoneIntents, pickLooksDoneRetractions, looksDoneAsks } from '../../../src/core/looks-done.ts'
 import { pickPostMergeFixes, postMergeFixStarted, postMergeSubjectOf } from '../../../src/core/post-merge-fix.ts'
 import { pickBriefRewrites, rewriteInstruction, type BriefRewritePick } from '../../../src/core/brief-rewrite.ts'
 import { PARKED_ANSWER_TEXT, pickParkedAnswers, type ParkedAnswerPick } from '../../../src/core/parked-answer.ts'
@@ -1468,8 +1468,17 @@ export function createLaunchRules(core: LaunchRuleCore) {
     try {
       const report = await checks.run({ check: 'looks-done', repo, pr, sha, machineId, subject: story.story, story: story.number, ...(backfill ? { backfill: true } : {}) })
       const verdict = report.looksDone === undefined ? 'none' : looksDoneVerdict(report.looksDone)
-      if (verdict === 'card' && report.looksDone !== undefined) await park(story.story, looksDoneQuestion({ repo, story: story.number, pr: backfill ? null : pr, sha, report: report.looksDone }), `looks-done ${repo}#${story.number}`)
-      await record({ threadId: story.story, rule: 'looks-done', key, value: verdict })
+      let recorded: 'closed' | 'card' | 'none' = 'none'
+      if (verdict === 'close' && report.looksDone !== undefined) {
+        if (options.closeLooksDone !== undefined) {
+          await options.closeLooksDone(story.story, looksDoneCloseComment({ pr: backfill ? null : pr, sha, report: report.looksDone }))
+          recorded = 'closed'
+        } else {
+          await park(story.story, looksDoneQuestion({ repo, story: story.number, pr: backfill ? null : pr, sha, report: report.looksDone }), `looks-done ${repo}#${story.number}`)
+          recorded = 'card'
+        }
+      }
+      await record({ threadId: story.story, rule: 'looks-done', key, value: recorded })
     } catch (error) {
       warn(`hub launch: looks-done ${repo}#${story.number} ${backfill ? `at the head of the default branch (${sha.slice(0, 7)})` : `after PR #${pr}`} failed: ${message(error)}`)
     }

@@ -225,4 +225,20 @@ describe('queue-ejected (docketship#3983)', () => {
     const records = await r.heal.heals('queue-ejected')
     expect(records.map((x) => x.key).sort()).toEqual([HEAD, MOVED].sort())
   })
+
+  it('arms and writes heal:queue-ejected for a held (needs-review) PR ejected after an owner Merge press', async () => {
+    const r = await rig({
+      prs: [open({ labels: ['needs-review'] })],
+      automation: [record('merge-queued', { value: JSON.stringify({ headSha: HEAD, via: 'press' }), at: new Date(T0).toISOString() })],
+    })
+    expect(r.rowsNow()[0]?.state.facts.kind).toBe('needs-review')
+    await fireOnce(r)
+    expect(r.reads).toEqual([`${REPO}#7`])
+    const records = await r.heal.heals('queue-ejected')
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({ threadId: PR_SUBJECT, rule: 'heal:queue-ejected', key: HEAD })
+    const row = r.rowsNow()[0]
+    expect(row?.state.facts).toEqual({ kind: 'red', why: ['queue-ejected'] })
+    expect(row?.presentation.label).toContain('removed from the merge queue')
+  })
 })

@@ -253,11 +253,22 @@ describe('hub launch class (docketship#2259)', () => {
     async function afterMerge() {
       const patches: Array<{ issue: number; body: string; fields: string[] }> = []
       const labels: number[] = []
+      const comments: Array<{ issue: number; body: string }> = []
+      const closed: number[] = []
       const dryRuns: number[] = []
       const gh = {
         run: async (args: readonly string[]) => {
           const [verb, path] = [args[0], String(args[1])]
           if (verb === 'pr' && args[1] === 'view') return { stdout: JSON.stringify({ closingIssuesReferences: [] }), stderr: '' }
+          if (verb === 'issue' && args[1] === 'comment') {
+            const bodyAt = args.indexOf('--body')
+            comments.push({ issue: Number(args[2]), body: bodyAt >= 0 ? String(args[bodyAt + 1]) : '' })
+            return { stdout: '', stderr: '' }
+          }
+          if (verb === 'issue' && args[1] === 'close') {
+            closed.push(Number(args[2]))
+            return { stdout: '', stderr: '' }
+          }
           if (verb === 'api' && path === `repos/${REPO}/pulls/50/files`) return { stdout: 'src/core/a.ts\nREADME.md\n', stderr: '' }
           const issueRoute = /^repos\/acme\/app\/issues\/(\d+)(\/labels)?$/.exec(path)
           if (verb === 'api' && issueRoute !== null) {
@@ -288,32 +299,29 @@ describe('hub launch class (docketship#2259)', () => {
         },
       })
       await createAutomationWriter(r.ledger).record('intent-50', { threadId: `pr:${REPO}#50`, rule: 'post-merge-intent', key: sha, value: JSON.stringify({ repo: REPO, pr: 50, repoDir: '/work/app' }), at: iso('2026-11-06T11:59:00Z') })
-      for (let attempt = 0; attempt < 100 && (patches.length < 2 || labels.length < 2); attempt += 1) {
+      for (let attempt = 0; attempt < 100 && (closed.length < 1 || dryRuns.length < 3); attempt += 1) {
         await r.pass()
         await new Promise((resolve) => setTimeout(resolve, 30))
       }
-      return { r, patches, labels, dryRuns }
+      return { r, patches, labels, comments, closed, dryRuns }
     }
 
-    it('dry-runs each open story whose Done-when cites a changed path, once, and parks the question on the stories that pass', async () => {
-      const { r, patches, labels, dryRuns } = await afterMerge()
+    it('dry-runs each open story whose Done-when cites a changed path, once, auto-closes stories whose items all passed, and parks nothing when failing or open owner items remain', async () => {
+      const { r, patches, labels, comments, closed, dryRuns } = await afterMerge()
       expect(dryRuns).toEqual([11, 12, 13])
-      expect(patches.map((p) => p.issue).sort()).toEqual([11, 13])
-      expect(labels.sort()).toEqual([11, 13])
-      expect(patches.find((p) => p.issue === 11)?.body).toContain('Story #11 looks done after PR #50: close it?')
-      // A failing item gets no card, and a story with an unmet owner: item gets the card with that item named and no automatic close.
-      const owner = patches.find((p) => p.issue === 13)?.body ?? ''
-      expect(owner).toContain('open the card')
-      expect(owner).toContain("Claude's default: (b)")
-      // The hub writes only the body of a story: nothing closes it.
-      expect(patches.flatMap((p) => p.fields).filter((f) => f.startsWith('state='))).toEqual([])
+      expect(closed).toEqual([11])
+      expect(comments.map((c) => c.issue)).toEqual([11])
+      expect(comments[0]?.body).toContain(sha)
+      // A failing item (#12) and a story with an unmet owner: item (#13) park no card and close nothing.
+      expect(patches).toEqual([])
+      expect(labels).toEqual([])
       // One dry run for each story and merge: later passes send none.
       for (let attempt = 0; attempt < 5; attempt += 1) {
         await r.pass()
         await new Promise((resolve) => setTimeout(resolve, 20))
       }
       expect(dryRuns).toEqual([11, 12, 13])
-      expect(patches).toHaveLength(2)
+      expect(closed).toEqual([11])
     })
   })
 

@@ -143,7 +143,7 @@ export const SHAPES: CardShape[] = [
   { slug: 'waiting-on-verified-epic', kind: 'epic', state: ended(ownerWait('Epic verification passed: every Done-when item holds except the owner items.')), context: { epic: true, ownerItems: ['Alex Rivera confirms the retry limit with the customer'] } },
   { slug: 'waiting-on-pr-merge-hold-ask', kind: 'pr', state: ended(ownerWait('merge hold touches infra/**'), { kind: 'needs-review', holds: ['touches infra/**'] }), context: pr() },
   { slug: 'waiting-on-held-pr-other-ask', kind: 'pr', state: ended(ownerWait('Is the retry interval of 30 seconds safe for the provider?'), { kind: 'needs-review', holds: ['touches infra/**'] }), context: pr() },
-  { slug: 'waiting-on-red-pr-merge-ask', kind: 'pr', state: ended(ownerWait('Merge this PR?'), { kind: 'red', why: ['checks'], failing: [{ name: 'unit', line: 'retry.test.ts failed' }] }), context: pr({ checks: 'failure' }) },
+  { slug: 'waiting-on-red-pr-merge-ask', kind: 'pr', state: ended(ownerWait('Merge this PR?'), { kind: 'red', why: ['checks'], failing: [{ name: 'unit', line: 'retry.test.ts failed' }] }), annotations: { nudgeCapSpent: 2 }, context: pr({ checks: 'failure' }) },
   { slug: 'waiting-on-red-conflict-nudge-cap', kind: 'pr', state: ended(ownerWait('Merge this PR?'), { kind: 'red', why: ['conflict'], base: 'develop' }), annotations: { nudgeCapSpent: 3 }, context: pr() },
   { slug: 'ended-missing', state: ended({ kind: 'missing' }) },
   { slug: 'ended-worktree-missing', state: ended({ kind: 'worktree-missing', path: '/work/widgets/88', branch: 'story/88-retry', checkedOutAt: null }) },

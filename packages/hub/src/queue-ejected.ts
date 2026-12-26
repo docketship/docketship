@@ -50,7 +50,7 @@ export interface QueueEjectedOptions {
 }
 
 export interface QueueEjected {
-  /** Arms a deadline for each `auto` or unqueued `mergeable` PR row that has a `merge-queued` record at some head sha and no `merge-landed` record, and cancels the deadline of a row that stopped qualifying. Call it with the rows a pass just read. */
+  /** Arms a deadline for each `auto`, `needs-review` or unqueued `mergeable` PR row that has a `merge-queued` record at some head sha and no `merge-landed` record, and cancels the deadline of a row that stopped qualifying. Call it with the rows a pass just read. */
   sync(rows: readonly Row[]): void
   /** Runs the check for one PR now (the deadline calls it). */
   fire(subject: SubjectKey): void
@@ -139,7 +139,7 @@ export function createQueueEjected(options: QueueEjectedOptions): QueueEjected {
       for (const row of rows) {
         if (row.kind !== 'pr') continue
         const facts = row.state.facts
-        if (!(facts.kind === 'auto' || (facts.kind === 'mergeable' && facts.queued !== true))) continue
+        if (!(facts.kind === 'auto' || facts.kind === 'needs-review' || (facts.kind === 'mergeable' && facts.queued !== true))) continue
         const records = options.recordsOf(row.key)
         const queued = queuedOf(records)
         if (queued === null || healedAt(row.key, queued.sha, records)) continue

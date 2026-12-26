@@ -31,6 +31,7 @@ import { parseRepoOrder } from '../../../src/core/story-order.ts'
 import { STORY_ORDER_PREFIX } from '../../../src/util/pref-keys.ts'
 import { createParkedReader, type ParkedReader } from './parked.ts'
 import { createPostMergeGh } from './post-merge-github.ts'
+import { closeIssue } from '../../../src/github-writes/issue-actions.ts'
 import { createLoopStarter, realLoopTimers, type LoopTimers } from './jittered-loop.ts'
 import { createAgentLink, DEFAULT_COMMAND_TIMEOUT_MS, type AgentLinkOptions } from './agent-link.ts'
 import { createLiveInputsWatch, type LiveInputsWatch } from './live-inputs.ts'
@@ -1844,6 +1845,13 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
         const ref = /^story:(.+)#(\d+)$/.exec(story)
         if (ref?.[1] === undefined || ref[2] === undefined) throw new Error(`${story} is not a story key`)
         await parkIssue(options.gh!, ref[1], Number(ref[2]), question)
+      },
+      closeLooksDone: async (story: string, comment: string) => {
+        const ref = /^story:(.+)#(\d+)$/.exec(story)
+        if (ref?.[1] === undefined || ref[2] === undefined) throw new Error(`${story} is not a story key`)
+        const writer = appWriter(options.gh!)
+        await writer.run(['issue', 'comment', ref[2], '--repo', ref[1], '--body', comment], { repo: ref[1] })
+        await closeIssue({ gh: writer }, { project: '', id: story, url: `https://github.com/${ref[1]}/issues/${ref[2]}` }, 'done')
       },
     }),
     // docketship#183: a looks-done question on a story filed after the commit its dry run ran at gets the answer that leaves the story open.

@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest'
 import { newestBrief, parseBriefComment, parseOwnerBrief } from '../../src/core/brief.js'
 import { decisionFor } from '../../src/core/decision.js'
-import { parseOwnerRun } from '../../src/core/owner-run.js'
+import { parseOwnerRun, withAbsoluteCd, withAbsoluteCdBlock, withAbsoluteCdDecision } from '../../src/core/owner-run.js'
+import { buildPageRows } from '../../packages/hub/src/rows/page-rows.js'
+import { issueFacts, rowFeed } from '../helpers/row-feed.js'
 
 const fence = '```'
 const BRIEF_1353 = `## For the owner
@@ -117,5 +119,64 @@ describe('decisionFor with an owner-run brief', () => {
   it('leaves it off when a Run comment already carries the step', () => {
     const run = { step: { when: { kind: 'now', sha: 'abcd1234' }, where: { machine: 'Beta', repo: 'a/b', ref: 'abcd1234', dir: '.' }, command: 'pulumi up', changes: 'x' }, prState: null } as never
     expect(decisionFor(state, presentation, { brief, run }).ownerRun).toBeUndefined()
+  })
+})
+
+describe('withAbsoluteCd: Hands-on commands always start with a full-path cd', () => {
+  const ROOT = '/work/widgets'
+
+  it('resolves a relative cd directory against the repo checkout root', () => {
+    expect(withAbsoluteCd(['cd infra/shared', 'pnpm install --frozen-lockfile'], ROOT)).toEqual([
+      'cd /work/widgets/infra/shared',
+      'pnpm install --frozen-lockfile',
+    ])
+    expect(withAbsoluteCd(['cd ./scripts/buildspec && npm ci'], ROOT)).toEqual([
+      'cd /work/widgets/scripts/buildspec && npm ci',
+    ])
+  })
+
+  it('prepends cd <project> when commands have no leading cd', () => {
+    expect(withAbsoluteCd(['# Apply stack', 'AWS_PROFILE=acme-prod pulumi up --stack prod'], ROOT)).toEqual([
+      '# Apply stack',
+      'cd /work/widgets',
+      'AWS_PROFILE=acme-prod pulumi up --stack prod',
+    ])
+  })
+
+  it('leaves already-absolute cd, cd ~, ssh and subshell blocks unchanged, and quotes paths with spaces', () => {
+    expect(withAbsoluteCd(['cd /work/other/dir', 'pulumi up'], ROOT)).toEqual(['cd /work/other/dir', 'pulumi up'])
+    expect(withAbsoluteCd(['cd ~', 'ls'], ROOT)).toEqual(['cd ~', 'ls'])
+    expect(withAbsoluteCd(['ssh prod-host "uptime"'], ROOT)).toEqual(['ssh prod-host "uptime"'])
+    expect(withAbsoluteCd(['(set -e; ls)'], ROOT)).toEqual(['(set -e; ls)'])
+    expect(withAbsoluteCd(['cd infra/shared', 'pulumi up'], '/work/My Repos/widgets')).toEqual([
+      "cd '/work/My Repos/widgets/infra/shared'",
+      'pulumi up',
+    ])
+  })
+
+  it('normalizes multi-line command blocks and buildPageRows ownerRun commands from row.project', () => {
+    expect(withAbsoluteCdBlock('cd infra/platform\npulumi up', ROOT)).toBe('cd /work/widgets/infra/platform\npulumi up')
+    const brief = parseBriefComment(`<!-- docketship:brief {} -->\n${BRIEF_1353}`)
+    const d = withAbsoluteCdDecision(decisionFor(
+      { kind: 'idle', facts: { kind: 'needs-owner', need: 'answer', detail: 'x' }, t3: 'ok' } as never,
+      { section: 'needs-you', need: 'answer', label: 'Apply prod', actions: [{ op: 'answer' }], primary: 'answer' } as never,
+      { brief },
+    ), ROOT)
+    expect(d.ownerRun?.commands[0]).toBe('cd /work/widgets/infra/platform')
+
+    const story = issueFacts('acme/widgets', 3622, { labels: ['needs-decision'], parked: ['Run pulumi up?'], brief })
+    const feed = rowFeed({ issues: [story] })
+    const sources = feed.pageRows.sources()
+    if (sources === null) throw new Error('no sources')
+    const rows = buildPageRows({
+      rows: feed.pageRows.rows(),
+      github: sources.github,
+      project: () => ROOT,
+      threadUrlFor: () => null,
+      laggingRepos: new Set(),
+      now: sources.at,
+    })
+    const row = rows.find((r) => r.key === 'story:acme/widgets#3622')
+    expect(row?.presentation.decision?.ownerRun?.commands[0]).toBe('cd /work/widgets/infra/platform')
   })
 })
