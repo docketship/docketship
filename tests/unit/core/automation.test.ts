@@ -8,6 +8,7 @@ import {
   DEFAULT_BUDGETS,
   DEFAULT_REPO_POLICY,
   NO_STORIES_HEADING,
+  OWNER_WAIT,
   type AutomationAction,
   type AutomationRecord,
   type Ending,
@@ -2161,5 +2162,45 @@ describe('close-epic after a passing verification run (docketship#4857)', () => 
   it('settles the stale verify thread once', () => {
     const spent = rec(threadIdFor(EPIC, 'verify'), 'settle-superseded')
     expect(settledStale({ launchedAt: ago(90 * MIN), automation: [spent] })).toEqual([])
+  })
+})
+
+describe('ended-answer: auto-reply with recommendation on ended non-owner-only story threads', () => {
+  const autostartPolicy = { repos: { 'o/r': { ...DEFAULT_REPO_POLICY, autostart: { max: 3, labels: [] } } } }
+  const waitEnding = (over: Partial<Extract<Ending, { kind: 'waiting-on' }>> = {}): Ending => ({
+    kind: 'waiting-on',
+    pr: null,
+    wait: { kind: OWNER_WAIT },
+    text: 'Which retry backoff should the client use, 1 s or 2 s?',
+    recommendation: 'Use 2 s backoff, because the hub already retries at 1 s.',
+    ...over,
+  })
+
+  it('nudges a gated open story thread with its recommendation when the wait is not owner-only', () => {
+    const t = thread({ messages: [msg({ id: 'm1', role: 'assistant', text: 'WAITING ON OWNER: Which retry backoff should the client use, 1 s or 2 s?' })] })
+    const r = row(STORY, { kind: 'needs-owner', need: 'answer', detail: 'Which retry backoff?' }, ended(t, waitEnding()))
+    const actions = ofRule(run_({ rows: [r], threads: [t], bound: [[STORY, [t]]], issues: [issueFacts('o/r', 1)], policy: autostartPolicy }), 'nudge')
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toMatchObject({ rule: 'nudge', threadId: t.threadId, subject: STORY, messageId: 'm1' })
+    expect((actions[0] as { text?: string }).text).toContain('Use 2 s backoff')
+  })
+
+  it('does not auto-reply on an epic, on a non-autostart repo, or when the question is owner-only', () => {
+    const t = thread({ messages: [msg({ id: 'm1', role: 'assistant', text: 'WAITING ON OWNER: Which retry backoff?' })] })
+    const epicRow: Row = { ...row('epic:o/r#10' as SubjectKey, { kind: 'needs-owner', need: 'answer', detail: 'Which retry backoff?' }, ended(t, waitEnding())), kind: 'epic' }
+    expect(ofRule(run_({ rows: [epicRow], threads: [t], bound: [['epic:o/r#10' as SubjectKey, [t]]], issues: [issueFacts('o/r', 10, { key: 'epic:o/r#10' as SubjectKey, kind: 'epic' })], policy: autostartPolicy }), 'nudge')).toEqual([])
+
+    const storyRow = row(STORY, { kind: 'needs-owner', need: 'answer', detail: 'Which retry backoff?' }, ended(t, waitEnding()))
+    expect(ofRule(run_({ rows: [storyRow], threads: [t], bound: [[STORY, [t]]], issues: [issueFacts('o/r', 1)], policy: { repos: { 'o/r': DEFAULT_REPO_POLICY } } }), 'nudge')).toEqual([])
+
+    const ownerOnlyRow = row(STORY, { kind: 'needs-owner', need: 'answer', detail: 'Rotate secret?' }, ended(t, waitEnding({ text: 'Rotate the GITHUB_TOKEN secret now?', recommendation: 'Rotate it.' })))
+    expect(ofRule(run_({ rows: [ownerOnlyRow], threads: [t], bound: [[STORY, [t]]], issues: [issueFacts('o/r', 1)], policy: autostartPolicy }), 'nudge')).toEqual([])
+  })
+
+  it('sends the recommendation reply at most once per assistant message', () => {
+    const t = thread({ messages: [msg({ id: 'm1', role: 'assistant', text: 'WAITING ON OWNER: Which retry backoff?' })] })
+    const r = row(STORY, { kind: 'needs-owner', need: 'answer', detail: 'Which retry backoff?' }, ended(t, waitEnding()))
+    const sent = rec(t.threadId, 'nudge', { key: 'm1', status: 'sent' })
+    expect(ofRule(run_({ rows: [r], threads: [t], bound: [[STORY, [t]]], issues: [issueFacts('o/r', 1)], policy: autostartPolicy, automation: [sent] }), 'nudge')).toEqual([])
   })
 })

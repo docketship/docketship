@@ -99,4 +99,23 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     const served = withServedNeeds([prA, prB], [prA, prB])
     expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting'])
   })
+
+  it('collapses duplicate credential-403 outage cards in the same repo to one card while keeping other repos and non-403 cards', () => {
+    const first = row('pr:o/r#10', 'pr', { section: 'needs-you', need: 'fix', label: 'A machine credential does not reach /api/gh-token', decision: { question: 'Fix 403?', why: 'gh-token returned 403', options: [] } as unknown as Presentation['decision'] })
+    const dupA = row('story:o/r#22', 'story', { section: 'needs-you', need: 'fix', label: 'Stopped by a hub fault fixed on 2026-12-12', staleFault: { id: 'hub-403', fixedAt: '2026-12-12T23:31:31Z' }, decision: { question: 'Restart?', why: 'w', options: [] } as unknown as Presentation['decision'] })
+    const dupB = row('pr:o/r#35', 'pr', { section: 'needs-you', need: 'fix', label: 'docketship app returned 403', decision: { question: 'Post review?', why: 'Resource not accessible by integration', options: [] } as unknown as Presentation['decision'] })
+    const otherRepo = row('pr:x/y#12', 'pr', { section: 'needs-you', need: 'fix', label: 'docketship app returned 403', decision: { question: 'Fix 403?', why: 'gh-token returned 403', options: [] } as unknown as Presentation['decision'] }, 'x/y')
+    const normal = card('story:o/r#40', 'Approve the spec?')
+    const all = [dupB, first, dupA, otherRepo, normal]
+    const served = withServedNeeds(all, all)
+    expect(served.map((r) => [r.key, r.presentation.section])).toEqual([
+      ['pr:o/r#35', 'waiting'],
+      ['pr:o/r#10', 'needs-you'],
+      ['story:o/r#22', 'waiting'],
+      ['pr:x/y#12', 'needs-you'],
+      ['story:o/r#40', 'needs-you'],
+    ])
+    expect(served[0]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
+    expect(served[2]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
+  })
 })
