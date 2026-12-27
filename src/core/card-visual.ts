@@ -93,10 +93,17 @@ function duplicateProblems(elements: CardElement[]): VisualProblem[] {
   const compared = elements.filter((e) => e.role !== 'other')
   const out: VisualProblem[] = []
   compared.forEach((a, i) => {
-    for (const b of compared.slice(i + 1)) if (repeatsWords(a.text, b.text)) out.push(problem('V3', `${quote(a.text)} and ${quote(b.text)} share most of their words`))
+    for (const b of compared.slice(i + 1)) if (repeatsWords(pickBody(a, b), pickBody(b, a))) out.push(problem('V3', `${quote(a.text)} and ${quote(b.text)} share most of their words`))
   })
   return out
 }
+
+/**
+ * The text of `e` that V3 compares against `other`. The owner picked "keep both" on the rec-vs-pick forks page (2026-12-27): the recommendation box names the action under the question, and the picked option keeps that action as its label by its button.
+ * So against the recommendation, a picked option counts only its outcome lines, without its label and its CLAUDE'S PICK tag.
+ */
+const pickBody = (e: CardElement, other: CardElement): string =>
+  e.role === 'button' && e.recommended === true && other.role === 'recommendation' ? e.text.split('\n').slice(1).filter((l) => l.trim() !== "CLAUDE'S PICK").join(' ') : e.text
 
 /** V4: the headline is at least 1.15 times the median body size, or weight 600 or more over a body of weight 500 or less. */
 function standOutProblems(elements: CardElement[]): VisualProblem[] {

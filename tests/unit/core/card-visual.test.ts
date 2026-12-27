@@ -74,6 +74,30 @@ describe('cardVisualProblems', () => {
     expect(ids({ ...dom, elements: [...dom.elements, twin, { ...twin, box: at(320) }] })).not.toContain('V3')
   })
 
+  // Forks page rec-vs-pick (2026-12-27): the box names the action under the question and the picked option keeps its label by the button.
+  const recCard = (pick: string): CardDom => {
+    const rest = clean().elements.filter((e) => e.role !== 'recommendation' && e.role !== 'button')
+    return { ...clean(), elements: [...rest,
+      el({ role: 'recommendation', text: 'Claude recommends: Close the story as done by the merged PR. Every item the dry run could run passed at that commit.', box: at(160) }),
+      el({ role: 'button', text: pick, box: at(260), recommended: true }),
+      el({ role: 'button', text: 'Leave the story open', box: at(300) }),
+    ] }
+  }
+
+  it('V3 passes a recommendation box whose lead is the picked option label', () => {
+    expect(ids(recCard("Close the story as done by the merged PR\nCLAUDE'S PICK"))).not.toContain('V3')
+  })
+
+  it('V3 still fails a picked option whose outcome restates the recommendation reason', () => {
+    expect(ids(recCard("Close the story as done by the merged PR\nCLAUDE'S PICK\nEvery item the dry run could run passed at that commit, so it closes."))).toContain('V3')
+  })
+
+  it('V3 still fails an unpicked option that repeats the recommendation lead', () => {
+    const dom = recCard("Leave it\nCLAUDE'S PICK")
+    const copy = el({ role: 'button', text: 'Close the story as done by the merged PR now', box: at(340) })
+    expect(ids({ ...dom, elements: [...dom.elements, copy] })).toContain('V3')
+  })
+
   it('V4 fails a headline styled like the body', () => {
     const dom = withEl(clean(), 'Merge the retry PR for Dana Okafor?', { fontSize: 13, fontWeight: 400 })
     expect(ids(dom)).toEqual(['V4'])
