@@ -42,6 +42,8 @@ import { readyChecks, withReadyChecks } from './checks.js'
 import { doneCheckWaitOf } from './done-check-gate.js'
 import { DEFAULT_FIX_SKIP_CHECKS, processWaitOf } from './process-checks.js'
 import { approvalNudgeKey, approvalNudgesOfPr, approvalNudgesOfStory, type ApprovalNudge } from './approval-nudge.js'
+import { OWNER_ONLY_DEFAULT } from './answer-pass.js'
+import { endedAutoAnswer } from './ended-answer.js'
 import { reviewerNudgeOf } from './reviewer-nudge.js'
 import { VERIFY_NOT_RUN_HOLD, VERIFY_UNPASSED_HOLD, verifyStepOf } from './verify-gate.js'
 import { laneHoldOf } from './merge-pause.js'
@@ -764,6 +766,20 @@ function rowCandidates(row: Row, input: DueInput, note: DecisionSink): Candidate
   if (blocker !== null && blockerOwed && threadFacts && latest && !latest.streaming && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !pushed('nudge')) {
     const messageId = newestAssistantMessage(threadFacts, false)?.id
     push('nudge', { rule: 'nudge', threadId, subject, count: nudgeCountOf(threadFacts, ownOf(input, threadId)) + 1, ...(messageId === undefined ? {} : { messageId }), fingerprint: blockerFingerprint, closedRef: blocker, text: closedRefText(blockerName) }, true)
+  }
+  // Auto-apply a thread's written recommendation on a gated open story whose WAITING ON OWNER ending is reversible, outside the owner-only list, and carries no hands-on shell commands.
+  const storyRepoPolicy = row.kind === 'story' ? input.policy?.repos[row.repo.toLowerCase()] : undefined
+  if (row.kind === 'story' && storyRepoPolicy?.autostart != null && facts.kind !== 'closed' && !ownerAnswered && !bodyAnswered && threadFacts && latest && !latest.streaming && !work.draining && !messagePending && !liveRun && !youngWake && threadFacts.openUserInput === null && threadFacts.openTool == null && !ownPrSettling && !pushed('nudge')) {
+    const auto = endedAutoAnswer(ending, storyRepoPolicy.answerOwnerOnly ?? OWNER_ONLY_DEFAULT)
+    if (auto !== null) {
+      const prior = nudgeCountOf(threadFacts, ownOf(input, threadId))
+      const messageId = newestAssistantMessage(threadFacts, false)?.id
+      const answered = messageId !== undefined && hasRecord(ownOf(input, threadId), 'nudge', threadId, messageId)
+      const sameFingerprint = ownOf(input, threadId).some((r) => r.rule === 'nudge' && (r.value === auto.fingerprint || fingerprintOfValue(r.value) === auto.fingerprint))
+      if (prior < input.budgets.nudgeCap && !answered && !sameFingerprint) {
+        push('nudge', { rule: 'nudge', threadId, subject, count: prior + 1, ...(messageId === undefined ? {} : { messageId }), fingerprint: auto.fingerprint, text: auto.replyText }, true)
+      }
+    }
   }
   note('settle-untyped', pushed('settle-untyped') ? null : untypedReason(ending, row, issue, facts, threadFacts, liveRun, youngWake, messagePending, latest, prior0(threadFacts, ownOf(input, threadId)), threadFacts === undefined ? null : nudgeDeadlineOf(threadFacts, ownOf(input, threadId)), ownPrSettling, input))
   note('nudge', pushed('nudge') ? null : pushed('settle-untyped') ? 'settle-untyped is due first' : ownPrSettling ? "the thread's own PR is still checking" : !nudgeProgressed ? 'the story\'s progress fingerprint is unchanged since the last nudge' : 'the nudge cap is reached, the newest message was already nudged, or a message is pending')

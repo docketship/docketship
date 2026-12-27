@@ -10,6 +10,8 @@ describe('positive: questions that fall under an owner-only class', () => {
   const READ: ReadonlyArray<readonly [string, string]> = [
     ['Should the thread rotate the API key before the demo?', 'secret'],
     ['Paste the password into the config?', 'secret'],
+    ['Should the two reviewers hold maintain instead of admin on this repository?', 'secret'],
+    ['Grant admin access to the automation account?', 'secret'],
     ['Restart the bridge service after the deploy?', 'service-restart'],
     ['The tailnet is down again; which route should the agent take?', 'network-outage'],
     [`${ALIAS}: confirm the checkout page loads`, 'owner-done-when'],

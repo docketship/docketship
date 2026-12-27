@@ -5,6 +5,7 @@ import { answerDone, appendGuess, keptWithOwner, OWNER_ONLY_DEFAULT, ownerOnlyMa
 describe('ownerOnlyMatch', () => {
   const cases: Array<[string, string]> = [
     ['Should Claude rotate the GITHUB_TOKEN secret now?', 'secret'],
+    ['Should two collaborators hold maintain instead of admin on this repository?', 'secret'],
     ['Restart the hub service on beta so it picks up the new build?', 'service-restart'],
     ['The tailnet is down on alpha; wait for the network outage to end?', 'network-outage'],
     ['The `James:` Done-when item "open the page and check the Fix section" needs a record. Mark it done?', 'owner-done-when'],

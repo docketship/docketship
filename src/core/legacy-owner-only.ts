@@ -3,7 +3,11 @@
 import { currentOwner } from './owner.js'
 
 const KIND_PATTERNS: Readonly<Record<string, readonly RegExp[]>> = {
-  secret: [/\b(secrets?|tokens?|passwords?|api[ -]?keys?|credentials?|private keys?)\b/i],
+  secret: [
+    /\b(secrets?|tokens?|passwords?|api[ -]?keys?|credentials?|private keys?)\b/i,
+    /\b(?:admin|maintain|write)\s+(?:access|role|permissions?)\b/i,
+    /\b(?:hold|grant|change|revoke)\b[^.?\n]{0,30}\b(?:admin|maintain|permissions?|access)\b/i,
+  ],
   'service-restart': [/\brestart(?:s|ed|ing)?\b[^.?\n]{0,60}\b(service|daemon|launchd|bridge|hub|server|agent|t3)\b/i, /\b(service|daemon|launchd|bridge|hub|server|agent)\b[^.?\n]{0,40}\brestart/i],
   'network-outage': [/\boutage\b/i, /\b(network|tailnet|tailscale|vpn|wi-?fi|internet)\b[^.?\n]{0,40}\b(down|unreachable|offline|dropped|lost)\b/i],
   'owner-done-when': [/\b(?:owner|James):/],

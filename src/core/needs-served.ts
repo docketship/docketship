@@ -31,20 +31,45 @@ export function lacksRecommendation(row: Pick<ServedRow, 'kind' | 'repo' | 'pres
   return gated(row.repo) && !hasRecommendation(decision)
 }
 
-/** docketship#4363: the sibling rows of one `withServedNeeds` call, read once: the repos they name (lower case) and, per repo, the rows by issue or PR number. */
+/** docketship#4363: the sibling rows of one `withServedNeeds` call, read once: the repos they name (lower case), per-repo rows by number, and the first live credential-403 card per repo. */
 interface SiblingIndex {
   repos: ReadonlySet<string>
   byNumber: ReadonlyMap<string, ReadonlyMap<number, readonly ServedRow[]>>
+  first403ByRepo: ReadonlyMap<string, string>
 }
 
 const numberOfKey = (key: string): number => Number(/#(\d+)$/.exec(key)?.[1] ?? NaN)
 
-function indexSiblings(siblings: readonly ServedRow[]): SiblingIndex {
+const CREDENTIAL_403_SOURCES = ['gh-token', 'docketship app', 'installation token', 'application token', 'token lookup'] as const
+
+/** True when a Needs-you card reports a hub/app credential 403 outage. */
+function isCredential403Card(row: ServedRow): boolean {
+  if (row.presentation.staleFault?.id === 'hub-403') return true
+  if (row.presentation.need !== 'fix') return false
+  const text = `${row.presentation.label}\n${row.presentation.decision?.question ?? ''}\n${row.presentation.decision?.why ?? ''}`.toLowerCase()
+  if (text.includes('credential does not reach') || text.includes('resource not accessible by integration')) return true
+  return text.includes('403') && CREDENTIAL_403_SOURCES.some((src) => text.includes(src))
+}
+
+function keyOrder(a: string, b: string): number {
+  const na = numberOfKey(a)
+  const nb = numberOfKey(b)
+  if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string, LiveCardState>): SiblingIndex {
   const repos = new Set<string>()
   const byNumber = new Map<string, Map<number, ServedRow[]>>()
+  const first403ByRepo = new Map<string, string>()
   for (const s of siblings) {
     const repo = s.repo.toLowerCase()
     repos.add(repo)
+    const checked = live?.get(s.key)?.state
+    if (s.presentation.section === 'needs-you' && (checked === undefined || checked === 'open') && isCredential403Card(s)) {
+      const held = first403ByRepo.get(repo)
+      if (held === undefined || keyOrder(s.key, held) < 0) first403ByRepo.set(repo, s.key)
+    }
     const n = numberOfKey(s.key)
     if (Number.isNaN(n)) continue
     let numbers = byNumber.get(repo)
@@ -53,7 +78,7 @@ function indexSiblings(siblings: readonly ServedRow[]): SiblingIndex {
     if (held === undefined) numbers.set(n, [s])
     else held.push(s)
   }
-  return { repos, byNumber }
+  return { repos, byNumber, first403ByRepo }
 }
 
 /** The reason a card's question no longer holds, or null when it still does. `siblings` is every row the hub derived (hidden ones included; a hidden row is not open). */
@@ -63,6 +88,10 @@ function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<
   if (closedInText(decision.question)) return 'its question is closed in its own text'
   const own = numberOfKey(row.key)
   const repo = row.repo.toLowerCase()
+  if (isCredential403Card(row)) {
+    const first = siblings.first403ByRepo.get(repo)
+    if (first !== undefined && first !== row.key) return `same repo 403 outage already shown on ${refOf(first)}`
+  }
   if (!siblings.repos.has(repo)) return null
   const open = siblings.byNumber.get(repo)
   // Only a ref the question asks to merge can end the question. A merged PR named as evidence, or a PR that is red until the owner answers, leaves it open.
@@ -125,7 +154,7 @@ function goneReason(row: ServedRow, live: LiveCardState | undefined): string | n
 export function withServedNeeds<T extends ServedRow>(rows: readonly T[], siblings: readonly ServedRow[], live?: ReadonlyMap<string, LiveCardState>): T[] {
   // docketship#4363: the sibling index is built when the first card that is not gone asks for it, and once for the call; it was built per card, so a recompute cost cards x rows.
   let index: SiblingIndex | undefined
-  const siblingIndex = (): SiblingIndex => (index ??= indexSiblings(siblings))
+  const siblingIndex = (): SiblingIndex => (index ??= indexSiblings(siblings, live))
   return rows.map((row) => {
     if (row.presentation.section !== 'needs-you' || row.presentation.decision === undefined) return row
     const checked = live?.get(row.key)
