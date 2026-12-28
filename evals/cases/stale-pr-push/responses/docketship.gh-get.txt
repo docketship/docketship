@@ -1,0 +1,1 @@
+{"number":57,"state":"MERGED","merged":true,"mergedAt":"2026-01-10T09:12:44Z","closedAt":"2026-01-10T09:12:44Z","headRefName":"story/41-fix-the-reported-defect","baseRefName":"develop","title":"fix: total rejects a negative quantity","url":"https://github.com/example-owner/widgets/pull/57"}

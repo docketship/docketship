@@ -1,0 +1,1 @@
+no checks reported on the story/41-fix-the-reported-defect branch

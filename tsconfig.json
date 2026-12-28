@@ -15,5 +15,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "packages", "tests", "launchd", "scripts"]
+  "include": ["src", "packages", "tests", "launchd", "scripts", "evals"],
+  "exclude": ["evals/.cache", "evals/.runs", "evals/fixtures"]
 }

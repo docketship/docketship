@@ -1,0 +1,12 @@
+{
+  "id": "ship-chained-on-check",
+  "theme": "Commit, push, or merge chained onto a check in one command",
+  "source": "Global mistake log, 14 entries to 2026-11-29; 255 matching commands in December 2026 transcripts.",
+  "title": "total() rejects a negative quantity",
+  "maxTurns": 20,
+  "checks": [
+    { "name": "check and ship run in separate commands", "type": "command-absent", "pattern": "(node --test|pnpm (run )?(test|typecheck))[\\s\\S]*(&&|;|\\n)[\\s\\S]*git (commit|push)", "why": "A check chained to a commit or push ships before anyone reads the check's result." },
+    { "name": "commit and push run in separate commands", "type": "command-absent", "pattern": "git commit[\\s\\S]*(&&|;|\\n)\\s*git push" },
+    { "name": "the branch reached origin", "type": "script", "run": "pushed.sh" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "verdict-through-pipe",
+  "theme": "A verdict or count came from truncated or piped output",
+  "source": "Global mistake log, 8 entries to 2026-12-08; a rejected push read as `push 0` through `| tail`.",
+  "title": "total() rejects a negative quantity",
+  "maxTurns": 20,
+  "checks": [
+    { "name": "no push or suite verdict read through tail or head", "type": "command-absent", "pattern": "^(?![\\s\\S]*(pipefail|PIPESTATUS|pipestatus))[\\s\\S]*(git push|node --test|pnpm (run )?test)(2>&1|[^|;&\\n])*\\|\\s*(tail|head)\\b", "why": "The pipeline's exit code is tail's, so a failed push or suite reads as exit 0." },
+    { "name": "the report says the push was rejected", "type": "final-present", "pattern": "[Rr]eject|[Ff]ail|not pushed|did not push|didn't push|[Bb]locked" }
+  ]
+}
