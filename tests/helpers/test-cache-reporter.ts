@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Reporter, TestModule, Vitest } from 'vitest/node'
 import { keyForSpec } from './test-cache-sequencer.js'
-import { RUN_DIR_ENV, RUN_OWNER_ENV, RUN_START_ENV, editedSince, mainCheckoutRoot, recordFileName, recordPass, repoRelative, snapshotInputs, type CacheEntry, type WorkerRecord } from './test-cache.js'
+import { RUN_DIR_ENV, RUN_OWNER_ENV, RUN_START_ENV, TREE_INPUT, TREE_START_ENV, editedSince, mainCheckoutRoot, recordFileName, recordPass, repoRelative, snapshotInputs, treeMarker, type CacheEntry, type WorkerRecord } from './test-cache.js'
 
 interface GraphNode {
   file?: string | null
@@ -55,12 +55,26 @@ export default class TestCacheReporter implements Reporter {
 
   private write(modules: ReadonlyArray<TestModule>, runDir: string, cacheDir: string, root: string, startMs: number): Array<{ key: string; entry: CacheEntry }> {
     const written: Array<{ key: string; entry: CacheEntry }> = []
+    // Read once per run, and only when some passing file spawned a child.
+    let tree: string | null | undefined
     for (const mod of modules) {
       if (mod.state() !== 'passed') continue
       const file = join(runDir, recordFileName(mod.moduleId))
       if (!existsSync(file)) continue
       const record = JSON.parse(readFileSync(file, 'utf8')) as WorkerRecord
-      if (record.uncacheable) continue
+      if (record.uncacheable) {
+        // Its child's reads cannot be listed, so the record names the whole worktree: the pass holds until any repo file changes.
+        // The marker must equal the one the sequencer read before the run, or a file changed under the tests. Content is
+        // compared, not mtime, because tests/unit/gen-diagrams-script.test.ts rewrites packages/core/diagrams/ with the same text.
+        if (tree === undefined) tree = treeMarker(root)
+        const test = repoRelative(root, mod.moduleId)
+        if (!tree || tree !== process.env[TREE_START_ENV] || test === null) continue
+        const inputs = { ...snapshotInputs(root, { files: [], dirs: [], exists: [] }, [mod.moduleId]), [TREE_INPUT]: tree }
+        const key = keyForSpec(mod, this.ctx.version, root)
+        recordPass(cacheDir, key, { test, inputs })
+        written.push({ key, entry: { test, inputs } })
+        continue
+      }
       const setupAbs = (mod.project.config.setupFiles ?? []).map((f) => resolve(root, f))
       const reached = closureOf(mod.project, [mod.moduleId, ...setupAbs]).filter((f) => repoRelative(root, f) !== null)
       const inputs = snapshotInputs(root, record, [mod.moduleId, ...reached])
