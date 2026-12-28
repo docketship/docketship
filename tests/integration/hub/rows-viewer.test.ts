@@ -5,7 +5,7 @@ import { createAgentLink, createHubApp, createHubGithub, createMemoryThreadStore
 import type { Viewer } from '../../../src/core/addressee.js'
 import { DEFAULT_REPO_POLICY, type PolicySnapshot, type Row } from '../../../src/core/model.js'
 import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-store-mirror.js'
-import type { MirrorMeta, MirrorPr } from '../../../src/github-mirror/types.js'
+import type { MirrorIssue, MirrorMeta, MirrorPr } from '../../../src/github-mirror/types.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
 
@@ -23,11 +23,12 @@ afterAll(async () => {
   await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))))
 })
 
-const hub = async (viewer: () => Viewer | null, over: { prs?: MirrorPr[]; policy?: PolicySnapshot } = {}) => {
+const hub = async (viewer: () => Viewer | null, over: { prs?: MirrorPr[]; policy?: PolicySnapshot; issues?: MirrorIssue[] } = {}) => {
   const state = createMemoryStateStore()
   const mirrorStore = createStateStoreMirrorStore({ store: state })
   const prs = over.prs ?? PRS
-  await mirrorStore.saveIssues(REPO, [], [], [])
+  const issues = over.issues ?? []
+  await mirrorStore.saveIssues(REPO, issues, issues.map((i) => i.number), [])
   await mirrorStore.savePrs(REPO, [...prs], prs.map((p) => p.number), [])
   await mirrorStore.saveMeta(REPO, META)
   const github = createHubGithub({ store: state, repos: [REPO] })
@@ -82,6 +83,23 @@ describe('hub rows service viewer (#2103)', () => {
 
     const reviewerBase = await hub(() => ({ login: 'alice-dev', role: 'member' }), { prs: [gatedPr], policy })
     const forReviewer = await prRow(reviewerBase)
+    expect(forReviewer?.presentation.section).toBe('needs-you')
+  })
+  // docketship#388 item 3: the PR itself carries no gate label and holds no `story label` (a red PR reads `red`, not `needs-review`); its closing story carries the label.
+  it('moves a red PR whose closing story carries an active approvals gate label to the gate reviewers', async () => {
+    const storyPr: MirrorPr = { ...PRS[0]!, ext: { ...PRS[0]!.ext!, closingIssues: [7], body: 'Closes #7' } }
+    const story: MirrorIssue = { number: 7, title: 'story: domain change', state: 'open', stateReason: null, body: '', url: `https://github.com/${REPO}/issues/7`, updatedAt: '2026-11-04T09:00:00Z', labels: [{ name: 'needs-alice' }], comments: [] }
+    const policy: PolicySnapshot = {
+      repos: {
+        [REPO]: {
+          ...DEFAULT_REPO_POLICY,
+          approvals: [{ id: 'domain-review', stage: 'pr', paths: [], labels: ['needs-alice'], reviewers: ['alice-dev'], clearedBy: 'label:domain-cleared', nudgeAfterMs: null, blocksStart: false, blocksMerge: true }],
+        },
+      },
+    }
+    const forMaintainer = await prRow(await hub(() => ({ login: 'example-owner', role: 'maintainer' }), { prs: [storyPr], issues: [story], policy }))
+    expect(forMaintainer?.presentation.label).toBe('Waiting on alice-dev')
+    const forReviewer = await prRow(await hub(() => ({ login: 'alice-dev', role: 'member' }), { prs: [storyPr], issues: [story], policy }))
     expect(forReviewer?.presentation.section).toBe('needs-you')
   })
 })

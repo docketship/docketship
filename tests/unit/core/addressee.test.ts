@@ -84,6 +84,16 @@ describe('addresseeOf', () => {
       expect(addresseeOf(heldPr, undefined, pr, [gate()])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
     })
 
+    // docketship#388 item 3: a red PR has no `story label` hold (holds exist on needs-review facts only), so the closing story's labels come in as their own input.
+    it('routes a red PR to the reviewers of an approvals gate its closing story carries', () => {
+      const redPr = prFacts({ labels: [], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      const closing = [{ assignees: [], labels: ['needs-alice'] }] as unknown as IssueFacts[]
+      expect(addresseeOf(row('pr', 'fix'), undefined, redPr, [gate()], closing)).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+      expect(addresseeOf(row('pr', 'fix'), undefined, redPr, [gate()], [])).toEqual({ logins: ['example-owner'], maintainers: false })
+      const cleared = [{ assignees: [], labels: ['needs-alice', 'domain-cleared'] }] as unknown as IssueFacts[]
+      expect(addresseeOf(row('pr', 'fix'), undefined, redPr, [gate()], cleared)).toEqual({ logins: ['example-owner'], maintainers: false })
+    })
+
     it('routes a story matching a story/both approval gate to the gate reviewers, and routes ended busy rows with an active gate', () => {
       const bothGate = gate({ stage: 'both' })
       const storyIssue = { assignees: [], labels: ['needs-bob'] } as unknown as IssueFacts

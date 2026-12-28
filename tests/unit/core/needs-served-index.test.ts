@@ -118,4 +118,45 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     expect(served[0]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
     expect(served[2]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
   })
+  // docketship#388 item 2: a PR held only by a `blocked by` hold waits on another PR; its ended claims-done thread has nothing for the owner.
+  describe('blocked PRs and cross-repo merge asks (#388)', () => {
+    const endedClaimsDone = { kind: 'busy', facts: { kind: 'needs-review', holds: ['blocked by #12'] }, work: { kind: 'ended', thread: { threadId: 't' }, ending: { kind: 'claims-done' }, draining: false } }
+    const blockedPr = (holds: string[], ending: unknown = { kind: 'claims-done' }): ServedRow =>
+      ({ ...row('pr:o/r#40', 'pr', { section: 'needs-you', need: 'review', label: 'Blocked by #12' }), state: { kind: 'busy', facts: { kind: 'needs-review', holds }, work: { ...endedClaimsDone.work, ending } } }) as unknown as ServedRow
+
+    it('moves a PR whose only holds are `blocked by` refs and whose claims-done thread ended out of Needs you', () => {
+      const pr = blockedPr(['blocked by #12', 'blocked by #13'])
+      const [served] = withServedNeeds([pr], [pr])
+      expect(served!.presentation.section).toBe('waiting')
+      expect(served!.presentation.label).toBe('Waiting: blocked by #12, #13')
+    })
+
+    it('keeps a PR with a blocked-by hold and another hold, and a blocked PR whose thread did not end with claims-done', () => {
+      const mixed = blockedPr(['blocked by #12', 'touches src/secret/**'])
+      const asks = blockedPr(['blocked by #12'], { kind: 'question', text: 'Which branch?' })
+      expect(withServedNeeds([mixed, asks], [mixed, asks]).map((r) => r.presentation.section)).toEqual(['needs-you', 'needs-you'])
+    })
+
+    const prCard = (key: string, repo: string): ServedRow => row(key, 'pr', { section: 'needs-you', need: 'review', label: 'Review: hold' }, repo)
+    const mergeAsk = (url: string): ServedRow => card('story:o/r#7', `Merge ${url} now?`)
+
+    it('collapses a card that asks to merge a cross-repo PR URL into that PR\'s own Needs-you card', () => {
+      const pr = prCard('pr:x/y#3810', 'x/y')
+      const ask = mergeAsk('https://github.com/x/y/pull/3810')
+      const [served] = withServedNeeds([ask], [ask, pr])
+      expect(served!.presentation.section).toBe('waiting')
+      expect(served!.presentation.label).toBe('Waiting: PR #3810 already has its own card in Needs you')
+    })
+
+    it('keeps a cross-repo card when the PR has no Needs-you card, when the URL is only context, and when the repo differs', () => {
+      const waitingPr = row('pr:x/y#3810', 'pr', { section: 'waiting' }, 'x/y')
+      const ask = mergeAsk('https://github.com/x/y/pull/3810')
+      expect(withServedNeeds([ask], [ask, waitingPr])[0]!.presentation.section).toBe('needs-you')
+      const context = card('story:o/r#8', 'Is https://github.com/x/y/pull/3810 the cause of this failure?')
+      const pr = prCard('pr:x/y#3810', 'x/y')
+      expect(withServedNeeds([context], [context, pr])[0]!.presentation.section).toBe('needs-you')
+      const otherRepoAsk = mergeAsk('https://github.com/x/z/pull/3810')
+      expect(withServedNeeds([otherRepoAsk], [otherRepoAsk, pr])[0]!.presentation.section).toBe('needs-you')
+    })
+  })
 })

@@ -122,4 +122,12 @@ describe('hub release sources', () => {
     expect(gh.calls).toEqual([['workflow', 'run', 'pipeline.yml', '--repo', 'acme/app', '--ref', 'develop']])
     expect(gh.calls.flat().some((arg) => /merge/i.test(arg))).toBe(false)
   })
+  // docketship#388 item 1: a repo whose policy sets no `promotion_branch` has no branch to release to, so it gets no `Release <repo> to production?` card and no read.
+  it('reads only the repos whose policy names a promotion branch', async () => {
+    const gh = fakeGh()
+    const sources = createReleaseSources({ gh: gh.port, repos: () => ['acme/app', 'acme/lib'], promotes: (repo) => repo === 'acme/app', bugs: async () => [], now: () => new Date('2026-11-11T00:00:00Z'), windowMs: 60_000, warn: () => undefined })
+    const all = await sources.facts()
+    expect(all.map((facts) => facts.repo)).toEqual(['acme/app'])
+    expect(gh.calls.some((call) => (call[1] ?? '').startsWith('repos/acme/lib/'))).toBe(false)
+  })
 })

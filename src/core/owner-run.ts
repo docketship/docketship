@@ -141,17 +141,27 @@ export function withAbsoluteCd(commands: readonly string[], project: string): st
   const line = commands[first]!.trim()
   if (isSelfContainedCommand(line)) return [...commands]
   const cd = parseLeadingCd(line)
-  if (cd !== null) {
-    if (isAbsoluteOrDynamicTarget(cd.target)) return [...commands]
-    const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
-    const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
-    const out = [...commands]
-    out[first] = `cd ${quoteShellPath(abs)}${cd.rest}`
-    return out
-  }
   const out = [...commands]
-  out.splice(first, 0, `cd ${quoteShellPath(root)}`)
+  if (cd !== null) {
+    if (isAbsoluteOrDynamicTarget(cd.target)) return out
+    out[first] = rootedCd(cd, root)
+  } else {
+    out.splice(first, 0, `cd ${quoteShellPath(root)}`)
+  }
+  // docketship#388: a later entry that chains `cd <subdir> && ...` is relative to the repo root as well, so it resolves the same way. A standalone `cd <subdir>` stays: it is relative to the directory the entry before it left.
+  for (let i = first + 1; i < out.length; i++) {
+    const next = parseLeadingCd(out[i]!.trim())
+    if (next === null || !/^\s*&&/.test(next.rest) || isAbsoluteOrDynamicTarget(next.target)) continue
+    out[i] = rootedCd(next, root)
+  }
   return out
+}
+
+/** `cd <root>/<target><rest>` for a parsed relative `cd`. */
+function rootedCd(cd: { target: string; rest: string }, root: string): string {
+  const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
+  const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
+  return `cd ${quoteShellPath(abs)}${cd.rest}`
 }
 
 /** Applies {@link withAbsoluteCd} to a single (possibly multi-line) command block string. */

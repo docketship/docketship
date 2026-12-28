@@ -16,6 +16,8 @@ export interface ReleaseSourceDeps {
   gh: Pick<GitHubPort, 'run'>
   /** The repos the hub watches: the registry's, never a repo the registry lacks. */
   repos(): readonly string[]
+  /** docketship#388: whether the repo's policy names a `promotion_branch`. A repo that does not has nothing to release to, so `facts` skips it. Absent: every repo of `repos` is read. */
+  promotes?(repo: string): boolean
   /** A repo's open bugs, from the hub's mirror. */
   bugs(repo: string): Promise<ReleaseFacts['bugs']>
   now(): Date
@@ -127,7 +129,7 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
   return {
     async facts() {
       const at = deps.now().getTime()
-      return (await Promise.all(deps.repos().map((repo) => one(repo, at)))).flatMap((facts) => (facts === null ? [] : [facts]))
+      return (await Promise.all(deps.repos().filter((repo) => deps.promotes?.(repo) ?? true).map((repo) => one(repo, at)))).flatMap((facts) => (facts === null ? [] : [facts]))
     },
     async open(repo) {
       await deps.gh.run(['workflow', 'run', PIPELINE_WORKFLOW, '--repo', repo, '--ref', 'develop'], { repo })

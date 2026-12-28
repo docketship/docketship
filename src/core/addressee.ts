@@ -39,14 +39,16 @@ function dedupeLogins(logins: readonly string[]): string[] {
 }
 
 /** Reviewers named by an active, uncleared `approvals:` gate on this PR or story; null when no gate matches or names reviewers. */
-function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals: readonly ApprovalGate[] | undefined): Addressee | null {
+function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals: readonly ApprovalGate[] | undefined, closing: readonly IssueFacts[]): Addressee | null {
   if (approvals === undefined || approvals.length === 0) return null
   let subject: { stage: 'story' | 'pr'; labels: readonly string[]; paths: readonly string[]; approved: boolean } | null = null
   if (row.kind === 'pr' && pr !== undefined) {
     const storyLabels = row.state.facts.kind === 'needs-review'
       ? row.state.facts.holds.flatMap((h) => (h.startsWith(STORY_LABEL_PREFIX) ? [h.slice(STORY_LABEL_PREFIX.length)] : []))
       : []
-    subject = { stage: 'pr', labels: [...pr.labels, ...storyLabels], paths: pr.files, approved: pr.reviewDecision === 'APPROVED' }
+    // docketship#388: a PR in any state reads the labels of the stories it closes; the `story label` holds exist only on a PR held for review.
+    const closingLabels = closing.flatMap((story) => story.labels)
+    subject = { stage: 'pr', labels: [...pr.labels, ...storyLabels, ...closingLabels], paths: pr.files, approved: pr.reviewDecision === 'APPROVED' }
   } else if ((row.kind === 'story' || row.kind === 'epic') && issue !== undefined) {
     subject = { stage: 'story', labels: issue.labels, paths: [], approved: issue.labels.includes('approved') }
   }
@@ -65,22 +67,22 @@ function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapsh
  * Who a row in Needs you waits on; null when the rules do not address the row, so every viewer keeps it.
  *
  * - A running thread's row (state `busy`) is on this machine, so it stays with the machine's viewer unless an ended thread reports a person wait or an active `approvals:` gate names reviewers.
- * - A PR or story carrying an active, uncleared `approvals:` gate with named reviewers waits on those reviewers.
+ * - A PR or story carrying an active, uncleared `approvals:` gate with named reviewers waits on those reviewers. A PR also carries the labels of the stories it closes (`closing`).
  * - An environment, and an epic in `verify`, wait on a maintainer.
  * - A story or epic waits on its assignees, or on a maintainer when it has none.
  * - A PR in `review` or `merge` waits on its requested reviewers, and on a maintainer when its author is a bot or nobody is asked.
  * - A PR in `fix` waits on its author, or on a maintainer when the author is a bot or unknown.
  */
-export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals?: readonly ApprovalGate[]): Addressee | null {
+export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals?: readonly ApprovalGate[], closing: readonly IssueFacts[] = []): Addressee | null {
   // #1075: a thread that reported `waitsOn: <login>` (a typed `docketship_report` person wait) addresses the row to that login, so it lands in their inbox.
   const wait = row.state.kind === 'busy' && row.state.work.kind === 'ended' && row.state.work.ending.kind === 'waiting-on' ? row.state.work.ending.wait : null
   if (wait !== null && wait.kind === 'person') return { logins: [wait.login], maintainers: false }
   if (row.presentation.section !== 'needs-you') return null
   if (row.state.kind === 'busy') {
     if (row.state.work.kind !== 'ended') return null
-    return approvalAddressee(row, issue, pr, approvals)
+    return approvalAddressee(row, issue, pr, approvals, closing)
   }
-  const gated = approvalAddressee(row, issue, pr, approvals)
+  const gated = approvalAddressee(row, issue, pr, approvals, closing)
   if (gated !== null) return gated
   const need = row.presentation.need
   switch (row.kind) {

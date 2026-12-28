@@ -925,6 +925,11 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       : createReleaseSources({
           gh: releaseGh,
           repos,
+          // docketship#388: with a policy snapshot, only a repo whose policy sets `promotion_branch` gets a Release card; with none, every watched repo is read as before.
+          promotes: (repo) => {
+            const policy = rows.policy?.()
+            return policy === undefined || (policy.repos[repo.toLowerCase()]?.promotionBranch ?? null) !== null
+          },
           bugs: async (repo) =>
             (await readGithubSnapshot(github, rows, new Date((options.now ?? Date.now)()))).github.issues
               .filter((issue) => issue.repo.toLowerCase() === repo.toLowerCase() && issue.state === 'open' && isBug(issue.labels))

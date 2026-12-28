@@ -1,6 +1,7 @@
 // docketship#3795: which needs-you cards the hub serves. A card reaches the owner with a pick or a recommendation, and while the question it asks still holds. Pure.
 import { cardQuestions, cardRecommendation, choicesPicked } from './card-contract.js'
-import { mergeAskedNumbers } from './card-refs.js'
+import { onlyBlockers } from './blocker-hold.js'
+import { mergeAskedNumbers, mergeAskedUrls } from './card-refs.js'
 import { closedInText } from './needs-dedupe.js'
 import type { Presentation, Row } from './model.js'
 
@@ -92,6 +93,12 @@ function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<
     const first = siblings.first403ByRepo.get(repo)
     if (first !== undefined && first !== row.key) return `same repo 403 outage already shown on ${refOf(first)}`
   }
+  // docketship#388: a question that asks to merge a PR by its URL, in this repo or another, drops once that PR has its own card in Needs you. A URL named as context asks nothing.
+  for (const asked of mergeAskedUrls(decision.question)) {
+    if (asked.repo === repo && asked.number === own) continue
+    const ownCard = siblings.byNumber.get(asked.repo)?.get(asked.number)?.find((s) => s.key.startsWith('pr:') && s.presentation.section === 'needs-you' && (live?.get(s.key)?.state ?? 'open') === 'open')
+    if (ownCard !== undefined) return `PR #${asked.number} already has its own card in Needs you`
+  }
   if (!siblings.repos.has(repo)) return null
   const open = siblings.byNumber.get(repo)
   // Only a ref the question asks to merge can end the question. A merged PR named as evidence, or a PR that is red until the owner answers, leaves it open.
@@ -116,6 +123,14 @@ function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<
 }
 
 const OPEN_OPS = ['open-pr', 'open', 'open-issue'] as const
+
+/** docketship#388: the refs a PR row waits on when its thread ended claiming done and its only holds are `blocked by` refs; null for any other row. Another PR must merge first, so the owner has nothing to do. */
+function blockedPrRefs(row: ServedRow): string[] | null {
+  if (row.kind !== 'pr' || row.presentation.section !== 'needs-you') return null
+  const { state } = row
+  if (state.kind !== 'busy' || state.work.kind !== 'ended' || state.work.ending.kind !== 'claims-done') return null
+  return state.facts.kind === 'needs-review' ? onlyBlockers(state.facts.holds) : null
+}
 
 /** The card moved to `waiting` (or `done`) with the reason as its label; it drops its need and card and keeps its other actions. */
 function leave(p: Presentation, label: string, section: 'waiting' | 'done' = 'waiting', cleared?: Presentation['cleared']): Presentation {
@@ -156,6 +171,8 @@ export function withServedNeeds<T extends ServedRow>(rows: readonly T[], sibling
   let index: SiblingIndex | undefined
   const siblingIndex = (): SiblingIndex => (index ??= indexSiblings(siblings, live))
   return rows.map((row) => {
+    const blockers = blockedPrRefs(row)
+    if (blockers !== null) return { ...row, presentation: leave(row.presentation, `Waiting: blocked by ${blockers.join(', ')}`) }
     if (row.presentation.section !== 'needs-you' || row.presentation.decision === undefined) return row
     const checked = live?.get(row.key)
     const gone = goneReason(row, checked)

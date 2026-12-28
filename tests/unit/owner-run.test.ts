@@ -135,6 +135,30 @@ describe('withAbsoluteCd: Hands-on commands always start with a full-path cd', (
     ])
   })
 
+  // docketship#388 item 4: a later entry that chains `cd <subdir> && ...` is relative to the repo root too.
+  it('resolves relative `cd <subdir> &&` prefixes on later entries, not only the first', () => {
+    expect(withAbsoluteCd(['cd infra/shared && pulumi up', 'cd infra/app && pulumi up', 'cd ./web && pnpm build'], ROOT)).toEqual([
+      'cd /work/widgets/infra/shared && pulumi up',
+      'cd /work/widgets/infra/app && pulumi up',
+      'cd /work/widgets/web && pnpm build',
+    ])
+    expect(withAbsoluteCd(['pulumi preview', 'cd infra/app && pulumi up'], ROOT)).toEqual([
+      'cd /work/widgets',
+      'pulumi preview',
+      'cd /work/widgets/infra/app && pulumi up',
+    ])
+  })
+
+  it('leaves later absolute chained cd entries, and standalone sequential cd lines after an absolute standalone cd, unchanged', () => {
+    expect(withAbsoluteCd(['cd /work/other', 'cd sub', 'ls', 'cd sub2 && ls'], ROOT)).toEqual(['cd /work/other', 'cd sub', 'ls', 'cd sub2 && ls'])
+    expect(withAbsoluteCd(['cd infra/shared && pulumi up', 'cd /abs/elsewhere && ls', 'cd ~ && ls'], ROOT)).toEqual([
+      'cd /work/widgets/infra/shared && pulumi up',
+      'cd /abs/elsewhere && ls',
+      'cd ~ && ls',
+    ])
+    expect(withAbsoluteCd(['cd infra', 'cd shared', 'pulumi up'], ROOT)).toEqual(['cd /work/widgets/infra', 'cd shared', 'pulumi up'])
+  })
+
   it('prepends cd <project> when commands have no leading cd', () => {
     expect(withAbsoluteCd(['# Apply stack', 'AWS_PROFILE=acme-prod pulumi up --stack prod'], ROOT)).toEqual([
       '# Apply stack',
