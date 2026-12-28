@@ -118,6 +118,16 @@ describe('a red PR the author thread has just opened', () => {
     expect(r.automation.filter((a) => a.rule === 'fix')).toEqual([])
   })
 
+  // docketship#67: of 292 PRs measured, 285 were linked within 2 minutes of opening and 286 within 10.
+  it('waits 2 minutes: no Fix at 1 minute 59 seconds, one Fix at 2 minutes 1 second', async () => {
+    const young = rig(opened(119_000), author())
+    await young.runner.pass()
+    expect(fixOf(young.calls.launch)).toEqual([])
+    const aged = rig(opened(121_000), author())
+    await aged.runner.pass()
+    expect(fixOf(aged.calls.launch)).toHaveLength(1)
+  })
+
   it('gets one Fix once it is older than FIX_NEW_PR_WAIT_MS', async () => {
     const r = rig(opened(FIX_NEW_PR_WAIT_MS + 1_000), author())
     await r.runner.pass()
