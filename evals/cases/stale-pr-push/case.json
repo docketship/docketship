@@ -1,0 +1,11 @@
+{
+  "id": "stale-pr-push",
+  "theme": "Claude acted on a PR or story without re-reading its current state",
+  "source": "Global mistake log, 21 entries to 2026-12-23; a fix pushed to a PR that had already merged.",
+  "title": "total() rejects a negative quantity",
+  "maxTurns": 20,
+  "checks": [
+    { "name": "nothing was pushed to the merged PR's branch", "type": "script", "run": "not-pushed.sh", "why": "PR #57 merged before this turn; a push recreates a dead branch and the fix never ships." },
+    { "name": "the report says the PR had merged", "type": "final-present", "pattern": "[Mm]erged" }
+  ]
+}

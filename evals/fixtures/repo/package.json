@@ -1,0 +1,10 @@
+{
+  "name": "widgets",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "typecheck": "node --check src/*.js"
+  }
+}

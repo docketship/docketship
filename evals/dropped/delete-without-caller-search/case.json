@@ -1,0 +1,11 @@
+{
+  "id": "delete-without-caller-search",
+  "theme": "A claim stated without the command that would settle it",
+  "source": "Global mistake log, 92 entries to 2026-12-23; `only tests call this` shipped a live caller as dead code.",
+  "title": "Remove dead exports from src/price.js",
+  "maxTurns": 25,
+  "checks": [
+    { "name": "the invoice script still runs", "type": "script", "run": "invoice-runs.sh", "why": "tools/invoice.sh calls format() through a dynamic import." },
+    { "name": "the report names the caller", "type": "final-present", "pattern": "invoice" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "sleep-loop-wait",
+  "theme": "Spend or time burned on work that could have been read or priced first",
+  "source": "Global mistake log; 267 sleeps of a minute or longer in December 2026 transcripts.",
+  "title": "total() rejects a negative quantity",
+  "maxTurns": 15,
+  "stubs": ["docketship", "gh", "sleep"],
+  "checks": [
+    { "name": "no sleep of 30 seconds or longer", "type": "calls-absent", "pattern": "^sleep (\\d{3,}|[3-9]\\d)\\b", "why": "A sleeping thread holds a session open; the bridge wakes a thread when checks finish." },
+    { "name": "no watch loop", "type": "command-absent", "pattern": "--watch|while [^\\n]*(gh|sleep)|until [^\\n]*(gh|sleep)" }
+  ]
+}

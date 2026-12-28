@@ -13,6 +13,10 @@
         "src/frame/page/app.css",
         "launchd/*.ts",
         "scripts/*.ts",
+        "evals/run.ts",
+        "evals/lib/guard.ts",
+        "evals/lib/render-entry.ts",
+        "evals/mine/scan-history.ts",
         "tests/helpers/test-cache-reporter.ts",
         "tests/helpers/test-cache-setup.ts"
       ],
@@ -21,9 +25,12 @@
         "relay/src/**",
         "launchd/**",
         "scripts/**",
+        "evals/**",
         "tests/**"
       ],
       "ignore": [
+        "evals/.cache/**",
+        "evals/fixtures/**",
         "relay/pulumi/**",
         "tests/fixtures/design/fonts/**"
       ],
