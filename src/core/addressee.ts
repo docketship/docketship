@@ -38,27 +38,35 @@ function dedupeLogins(logins: readonly string[]): string[] {
   return out
 }
 
-/** Reviewers named by an active, uncleared `approvals:` gate on this PR or story; null when no gate matches or names reviewers. */
-function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals: readonly ApprovalGate[] | undefined): Addressee | null {
+/** Reviewers named by an active, uncleared `approvals:` gate on this PR (or its closing stories) or story; null when no gate matches or names reviewers. */
+function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals: readonly ApprovalGate[] | undefined, closingIssues?: readonly IssueFacts[]): Addressee | null {
   if (approvals === undefined || approvals.length === 0) return null
-  let subject: { stage: 'story' | 'pr'; labels: readonly string[]; paths: readonly string[]; approved: boolean } | null = null
+  const byId = new Map(approvals.map((gate) => [gate.id, gate]))
+  const loginsFor = (subject: { stage: 'story' | 'pr'; labels: readonly string[]; paths: readonly string[]; approved: boolean }): string[] => {
+    const verdict = evaluateApprovals(approvals, subject, new Date(0), subject.stage === 'pr' ? matchesHoldGlob : () => false)
+    if (verdict.active.length === 0) return []
+    return dedupeLogins(verdict.active.flatMap((active) => {
+      const gate = byId.get(active.id)
+      return gate === undefined ? active.reviewers : gateLogins(gate, subject.labels)
+    }))
+  }
   if (row.kind === 'pr' && pr !== undefined) {
     const storyLabels = row.state.facts.kind === 'needs-review'
       ? row.state.facts.holds.flatMap((h) => (h.startsWith(STORY_LABEL_PREFIX) ? [h.slice(STORY_LABEL_PREFIX.length)] : []))
       : []
-    subject = { stage: 'pr', labels: [...pr.labels, ...storyLabels], paths: pr.files, approved: pr.reviewDecision === 'APPROVED' }
-  } else if ((row.kind === 'story' || row.kind === 'epic') && issue !== undefined) {
-    subject = { stage: 'story', labels: issue.labels, paths: [], approved: issue.labels.includes('approved') }
+    const prLogins = loginsFor({ stage: 'pr', labels: [...pr.labels, ...storyLabels], paths: pr.files, approved: pr.reviewDecision === 'APPROVED' })
+    if (prLogins.length > 0) return { logins: prLogins, maintainers: false }
+    if (closingIssues !== undefined && closingIssues.length > 0) {
+      const closingLogins = dedupeLogins(closingIssues.flatMap((ci) => loginsFor({ stage: 'story', labels: ci.labels, paths: [], approved: ci.labels.includes('approved') })))
+      if (closingLogins.length > 0) return { logins: closingLogins, maintainers: false }
+    }
+    return null
   }
-  if (subject === null) return null
-  const verdict = evaluateApprovals(approvals, subject, new Date(0), subject.stage === 'pr' ? matchesHoldGlob : () => false)
-  if (verdict.active.length === 0) return null
-  const byId = new Map(approvals.map((gate) => [gate.id, gate]))
-  const logins = dedupeLogins(verdict.active.flatMap((active) => {
-    const gate = byId.get(active.id)
-    return gate === undefined ? active.reviewers : gateLogins(gate, subject.labels)
-  }))
-  return logins.length === 0 ? null : { logins, maintainers: false }
+  if ((row.kind === 'story' || row.kind === 'epic') && issue !== undefined) {
+    const logins = loginsFor({ stage: 'story', labels: issue.labels, paths: [], approved: issue.labels.includes('approved') })
+    return logins.length === 0 ? null : { logins, maintainers: false }
+  }
+  return null
 }
 
 /**
@@ -71,16 +79,16 @@ function approvalAddressee(row: Row, issue: IssueFacts | undefined, pr: PrSnapsh
  * - A PR in `review` or `merge` waits on its requested reviewers, and on a maintainer when its author is a bot or nobody is asked.
  * - A PR in `fix` waits on its author, or on a maintainer when the author is a bot or unknown.
  */
-export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals?: readonly ApprovalGate[]): Addressee | null {
+export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnapshot | undefined, approvals?: readonly ApprovalGate[], closingIssues?: readonly IssueFacts[]): Addressee | null {
   // #1075: a thread that reported `waitsOn: <login>` (a typed `docketship_report` person wait) addresses the row to that login, so it lands in their inbox.
   const wait = row.state.kind === 'busy' && row.state.work.kind === 'ended' && row.state.work.ending.kind === 'waiting-on' ? row.state.work.ending.wait : null
   if (wait !== null && wait.kind === 'person') return { logins: [wait.login], maintainers: false }
   if (row.presentation.section !== 'needs-you') return null
   if (row.state.kind === 'busy') {
     if (row.state.work.kind !== 'ended') return null
-    return approvalAddressee(row, issue, pr, approvals)
+    return approvalAddressee(row, issue, pr, approvals, closingIssues)
   }
-  const gated = approvalAddressee(row, issue, pr, approvals)
+  const gated = approvalAddressee(row, issue, pr, approvals, closingIssues)
   if (gated !== null) return gated
   const need = row.presentation.need
   switch (row.kind) {

@@ -99,6 +99,16 @@ describe('addresseeOf', () => {
       const pr = prFacts({ labels: ['needs-alice'], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
       expect(addresseeOf(endedPr, undefined, pr, [gate()])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
     })
+
+    it('routes a red PR with no PR-level label when its closing story matches an active story approval gate', () => {
+      const domainGate = gate({ id: 'domain-signoff', stage: 'story', labels: ['domain/*'], clearedBy: 'label:domain-reviewed', blocksStart: false, blocksMerge: false })
+      const pr = prFacts({ labels: [], files: [], author: 'example-owner', authorIsBot: false, reviewDecision: null })
+      const closing = { assignees: [], labels: ['needs-decision', 'domain/physics'] } as unknown as IssueFacts
+      expect(addresseeOf(row('pr', 'fix'), undefined, pr, [domainGate], [closing])).toEqual({ logins: ['alice-dev', 'bob-dev'], maintainers: false })
+
+      const clearedClosing = { assignees: [], labels: ['domain/physics', 'domain-reviewed'] } as unknown as IssueFacts
+      expect(addresseeOf(row('pr', 'fix'), undefined, pr, [domainGate], [clearedClosing])).toEqual({ logins: ['example-owner'], maintainers: false })
+    })
   })
 })
 

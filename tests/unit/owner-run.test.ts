@@ -135,6 +135,19 @@ describe('withAbsoluteCd: Hands-on commands always start with a full-path cd', (
     ])
   })
 
+  it('resolves relative cd && prefixes on every command entry while keeping sequential standalone cd lines intact', () => {
+    expect(withAbsoluteCd(['cd infra/shared && aws s3 ls', 'cd infra/shared && aws ec2 describe-instances'], ROOT)).toEqual([
+      'cd /work/widgets/infra/shared && aws s3 ls',
+      'cd /work/widgets/infra/shared && aws ec2 describe-instances',
+    ])
+    expect(withAbsoluteCd(['cd /work/widgets/infra', './select-backend.sh', 'cd pgstream', 'pulumi up'], ROOT)).toEqual([
+      'cd /work/widgets/infra',
+      './select-backend.sh',
+      'cd pgstream',
+      'pulumi up',
+    ])
+  })
+
   it('prepends cd <project> when commands have no leading cd', () => {
     expect(withAbsoluteCd(['# Apply stack', 'AWS_PROFILE=acme-prod pulumi up --stack prod'], ROOT)).toEqual([
       '# Apply stack',

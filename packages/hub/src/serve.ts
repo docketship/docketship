@@ -925,6 +925,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       : createReleaseSources({
           gh: releaseGh,
           repos,
+          promotionBranchOf: (repo) => rows.policy?.().repos[repo.toLowerCase()]?.promotionBranch,
           bugs: async (repo) =>
             (await readGithubSnapshot(github, rows, new Date((options.now ?? Date.now)()))).github.issues
               .filter((issue) => issue.repo.toLowerCase() === repo.toLowerCase() && issue.state === 'open' && isBug(issue.labels))

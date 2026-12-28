@@ -81,16 +81,82 @@ function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string
   return { repos, byNumber, first403ByRepo }
 }
 
+const URL_END = new Set([' ', '\t', '\n', '\r', ')', ']', '>', ',', "'", '"', '`'])
+
+function leadingDigits(raw: string): number {
+  let i = 0
+  while (i < raw.length && raw[i]! >= '0' && raw[i]! <= '9') i += 1
+  return i === 0 ? NaN : Number(raw.slice(0, i))
+}
+
+/** Extracts `owner/repo` + PR number from any `https://github.com/<owner>/<repo>/pull/<n>` URL in `text`. Pure, zero regex. */
+function pullUrlsIn(text: string): Array<{ repo: string; number: number }> {
+  const out: Array<{ repo: string; number: number }> = []
+  const marker = 'https://github.com/'
+  let at = text.indexOf(marker)
+  while (at >= 0) {
+    const start = at + marker.length
+    let end = start
+    while (end < text.length && !URL_END.has(text[end]!)) end += 1
+    const parts = text.slice(start, end).split('/')
+    if (parts.length >= 4 && parts[2] === 'pull') {
+      const n = leadingDigits(parts[3]!)
+      if (parts[0] !== '' && parts[1] !== '' && Number.isInteger(n) && n > 0) out.push({ repo: `${parts[0]}/${parts[1]}`, number: n })
+    }
+    at = text.indexOf(marker, end)
+  }
+  return out
+}
+
+function linkedPrRefs(row: ServedRow): Array<{ repo: string; number: number }> {
+  const texts: string[] = []
+  if (row.presentation.decision !== undefined) texts.push(row.presentation.decision.question, row.presentation.decision.why)
+  if (row.state.kind === 'busy' && row.state.work.kind === 'ended' && row.state.work.ending.kind === 'waiting-on') {
+    if (row.state.work.ending.context !== undefined) texts.push(row.state.work.ending.context)
+    if (row.state.work.ending.steps !== undefined) texts.push(...row.state.work.ending.steps.links)
+  }
+  const seen = new Set<string>()
+  const out: Array<{ repo: string; number: number }> = []
+  for (const text of texts) {
+    for (const ref of pullUrlsIn(text)) {
+      const key = `${ref.repo.toLowerCase()}#${ref.number}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push(ref)
+    }
+  }
+  return out
+}
+
 /** The reason a card's question no longer holds, or null when it still does. `siblings` is every row the hub derived (hidden ones included; a hidden row is not open). */
 function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<string, LiveCardState>): string | null {
   const decision = row.presentation.decision
   if (decision === undefined) return null
   if (closedInText(decision.question)) return 'its question is closed in its own text'
+  if (row.kind === 'pr' && row.state.facts.kind === 'needs-review') {
+    const blocker = row.state.facts.holds.find((h) => h.startsWith('blocked by '))
+    if (blocker !== undefined) return blocker
+  }
   const own = numberOfKey(row.key)
   const repo = row.repo.toLowerCase()
   if (isCredential403Card(row)) {
     const first = siblings.first403ByRepo.get(repo)
     if (first !== undefined && first !== row.key) return `same repo 403 outage already shown on ${refOf(first)}`
+  }
+  if (/\bmerge\b/i.test(decision.question)) {
+    for (const linked of linkedPrRefs(row)) {
+      const linkedRepo = linked.repo.toLowerCase()
+      if (linkedRepo === repo && linked.number === own) continue
+      const linkedRows = siblings.byNumber.get(linkedRepo)?.get(linked.number) ?? []
+      const ownCard = linkedRows.find((s) => {
+        if (!s.key.startsWith('pr:') || s.presentation.section !== 'needs-you') return false
+        const checked = live?.get(s.key)?.state
+        return checked === undefined || checked === 'open'
+      })
+      if (ownCard !== undefined) {
+        return linkedRepo === repo ? `PR #${linked.number} already has its own card in Needs you` : `PR ${linked.repo}#${linked.number} already has its own card in Needs you`
+      }
+    }
   }
   if (!siblings.repos.has(repo)) return null
   const open = siblings.byNumber.get(repo)
