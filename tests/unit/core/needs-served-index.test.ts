@@ -2,7 +2,7 @@
 // It reads the sibling list once per call; the cards it serves are the ones it served before.
 import { describe, expect, it } from 'vitest'
 import { withServedNeeds } from '../../../src/core/needs-served.js'
-import type { Presentation, Row } from '../../../src/core/model.js'
+import { OWNER_WAIT, type Presentation, type Row } from '../../../src/core/model.js'
 
 type ServedRow = Pick<Row, 'key' | 'kind' | 'repo' | 'presentation' | 'state'>
 
@@ -117,5 +117,47 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     ])
     expect(served[0]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
     expect(served[2]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
+  })
+
+  it('moves a PR carrying a blocked-by hold out of Needs you into Waiting', () => {
+    const blockedPr = {
+      key: 'pr:o/r#2233',
+      kind: 'pr' as const,
+      repo: 'o/r',
+      state: { kind: 'busy', facts: { kind: 'needs-review', holds: ['needs-review label', 'blocked by o/r#3890'] }, work: { kind: 'ended', thread: { threadId: 't' }, ending: { kind: 'claims-done' }, draining: false } },
+      presentation: { section: 'needs-you', need: 'review', label: 'Says done', actions: [{ op: 'open-pr' }], decision: { question: 'The thread says the work is done. Accept it?', why: 'w', options: [] } },
+    } as unknown as ServedRow
+    const [served] = withServedNeeds([blockedPr], [blockedPr])
+    expect(served!.presentation.section).toBe('waiting')
+    expect(served!.presentation.label).toBe('Waiting: blocked by o/r#3890')
+  })
+
+  it('collapses a cross-repo merge-ask card when the linked PR already has its own open card in Needs you', () => {
+    const otherPr = row('pr:x/y#3810', 'pr', { section: 'needs-you', need: 'answer', label: 'Asking: Merge PR #3810?', decision: { question: 'Merge PR #3810?', why: 'w', options: [] } as unknown as Presentation['decision'] }, 'x/y')
+    const crossStory = {
+      key: 'story:o/r#131',
+      kind: 'story' as const,
+      repo: 'o/r',
+      state: {
+        kind: 'busy',
+        facts: { kind: 'needs-owner', need: 'answer', detail: 'Merge PR 3810?' },
+        work: {
+          kind: 'ended',
+          thread: { threadId: 't' },
+          ending: {
+            kind: 'waiting-on',
+            pr: null,
+            wait: { kind: OWNER_WAIT },
+            text: 'Merge the setting into develop?',
+            steps: { commands: [], paths: [], links: ['https://github.com/x/y/pull/3810'] },
+          },
+          draining: false,
+        },
+      },
+      presentation: { section: 'needs-you', need: 'answer', label: 'Merge the setting?', actions: [{ op: 'open-issue' }], decision: { question: 'Merge PR 3810 into the other repo develop branch?', why: 'Waiting on this merge.', options: [] } },
+    } as unknown as ServedRow
+    const served = withServedNeeds([otherPr, crossStory], [otherPr, crossStory])
+    expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting'])
+    expect(served[1]!.presentation.label).toBe('Waiting: PR x/y#3810 already has its own card in Needs you')
   })
 })

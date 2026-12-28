@@ -126,9 +126,23 @@ const isSelfContainedCommand = (line: string): boolean => line.startsWith('(') |
 const isAbsoluteOrDynamicTarget = (target: string): boolean =>
   target === '' || target === '-' || target.startsWith('/') || target.startsWith('~') || target.startsWith('$') || target.startsWith('..') || target.includes('/..')
 
+function resolveRelativeCd(line: string, root: string): string | null {
+  const cd = parseLeadingCd(line)
+  if (cd === null || isAbsoluteOrDynamicTarget(cd.target)) return null
+  const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
+  const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
+  return `cd ${quoteShellPath(abs)}${cd.rest}`
+}
+
+const hasChainedCommand = (rest: string): boolean => {
+  const trimmed = rest.trimStart()
+  return trimmed.startsWith('&&') || trimmed.startsWith(';')
+}
+
 /**
  * Resolves relative `cd <subdir>` lines against the repo checkout's absolute `project` directory, or prepends `cd <project>` when a command list has no leading `cd`,
- * so every Hands-on block can be copied and pasted from any terminal. Leaves already-absolute `cd`, `cd ~`, `ssh`, and `(...)` subshells untouched.
+ * so every Hands-on block can be copied and pasted from any terminal. Also resolves relative `cd <subdir> && ...` prefixes on later self-contained entries while leaving
+ * sequential standalone `cd <subdir>` lines, already-absolute `cd`, `cd ~`, `ssh`, and `(...)` subshells untouched.
  */
 export function withAbsoluteCd(commands: readonly string[], project: string): string[] {
   const root = project.trim().replace(/\/+$/, '')
@@ -140,17 +154,23 @@ export function withAbsoluteCd(commands: readonly string[], project: string): st
   if (first < 0) return [...commands]
   const line = commands[first]!.trim()
   if (isSelfContainedCommand(line)) return [...commands]
+  const out = [...commands]
+  let startRest = first + 1
   const cd = parseLeadingCd(line)
   if (cd !== null) {
-    if (isAbsoluteOrDynamicTarget(cd.target)) return [...commands]
-    const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
-    const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
-    const out = [...commands]
-    out[first] = `cd ${quoteShellPath(abs)}${cd.rest}`
-    return out
+    const resolved = resolveRelativeCd(line, root)
+    if (resolved !== null) out[first] = resolved
+  } else {
+    out.splice(first, 0, `cd ${quoteShellPath(root)}`)
+    startRest = first + 2
   }
-  const out = [...commands]
-  out.splice(first, 0, `cd ${quoteShellPath(root)}`)
+  for (let i = startRest; i < out.length; i += 1) {
+    const entry = out[i]!.trim()
+    const nextCd = parseLeadingCd(entry)
+    if (nextCd === null || !hasChainedCommand(nextCd.rest)) continue
+    const resolved = resolveRelativeCd(entry, root)
+    if (resolved !== null) out[i] = resolved
+  }
   return out
 }
 

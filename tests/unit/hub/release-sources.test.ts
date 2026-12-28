@@ -122,4 +122,22 @@ describe('hub release sources', () => {
     expect(gh.calls).toEqual([['workflow', 'run', 'pipeline.yml', '--repo', 'acme/app', '--ref', 'develop']])
     expect(gh.calls.flat().some((arg) => /merge/i.test(arg))).toBe(false)
   })
+
+  it('skips repos whose resolved promotion_branch is null and uses the configured branch when set', async () => {
+    const gh = fakeGh()
+    const branches: Record<string, string | null> = { 'acme/app': 'prod', 'acme/side': null }
+    const sources = createReleaseSources({
+      gh: gh.port,
+      repos: () => ['acme/app', 'acme/side'],
+      promotionBranchOf: (repo) => branches[repo],
+      bugs: async () => [],
+      now: () => new Date('2026-11-11T00:00:00Z'),
+      windowMs: 60_000,
+      warn: () => undefined,
+    })
+    const facts = await sources.facts()
+    expect(facts.map((f) => f.repo)).toEqual(['acme/app'])
+    expect(facts[0]?.compareUrl).toBe('https://github.com/acme/app/compare/prod...develop')
+    expect(gh.calls.some((call) => (call[1] ?? '').includes('acme/side'))).toBe(false)
+  })
 })

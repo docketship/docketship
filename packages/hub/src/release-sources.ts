@@ -16,6 +16,8 @@ export interface ReleaseSourceDeps {
   gh: Pick<GitHubPort, 'run'>
   /** The repos the hub watches: the registry's, never a repo the registry lacks. */
   repos(): readonly string[]
+  /** Resolved `promotion_branch` policy for a repo: null skips release asks for that repo, a string names the production branch directly, and undefined falls back to `.pipecraftrc` / `main`. */
+  promotionBranchOf?: (repo: string) => string | null | undefined
   /** A repo's open bugs, from the hub's mirror. */
   bugs(repo: string): Promise<ReleaseFacts['bugs']>
   now(): Date
@@ -54,6 +56,8 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
   const read = async (repo: string, args: string[]): Promise<string> => (await deps.gh.run(args, { repo })).stdout.trim()
 
   const productionBranch = async (repo: string): Promise<string> => {
+    const configured = deps.promotionBranchOf?.(repo)
+    if (typeof configured === 'string' && configured !== '') return configured
     try {
       return productionBranchOf(Buffer.from(await read(repo, ['api', `repos/${repo}/contents/.pipecraftrc`, '--jq', '.content']), 'base64').toString('utf8'))
     } catch {
@@ -127,7 +131,8 @@ export function createReleaseSources(deps: ReleaseSourceDeps): ReleaseSources {
   return {
     async facts() {
       const at = deps.now().getTime()
-      return (await Promise.all(deps.repos().map((repo) => one(repo, at)))).flatMap((facts) => (facts === null ? [] : [facts]))
+      const eligible = deps.repos().filter((repo) => deps.promotionBranchOf?.(repo) !== null)
+      return (await Promise.all(eligible.map((repo) => one(repo, at)))).flatMap((facts) => (facts === null ? [] : [facts]))
     },
     async open(repo) {
       await deps.gh.run(['workflow', 'run', PIPELINE_WORKFLOW, '--repo', repo, '--ref', 'develop'], { repo })

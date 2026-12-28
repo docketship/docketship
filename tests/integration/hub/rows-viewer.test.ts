@@ -84,4 +84,41 @@ describe('hub rows service viewer (#2103)', () => {
     const forReviewer = await prRow(reviewerBase)
     expect(forReviewer?.presentation.section).toBe('needs-you')
   })
+
+  it('moves a red PR whose closing story carries an uncleared domain/* approval gate to the gate reviewers', async () => {
+    const state = createMemoryStateStore()
+    const mirrorStore = createStateStoreMirrorStore({ store: state })
+    const closingIssue = {
+      number: 99,
+      title: 'Physics change',
+      state: 'open' as const,
+      stateReason: null,
+      body: '## Done when\n- [ ] ok\n',
+      url: `https://github.com/${REPO}/issues/99`,
+      updatedAt: '2026-11-04T08:00:00Z',
+      createdAt: '2026-11-01T08:00:00Z',
+      labels: [{ name: 'domain/physics', color: '5319E7' }],
+      comments: [],
+    }
+    const redPr: MirrorPr = { ...PRS[0]!, labels: [], ext: { ...PRS[0]!.ext!, author: 'example-owner', closingIssues: [99] } }
+    await mirrorStore.saveIssues(REPO, [closingIssue], [99], [])
+    await mirrorStore.savePrs(REPO, [redPr], [40], [])
+    await mirrorStore.saveMeta(REPO, META)
+    const github = createHubGithub({ store: state, repos: [REPO] })
+    const link = createAgentLink({ store: createMemoryThreadStore(), timeoutMs: 1000, log: () => undefined, newId: () => 'req' })
+    const policy: PolicySnapshot = {
+      repos: {
+        [REPO]: {
+          ...DEFAULT_REPO_POLICY,
+          approvals: [{ id: 'domain-signoff', stage: 'story', paths: [], labels: ['domain/*'], reviewers: ['alice-dev'], clearedBy: 'label:domain-reviewed', nudgeAfterMs: null, blocksStart: false, blocksMerge: false }],
+        },
+      },
+    }
+    const app = createHubApp({ token: TOKEN, version: '1', github, link, rows: { now: () => NOW, viewer: () => ({ login: 'example-owner', role: 'maintainer' }), policy: () => policy } })
+    const { server, base } = await listenHub(app)
+    servers.push(server)
+    const row = await prRow(base)
+    expect(row?.presentation.section).toBe('waiting')
+    expect(row?.presentation.label).toBe('Waiting on alice-dev')
+  })
 })
