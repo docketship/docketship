@@ -803,8 +803,17 @@ const RepairResultSchema = z.object({
   result: z.enum(['repaired', 'skipped', 'failed', 'capped', 'left']).describe('`left` is a repair a cap left for the next run'),
   detail: z.string(),
 })
+/** docketship#405: one night of the eval harness: each case's score next to the last scored night's, or a night with no score and its reason. */
+const EvalNightSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('scored'),
+    costUsd: z.number(),
+    cases: z.array(z.object({ id: z.string(), passed: z.number().int(), conclusive: z.number().int(), previous: z.object({ passed: z.number().int(), conclusive: z.number().int() }).nullable().describe('The score on the last night that scored this case; null when there is none') })),
+  }),
+  z.object({ kind: z.literal('no-score'), reason: z.string().describe('Why the night has no score: a run that failed or ended with every trial inconclusive') }),
+])
 const StatusReviewReportSchema = z.discriminatedUnion('kind', [
-  z.object({ dueAt: z.string(), kind: z.literal('report'), stalls: z.array(StallSchema), repairs: z.array(RepairResultSchema).default([]).describe('Each repair the run made or left, with its result'), stories: z.array(z.string()).default([]).describe('The URL of each docketship story the run filed') }),
+  z.object({ dueAt: z.string(), kind: z.literal('report'), stalls: z.array(StallSchema), repairs: z.array(RepairResultSchema).default([]).describe('Each repair the run made or left, with its result'), stories: z.array(z.string()).default([]).describe('The URL of each docketship story the run filed'), evals: EvalNightSchema.optional().describe('The night\'s eval scores; absent while the hub runs no evals') }),
   z.object({ dueAt: z.string(), kind: z.literal('skipped'), error: z.string() }),
 ])
 const StatusReviewViewSchema = StatusReviewSettingSchema.extend({

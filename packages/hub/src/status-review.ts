@@ -7,8 +7,10 @@
 // The review asks the owner nothing by itself. A launch that fails again, a ready story autostart never starts and a PR row that disagrees with GitHub each write a `heal:<invariant>` record stamped with the due
 // instant, and `heal.escalate` files one docketship story once three subjects break in a night or one subject breaks on two nights (`escalationDue`). A story autostart cannot take without a label becomes the
 // `needs-approval` list the Needs-you card reads.
+// docketship#405: with an `evals` hook the run ends by scoring `evals/` (`nightly-evals.ts`); the report holds each case's score next to the last scored night's, or a night with no score and its reason.
 import { Conflict } from '@feathersjs/errors'
 import { HEAL_INVARIANTS, HEAL_WINDOW_DAYS, healRecord, healRule, storyRule } from '../../../src/core/heal.ts'
+import type { EvalNightReport } from '../../../src/core/eval-scores.ts'
 import type { AutomationRecord } from '../../../src/core/model.ts'
 import { latestDue, nextDue } from '../../../src/core/recurring.ts'
 import { reviewStalls, STATUS_REVIEW_RULE, statusReviewCron, type ReviewStall, type StatusReviewInput, type StatusReviewRepairKind, type StatusReviewSetting } from '../../../src/core/status-review.ts'
@@ -81,6 +83,8 @@ export interface StatusReviewOptions {
   repairs?: StatusReviewRepairHooks
   /** docketship#407: measures the audit scores of every registry repo. It runs once per due instant, under the report's claim and after the report is written, so a throw is warned and the report stands. Absent: no score is measured. */
   measure?: () => Promise<void>
+  /** docketship#405: scores the eval cases once per due instant, under the report's claim. Absent: the report carries no `evals` field. */
+  evals?: { night(dueAt: string): Promise<EvalNightReport> }
   now: () => number
   newId: () => string
   warn?: (message: string) => void
@@ -188,6 +192,15 @@ export function createStatusReview(options: StatusReviewOptions): StatusReview {
     return urls
   }
 
+  /** The eval night of one due instant. A hook that throws is a night with no score, so the stalls and repairs of the run still reach the report. */
+  async function evalNight(hook: NonNullable<StatusReviewOptions['evals']>, dueAt: string): Promise<EvalNightReport> {
+    try {
+      return await hook.night(dueAt)
+    } catch (error) {
+      return { kind: 'no-score', reason: `the eval run failed: ${errorMessage(error)}` }
+    }
+  }
+
   const write = (dueAt: string, detail: object): Promise<void> =>
     options.record({ threadId: STATUS_REVIEW_RULE, rule: STATUS_REVIEW_RULE, key: dueAt, value: JSON.stringify(detail), at: new Date(options.now()).toISOString() }, options.newId())
   const recorded = (dueAt: string): boolean => options.recordsOf(STATUS_REVIEW_RULE).some((r) => r.rule === STATUS_REVIEW_RULE && r.key === dueAt)
@@ -221,7 +234,8 @@ export function createStatusReview(options: StatusReviewOptions): StatusReview {
         const stalls = reviewStalls(await options.collect())
         const repairs = options.repairs === undefined ? [] : await repairAll(options.repairs, dueAt, stalls)
         const stories = options.repairs === undefined ? [] : await fileDefects(options.repairs, dueAt, defectsOf(options.repairs, dueAt, stalls, repairs))
-        await write(dueAt, { kind: 'report', stalls, repairs, stories })
+        const evals = options.evals === undefined ? undefined : await evalNight(options.evals, dueAt)
+        await write(dueAt, { kind: 'report', stalls, repairs, stories, ...(evals === undefined ? {} : { evals }) })
         await options.measure?.().catch((error: unknown) => warn(`hub status-review: the audit scores for ${dueAt} were not measured: ${errorMessage(error)}`))
       })
     } catch (error) {

@@ -37,6 +37,20 @@ describe('NightlyV2', () => {
     expect(screen.getByText('Next one at 4:00 AM')).toBeTruthy()
   })
 
+  it('lists each eval case next to its last score, and names a case that fell', async () => {
+    const evals = { kind: 'scored' as const, costUsd: 1.88, cases: [{ id: 'ship-chained-on-check', passed: 1, conclusive: 3, previous: { passed: 3, conclusive: 3 } }, { id: 'stale-pr-push', passed: 3, conclusive: 3, previous: { passed: 3, conclusive: 3 } }] }
+    mount(async () => ({ ...VIEW, reports: [{ dueAt: '2026-12-24T09:00:00.000Z', kind: 'report', stalls: [], repairs: [], stories: [], evals }] }))
+    const latest = await screen.findByRole('region', { name: 'Thursday, December 24' })
+    expect(within(latest).getByText('ship-chained-on-check fell from 3/3 to 1/3')).toBeTruthy()
+    expect(within(latest).getByText('stale-pr-push held at 3/3')).toBeTruthy()
+  })
+
+  it('says a night has no eval score and why', async () => {
+    mount(async () => ({ ...VIEW, reports: [{ dueAt: '2026-12-24T09:00:00.000Z', kind: 'report', stalls: [], repairs: [], stories: [], evals: { kind: 'no-score' as const, reason: 'the eval run exited 1' } }] }))
+    const latest = await screen.findByRole('region', { name: 'Thursday, December 24' })
+    expect(within(latest).getByText('No eval score tonight: the eval run exited 1')).toBeTruthy()
+  })
+
   it('has no button in any report', async () => {
     mount(async () => VIEW)
     const latest = await screen.findByRole('region', { name: 'Thursday, December 24' })

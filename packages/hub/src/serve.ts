@@ -69,6 +69,7 @@ import { createMergeLanding } from './merge-landing.ts'
 import { createClearDay } from './clear-day.ts'
 import { createRecurring, createRecurringFiler } from './recurring.ts'
 import { createStatusReview } from './status-review.ts'
+import type { NightlyEvals } from './nightly-evals.ts'
 import { errorMessage } from '../../../src/util/errors.ts'
 import { readStatusReviewSetting, reviewStalls, STATUS_REVIEW_KEY, STATUS_REVIEW_RULE, type ReviewStall, type StatusReviewInput, type StatusReviewRow } from '../../../src/core/status-review.ts'
 import { createQueueEjected } from './queue-ejected.ts'
@@ -341,6 +342,8 @@ export interface HubServeOptions {
   journalArchiveIntervalMs?: number
   /** STL-4: the directory the row log's daily `<day>.jsonl` archive goes to: every transition and attempt entry the hub writes, kept beyond the store's 500-entry cap. The row log is built with or without `allowCommands`. Absent: no archive. */
   rowLogArchiveDir?: string
+  /** docketship#405: scores `evals/` once per status review. Absent: the review's report carries no eval scores. */
+  nightlyEvals?: NightlyEvals
   /** docketship#2867: how long the start waits for the state store's reads before it opens the port anyway. A step still waiting then finishes after the listener opens. Default 5 seconds. */
   storeWaitMs?: number
 }
@@ -1724,6 +1727,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
         options.log(`hub audit scores: wrote ${result.wrote} rows${result.failed.length === 0 ? '' : `, ${result.failed.length} repos failed`}`)
       },
     }),
+    ...(options.nightlyEvals === undefined ? {} : { evals: options.nightlyEvals }),
     now: () => (options.now ?? Date.now)(),
     newId: randomUUID,
     warn: options.log,

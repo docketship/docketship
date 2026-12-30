@@ -1,5 +1,6 @@
 // docketship#2347: what the hub's `setup` and `story-budget` services answer, as the setup page reads them. Types only, so the browser bundle carries none of the hub's code.
 import type { StoryBudgetLimits } from '../budget/story-budget-limits.js'
+import type { EvalNightReport } from '../core/eval-scores.js'
 import type { ServerStopSetting } from '../core/server-stop.js'
 import type { ModelTable } from '../model-select/types.js'
 
@@ -53,7 +54,7 @@ interface HubStatusReviewStall {
   clears: string
 }
 
-type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[]; repairs?: HubStatusReviewRepairResult[]; stories?: string[] } | { dueAt: string; kind: 'skipped'; error: string }
+type HubStatusReviewReport = { dueAt: string; kind: 'report'; stalls: HubStatusReviewStall[]; repairs?: HubStatusReviewRepairResult[]; stories?: string[]; evals?: EvalNightReport } | { dueAt: string; kind: 'skipped'; error: string }
 
 export interface HubStatusReviewView extends HubStatusReviewSetting {
   defaults: HubStatusReviewSetting

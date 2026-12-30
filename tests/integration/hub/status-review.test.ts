@@ -6,7 +6,9 @@ import { createHubHeal } from '../../../packages/hub/src/heal.ts'
 import { createStatusReview } from '../../../packages/hub/src/status-review.ts'
 import { createRowDeadlines } from '../../../packages/hub/src/row-deadlines.ts'
 import type { AutomationRecord, IssueFacts, LaunchRecord, SubjectKey, ThreadFacts } from '../../../src/core/model.ts'
+import type { EvalNightReport } from '../../../src/core/eval-scores.ts'
 import type { StatusReviewInput, StatusReviewSetting } from '../../../src/core/status-review.ts'
+import { reviewSummary } from '../../../src/core/status-review-summary.ts'
 import { createEffectClaims } from '../../../src/state/effect-claims.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
 import { threadIdFor } from '../../../src/core/work.ts'
@@ -40,7 +42,7 @@ function world(start: number, setting: StatusReviewSetting) {
   const sent = { calls: [] as string[], still: true, holds: true, failSettle: new Set<string>(), failRetry: new Map<string, Error>(), filed: [] as string[] }
   const store = createMemoryStateStore(() => clock.at)
   const automation: AutomationRecord[] = []
-  const held = { setting: setting }
+  const held: { setting: StatusReviewSetting; evals?: { night(dueAt: string): Promise<EvalNightReport> } } = { setting: setting }
   const collected = { calls: 0, failing: false }
   // docketship#407: the due instants the nightly score measurement ran for, and whether it throws.
   const measured = { at: [] as string[], failing: false }
@@ -80,6 +82,7 @@ function world(start: number, setting: StatusReviewSetting) {
           if (error !== undefined) throw error
         },
       },
+      ...(held.evals === undefined ? {} : { evals: held.evals }),
       claims: createEffectClaims({ store, holder: name, warn: () => undefined, now: () => new Date(clock.at) }),
       setting: async () => held.setting,
       recordsOf: (subject) => automation.filter((r) => r.threadId === subject),
@@ -457,5 +460,52 @@ describe('the nightly review acts on what it finds and asks nothing', () => {
     await hub.review.sync()
     await hub.advance(NINE)
     expect(reportAt(w, 0).repairs).toEqual([expect.objectContaining({ repair: 'retryStart', result: 'skipped' })])
+  })
+  it('writes the eval night into the report, and the report names a case whose score fell with both scores', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    const night: EvalNightReport = { kind: 'scored', costUsd: 1.88, cases: [{ id: 'ship-chained-on-check', passed: 1, conclusive: 3, previous: { passed: 3, conclusive: 3 } }] }
+    const asked: string[] = []
+    w.held.evals = { night: async (dueAt) => { asked.push(dueAt); return night } }
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const value = JSON.parse(reports(w)[0]?.value ?? '{}') as { evals?: EvalNightReport }
+    expect(asked).toEqual(['2026-12-21T09:00:00.000Z'])
+    expect(value.evals).toEqual(night)
+    expect(reviewSummary(value as Parameters<typeof reviewSummary>[0]).map((l) => l.text)).toContain('ship-chained-on-check fell from 3/3 to 1/3')
+  })
+
+  it('runs the evals once per due instant: a second hub that finds the claim held runs none', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    let calls = 0
+    w.held.evals = { night: async () => { calls += 1; return { kind: 'no-score', reason: 'x' } } }
+    const a = w.hub('hub-a')
+    const b = w.hub('hub-b')
+    await a.review.sync()
+    await b.review.sync()
+    w.clock.at = NINE
+    for (const hub of [a, b]) for (const timer of hub.live()) timer.fire()
+    await Promise.all([a.review.settled(), b.review.settled()])
+    expect(calls).toBe(1)
+    expect(reports(w)).toHaveLength(1)
+  })
+
+  it('still writes the report, with a no-score night, when the eval hook throws', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    w.held.evals = { night: async () => { throw new Error('disk full') } }
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    const value = JSON.parse(reports(w)[0]?.value ?? '{}') as { kind: string; evals?: EvalNightReport }
+    expect(value.kind).toBe('report')
+    expect(value.evals).toEqual({ kind: 'no-score', reason: 'the eval run failed: disk full' })
+  })
+
+  it('writes no evals field while the hub has no eval hook', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(JSON.parse(reports(w)[0]?.value ?? '{}')).not.toHaveProperty('evals')
   })
 })
