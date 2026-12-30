@@ -464,16 +464,34 @@ function itemTimeoutOf(minutes: string | undefined): number | null {
 const ITEM_LIMIT_LINE_RE = /^[ \t]*done-check item limit:[ \t]*(\d+(?:\.\d+)?|\.\d+)[ \t]*(?:min|mins|minute|minutes)?[ \t]*$/im
 
 /**
- * docketship#5395: the item limit of a run. `--item-timeout` wins; without it the PR body's `Done-check item limit:` line asks, and a body with no valid line keeps the 10-minute default.
+ * docketship#5395: the item limit of a run. `--item-timeout` wins; without it the PR body's `Done-check item limit:` line asks, then the repo file's `done_check.item_limit`
+ * (`repoMs`), and with neither the 10-minute default holds.
  * The hub stops waiting on a whole run at `DONE_CHECK_LIMIT_MS` (25 minutes), so an ask above that is held to it, and `note` says so for the PR comment.
  */
-function resolveItemLimit(flagMs: number | undefined, prBody: string | null | undefined): { ms: number; note: string | null } {
+function resolveItemLimit(flagMs: number | undefined, prBody: string | null | undefined, repoMs: number | null): { ms: number; note: string | null } {
   if (flagMs !== undefined) return { ms: flagMs, note: null }
-  const asked = itemTimeoutOf(ITEM_LIMIT_LINE_RE.exec(prBody ?? '')?.[1])
+  const bodyMs = itemTimeoutOf(ITEM_LIMIT_LINE_RE.exec(prBody ?? '')?.[1])
+  const asked = bodyMs ?? repoMs
   if (asked === null) return { ms: ITEM_TIMEOUT_MS, note: null }
   if (asked <= DONE_CHECK_LIMIT_MS) return { ms: asked, note: null }
   const limitMin = DONE_CHECK_LIMIT_MS / 60_000
-  return { ms: DONE_CHECK_LIMIT_MS, note: `The PR asked for an item limit of ${asked / 60_000} min. The hub's ${limitMin}-minute run limit stops the whole run, so each item is held to ${limitMin} min.` }
+  const who = bodyMs !== null ? 'The PR asked for' : "The repo's `.github/docketship.yml` sets"
+  return { ms: DONE_CHECK_LIMIT_MS, note: `${who} an item limit of ${asked / 60_000} min. The hub's ${limitMin}-minute run limit stops the whole run, so each item is held to ${limitMin} min.` }
+}
+
+/**
+ * The `done_check.item_limit` of the repo's `.github/docketship.yml` on its default branch, in milliseconds. A PR cannot raise its own limit through the file. An absent,
+ * unreadable or invalid file, or one with no `item_limit`, gives null.
+ */
+export async function repoItemLimitMs(io: Pick<DoneCheckIo, 'gh'>, repo: string, signal?: AbortSignal): Promise<number | null> {
+  const gh: Pick<GitHubPort, 'run'> = { run: (args, runOpts) => io.gh.run(args, { ...runOpts, timeoutMs: GH_TIMEOUT_MS, ...(signal === undefined ? {} : { signal }) }) }
+  try {
+    const limit = (await readRepoFile(repo, null, gh, 0)).policy?.done_check?.item_limit
+    return limit === undefined ? null : Number.parseInt(limit, 10) * 60_000
+  } catch (error: unknown) {
+    if (signal?.aborted === true) throw error
+    return null
+  }
 }
 
 export async function runDoneCheck(argv: string[], io: DoneCheckIo, opts: { signal?: AbortSignal } = {}): Promise<number> {
@@ -517,7 +535,6 @@ export async function executeDoneCheck(argv: string[], io: DoneCheckIo, opts: { 
   if (atSha !== undefined) return runAtMergeCommit(repo, pr, atSha, io, { ...opts, flagTimeoutMs })
   const view = PrSchema.parse(JSON.parse((await ghRead(io, ['pr', 'view', String(pr), '--repo', repo, '--json', 'headRefOid,headRefName,body,closingIssuesReferences'], opts.signal)).stdout))
   const sha = view.headRefOid
-  const { ms: itemTimeoutMs, note: limitNote } = resolveItemLimit(flagTimeoutMs, view.body)
   if (expectSha !== undefined && sha !== expectSha) {
     io.err(`PR #${pr} in ${repo} head is ${sha.slice(0, 7)}, not ${expectSha.slice(0, 7)}; nothing run\n`)
     return { code: 1, outcome: null, shaMismatch: sha }
@@ -539,6 +556,7 @@ export async function executeDoneCheck(argv: string[], io: DoneCheckIo, opts: { 
     return { code: 1, outcome: null, noItems: true }
   }
 
+  const { ms: itemTimeoutMs, note: limitNote } = resolveItemLimit(flagTimeoutMs, view.body, flagTimeoutMs === undefined ? await repoItemLimitMs(io, repo, opts.signal) : null)
   opts.signal?.throwIfAborted()
   const checkout = await io.checkout(pr, sha, opts.signal)
   try {
@@ -1055,7 +1073,6 @@ async function runAtMergeCommit(repo: string, pr: number, atSha: string, io: Don
   }
   const view = MergedPrSchema.parse(JSON.parse((await ghRead(io, ['pr', 'view', String(pr), '--repo', repo, '--json', 'mergeCommit,body,closingIssuesReferences'], opts.signal)).stdout))
   const sha = view.mergeCommit?.oid ?? null
-  const { ms: itemTimeoutMs, note: limitNote } = resolveItemLimit(opts.flagTimeoutMs, view.body)
   if (sha === null) {
     io.err(`PR #${pr} in ${repo} has not merged; nothing to prove at\n`)
     return { code: 1, outcome: null }
@@ -1074,6 +1091,7 @@ async function runAtMergeCommit(repo: string, pr: number, atSha: string, io: Don
     return { code: 1, outcome: null, noItems: true }
   }
 
+  const { ms: itemTimeoutMs, note: limitNote } = resolveItemLimit(opts.flagTimeoutMs, view.body, opts.flagTimeoutMs === undefined ? await repoItemLimitMs(io, repo, opts.signal) : null)
   opts.signal?.throwIfAborted()
   const checkout = await io.checkoutAt(sha, opts.signal)
   try {
