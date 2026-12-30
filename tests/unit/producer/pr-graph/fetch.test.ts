@@ -346,7 +346,7 @@ describe('checksRunning: a red rollup with a check still running', () => {
 });
 
 describe('#1459: pendingStatus, a pending commit status no check run accompanies', () => {
-  const status = (context: string, state: string, createdAt?: string): Record<string, unknown> => ({ __typename: 'StatusContext', context, state, ...(createdAt === undefined ? {} : { createdAt }) });
+  const status = (context: string, state: string, createdAt?: string, description?: string): Record<string, unknown> => ({ __typename: 'StatusContext', context, state, ...(createdAt === undefined ? {} : { createdAt }), ...(description === undefined ? {} : { description }) });
   const run = (name: string, conclusion: string | null): Record<string, unknown> => ({ __typename: 'CheckRun', name, conclusion });
   const read = async (contexts: Array<Record<string, unknown>>, contextsNext?: string) => {
     const f = fake([page({ prs: [{ number: 41, rollup: 'PENDING', contexts, ...(contextsNext === undefined ? {} : { contextsNext }) }] })], alwaysFresh);
@@ -354,13 +354,21 @@ describe('#1459: pendingStatus, a pending commit status no check run accompanies
   };
 
   it('the PR query reads each StatusContext createdAt', () => {
-    expect(PR_GRAPH_QUERY).toContain('... on StatusContext{context state createdAt}');
+    expect(PR_GRAPH_QUERY).toContain('... on StatusContext{context state description createdAt}');
   });
 
   it('names the pending status and its createdAt when the rollup is pending on that status alone', async () => {
     const pr = await read([run('build', 'SUCCESS'), status('moscow-review', 'PENDING', '2026-06-01T12:00:00Z')]);
     expect(pr?.checks).toBe('pending');
     expect(pr?.pendingStatus).toEqual({ name: 'moscow-review', since: '2026-06-01T12:00:00Z' });
+  });
+
+  // docketship#393: the refusal's description is how `prFacts` tells a done-check refusal from a stuck status.
+  it('carries the description of a lone pending status, and none for two joined names', async () => {
+    const lone = await read([status('docketship/done-when', 'PENDING', '2026-06-01T12:00:00Z', 'untrusted body: #1')]);
+    expect(lone?.pendingStatus).toEqual({ name: 'docketship/done-when', since: '2026-06-01T12:00:00Z', description: 'untrusted body: #1' });
+    const two = await read([status('docketship/done-when', 'PENDING', '2026-06-01T12:00:00Z', 'untrusted body: #1'), status('lint', 'PENDING', '2026-06-01T13:00:00Z', 'waiting')]);
+    expect(two?.pendingStatus).toEqual({ name: 'docketship/done-when, lint', since: '2026-06-01T13:00:00Z' });
   });
 
   it('takes the newest createdAt and joins the names when two statuses are pending', async () => {

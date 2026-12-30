@@ -34,7 +34,7 @@ export interface OpenPr {
   /** True when the head rollup already reads `failure` but a context on it has not reached a final state. The aggregate `checks` hides that; a wake waits on it. Absent otherwise. */
   checksRunning?: true;
   /** #1459: set when the rollup is pending on commit statuses alone: the pending statuses' names and the newest `createdAt` among them. Absent when a check run is unfinished, a status has no `createdAt` or is EXPECTED, or the rollup has another page of contexts. */
-  pendingStatus?: { name: string; since: string };
+  pendingStatus?: { name: string; since: string; description?: string };
   /** docketship#3477: the newest `createdAt` (a commit status) or `completedAt` (a check run) among the rollup's contexts read. Absent when none carries a time. */
   checksAt?: string;
   /** INBOX-6 (#25): inputs to the PR state rules (`work-graph/rows.ts` `prStateOf`). `files` is the changed paths, every page of them (docketship#4334). */
@@ -91,6 +91,7 @@ const ContextSchema = z.object({
   conclusion: z.string().nullish(),
   context: z.string().nullish(),
   state: z.string().nullish(),
+  description: z.string().nullish(),
   createdAt: z.string().nullish(),
   startedAt: z.string().nullish(),
   completedAt: z.string().nullish(),
@@ -246,13 +247,14 @@ const isRunning = (n: Context): boolean =>
  * with a `createdAt`: a running CheckRun will report on its own, an EXPECTED status has no start time, and a rollup with another page
  * could hold either. The name is every pending status's name, and `since` is the newest `createdAt`, so the PR reads stuck only once the latest pending status is old.
  */
-function pendingStatusOf(rollup: z.infer<typeof PrRollupSchema> | undefined): { name: string; since: string } | undefined {
+function pendingStatusOf(rollup: z.infer<typeof PrRollupSchema> | undefined): { name: string; since: string; description?: string } | undefined {
   const page = rollup?.contexts;
   if (page === null || page === undefined || page.pageInfo.hasNextPage) return undefined;
   const open = collapseContexts(page.nodes).filter(isRunning);
-  const pending = open.flatMap((n) => (n.__typename === 'StatusContext' && n.state === 'PENDING' && n.context && n.createdAt ? [{ name: n.context, createdAt: n.createdAt }] : []));
+  const pending = open.flatMap((n) => (n.__typename === 'StatusContext' && n.state === 'PENDING' && n.context && n.createdAt ? [{ name: n.context, createdAt: n.createdAt, description: n.description ?? undefined }] : []));
   if (pending.length === 0 || pending.length !== open.length) return undefined;
-  return { name: pending.map((s) => s.name).join(', '), since: pending.map((s) => s.createdAt).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)) };
+  const description = pending.length === 1 ? pending[0]?.description : undefined; // docketship#393: one status's text; a joined name has no single text
+  return { name: pending.map((s) => s.name).join(', '), since: pending.map((s) => s.createdAt).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)), ...(description === undefined || description === '' ? {} : { description }) };
 }
 
 /** #1383: the reader of PR `number`'s check contexts after a cursor. A GraphQL error rejects, like any other read of this module. */
@@ -265,7 +267,7 @@ function contextsReader(repo: string, gh: Pick<GitHubPort, 'run'>, number: numbe
   };
 }
 
-const withPendingStatus = (rollup: z.infer<typeof PrRollupSchema> | undefined): { pendingStatus?: { name: string; since: string } } => {
+const withPendingStatus = (rollup: z.infer<typeof PrRollupSchema> | undefined): { pendingStatus?: { name: string; since: string; description?: string } } => {
   const pendingStatus = pendingStatusOf(rollup);
   return pendingStatus === undefined ? {} : { pendingStatus };
 };

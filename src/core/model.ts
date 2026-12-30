@@ -216,7 +216,7 @@ export interface PrSnapshot {
   /** The rollup reads `failure` while a check on the head is still running. A wake waits until it clears. */
   checksRunning?: true;
   /** docketship#1459: the rollup is pending on commit statuses alone (no check run, no unfinished page): the names of the pending statuses and the newest `createdAt` among them. `prFacts` reads one older than `STALE_PENDING_STATUS_MS` as red. */
-  pendingStatus?: { name: string; since: string };
+  pendingStatus?: { name: string; since: string; description?: string };
   /** docketship#3477: the newest `createdAt` (a commit status) or `completedAt` (a check run) among the head rollup's contexts read. `spentMergeRecord` ignores a `has checks failing` record older than it. Absent when no context carries a time. */
   checksAt?: string;
   /** reqts/merge-queue-enqueue.md: GitHub's `isInMergeQueue`; set only when true. `prFacts` reads such a PR as `mergeable` with `queued`. */

@@ -37,7 +37,7 @@ export const OpenPrSchema = z.object({
   failingCheckContexts: z.array(z.object({ name: z.string(), conclusion: z.string().nullable(), state: z.string().nullable() })).optional(),
   checkContexts: z.array(z.object({ name: z.string(), conclusion: z.string().nullable(), state: z.string().nullable() })).optional(),
   checksRunning: z.literal(true).optional(),
-  pendingStatus: z.object({ name: z.string(), since: z.string() }).optional(),
+  pendingStatus: z.object({ name: z.string(), since: z.string(), description: z.string().optional() }).optional(),
   checksAt: z.string().optional(),
   inMergeQueue: z.literal(true).optional(),
 });
