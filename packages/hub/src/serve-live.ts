@@ -64,6 +64,7 @@ import { createDocsSource } from './docs-source.ts'
 import { messageInputsOf } from './message-inputs-live.ts'
 import { startOwnerLeaseLoop } from './owner-lease-loop.ts'
 import { envFromFile } from '../../../src/model-select/env-file.ts'
+import { createLiveNightlyEvals } from './nightly-evals-live.ts'
 import { startHubServer, type HubServeOptions } from './serve.ts'
 import { startShutdownDeadline } from './shutdown-deadline.ts'
 import type { HubServeCliOptions } from './cli.ts'
@@ -546,6 +547,8 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     journalDir: join(config.stateDir, 'hub-journal'),
     // STL-4: the row log's daily archive, beside the journal's.
     rowLogArchiveDir: join(config.stateDir, 'row-log-archive'),
+    // docketship#405: the status review's nightly eval run writes under `<stateDir>/evals`.
+    nightlyEvals: createLiveNightlyEvals(config.stateDir),
     // docketship#3986: `GET /api/hub-resource/heap`.
     heap: createHeapReader(),
     resource: {

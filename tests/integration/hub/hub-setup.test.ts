@@ -482,4 +482,12 @@ describe('status-review (docketship#303)', () => {
     const body = (await (await get(r, '/api/status-review')).json()) as { reports: Array<{ dueAt: string; kind: string }> }
     expect(body.reports.map((x) => [x.dueAt, x.kind])).toEqual([['2026-12-21T09:00:00.000Z', 'report'], ['2026-12-20T09:00:00.000Z', 'report'], ['2026-12-19T09:00:00.000Z', 'skipped']])
   })
+
+  it('returns the eval night a report holds, each case next to its last scored night', async () => {
+    const evals = { kind: 'scored', costUsd: 1.88, cases: [{ id: 'ship-chained-on-check', passed: 1, conclusive: 3, previous: { passed: 3, conclusive: 3 } }] }
+    const record: AutomationRecord = { threadId: 'status-review', rule: 'status-review', key: '2026-12-21T09:00:00.000Z', value: JSON.stringify({ kind: 'report', stalls: [], evals }), at: '2026-12-21T09:00:00.000Z' }
+    const r = await rig({ statusReview: { syncs: [] as string[], records: [record] } })
+    const body = (await (await get(r, '/api/status-review')).json()) as { reports: Array<{ evals?: unknown }> }
+    expect(body.reports[0]?.evals).toEqual(evals)
+  })
 })

@@ -1,10 +1,13 @@
 // What one nightly review did, in the words its page shows: a sentence per kind of action with a link to each subject. No entry asks the owner for anything; a question the review raised sits in Needs you,
 // and the line here only says so. Pure: the report is the argument, and the page bundles this file.
+import { evalLines, type EvalNightReport } from './eval-scores.js'
 
 interface SummaryReport {
   stalls: ReadonlyArray<{ kind: string; subject: string }>
   repairs?: ReadonlyArray<{ repair: string; subject: string; result: string }>
   stories?: readonly string[]
+  /** docketship#405: the night's eval scores, each case next to the last scored night's. */
+  evals?: EvalNightReport
 }
 
 interface SummaryLink {
@@ -68,7 +71,9 @@ export function reviewSummary(report: SummaryReport): SummaryLine[] {
   const stuck = report.stalls.filter((s) => s.kind === 'ready-no-thread').map((s) => s.subject)
   add(stuck.length, `${count(stuck.length, 'ready story', 'ready stories')} did not start for no reason the hub can name; a second night files a story`, linksOf(stuck))
   if (lines.length === 0) lines.push({ text: 'Nothing needed fixing', links: [] })
+  const evals = report.evals === undefined ? [] : evalLines(report.evals)
   const waiting = new Set(report.stalls.filter((s) => WAITING_KINDS.has(s.kind)).map((s) => s.subject.toLowerCase())).size
   add(waiting, `${count(waiting, 'story', 'stories')} waiting on you ${waiting === 1 ? 'was' : 'were'} already in Needs you`, [])
+  for (const text of evals) lines.push({ text, links: [] })
   return lines
 }

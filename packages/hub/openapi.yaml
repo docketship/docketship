@@ -15745,6 +15745,72 @@ paths:
                               type: array
                               items:
                                 type: string
+                            evals:
+                              description: The night's eval scores; absent while the hub runs no evals
+                              oneOf:
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: scored
+                                    costUsd:
+                                      type: number
+                                    cases:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          id:
+                                            type: string
+                                          passed:
+                                            type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          conclusive:
+                                            type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          previous:
+                                            anyOf:
+                                              - type: object
+                                                properties:
+                                                  passed:
+                                                    type: integer
+                                                    minimum: -9007199254740991
+                                                    maximum: 9007199254740991
+                                                  conclusive:
+                                                    type: integer
+                                                    minimum: -9007199254740991
+                                                    maximum: 9007199254740991
+                                                required:
+                                                  - passed
+                                                  - conclusive
+                                                additionalProperties: false
+                                              - type: "null"
+                                            description: The score on the last night that scored this case; null when there is none
+                                        required:
+                                          - id
+                                          - passed
+                                          - conclusive
+                                          - previous
+                                        additionalProperties: false
+                                  required:
+                                    - kind
+                                    - costUsd
+                                    - cases
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: no-score
+                                    reason:
+                                      type: string
+                                      description: "Why the night has no score: a run that failed or ended with every trial inconclusive"
+                                  required:
+                                    - kind
+                                    - reason
+                                  additionalProperties: false
                           required:
                             - dueAt
                             - kind
@@ -15970,6 +16036,72 @@ paths:
                               type: array
                               items:
                                 type: string
+                            evals:
+                              description: The night's eval scores; absent while the hub runs no evals
+                              oneOf:
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: scored
+                                    costUsd:
+                                      type: number
+                                    cases:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          id:
+                                            type: string
+                                          passed:
+                                            type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          conclusive:
+                                            type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          previous:
+                                            anyOf:
+                                              - type: object
+                                                properties:
+                                                  passed:
+                                                    type: integer
+                                                    minimum: -9007199254740991
+                                                    maximum: 9007199254740991
+                                                  conclusive:
+                                                    type: integer
+                                                    minimum: -9007199254740991
+                                                    maximum: 9007199254740991
+                                                required:
+                                                  - passed
+                                                  - conclusive
+                                                additionalProperties: false
+                                              - type: "null"
+                                            description: The score on the last night that scored this case; null when there is none
+                                        required:
+                                          - id
+                                          - passed
+                                          - conclusive
+                                          - previous
+                                        additionalProperties: false
+                                  required:
+                                    - kind
+                                    - costUsd
+                                    - cases
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    kind:
+                                      type: string
+                                      const: no-score
+                                    reason:
+                                      type: string
+                                      description: "Why the night has no score: a run that failed or ended with every trial inconclusive"
+                                  required:
+                                    - kind
+                                    - reason
+                                  additionalProperties: false
                           required:
                             - dueAt
                             - kind
