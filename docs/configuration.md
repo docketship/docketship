@@ -94,6 +94,7 @@ A minimal file, adapted from `config.example.json`:
 | `githubApp` | object | none | Your GitHub App. See "githubApp". |
 | `relay` | object | none | Your relay. See "relay". |
 | `usage` | object (strict) | none | Display names for usage readings. See "usage". |
+| `audits` | object (strict) | none | Bands of the audit scores whose drift launches an audit thread. See "audits". |
 | `stateStore` | object | none | The shared state store. See "stateStore". |
 | `repoAliases` | array of `{ from, to }` | none | Repos you renamed on GitHub, written by `docketship repo-rename`. A thread started under the old name still binds to its story under the new one. |
 
@@ -218,6 +219,17 @@ This block is optional. When omitted, the hub polls tracked repos every 15 minut
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `usage.aliases` | object of strings | `{}` | Maps an account key (a 16-character hex id) to the display name its usage readings carry instead of `Account N`. The hub reads it; an agent does not. |
+
+### audits
+
+An audit score that is worse than its baseline (the median of the 30 days before the last three nights) by more than its band on each of three nights in a row launches that audit's thread for the repo, within the launch limits in `reqts/audit-scores.md`. The hub reads this key; the web UI does not edit it.
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `audits.bands.<metric>.percent` | number above 0 | 20 | How many percent of the baseline the score must be worse by. `<metric>` is `ci-median`, `ci-unrelated-failure`, `open-items` or `idle-items`. |
+| `audits.bands.<metric>.minAbsolute` | number 0 or more | 30 for `ci-median` (seconds), 0.05 for `ci-unrelated-failure` (a 0 to 1 share), 5 for the two item counts | The least change in the metric's own unit that counts, so a small score cannot drift on noise. The band is the larger of the percent and this number. |
+
+Private rules for the launched threads (cloud profiles to avoid, machine names, history paths) go in `~/.config/docketship/audits/rules.md`. The hub appends that file's text to the end of every audit brief and appends nothing when the file does not exist.
 
 ### stateStore
 

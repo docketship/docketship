@@ -1,5 +1,6 @@
 // docketship#4095: `ScorecardStore` (src/ports/scorecard-store.ts) over the hub store's connection. `hub-store.ts` passes its prepared-statement cache and its own-transaction writer.
 import type { StatementSync } from 'node:sqlite'
+import type { AuditEvent, AuditName, LaunchLimit } from '../core/audit-drift.ts'
 import { AUDIT_METRICS, type AuditMetric, type AuditScoreRow } from '../core/audit-scores.ts'
 import { eventUrl, SCORECARD_METRICS, type ScorecardDay, type ScorecardDelta, type ScorecardEvent, type ScorecardMetric } from '../core/scorecard.ts'
 import type { ScorecardStore } from '../ports/scorecard-store.ts'
@@ -18,6 +19,11 @@ const names = (column: string): string => `instr(':' || ${column}, ':' || ? || '
 const inList = (metrics: readonly string[]): string => `metric IN (${metrics.map(() => '?').join(', ')})`
 
 const auditRow = (row: Record<string, unknown>): AuditScoreRow => ({ repo: String(row.repo), day: String(row.day), metric: String(row.metric) as AuditMetric, hits: Number(row.hits), total: Number(row.total), sumMs: Number(row.sum_ms) })
+
+const auditEventRow = (row: Record<string, unknown>): AuditEvent => ({
+  repo: String(row.repo), day: String(row.day), audit: String(row.audit) as AuditName, kind: row.kind === 'launched' ? 'launched' : 'skipped',
+  limit: row.limit_name === null ? null : (String(row.limit_name) as LaunchLimit), threadId: row.thread_id === null ? null : String(row.thread_id), detail: String(row.detail),
+})
 
 const dayRow = (row: Record<string, unknown>): ScorecardDay => ({ repo: String(row.repo), day: String(row.day), metric: String(row.metric) as ScorecardMetric, hits: Number(row.hits), total: Number(row.total), sumMs: Number(row.sum_ms) })
 
@@ -82,6 +88,19 @@ export function createScorecardStore({ sql, write }: ScorecardSql): ScorecardSto
         : sql(`SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE repo = ? AND day >= ? AND ${inList(AUDIT_METRICS)} ORDER BY day, metric`).all(repo, sinceDay, ...AUDIT_METRICS)
       ).map(auditRow)
     },
+    putAuditEvent(event) {
+      write(() => {
+        // A night's launch stands: a rerun of the night must not turn it into a skip, or the weekly and nightly caps would lose it.
+        sql("INSERT INTO scorecard_audit_event (repo, day, audit, kind, limit_name, thread_id, detail) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo, day, audit) DO UPDATE SET kind = excluded.kind, limit_name = excluded.limit_name, thread_id = excluded.thread_id, detail = excluded.detail WHERE scorecard_audit_event.kind <> 'launched'")
+          .run(event.repo, event.day, event.audit, event.kind, event.limit, event.threadId, event.detail)
+      })
+    },
+    auditEvents({ sinceDay, repo }) {
+      return (repo === undefined
+        ? sql('SELECT repo, day, audit, kind, limit_name, thread_id, detail FROM scorecard_audit_event WHERE day >= ? ORDER BY day, repo, audit').all(sinceDay)
+        : sql('SELECT repo, day, audit, kind, limit_name, thread_id, detail FROM scorecard_audit_event WHERE repo = ? AND day >= ? ORDER BY day, audit').all(repo, sinceDay)
+      ).map(auditEventRow)
+    },
     events({ sinceDay, repo }) {
       return sql('SELECT repo, day, metric, number, title, detail, hit, sum_ms FROM scorecard_event WHERE repo = ? AND day >= ? ORDER BY day, metric, number').all(repo, sinceDay).map(eventRow)
     },
@@ -108,12 +127,15 @@ export function createScorecardStore({ sql, write }: ScorecardSql): ScorecardSto
       if (sql("SELECT 1 FROM sqlite_master WHERE name = 'scorecard_day'").get() === undefined) return 0
       // A store from before docketship#4098 holds no event table; a read-only dry run runs no migration.
       const hasEvents = sql("SELECT 1 FROM sqlite_master WHERE name = 'scorecard_event'").get() !== undefined
+      // A store from before docketship#409 holds no audit event table.
+      const hasAuditEvents = sql("SELECT 1 FROM sqlite_master WHERE name = 'scorecard_audit_event'").get() !== undefined
       const title = `title:${from}`
       const count = (text: string, ...args: string[]): number => Number(sql(text).get(...args)?.n ?? 0)
       const held =
         count('SELECT COUNT(*) AS n FROM scorecard_day WHERE repo = ?', from) +
         count(`SELECT COUNT(*) AS n FROM scorecard_seen WHERE ${names('event_key')}`, from) +
         (hasEvents ? count('SELECT COUNT(*) AS n FROM scorecard_event WHERE repo = ?', from) : 0) +
+        (hasAuditEvents ? count('SELECT COUNT(*) AS n FROM scorecard_audit_event WHERE repo = ?', from) : 0) +
         count(`SELECT COUNT(*) AS n FROM scorecard_fact WHERE ${names('subject')} OR subject = ?`, from, title)
       if (!apply || held === 0) return held
       write(() => {
@@ -124,6 +146,7 @@ export function createScorecardStore({ sql, write }: ScorecardSql): ScorecardSto
         sql('DELETE FROM scorecard_day WHERE repo = ?').run(from)
         // `OR REPLACE`: a key or fact the new name already holds stands for the same event.
         sql('UPDATE OR REPLACE scorecard_event SET repo = ? WHERE repo = ?').run(to, from)
+        if (hasAuditEvents) sql('UPDATE OR REPLACE scorecard_audit_event SET repo = ? WHERE repo = ?').run(to, from)
         sql(`UPDATE OR REPLACE scorecard_event SET event_key = ${renamed('event_key')} WHERE instr(':' || event_key, ':' || ?1 || '#') > 0`).run(from, to)
         sql(`UPDATE OR REPLACE scorecard_seen SET event_key = ${renamed('event_key')} WHERE instr(':' || event_key, ':' || ?1 || '#') > 0`).run(from, to)
         sql(`UPDATE OR REPLACE scorecard_fact SET subject = ${renamed('subject')} WHERE instr(':' || subject, ':' || ?1 || '#') > 0`).run(from, to)

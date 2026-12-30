@@ -241,6 +241,15 @@ const ScorecardRowsResultSchema = z.strictObject({
     sumMs: z.number().int().describe('`answer-time`: the wait in milliseconds; 0 for every other metric'),
     url: z.string().describe('The GitHub link of the PR or issue'),
   })).optional().describe('docketship#4098: present under `events=true`: one entry per counted event of the repo\'s window, ascending by day, then metric, then number'),
+  auditEvents: z.array(z.strictObject({
+    repo: z.string(),
+    day: z.string().describe('The UTC night the launch or the skipped launch was decided'),
+    audit: z.enum(['tests-and-ci', 'stale-items']).describe('The audit whose score drifted'),
+    kind: z.enum(['launched', 'skipped']),
+    limit: z.enum(['live-work', 'weekly-cap', 'nightly-cap', 'load']).nullable().describe('The limit that skipped the launch; null for a launch'),
+    threadId: z.string().nullable().describe('The launched thread; null for a skip'),
+    detail: z.string().describe('The trigger numbers, and for a skip the limit\'s reason'),
+  })).optional().describe('docketship#409: present under `events=true`: the audit launches and skipped launches of the repo\'s window, ascending by day, then audit'),
 })
 const ScorecardBackfillResultSchema = z.strictObject({
   read: z.number().int().describe('Open PR rows the hub serves, each read back from GitHub (counted without a read under `dryRun`)'),

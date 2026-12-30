@@ -354,7 +354,7 @@ describe('migrations and schema', () => {
   it('applies the schema to a fresh file and is a no-op on a second open', () => {
     const path = join(tmpDir('hub-store-'), 'hub.db')
     openHubStore({ path }).close()
-    expect(tables(path).filter((name) => !name.startsWith('lessons_fts_'))).toEqual(['curator_replies', 'curator_runs', 'cursors', 'edges', 'hub_seq', 'issues', 'leases', 'ledger', 'lesson_events', 'lesson_promote_threads', 'lesson_promotions', 'lessons', 'lessons_fts', 'mirror_changes', 'mirror_meta', 'prs', 'rows', 'schema_version', 'scorecard_day', 'scorecard_event', 'scorecard_fact', 'scorecard_seen', 'threads'])
+    expect(tables(path).filter((name) => !name.startsWith('lessons_fts_'))).toEqual(['curator_replies', 'curator_runs', 'cursors', 'edges', 'hub_seq', 'issues', 'leases', 'ledger', 'lesson_events', 'lesson_promote_threads', 'lesson_promotions', 'lessons', 'lessons_fts', 'mirror_changes', 'mirror_meta', 'prs', 'rows', 'schema_version', 'scorecard_audit_event', 'scorecard_day', 'scorecard_event', 'scorecard_fact', 'scorecard_seen', 'threads'])
     const raw = new DatabaseSync(path)
     const versions = () => raw.prepare('SELECT version FROM schema_version ORDER BY version').all()
     const before = versions()
@@ -395,7 +395,7 @@ describe('migrations and schema', () => {
     const path = join(tmpDir('hub-store-'), 'hub.db')
     openHubStore({ path }).close()
     const old = new DatabaseSync(path)
-    old.exec('DROP TABLE curator_replies; DROP TABLE curator_runs; DROP TABLE lessons_fts; DROP TABLE lesson_events; DROP TABLE lesson_promote_threads; DROP TABLE lesson_promotions; DROP TABLE lessons; DROP TABLE scorecard_day; DROP TABLE scorecard_event; DROP TABLE scorecard_seen; DROP TABLE scorecard_fact; DROP TABLE mirror_meta; DROP TABLE mirror_changes; DELETE FROM schema_version WHERE version >= 2')
+    old.exec('DROP TABLE curator_replies; DROP TABLE curator_runs; DROP TABLE lessons_fts; DROP TABLE lesson_events; DROP TABLE lesson_promote_threads; DROP TABLE lesson_promotions; DROP TABLE lessons; DROP TABLE scorecard_day; DROP TABLE scorecard_event; DROP TABLE scorecard_audit_event; DROP TABLE scorecard_seen; DROP TABLE scorecard_fact; DROP TABLE mirror_meta; DROP TABLE mirror_changes; DELETE FROM schema_version WHERE version >= 2')
     expect(old.prepare('SELECT MAX(version) AS v FROM schema_version').get()).toEqual({ v: 1 })
     old.close()
 
@@ -404,7 +404,7 @@ describe('migrations and schema', () => {
     store.close()
 
     const raw = new DatabaseSync(path)
-    expect(raw.prepare('SELECT MAX(version) AS v FROM schema_version').get()).toEqual({ v: 10 })
+    expect(raw.prepare('SELECT MAX(version) AS v FROM schema_version').get()).toEqual({ v: 11 })
     // docketship#4074: the credit at a merge reads `lesson_events` by story through this index.
     expect(raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'lesson_events_story'").all()).toEqual([{ name: 'lesson_events_story' }])
     const names = (raw.prepare("SELECT name FROM sqlite_master WHERE name IN ('lessons', 'lessons_fts', 'lesson_events') ORDER BY name").all() as { name: string }[]).map((r) => r.name)
@@ -426,7 +426,7 @@ describe('migrations and schema', () => {
     first.close()
     const old4 = new DatabaseSync(path)
     // Every migration from 5 on is undone, so the reopen runs them again.
-    old4.exec('DROP INDEX lessons_state; ALTER TABLE lessons DROP COLUMN retired_why; DROP TABLE lesson_promote_threads; DROP TABLE lesson_promotions; ALTER TABLE lessons DROP COLUMN superseded_by; DROP TABLE scorecard_day; DROP TABLE scorecard_event; DROP TABLE scorecard_seen; DROP TABLE scorecard_fact; DROP TABLE mirror_meta; DROP TABLE mirror_changes; DELETE FROM schema_version WHERE version >= 5')
+    old4.exec('DROP INDEX lessons_state; ALTER TABLE lessons DROP COLUMN retired_why; DROP TABLE lesson_promote_threads; DROP TABLE lesson_promotions; ALTER TABLE lessons DROP COLUMN superseded_by; DROP TABLE scorecard_day; DROP TABLE scorecard_event; DROP TABLE scorecard_audit_event; DROP TABLE scorecard_seen; DROP TABLE scorecard_fact; DROP TABLE mirror_meta; DROP TABLE mirror_changes; DELETE FROM schema_version WHERE version >= 5')
     old4.close()
 
     const store = openHubStore({ path })

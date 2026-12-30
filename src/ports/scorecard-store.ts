@@ -1,4 +1,5 @@
 // docketship#4095: the scorecard tables of the hub store. `src/adapters/hub-store.ts` implements it. Its writes run in their own transactions and announce nothing to `onCommit`.
+import type { AuditEvent } from '../core/audit-drift.ts'
 import type { AuditScoreRow } from '../core/audit-scores.ts'
 import type { ScorecardDay, ScorecardDelta, ScorecardEvent } from '../core/scorecard.ts'
 
@@ -17,6 +18,10 @@ export interface ScorecardStore {
   putAudit(row: AuditScoreRow): void
   /** docketship#407: the audit score rows on or after `sinceDay`, of `repo` (lowercase) when given, ascending by repo, day and metric. */
   audits(query: { sinceDay: string; repo?: string }): AuditScoreRow[]
+  /** docketship#409: records an audit's launch or skipped launch for a night. The first `launched` event of a repo, day and audit stands; any other write replaces what the night held. */
+  putAuditEvent(event: AuditEvent): void
+  /** docketship#409: the audit events on or after `sinceDay`, of `repo` (lowercase) when given, ascending by day, repo and audit. */
+  auditEvents(query: { sinceDay: string; repo?: string }): AuditEvent[]
   /** What a later event needs to know about `subject` (a PR's Fix records and merge day, a row's open wait), one value per name. */
   fact(subject: string, name: string): string | null
   facts(subject: string): Array<{ name: string; value: string }>

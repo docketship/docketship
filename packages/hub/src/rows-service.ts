@@ -38,6 +38,7 @@ import { awaitingRetry, READY_APPROVAL_RULE, readyApprovalRows, readyApprovalSto
 import { lessonIdOfRowKey, lessonRows } from './rows/lesson-card.ts'
 import { createCarriedLessons, type CarriedLessonsReads } from './rows/carried-lessons.ts'
 import type { LessonPromotions } from './lesson-promotion.ts'
+import type { AuditLaunchPlan } from './audit-launch.ts'
 import type { PromoteThreadPlan } from './lesson-auto-promote.ts'
 import type { LessonFacts } from '../../../src/ports/lesson-store.ts'
 import { gateRows } from './rows/role-gated-rows.ts'
@@ -1166,7 +1167,7 @@ export const createRowsService = (deps: RowsDeps) => {
           log: deps.log,
         })
   const unwiredLaunch = async (): Promise<PageRow> => { throw new Unavailable('This hub has no launch settings configured') }
-  const rowLaunchVerbs = launchBlock === undefined ? undefined : (({ fixError: _fixError, askWhy: _askWhy, promoteThread: _promoteThread, ...verbs }) => verbs)(launchBlock)
+  const rowLaunchVerbs = launchBlock === undefined ? undefined : (({ fixError: _fixError, askWhy: _askWhy, promoteThread: _promoteThread, auditThread: _auditThread, ...verbs }) => verbs)(launchBlock)
   const launchVerbs: Record<string, (data: unknown, params: Params) => Promise<PageRow>> = rowLaunchVerbs ?? Object.fromEntries([...ROW_LAUNCH_VERBS, 'approve'].map((verb) => [verb, unwiredLaunch]))
   const approve = async (data: unknown, params: Params): Promise<PageRow> => {
     const id = params !== undefined && 'recordId' in params && typeof params.recordId === 'string' ? params.recordId : ''
@@ -1244,6 +1245,11 @@ export const createRowsService = (deps: RowsDeps) => {
     promoteThread: (plan: PromoteThreadPlan): Promise<LaunchAnswer> => {
       if (launchBlock === undefined) throw new Unavailable('This hub has no launch settings configured')
       return holdRepoLock(repoLock, plan.repo.toLowerCase(), () => launchBlock.promoteThread(plan))
+    },
+    /** docketship#409: the drift pass's audit thread for a repo, a launch with no row, run under that repo's lock; `app.ts` lists no HTTP method for it. */
+    auditThread: (plan: AuditLaunchPlan): Promise<{ threadId: string }> => {
+      if (launchBlock === undefined) throw new Unavailable('This hub has no launch settings configured')
+      return holdRepoLock(repoLock, plan.repo.toLowerCase(), () => launchBlock.auditThread(plan))
     },
     /** docketship#2984: a pace chip's Ask-why, a launch with no row, run under the docketship repo's lock like an error toast's Fix. */
     askWhy: (data: unknown): Promise<{ threadId: string; threadUrl: string | null }> => {

@@ -169,6 +169,13 @@ CREATE TABLE mirror_meta (repo TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROW
 CREATE TABLE mirror_changes (cursor INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL);
 `,
   },
+  {
+    // docketship#409 (reqts/audit-scores.md, "Drift and launch"): one row per repo, UTC day and audit, for the night's launch or skipped launch (the limit that stopped it).
+    version: 11,
+    sql: `
+CREATE TABLE scorecard_audit_event (repo TEXT NOT NULL, day TEXT NOT NULL, audit TEXT NOT NULL, kind TEXT NOT NULL, limit_name TEXT, thread_id TEXT, detail TEXT NOT NULL, PRIMARY KEY (repo, day, audit)) WITHOUT ROWID;
+`,
+  },
 ]
 
 const LATEST_SCHEMA = MIGRATIONS.reduce((latest, migration) => Math.max(latest, migration.version), 0)

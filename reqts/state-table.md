@@ -120,6 +120,7 @@ The hub's own SQLite file (`src/adapters/hub-store.ts`, `reqts/hub-event-derive.
 | `scorecard_day` | picker.db table | shared | hub store | One row per repo, UTC day and metric with its `hits`, `total` and `sum_ms` (migration 7, `reqts/agent-scorecard.md`). | #4095 |
 | `scorecard_seen` | picker.db table | shared | hub store | The key of each event already added to a day row, so a redelivered or backfilled event adds nothing. | #4095 |
 | `scorecard_fact` | picker.db table | shared | hub store | What a later event needs about one subject: a PR's merge day, auto-merge and Fix records, and a row's open answer wait. | #4095 |
+| `scorecard_audit_event` | picker.db table | shared | hub store | One row per repo, UTC day and audit for the night's audit launch or skipped launch (the limit that stopped it), for the drill-down and the launch caps (migration 11, `reqts/audit-scores.md`). | #409 |
 | `scorecard_event` | picker.db table | shared | hub store | One row per counted scorecard event with its day, metric, PR number, title and hit, for the drill-down's list of PRs (migration 8, `reqts/agent-scorecard.md`). | #4098 |
 | `schema_version` | picker.db table | shared | hub store | The versions of the hub store's forward-only migrations that a file has applied. | #2584 |
 

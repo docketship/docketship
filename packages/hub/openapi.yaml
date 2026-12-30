@@ -1617,6 +1617,55 @@ paths:
                         - sumMs
                         - url
                       additionalProperties: false
+                  auditEvents:
+                    description: "docketship#409: present under `events=true`: the audit launches and skipped launches of the repo's window, ascending by day, then audit"
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        repo:
+                          type: string
+                        day:
+                          type: string
+                          description: The UTC night the launch or the skipped launch was decided
+                        audit:
+                          type: string
+                          enum:
+                            - tests-and-ci
+                            - stale-items
+                          description: The audit whose score drifted
+                        kind:
+                          type: string
+                          enum:
+                            - launched
+                            - skipped
+                        limit:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - live-work
+                                - weekly-cap
+                                - nightly-cap
+                                - load
+                            - type: "null"
+                          description: The limit that skipped the launch; null for a launch
+                        threadId:
+                          description: The launched thread; null for a skip
+                          type:
+                            - string
+                            - "null"
+                        detail:
+                          type: string
+                          description: The trigger numbers, and for a skip the limit's reason
+                      required:
+                        - repo
+                        - day
+                        - audit
+                        - kind
+                        - limit
+                        - threadId
+                        - detail
+                      additionalProperties: false
                 required:
                   - rows
                 additionalProperties: false

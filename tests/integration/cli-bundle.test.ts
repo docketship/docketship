@@ -46,7 +46,9 @@ describe('the bridge cli bundle', () => {
     const source = join(pkgDir, 'src', 'templates')
     const names = readdirSync(source).filter((name) => name.endsWith('.md')).sort()
     // docketship#4271: the trigger rules a brief points to sit in a `rules/` subdirectory, and the `rule` command reads them from there.
-    expect(readdirSync(join(outDir, 'templates')).sort()).toEqual([...names, 'rules'].sort())
+    // docketship#409: the audit briefs sit in an `audits/` subdirectory, and the hub renders them from there.
+    expect(readdirSync(join(outDir, 'templates')).sort()).toEqual([...names, 'audits', 'rules'].sort())
+    expect(readdirSync(join(outDir, 'templates', 'audits')).sort()).toEqual(readdirSync(join(source, 'audits')).sort())
     const ruleNames = readdirSync(join(source, 'rules')).sort()
     expect(readdirSync(join(outDir, 'templates', 'rules')).sort()).toEqual(ruleNames)
     for (const name of ruleNames) expect(readFileSync(join(outDir, 'templates', 'rules', name), 'utf8')).toBe(readFileSync(join(source, 'rules', name), 'utf8'))

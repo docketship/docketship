@@ -565,6 +565,16 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     incrementalDerive: options.incrementalDerive,
     writeSamples: options.writeSamples,
     ...(config.usage === undefined ? {} : { usageAliases: config.usage.aliases }),
+    // docketship#409: the audit bands of the config, and the workspace's private audit rules file (appended to each audit brief; absent file: no rules).
+    ...(config.audits === undefined ? {} : { auditBands: config.audits.bands }),
+    auditRules: async () => {
+      try {
+        return await readFile(join(DEFAULT_CONFIG_DIR, 'audits', 'rules.md'), 'utf8')
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null
+        throw error
+      }
+    },
     // #3318: `GET /api/runway`'s OpenRouter week: the key's weekly budget, or null when the key reports none.
     openrouterBudget: async () => {
       const key = await openRouterDepsOf(config).openRouterKey?.()
