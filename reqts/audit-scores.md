@@ -1,0 +1,73 @@
+# Audit scores
+
+Status: draft
+
+Each codebase audit (CI speed, stale items, cloud cost, agent tool wait, brief evals, slop) gets a score per repo per day, so the owner sees a principle drift and can tell whether a change moved it. A score that drifts past its band launches the matching audit thread on its own.
+
+## Why
+
+Audits run once leave no record. A repo's CI can creep from 4 to 7 minutes over a month, and nobody sees it until someone runs the audit by hand. A daily number per principle makes the drift visible, and a before/after number shows whether a merged change helped.
+
+## Goals
+
+- One or two scores per audit, measured every night for each registry repo that has the score's source.
+- The scores live in the existing scorecard store (`src/core/scorecard.ts`, one row per repo, day and metric) and show on the scorecard page.
+- A score worse than its baseline by more than its band, three nights running, launches that audit's thread for that repo.
+
+## Non-goals
+
+- A latency score for the win-hunt audit. That needs app instrumentation first.
+- Editing bands in the UI. Bands live in config.
+- Changing merge policy. An audit thread merges under the repo's existing policy.
+
+## Anti-goals
+
+- An audit that launches every week because its band sits inside the score's normal noise.
+- A nightly run that spends LLM tokens on a score with a free source.
+
+## Scores
+
+| Audit | Metric | Source | LLM cost |
+|---|---|---|---|
+| tests-and-ci | `ci-median`: median PR workflow wall time, seconds | GitHub Actions runs, last 7 days | none |
+| tests-and-ci | `ci-unrelated-failure`: share of PR runs failing on a check the PR's diff does not touch | GitHub Actions runs and job logs | none |
+| stale-items | `open-items`: open issues plus open PRs | GitHub | none |
+| stale-items | `idle-items`: open items with no activity in 30 days | GitHub | none |
+| cost-perf | `cloud-cost`: month-to-date cloud spend, dollars | the repo's cloud billing API, read-only, with the profile the registry names | none |
+| compute-and-tools | `tool-wait`: hours agents waited on tool calls in the last 7 days | Claude Code and Codex transcripts on each agent machine, new files only | none |
+| history-evals | `eval-pass`: share of eval trials passed | `evals/` through `claude -p` (docketship#405) | about $2 a night |
+| slop | `slop-matches`: matches for the slop pattern catalog plus knip findings | `rg` with the catalog file, `knip` | none |
+
+`ScorecardDay` holds a rate (`hits` of `total`) or a time (`sumMs` over `total`). `cloud-cost`, `open-items`, `idle-items` and `slop-matches` are gauges, a value on a day; the builder decides whether a gauge gets its own column or fits the existing ones.
+
+A repo with no source for a score (no cloud profile, no `evals/`, no catalog) gets no row for it, never a zero.
+
+## Drift and launch
+
+- Baseline: the median of the score's previous 30 days. A score with fewer than 14 days of rows has no baseline and launches nothing.
+- Band: per metric in config, default 20% worse than baseline, with a per-metric minimum absolute change (for example 30 s for `ci-median`) so a small score cannot drift on noise.
+- Trigger: worse than baseline by more than the band on three consecutive nights.
+- Launch: the hub starts one audit thread for that audit and repo, using the audit's brief template, with the trigger numbers filled in.
+- Limits, checked in order. A failed check skips the launch and leaves the trigger armed for the next night:
+  1. no live thread or open PR for the same audit on the same repo;
+  2. at most one launch of the same audit on the same repo per 7 days;
+  3. at most 2 audit launches per night across the workspace;
+  4. the agent machine's 1-minute load under the readiness threshold.
+- Every launch and every skipped launch is a scorecard drill-down event naming the trigger numbers.
+
+## Brief templates
+
+Audit briefs ship in `src/templates/audits/<audit>.md`, with the house rules any docketship thread follows. A workspace can add private rules (cloud profiles to avoid, machine names, history paths) in `~/.config/docketship/audits/rules.md`, which the hub appends to every audit brief. Product templates carry no private names.
+
+## Left to the builder
+
+- How `ci-unrelated-failure` decides a failed check is unrelated to the diff (path ownership of the check, or the same check failing on develop that day).
+- Where the slop pattern catalog lives and its format.
+- How `tool-wait` reaches the hub from each agent machine (the agent link already reports machine facts).
+- The scorecard page layout for gauges and the drift marker; that is a design choice for the owner on a design-forks page.
+
+## Approaches
+
+1. **Hub scorecard metrics, measured by the nightly review, launched by hub automation (chosen).** Reuses the scorecard store, its page and drill-down, the nightly review's schedule, the hub's thread launch, and the readiness load check.
+2. **A standalone script on one machine** writing its own file and launching threads through T3. Faster to build, but a second store, no page, and nothing for a second machine.
+3. **A scheduled GitHub Actions workflow per repo.** Covers CI and items, but cannot read agent transcripts or launch local threads.
