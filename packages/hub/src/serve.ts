@@ -94,6 +94,7 @@ import { readSharedSentModel, THREAD_LAUNCH_SET } from '../../../src/launch/shar
 import { createStoreSentModels, pendingSentModels } from './launch-model.ts'
 import { createAdoptedPruner } from './adopted-prune.ts'
 import { createRowLogWrites, createRowWrites } from './row-writes.ts'
+import { isAuditBranch, launchDriftedAudits, type AuditLaunchPlan } from './audit-launch.ts'
 import { auditGitHub, measureAuditScores } from './audit-scores.ts'
 import { createScorecard, scorecardGitHub } from './scorecard.ts'
 import type { ScorecardDeps } from './scorecard-service.ts'
@@ -152,7 +153,7 @@ import type { HeldThread } from './thread-store.ts'
 import { noRoomReason, pickLaunchMachine, type MachineCandidate } from './launch-machine.ts'
 import { createPendingStarts } from './pending-starts.ts'
 import { autostartThreadCap, effectiveLimits, localThreadCap, parkAfterMinutesOf, type EffectiveLimits } from '../../../src/limits/effective.ts'
-import type { LoadReading } from '../../../src/limits/load-gate.ts'
+import { loadHoldOf, type LoadReading } from '../../../src/limits/load-gate.ts'
 import { limitsFromPrefs } from '../../../src/limits/store.ts'
 import { readGithubSnapshot } from './mirror-snapshot.ts'
 import { ghMergedPrs } from './bug-service.ts'
@@ -247,6 +248,10 @@ export interface HubServeOptions {
   usagePassMs?: number
   /** docketship#3314: the hub's `usage.aliases` config, an account key to the name its stored usage readings carry. Absent: `Account N`. */
   usageAliases?: Readonly<Record<string, string>>
+  /** docketship#409: the hub's `audits.bands` config, over the default band of each audit metric. Absent: every metric uses its default. */
+  auditBands?: NonNullable<Parameters<typeof launchDriftedAudits>[0]['bands']>
+  /** docketship#409: the text of the workspace's `audits/rules.md`, appended to every audit brief; null when the file does not exist. Absent: no rules text. */
+  auditRules?: () => Promise<string | null>
   /** docketship#2951: the feeds behind the pace chips of `GET /api/env` that the hub's own mirror does not hold: when each PR merged, and the default-branch workflow runs. Absent: the hub reads both through its `gh` (`env-feeds.ts`, #2982); with no `gh` the merges chip reads `learning` and no CI chip shows. */
   env?: Pick<NonNullable<HubOptions['env']>, 'mergedAt' | 'mergedByRepo' | 'ciRuns'>
   /** docketship#2956: what the hub reads and writes for a release: each repo's develop facts, and the promotion PR it opens when the owner answers `Release`. Absent: the hub reads them through its own `gh` (`release-sources.ts`, #3027); with no `gh` there is no Release card and no held line. */
@@ -1725,6 +1730,29 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
       measure: async () => {
         const result = await measureAuditScores({ repos: github.repos(), github: auditSource.github, store: auditSource.store, now: () => new Date((options.now ?? Date.now)()), warn: options.log })
         options.log(`hub audit scores: wrote ${result.wrote} rows${result.failed.length === 0 ? '' : `, ${result.failed.length} repos failed`}`)
+        // docketship#409: an audit whose score drifted three nights running gets its thread, within the launch limits.
+        if (launch === undefined) return
+        const machine = launch.defaultMachine
+        const drift = await launchDriftedAudits({
+          repos: github.repos(),
+          store: auditSource.store,
+          ...(options.auditBands === undefined ? {} : { bands: options.auditBands }),
+          now: () => new Date((options.now ?? Date.now)()),
+          rules: options.auditRules ?? (async () => null),
+          hasLiveWork: async (repo, audit) => {
+            const threads = (await link.list()).map(threadFactsOf)
+            if (threads.some((thread) => thread.settledAt === null && thread.archivedAt === null && thread.deletedAt === null && isAuditBranch(thread.branch ?? '', audit, repo))) return true
+            return (await github.snapshotRead.prs(repo)).some((pr) => pr.state === 'open' && isAuditBranch(pr.headRef, audit, repo))
+          },
+          load: () => {
+            const reading = machineLoad(machine)
+            const held = loadHoldOf(reading, storedLimits(machine, launch.config.maxThreads).maxLoad)
+            return reading === null || held === null ? null : { one: reading.one, max: held.maxLoad }
+          },
+          launch: (plan: AuditLaunchPlan) => (app.service('api/rows') as unknown as { auditThread(plan: AuditLaunchPlan): Promise<{ threadId: string }> }).auditThread(plan),
+          warn: options.log,
+        })
+        options.log(`hub audit launch: launched ${drift.launched.length}, skipped ${drift.skipped.length}`)
       },
     }),
     ...(options.nightlyEvals === undefined ? {} : { evals: options.nightlyEvals }),
@@ -1732,7 +1760,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     newId: randomUUID,
     warn: options.log,
   })
-  const app = createHubApp({ ...(statusReview === undefined ? {} : { statusReview: { sync: () => statusReview.sync(), records: () => recurringRecordsOf(STATUS_REVIEW_RULE), record: async (record) => { await automationWriter().record(randomUUID(), record); await ledger.settle() } } }), ...(lessonAutoPromote === undefined ? {} : { lessonAutoPromote: true }), mergeLaneChecks: batchProgress.get, recurring: { entriesOf: (repo: string) => github.repoFile(repo)?.recurring ?? [], recordsOf: recurringRecordsOf }, ...(asks === undefined ? {} : { asks }), ...(scorecardDayRows === undefined ? {} : { scorecardDayRows }), ...(options.hubStore === undefined ? {} : { scorecardRows: (query: { sinceDay: string; repo?: string }) => options.hubStore?.scorecard.window(query) ?? [] }), ...(options.hubStore === undefined ? {} : { scorecardEvents: (query: { sinceDay: string; repo: string }) => options.hubStore?.scorecard.events(query) ?? [] }), ...(options.now === undefined ? {} : { now: options.now }), liveWake, heal: { records: () => heal.all() }, frame, env, refresh, ...(bugs === undefined ? {} : { bugs }), ...(journal === undefined ? {} : { journal }), ...(options.presence === undefined ? {} : { presence: options.presence }), ...(options.log === undefined ? {} : { log: options.log }), ...(options.heap === undefined ? {} : { heap: options.heap }), ...(launch === undefined ? {} : { launch }), ...(githubWrites === undefined ? {} : { githubWrites }), token: options.token, version: options.version, ...(options.buildId === undefined ? {} : { buildId: options.buildId }), ...(options.allowCommands === true ? { budget: launch?.storyBudget ?? hubStoryBudget() } : {}), ...(options.hubStore === undefined ? {} : { lessons: options.hubStore.lessons }), stateStore: store, link, github, replay: { ledger: () => ledger.ledger() }, allowCommands: options.allowCommands === true, automation: automationWriter(), ...(options.corsOrigins === undefined ? {} : { corsOrigins: options.corsOrigins }), ...(options.t3Origins === undefined ? {} : { t3Origins: options.t3Origins }), ...(options.page === undefined ? {} : { page: options.page }), rows: readsIncremental ? { ...rows, incremental } : rows, settings: { readPrefs: () => readSharedPrefs(readOnlyView(options.store)), autostartLaunches: ledger.autostartLaunches, load: () => machineLoad(options.settings?.host ?? 'hub'), usage: () => frameSamples.latestUsage(), onModelSelectChange: () => frameSamples.refreshUsage(), connectedMachines: () => link.connected(), ...options.settings }, ...(runReadinessCheck === undefined ? {} : { readiness: { run: () => runReadinessCheck(readinessProbes), loop: startLoop } }), health: { registry: health, ...(options.storeProbe === undefined ? {} : { store: options.storeProbe, loop: startLoop }), relay, answerPass: () => answerPass?.stats() ?? { enabled: false, reason: options.answerPass === undefined ? 'hub config has no answerPass.command' : 'hub runs without --allow-commands or gh' }, ...(options.backfillIntervalMs === undefined ? {} : { backfillIntervalMs: options.backfillIntervalMs }), ...(options.environmentLabels === undefined ? {} : { environmentLabels: options.environmentLabels }) }, rowLog: (subject) => readSharedRowLog(readOnlyView(options.store), subject, options.log), ...(options.rowLogArchiveDir === undefined ? {} : { rowPath: rowPathReader(options.rowLogArchiveDir, options.log), rowFlow: rowFlowReader(options.rowLogArchiveDir, options.log) }) , allRowLog: (query) => readAllSharedRowLog(readOnlyView(options.store), { ...query, warn: options.log }) })
+  const app = createHubApp({ ...(statusReview === undefined ? {} : { statusReview: { sync: () => statusReview.sync(), records: () => recurringRecordsOf(STATUS_REVIEW_RULE), record: async (record) => { await automationWriter().record(randomUUID(), record); await ledger.settle() } } }), ...(lessonAutoPromote === undefined ? {} : { lessonAutoPromote: true }), mergeLaneChecks: batchProgress.get, recurring: { entriesOf: (repo: string) => github.repoFile(repo)?.recurring ?? [], recordsOf: recurringRecordsOf }, ...(asks === undefined ? {} : { asks }), ...(scorecardDayRows === undefined ? {} : { scorecardDayRows }), ...(options.hubStore === undefined ? {} : { scorecardRows: (query: { sinceDay: string; repo?: string }) => options.hubStore?.scorecard.window(query) ?? [] }), ...(options.hubStore === undefined ? {} : { scorecardEvents: (query: { sinceDay: string; repo: string }) => options.hubStore?.scorecard.events(query) ?? [] }), ...(options.hubStore === undefined ? {} : { scorecardAuditEvents: (query: { sinceDay: string; repo: string }) => options.hubStore?.scorecard.auditEvents(query) ?? [] }), ...(options.now === undefined ? {} : { now: options.now }), liveWake, heal: { records: () => heal.all() }, frame, env, refresh, ...(bugs === undefined ? {} : { bugs }), ...(journal === undefined ? {} : { journal }), ...(options.presence === undefined ? {} : { presence: options.presence }), ...(options.log === undefined ? {} : { log: options.log }), ...(options.heap === undefined ? {} : { heap: options.heap }), ...(launch === undefined ? {} : { launch }), ...(githubWrites === undefined ? {} : { githubWrites }), token: options.token, version: options.version, ...(options.buildId === undefined ? {} : { buildId: options.buildId }), ...(options.allowCommands === true ? { budget: launch?.storyBudget ?? hubStoryBudget() } : {}), ...(options.hubStore === undefined ? {} : { lessons: options.hubStore.lessons }), stateStore: store, link, github, replay: { ledger: () => ledger.ledger() }, allowCommands: options.allowCommands === true, automation: automationWriter(), ...(options.corsOrigins === undefined ? {} : { corsOrigins: options.corsOrigins }), ...(options.t3Origins === undefined ? {} : { t3Origins: options.t3Origins }), ...(options.page === undefined ? {} : { page: options.page }), rows: readsIncremental ? { ...rows, incremental } : rows, settings: { readPrefs: () => readSharedPrefs(readOnlyView(options.store)), autostartLaunches: ledger.autostartLaunches, load: () => machineLoad(options.settings?.host ?? 'hub'), usage: () => frameSamples.latestUsage(), onModelSelectChange: () => frameSamples.refreshUsage(), connectedMachines: () => link.connected(), ...options.settings }, ...(runReadinessCheck === undefined ? {} : { readiness: { run: () => runReadinessCheck(readinessProbes), loop: startLoop } }), health: { registry: health, ...(options.storeProbe === undefined ? {} : { store: options.storeProbe, loop: startLoop }), relay, answerPass: () => answerPass?.stats() ?? { enabled: false, reason: options.answerPass === undefined ? 'hub config has no answerPass.command' : 'hub runs without --allow-commands or gh' }, ...(options.backfillIntervalMs === undefined ? {} : { backfillIntervalMs: options.backfillIntervalMs }), ...(options.environmentLabels === undefined ? {} : { environmentLabels: options.environmentLabels }) }, rowLog: (subject) => readSharedRowLog(readOnlyView(options.store), subject, options.log), ...(options.rowLogArchiveDir === undefined ? {} : { rowPath: rowPathReader(options.rowLogArchiveDir, options.log), rowFlow: rowFlowReader(options.rowLogArchiveDir, options.log) }) , allRowLog: (query) => readAllSharedRowLog(readOnlyView(options.store), { ...query, warn: options.log }) })
   const attemptRows = app.service('api/rows') as unknown as { abandonAttemptsOnBudgetStop(story: string): Promise<void> }
   const statusRowsService = app.service('api/rows') as unknown as { find(params: { query: object }): Promise<{ data: StatusReviewRow[] }> }
   statusRowsOf = async (repo) => (await statusRowsService.find({ query: { repo, $limit: 5000, $select: ['key', 'kind', 'state', 'presentation'] } })).data

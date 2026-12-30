@@ -2,6 +2,7 @@
 // A real hub over an in-memory SQLite database; no `gh`, no T3.
 import { afterEach, describe, expect, it } from 'vitest'
 import { openHubStore } from '../../../src/adapters/hub-store.ts'
+import type { AuditEvent } from '../../../src/core/audit-drift.ts'
 import type { ScorecardDelta, ScorecardMetric } from '../../../src/core/scorecard.ts'
 import { startHubServer } from '../../../packages/hub/src/serve.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
@@ -18,9 +19,10 @@ let keys = 0
 const delta = (repo: string, day: string, metric: ScorecardMetric, hits: number, total: number, sumMs = 0): ScorecardDelta => ({ eventKey: `k${keys++}`, repo, day, metric, hits, total, sumMs })
 const event = (repo: string, day: string, metric: ScorecardMetric, number: number, title: string, hits: number, detail?: string): ScorecardDelta => ({ ...delta(repo, day, metric, hits, 1), number, title, ...(detail === undefined ? {} : { detail }) })
 
-async function startHub(seed: ScorecardDelta[]) {
+async function startHub(seed: ScorecardDelta[], auditEvents: AuditEvent[] = []) {
   const hubStore = openHubStore({ path: ':memory:' })
   for (const d of seed) hubStore.scorecard.add(d)
+  for (const e of auditEvents) hubStore.scorecard.putAuditEvent(e)
   const hub = await startHubServer({ port: 0, token: TOKEN, version: 'test', store: createMemoryStateStore(), repos: () => ['acme/app'], log: () => undefined, hubStore, now: () => NOW })
   cleanups.push(() => hub.stop())
   const get = (query: string) => fetch(`${hub.url}/api/scorecard${query}`, { headers: { Authorization: `Bearer ${TOKEN}` } })
@@ -95,6 +97,23 @@ describe('GET /api/scorecard', () => {
     expect(body.events[1]).toMatchObject({ title: 'hub launchd job sets MallocSpaceEfficient=1', detail: 'rerun, Fix 2', url: 'https://github.com/acme/app/pull/4053' })
     const plain = (await (await get('?repo=acme/app&days=14')).json()) as Record<string, unknown>
     expect(Object.keys(plain)).toEqual(['rows'])
+  })
+
+  // docketship#409: a launched audit and a skipped launch are events of the drill-down, with the limit that skipped it.
+  it('with events=true also answers the repo\'s audit launches and skipped launches, oldest first, each skip naming its limit', async () => {
+    const { get } = await startHub([], [
+      { repo: 'acme/app', day: '2026-11-23', audit: 'tests-and-ci', kind: 'skipped', limit: 'live-work', threadId: null, detail: 'Launch skipped, the audit has a live thread or an open PR on this repo. Trigger: ci-median 420 s' },
+      { repo: 'acme/app', day: '2026-11-24', audit: 'tests-and-ci', kind: 'launched', limit: null, threadId: 'thread-9', detail: 'Launched. Trigger: ci-median 430 s' },
+      // Another repo, and a day outside the window: neither is listed.
+      { repo: 'acme/other', day: '2026-11-24', audit: 'stale-items', kind: 'launched', limit: null, threadId: 'thread-1', detail: 'x' },
+      { repo: 'acme/app', day: '2026-10-01', audit: 'stale-items', kind: 'launched', limit: null, threadId: 'thread-0', detail: 'x' },
+    ])
+    const res = await get('?repo=acme/app&days=14&events=true')
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { auditEvents: AuditEvent[] }
+    expect(body.auditEvents.map((e) => `${e.day} ${e.audit} ${e.kind} ${e.limit}`)).toEqual(['2026-11-23 tests-and-ci skipped live-work', '2026-11-24 tests-and-ci launched null'])
+    expect(body.auditEvents[0]?.detail).toContain('ci-median 420 s')
+    expect(body.auditEvents[1]?.threadId).toBe('thread-9')
   })
 
   it('answers 400 for events=true with no repo, so a window of events stays one repo\'s', async () => {

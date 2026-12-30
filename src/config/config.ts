@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
+import { AUDIT_METRICS } from '../core/audit-scores.js'
 import { OwnerSchema, setOwner } from '../core/owner.js'
 import { RUNTIME_MODES } from '../core/runtime-modes.js'
 import { RepoAliasesSchema, setRepoAliases } from '../core/repo-alias.js'
@@ -194,6 +195,10 @@ export const ConfigSchema = z.object({
     .optional(),
   /** docketship#3314: `aliases` maps an account key (`accountKeyOf`, a 16-character hex id) to the name its stored usage readings carry instead of `Account N`. Read by the hub only; an agent never gets it. */
   usage: z.object({ aliases: z.record(z.string().min(1), z.string().min(1)).default({}) }).strict().optional(),
+  /** docketship#409 (reqts/audit-scores.md, "Drift and launch"): the band of an audit metric over its default (20% worse than baseline, with a minimum absolute change in the metric's unit: seconds for `ci-median`, a 0 to 1 share for `ci-unrelated-failure`, a count of items for the other two). Read by the hub only. */
+  audits: z.object({
+    bands: z.partialRecord(z.enum(AUDIT_METRICS as [string, ...string[]]), z.object({ percent: z.number().positive().optional(), minAbsolute: z.number().nonnegative().optional() }).strict()).default({}),
+  }).strict().optional(),
   /** docketship#1030: the shared state store behind the synced GitHub reader (`sqlite:<path>` or `memory:`). The bridge logs only its scheme. */
   stateStore: z.object({ url: z.string().min(1) }).optional(),
 })

@@ -54,6 +54,7 @@ import { LAUNCH_VISIBLE_MS, runningNow, type LaunchingEntry, type RunningView } 
 import { localThreadCap } from '../../../src/limits/effective.ts'
 import { ANSWER_FOOTER } from '../../../src/launch/runners.ts'
 import { retargetNode } from '../../../src/templates/templates.ts'
+import type { AuditLaunchPlan } from './audit-launch.ts'
 import type { PromoteThreadPlan } from './lesson-auto-promote.ts'
 import { answerMessage, approveMessage, cleanupMessage, defineMessage, discussMessage, firstMessage, promoteLessonMessage, reproMessage, reviewMessage, unblockMessage, verifyMessage } from '../../../src/templates/briefs.ts'
 import { SharedLaunchSchema } from '../../../src/launch/shared-ledger.ts'
@@ -1286,8 +1287,32 @@ export const createRowLaunchVerbs = (deps: RowLaunchDeps) => {
     return launched
   }
 
+  /**
+   * docketship#409: an audit's thread for a repo whose score drifted. Like Ask-why it is a launch with no row, started on the default machine; unlike Ask-why it works in the drifted repo's own checkout,
+   * on the branch the plan names. The launch runner's drift pass, in this process, is the only caller and has already checked its limits.
+   */
+  const auditThread = async (plan: AuditLaunchPlan): Promise<{ threadId: string }> => {
+    const repo = deps.repoNamed(plan.repo)
+    if (repo === undefined) throw new Conflict(`this hub serves no GitHub repo ${plan.repo}`)
+    const machine = options.defaultMachine
+    const settings = settingsOf(repo)
+    const id = `${plan.audit}-${plan.day.replaceAll('-', '')}`
+    const reply = await deps.link.launchOn(machine, {
+      title: plan.title,
+      brief: plan.brief,
+      modelSelection: wireOf(settings.modelSelection),
+      runtimeMode: settings.runtimeMode,
+      interactionMode: settings.interactionMode,
+      worktree: { strategy: 'new', ...(settings.baseBranch === undefined ? {} : { baseBranch: settings.baseBranch }), branch: plan.branch, prepare: { repo, id, title: repo, branchPrefix: 'audit' } },
+    })
+    const threadId = reply.threadId ?? reply.launch?.threadId
+    if (threadId === undefined) throw new Unavailable(`The agent of machine ${machine} started no thread for the ${plan.audit} audit of ${repo}`)
+    options.onLaunched?.(machine)
+    return { threadId }
+  }
+
   const verbs = Object.fromEntries(ROW_LAUNCH_VERBS.filter((v) => v !== 'start-now' && v !== 'start-attempts' && v !== 'relaunch-attempt').map((v) => [v, (data: unknown, params: Params) => run(v as LaunchOp, data, params)]))
-  return { ...verbs, cleanup, promoteThread, fixError, askWhy, 'start-attempts': startAttempts, 'relaunch-attempt': relaunchAttempt, 'start-now': startNow, approve: (data: unknown, params: Params) => run('approve', data, params) }
+  return { ...verbs, cleanup, promoteThread, auditThread, fixError, askWhy, 'start-attempts': startAttempts, 'relaunch-attempt': relaunchAttempt, 'start-now': startNow, approve: (data: unknown, params: Params) => run('approve', data, params) }
 }
 
 /** True when the row's the owner step is a label approval: `approve` then belongs to the GitHub block. */

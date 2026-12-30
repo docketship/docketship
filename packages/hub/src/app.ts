@@ -113,6 +113,8 @@ export interface HubOptions {
   scorecardRows?: ScorecardDeps['rows']
   /** docketship#4098: reads the scorecard's events for `GET /api/scorecard?events=true`. Absent: the read answers none. */
   scorecardEvents?: ScorecardDeps['events']
+  /** docketship#409: the audit launch events of the drill-down. */
+  scorecardAuditEvents?: ScorecardDeps['auditEvents']
   /** docketship#4097: the clock `GET /api/scorecard` counts its window from. Default: `Date.now`. */
   now?: () => number
   /** Where the `rows` service gets its clock, ledger and policy. Every field defaults to the real clock and an empty ledger and policy. */
@@ -784,7 +786,7 @@ export const createHubApp = (options: HubOptions) => {
     rows: rowsService,
     asks: new AsksService(options.asks ?? { list: async () => [], answer: async (threadId) => { throw new NotFound(`Thread ${threadId} holds no open ask`) }, onThreadChange: async () => undefined, scan: async () => undefined, backfill: async () => ({ answered: 0, remaining: 0 }) }),
     budget: new BudgetService(options.budget),
-    scorecard: new ScorecardService({ repos: () => github.repos(), prs: (repo) => github.snapshotRead.prs(repo), readBack: (repo, targets) => github.readBack(repo, targets), ...(options.scorecardDayRows === undefined ? {} : { dayRows: options.scorecardDayRows }), ...(options.scorecardRows === undefined ? {} : { rows: options.scorecardRows }), ...(options.scorecardEvents === undefined ? {} : { events: options.scorecardEvents }), ...(options.now === undefined ? {} : { now: options.now }) }),
+    scorecard: new ScorecardService({ repos: () => github.repos(), prs: (repo) => github.snapshotRead.prs(repo), readBack: (repo, targets) => github.readBack(repo, targets), ...(options.scorecardDayRows === undefined ? {} : { dayRows: options.scorecardDayRows }), ...(options.scorecardRows === undefined ? {} : { rows: options.scorecardRows }), ...(options.scorecardEvents === undefined ? {} : { events: options.scorecardEvents }), ...(options.scorecardAuditEvents === undefined ? {} : { auditEvents: options.scorecardAuditEvents }), ...(options.now === undefined ? {} : { now: options.now }) }),
     machine: new MachineService(machineFacts),
     machines: new MachinesService(link, options.machineProbeTimeoutMs === undefined ? {} : { probeTimeoutMs: options.machineProbeTimeoutMs }),
     sessions: new SessionsService(sessions),

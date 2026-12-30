@@ -61,6 +61,15 @@ Built in docketship#407 (the four GitHub-sourced scores, written by the nightly 
   4. the agent machine's 1-minute load under the readiness threshold.
 - Every launch and every skipped launch is a scorecard drill-down event naming the trigger numbers.
 
+Built in docketship#409:
+
+- `src/core/audit-drift.ts` (pure) decides drift and the limit that stops a launch; `packages/hub/src/audit-launch.ts` runs after the nightly review writes the scores and launches through `auditThread` (`row-launch-verbs.ts`), in the drifted repo, on branch `audit/<audit>-<yyyymmdd>-<repo slug>`.
+- The baseline is the median of the 30 days before the oldest of the three nights, so the nights under test do not move it. A night with no row breaks the run of three.
+- Two metrics of one audit that drift together (`ci-median`, `ci-unrelated-failure`) launch the audit once, with both triggers in the brief.
+- Live work is a thread not settled, archived or deleted, or an open PR, on a branch that starts `audit/<audit>-` and ends with the repo's slug. The load limit is the load gate's own limit for the default machine (`loadHoldOf`), and a machine with no load reading is not held.
+- Each night's outcome is one row of `scorecard_audit_event` (repo, day, audit): a launch with its thread id, or a skip naming the limit (`live-work`, `weekly-cap`, `nightly-cap`, `load`). `GET /api/scorecard?repo=&events=true` answers them as `auditEvents`. A launch stands for the night: a rerun writes nothing over it. A launch that throws writes no event, so the next run tries again.
+- Bands are config keys `audits.bands.<metric>` (`docs/configuration.md`). Templates: `tests-and-ci` and `stale-items`; #408 adds the other four with their metrics. The `stale-items` thread reports and parks a close decision; it closes nothing.
+
 ## Brief templates
 
 Audit briefs ship in `src/templates/audits/<audit>.md`, with the house rules any docketship thread follows. A workspace can add private rules (cloud profiles to avoid, machine names, history paths) in `~/.config/docketship/audits/rules.md`, which the hub appends to every audit brief. Product templates carry no private names.
