@@ -48,6 +48,14 @@ Built in docketship#407 (the four GitHub-sourced scores, written by the nightly 
 - Columns: `ci-median` holds the median in `sumMs` with `total` 1; `ci-unrelated-failure` holds `hits` unrelated runs of `total` PR runs that reached a verdict (`success` or `failure`); `open-items` holds the count in `total`; `idle-items` holds `hits` idle items of `total` open items.
 - A PR run is unrelated when it failed and the default branch failed a run of the same workflow on the same UTC day. A second measurement of the night replaces the first.
 
+Built in docketship#408 (the four sourced scores, written by the nightly status review through `src/core/audit-sources.ts` and `packages/hub/src/audit-sources.ts`, after the #407 scores):
+
+- Columns: `cloud-cost` holds the month-to-date dollars as whole cents in `total`; `tool-wait` holds milliseconds waited in `sumMs` over `total` finished tool calls, and a later run of the same UTC day adds to the day's row; `eval-pass` holds `hits` passed trials of `total` conclusive trials across the night's cases; `slop-matches` holds the catalog matches plus knip findings in `total`.
+- `cloud-cost`: a registry entry's `cloud_profile` (an AWS CLI profile name) selects the account. The hub runs `aws ce get-cost-and-usage --profile <profile>` for the month so far. An entry with no `cloud_profile` gets no row; a failed read writes no row and names the repo in the hub log.
+- `tool-wait`: the hub reads Claude Code transcripts under `~/.claude/projects` and each swapped account's `projects` on its own machine, including `subagents/` files. A per-file cursor (a scorecard fact) holds the byte offset read and the tool calls still open, so a run over unchanged files reads nothing and a call opened in one run is paired with its answer in the next. A file is credited to the registry repo whose checkout holds its `cwd` (the checkout, its `.worktrees/`, or `.t3/worktrees/<checkout name>/`). Waits on `AskUserQuestion`, `Agent`, `Task`, `ExitPlanMode` and `ScheduleWakeup` are not tool waits. A file untouched for 7 days that no earlier run saw is not read.
+- `eval-pass`: the status review passes its eval night to the measurement; the row goes to each registry repo whose checkout holds `evals/run.ts`. A night with no score writes no row.
+- `slop-matches`: one `rg --count-matches` over the checkout with the patterns of `SLOP_CATALOG` (`src/core/audit-sources.ts`) in TypeScript and JavaScript files outside tests, `node_modules`, `dist` and `.worktrees`, plus `pnpm exec knip --reporter json` where the checkout configures knip. A checkout that is not on the hub machine gets no row.
+
 ## Drift and launch
 
 - Baseline: the median of the score's previous 30 days. A score with fewer than 14 days of rows has no baseline and launches nothing.
@@ -77,8 +85,8 @@ Audit briefs ship in `src/templates/audits/<audit>.md`, with the house rules any
 ## Left to the builder
 
 - How `ci-unrelated-failure` decides a failed check is unrelated to the diff: decided in #407 (the same workflow failing on the default branch that day); path ownership of the check stays open.
-- Where the slop pattern catalog lives and its format.
-- How `tool-wait` reaches the hub from each agent machine (the agent link already reports machine facts).
+- Where the slop pattern catalog lives and its format: decided in #408 (a typed list in `src/core/audit-sources.ts`; a repo adds no patterns).
+- How `tool-wait` reaches the hub from each agent machine: #408 reads the hub machine's own transcripts only; a transcript on another agent machine stays open (the agent link already reports machine facts), as does Codex transcripts' format.
 - The scorecard page layout for gauges and the drift marker; that is a design choice for the owner on a design-forks page.
 
 ## Approaches

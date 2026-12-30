@@ -248,6 +248,7 @@ Private rules for the launched threads (cloud profiles to avoid, machine names, 
 | `short` | string | none | A short name for the repo. |
 | `tracker` | string | none | `github <owner>/<repo>`: where the repo's issues live. |
 | `write_epic_ids` | boolean | `false` | `true` lets the hub store an epic's short code as the `id:` line of the epic's body. |
+| `cloud_profile` | string | none | An AWS CLI profile name. The nightly status review reads that account's month-to-date spend (read-only, through Cost Explorer) and records it as the repo's `cloud-cost` score. A repo without it gets no `cloud-cost` row. |
 | `risk`, `story_default`, `stale_after`, `epic_stale_after`, `stall_limit`, `merge_window`, `auto_merge`, `scope_risk`, `merge_hold`, `autostart`, `approval_labels`, `holds`, `answer_pass`, `trusted_authors`, `fix` | see "Repo policy" | see "Repo policy" | The repo policy keys. A key the entry leaves out takes the workspace default config's value. |
 
 ## Repo policy
