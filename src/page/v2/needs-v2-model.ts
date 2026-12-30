@@ -129,3 +129,34 @@ export function linkedLabel(row: Pick<AttentionRow, 'kind' | 'key' | 'title'>): 
   const number = keyNumber(row.key)
   return [row.kind === 'pr' ? 'PR' : 'Story', number === null ? '' : `#${number}`, row.title ?? ''].filter((part) => part !== '').join(' ')
 }
+
+/** Builds a self-contained, zero-context Markdown prompt so a user can paste any Needs-you card into a fresh T3 thread and work through it step by step. */
+export function t3PromptForCard(row: AttentionRow, d: Decision | null): string {
+  const num = keyNumber(row.key)
+  const ref = `${row.repo}${num === null ? '' : `#${num}`}`
+  const lines: string[] = [`# ${ref}${row.title ? `: ${row.title}` : ''}`]
+  if (row.url) lines.push(`URL: ${row.url}`)
+  const project = 'project' in row && typeof (row as { project?: unknown }).project === 'string' ? (row as { project: string }).project : ''
+  if (project !== '') lines.push(`Checkout: ${project}`)
+  const ask = d?.question?.trim() || row.presentation.label?.trim() || ''
+  if (ask !== '') lines.push('', '## Ask', ask)
+  if (d?.why && d.why.trim() !== '') lines.push('', '## Why this needs me', d.why.trim())
+  if (d?.recommendation && d.recommendation.trim() !== '') lines.push('', '## Claude recommendation', d.recommendation.trim())
+  const run = d?.ownerRun
+  if (run !== undefined) {
+    lines.push('', '## Hands-on step')
+    if (run.where !== null) lines.push(`- Where: ${run.where}`)
+    if (run.when !== null) lines.push(`- When: ${run.when}`)
+    if (run.steps !== undefined && run.steps.length > 0) {
+      lines.push('- Steps:')
+      for (let i = 0; i < run.steps.length; i += 1) lines.push(`  ${i + 1}. ${run.steps[i]}`)
+    }
+    if (run.commands.length > 0) {
+      lines.push('- Commands:', '```sh', ...run.commands, '```')
+    }
+    if (run.changes !== null) lines.push(`- Changes: ${run.changes}`)
+    if (run.pasteBack !== null) lines.push(`- Paste back: ${run.pasteBack}`)
+  }
+  lines.push('', 'Work through this with me step by step from zero context. Confirm before running any irreversible or production action.')
+  return lines.join('\n')
+}

@@ -35,7 +35,7 @@ import { FRAME, hiddenNeedsOf, MONO, MoreLinks, Panel, st, StatusLine, useV2Them
 import { Skeleton } from './skeleton.js'
 import { AGE_LABELS } from '../../core/needs-board.js'
 import { contextOf, goalOf, storyKeyOf, storyRefOf, type ContextRead } from './needs-v2-context.js'
-import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, linkedIndexes, linkedLabel, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, withSubject, type QueueItem } from './needs-v2-model.js'
+import { actionOpOf, ageDays, evidenceSources, applyNeedsUrl, flaggedIssueOf, keyNumber, keyTail, landOn, linkedIndexes, linkedLabel, needsStatus, nextInBucket, parseNeedsUrl, positionInBucket, t3PromptForCard, withSubject, type QueueItem } from './needs-v2-model.js'
 import { FRESH_MS, markReadsStale, readEntry, writeEntry } from './read-cache.js'
 import { startVisiblePoll } from './visible-poll.js'
 import { RememberOpenProvider, useRememberedOpen } from './remembered-open.js'
@@ -387,6 +387,22 @@ function LastMessageBlock({ steps, repo }: { steps: NonNullable<Decision['lastMe
       {steps.links.length === 0 ? null : <ul data-last-message-links style={st('margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere')}>{steps.links.map((href) => <li key={href}><a href={href} target="_blank" rel="noreferrer" style={st('color: inherit; text-decoration: underline')}>{href}</a></li>)}</ul>}
     </section>
   )
+}
+
+/** Copies a zero-context prompt for spinning up a fresh T3 thread on this card, with a 2 s Hitstop acknowledgement (Interface Rules 2 & 8). */
+function CopyT3Button({ text }: { text: string }): JSX.Element {
+  const [label, setLabel] = useState('Copy for T3')
+  const timer = useRef<number | null>(null)
+  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current) }, [])
+  const flash = (next: string): void => {
+    setLabel(next)
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => { setLabel('Copy for T3'); timer.current = null }, 2000)
+  }
+  const copy = (): void => {
+    void Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => flash('Copied'), () => flash('Copy failed'))
+  }
+  return <button type="button" className="v2-ghost" title="Copy a zero-context prompt for a new T3 thread" onClick={copy}>{label}</button>
 }
 
 /** `Rich` text whose bare http(s) URLs open in a new tab; the punctuation after a URL stays outside its link. */
@@ -1084,6 +1100,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   ? <button key={op} type="button" className="v2-ghost" disabled={lock.locked} onClick={() => hold(op)}>{OP_LABEL[op]}</button>
                   : <Press key={op} kind="ghost" onPress={() => send(op)}>{OP_LABEL[op] ?? op}</Press>)) : null}
                 {rowOps.includes('discuss') ? <button type="button" className="v2-ghost" disabled={lock.locked} title="Open this card's thread, or start a discussion thread with the card's context" onClick={discuss}>Discuss in T3</button> : null}
+                {hasActButtons ? <CopyT3Button text={t3PromptForCard(row, d)} /> : null}
                 {row.url ? <a className="v2-ghost v2-nd-open" href={row.url} target="_blank" rel="noreferrer" title={row.kind === 'pr' ? 'Open the PR on GitHub in a new tab' : 'Open the issue on GitHub in a new tab'}>{row.kind === 'pr' ? 'Open PR ↗' : 'Open issue ↗'}</a> : null}
               </div>
               <button type="button" className="v2-cap v2-nd-flag" title="Flag this card as wrong, so it is re-checked" disabled={flag !== null || lock.locked} onClick={() => setFlag({ text: cardRef.current?.innerText ?? cardRef.current?.textContent ?? '', note: '' })}>⚑ FLAG</button>

@@ -118,8 +118,26 @@ describe('a task card with no how-to yet keeps its Done button inside DO THIS (d
     const act = [...document.querySelectorAll('.v2-nd-act-buttons button, .v2-nd-act-buttons a')].map((b) => b.textContent)
     expect(act).toContain('Settle thread')
     expect(act).toContain('Discuss in T3')
+    expect(act).toContain('Copy for T3')
     expect(act).not.toContain('Done, continue the thread')
     expect(act).not.toContain('Send it through T3')
+  })
+
+  it('Copy for T3 copies a zero-context prompt including commands and steps and shows Copied acknowledgement', async () => {
+    const writes: string[] = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => { writes.push(text) } },
+    })
+    show(taskWithRun())
+    const btn = await screen.findByRole('button', { name: 'Copy for T3' })
+    fireEvent.click(btn)
+    await waitFor(() => expect(btn.textContent).toBe('Copied'))
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toContain('acme/app#279')
+    expect(writes[0]).toContain(COMMAND)
+    expect(writes[0]).toContain('1. Open a shell on a host inside the VPC.')
+    expect(writes[0]).toContain('Paste back: the last 20 lines of the dry run output')
   })
 
   it('still prints the Press Done note, and Done sends the step to the thread', async () => {

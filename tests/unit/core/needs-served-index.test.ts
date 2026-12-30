@@ -160,4 +160,50 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting'])
     expect(served[1]!.presentation.label).toBe('Waiting: PR x/y#3810 already has its own card in Needs you')
   })
+
+  it('collapses duplicate provider auth outage cards across rows to one card', () => {
+    const authErr = (key: string, repo: string) => ({
+      key,
+      kind: 'story' as const,
+      repo,
+      state: {
+        kind: 'busy',
+        facts: { kind: 'ready' },
+        work: {
+          kind: 'ended',
+          thread: { threadId: `t-${key}` },
+          ending: { kind: 'errored', status: 'failed', error: 'Claude could not authenticate. Sign in to Claude Code in this provider\'s settings, or run `claude auth login`.' },
+          draining: false,
+        },
+      },
+      presentation: {
+        section: 'needs-you',
+        need: 'fix',
+        label: 'Run failed: Claude could not authenticate. Sign in to Claude Code in this provider\'s settings, or run `claude auth login`…',
+        actions: [{ op: 'start-new' }, { op: 'open-issue' }],
+        decision: { question: 'Run failed: Claude could not authenticate. Try again?', why: 'The run ended on an error before it finished.', options: [] },
+      },
+    }) as unknown as ServedRow
+    const first = authErr('epic:o/r#5', 'o/r')
+    const second = authErr('story:x/y#4128', 'x/y')
+    const third = authErr('story:x/y#4129', 'x/y')
+    const served = withServedNeeds([first, second, third], [first, second, third])
+    expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting', 'waiting'])
+    expect(served[1]!.presentation.label).toBe('Waiting: same provider auth outage already shown on #5')
+    expect(served[2]!.presentation.label).toBe('Waiting: same provider auth outage already shown on #5')
+  })
+
+  it('collapses asking-state 403 credential outage cards even when presentation.need is not fix', () => {
+    const ask403 = (key: string) => row(key, 'pr', {
+      section: 'needs-you',
+      need: 'answer',
+      label: 'Asking: Claude cannot post it: the docketship App token lookup returned 403 "A api-write credential does not reach repos/:owner/:name:token" three times.',
+      decision: { question: 'How should the review get posted?', why: 'The thread asked this and waits until you answer it.', options: [] } as unknown as Presentation['decision'],
+    })
+    const a = ask403('pr:o/r#1091')
+    const b = ask403('pr:o/r#1092')
+    const served = withServedNeeds([a, b], [a, b])
+    expect(served.map((r) => r.presentation.section)).toEqual(['needs-you', 'waiting'])
+    expect(served[1]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #1091')
+  })
 })

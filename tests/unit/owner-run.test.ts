@@ -167,6 +167,51 @@ describe('withAbsoluteCd: Hands-on commands always start with a full-path cd', (
     ])
   })
 
+  it('replaces angle-bracket placeholder cd targets with the checkout root without breaking shell quoting', () => {
+    expect(withAbsoluteCd(['cd <path-to-repo-checkout>', 'node scripts/check.mjs'], ROOT)).toEqual([
+      'cd /work/widgets',
+      'node scripts/check.mjs',
+    ])
+    expect(withAbsoluteCd(['cd <repo root> && for s in a b; do echo "$s"; done'], ROOT)).toEqual([
+      'cd /work/widgets && for s in a b; do echo "$s"; done',
+    ])
+    expect(withAbsoluteCd(['cd "<path-to-app>" && npm test'], '/work/My Repos/widgets')).toEqual([
+      "cd '/work/My Repos/widgets' && npm test",
+    ])
+  })
+
+  it('strips raw docketship HTML marker comments from parsed and normalized ownerRun fields', () => {
+    const rawBlock = [
+      '- Run:',
+      '  1. Rotate the token in the console.',
+      '  2. Comment with the date. <!-- docketship:questions [{"question":"Rotated?","header":"Token","options":[{"label":"Yes"}]}] -->',
+      '- Where: Your laptop <!-- docketship:questions [] -->',
+      '- Paste back: Service name and date <!-- docketship:brief {} -->',
+    ].join('\n')
+    const parsed = parseOwnerRun(rawBlock)
+    expect(parsed?.steps).toEqual(['Rotate the token in the console.', 'Comment with the date.'])
+    expect(parsed?.where).toBe('Your laptop')
+    expect(parsed?.pasteBack).toBe('Service name and date')
+
+    const cachedDecision = {
+      question: 'Rotate the token?',
+      why: 'w',
+      options: [],
+      ownerRun: {
+        commands: [],
+        steps: ['Comment with the date. <!-- docketship:questions [{"question":"Rotated?"}] -->'],
+        where: 'Laptop <!-- docketship:questions [] -->',
+        when: null,
+        changes: null,
+        pasteBack: 'Date <!-- docketship:brief {} -->',
+      },
+    }
+    const normalized = withAbsoluteCdDecision(cachedDecision as never, ROOT)
+    expect(normalized.ownerRun?.steps).toEqual(['Comment with the date.'])
+    expect(normalized.ownerRun?.where).toBe('Laptop')
+    expect(normalized.ownerRun?.pasteBack).toBe('Date')
+  })
+
   it('normalizes multi-line command blocks and buildPageRows ownerRun commands from row.project', () => {
     expect(withAbsoluteCdBlock('cd infra/platform\npulumi up', ROOT)).toBe('cd /work/widgets/infra/platform\npulumi up')
     const brief = parseBriefComment(`<!-- docketship:brief {} -->\n${BRIEF_1353}`)

@@ -36,19 +36,29 @@ interface SiblingIndex {
   repos: ReadonlySet<string>
   byNumber: ReadonlyMap<string, ReadonlyMap<number, readonly ServedRow[]>>
   first403ByRepo: ReadonlyMap<string, string>
+  firstAuthOutageKey: string | null
 }
 
 const numberOfKey = (key: string): number => Number(/#(\d+)$/.exec(key)?.[1] ?? NaN)
 
 const CREDENTIAL_403_SOURCES = ['gh-token', 'docketship app', 'installation token', 'application token', 'token lookup'] as const
+const AUTH_OUTAGE_MARKERS = ['could not authenticate', 'claude auth login', 'sign in to claude code'] as const
 
 /** True when a Needs-you card reports a hub/app credential 403 outage. */
 function isCredential403Card(row: ServedRow): boolean {
   if (row.presentation.staleFault?.id === 'hub-403') return true
-  if (row.presentation.need !== 'fix') return false
   const text = `${row.presentation.label}\n${row.presentation.decision?.question ?? ''}\n${row.presentation.decision?.why ?? ''}`.toLowerCase()
   if (text.includes('credential does not reach') || text.includes('resource not accessible by integration')) return true
   return text.includes('403') && CREDENTIAL_403_SOURCES.some((src) => text.includes(src))
+}
+
+/** True when a Needs-you card reports a provider authentication outage (e.g. expired CLI auth). */
+function isProviderAuthOutageCard(row: ServedRow): boolean {
+  const errorText = row.state.kind === 'busy' && row.state.work.kind === 'ended' && row.state.work.ending.kind === 'errored'
+    ? row.state.work.ending.error
+    : ''
+  const text = `${row.presentation.label}\n${row.presentation.decision?.question ?? ''}\n${errorText}`.toLowerCase()
+  return AUTH_OUTAGE_MARKERS.some((marker) => text.includes(marker))
 }
 
 function keyOrder(a: string, b: string): number {
@@ -62,13 +72,18 @@ function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string
   const repos = new Set<string>()
   const byNumber = new Map<string, Map<number, ServedRow[]>>()
   const first403ByRepo = new Map<string, string>()
+  let firstAuthOutageKey: string | null = null
   for (const s of siblings) {
     const repo = s.repo.toLowerCase()
     repos.add(repo)
     const checked = live?.get(s.key)?.state
-    if (s.presentation.section === 'needs-you' && (checked === undefined || checked === 'open') && isCredential403Card(s)) {
+    const openNeed = s.presentation.section === 'needs-you' && (checked === undefined || checked === 'open')
+    if (openNeed && isCredential403Card(s)) {
       const held = first403ByRepo.get(repo)
       if (held === undefined || keyOrder(s.key, held) < 0) first403ByRepo.set(repo, s.key)
+    }
+    if (openNeed && isProviderAuthOutageCard(s)) {
+      if (firstAuthOutageKey === null || keyOrder(s.key, firstAuthOutageKey) < 0) firstAuthOutageKey = s.key
     }
     const n = numberOfKey(s.key)
     if (Number.isNaN(n)) continue
@@ -78,7 +93,7 @@ function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string
     if (held === undefined) numbers.set(n, [s])
     else held.push(s)
   }
-  return { repos, byNumber, first403ByRepo }
+  return { repos, byNumber, first403ByRepo, firstAuthOutageKey }
 }
 
 const URL_END = new Set([' ', '\t', '\n', '\r', ')', ']', '>', ',', "'", '"', '`'])
@@ -139,6 +154,9 @@ function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<
   }
   const own = numberOfKey(row.key)
   const repo = row.repo.toLowerCase()
+  if (isProviderAuthOutageCard(row) && siblings.firstAuthOutageKey !== null && siblings.firstAuthOutageKey !== row.key) {
+    return `same provider auth outage already shown on ${refOf(siblings.firstAuthOutageKey)}`
+  }
   if (isCredential403Card(row)) {
     const first = siblings.first403ByRepo.get(repo)
     if (first !== undefined && first !== row.key) return `same repo 403 outage already shown on ${refOf(first)}`
