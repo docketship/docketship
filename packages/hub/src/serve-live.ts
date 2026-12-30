@@ -56,7 +56,7 @@ import { holderId } from '../../core/src/lease.js'
 import { createModelPolicy } from '../../../src/config/model-policy.js'
 import { createRepoPolicy } from '../../../src/config/repo-policy.js'
 import { resolveProviders } from '../../../src/t3/provider-cache.js'
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import type { ApprovedCard } from '../../../src/core/approved-cards.ts'
 import { resolveDocsPath, resolvePagePaths } from '../../../src/cli/page-paths.ts'
@@ -65,6 +65,9 @@ import { messageInputsOf } from './message-inputs-live.ts'
 import { startOwnerLeaseLoop } from './owner-lease-loop.ts'
 import { envFromFile } from '../../../src/model-select/env-file.ts'
 import { createLiveNightlyEvals } from './nightly-evals-live.ts'
+import { awsBilling, slopSource, transcriptFiles } from './audit-sources-live.ts'
+import type { SourcedRepo } from './audit-sources.ts'
+import { transcriptRoots } from '../../../src/producer/threads/transcripts.js'
 import { startHubServer, type HubServeOptions } from './serve.ts'
 import { startShutdownDeadline } from './shutdown-deadline.ts'
 import type { HubServeCliOptions } from './cli.ts'
@@ -187,6 +190,19 @@ export function trackedProjectsOf(projects: () => RegistryProject[]): () => Arra
     const repo = parseGithubRepo(project.tracker ?? null)
     return repo === null ? [] : [{ dir: project.dir, repo }]
   })
+}
+
+/**
+ * docketship#408: the registry repos as the nightly scores beyond GitHub read them: `owner/repo`, the checkout, and the cloud profile the entry names.
+ * `evalRepos` is the subset whose checkout holds `evals/run.ts`, the repos the night's eval run covers.
+ */
+export function auditSourcedReposOf(projects: () => RegistryProject[], hasEvals: (dir: string) => boolean = (dir) => existsSync(join(dir, 'evals', 'run.ts'))): { repos: () => SourcedRepo[]; evalRepos: () => string[] } {
+  const repos = (): SourcedRepo[] =>
+    projects().flatMap((project) => {
+      const repo = parseGithubRepo(project.tracker ?? null)
+      return repo === null ? [] : [{ repo, ...(project.dir === '' ? {} : { dir: project.dir }), ...(project.cloud_profile === undefined ? {} : { cloudProfile: project.cloud_profile }) }]
+    })
+  return { repos, evalRepos: () => repos().flatMap((entry) => (entry.dir !== undefined && hasEvals(entry.dir) ? [entry.repo] : [])) }
 }
 
 /** Epic prefixes by repo from the develop commit of the registry checkout that tracks it, as the bridge's ladder ids read them. An unreadable commit warns and leaves the GitHub-side prefix. */
@@ -549,6 +565,13 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
     rowLogArchiveDir: join(config.stateDir, 'row-log-archive'),
     // docketship#405: the status review's nightly eval run writes under `<stateDir>/evals`.
     nightlyEvals: createLiveNightlyEvals(config.stateDir),
+    // docketship#408: the nightly review also records cloud-cost, tool-wait, eval-pass and slop-matches for each repo that has the source.
+    auditSources: {
+      ...auditSourcedReposOf(projects),
+      billing: awsBilling((file, args, opts) => ports().env.run(file, args, opts), () => new Date(Date.now())),
+      transcripts: transcriptFiles(transcriptRoots),
+      slop: slopSource((file, args, opts) => ports().env.run(file, args, opts)),
+    },
     // docketship#3986: `GET /api/hub-resource/heap`.
     heap: createHeapReader(),
     resource: {

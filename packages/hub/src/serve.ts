@@ -96,6 +96,8 @@ import { createAdoptedPruner } from './adopted-prune.ts'
 import { createRowLogWrites, createRowWrites } from './row-writes.ts'
 import { isAuditBranch, launchDriftedAudits, type AuditLaunchPlan } from './audit-launch.ts'
 import { auditGitHub, measureAuditScores } from './audit-scores.ts'
+import type { EvalNightReport } from '../../../src/core/eval-scores.ts'
+import { measureSourcedScores, type CloudBilling, type SlopSource, type SourcedRepo, type TranscriptSource } from './audit-sources.ts'
 import { createScorecard, scorecardGitHub } from './scorecard.ts'
 import type { ScorecardDeps } from './scorecard-service.ts'
 import { readRowLogArchive, type ArchivedEntry } from './rows/row-log-archive.ts'
@@ -349,6 +351,8 @@ export interface HubServeOptions {
   rowLogArchiveDir?: string
   /** docketship#405: scores `evals/` once per status review. Absent: the review's report carries no eval scores. */
   nightlyEvals?: NightlyEvals
+  /** docketship#408: the sources of the audit scores beyond GitHub (cloud-cost, tool-wait, eval-pass, slop-matches). Absent, or without a store: the nightly review writes none of them. */
+  auditSources?: { repos: () => SourcedRepo[]; evalRepos: () => string[]; billing: CloudBilling; transcripts: TranscriptSource; slop: SlopSource }
   /** docketship#2867: how long the start waits for the state store's reads before it opens the port anyway. A step still waiting then finishes after the listener opens. Default 5 seconds. */
   storeWaitMs?: number
 }
@@ -1707,6 +1711,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     retry: (key: string) => statusReviewRetry(key),
   }
   const auditSource = options.hubStore === undefined || options.gh === undefined ? undefined : { github: auditGitHub(options.gh), store: options.hubStore.scorecard }
+  const sourcedScores = options.hubStore === undefined || options.auditSources === undefined ? undefined : { ...options.auditSources, store: options.hubStore.scorecard }
   const statusReview = options.allowCommands !== true ? undefined : createStatusReview({
     deadlines: createRowDeadlines({
       now: () => (options.now ?? Date.now)(),
@@ -1726,18 +1731,26 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     collect: () => collectStatus(),
     ...(statusRepairs === undefined ? {} : { repairs: statusRepairs }),
     // docketship#407: the nightly review also measures the GitHub-sourced audit scores of every registry repo, when the hub keeps a store and has a `gh`.
-    ...(auditSource === undefined ? {} : {
-      measure: async () => {
-        const result = await measureAuditScores({ repos: github.repos(), github: auditSource.github, store: auditSource.store, now: () => new Date((options.now ?? Date.now)()), warn: options.log })
-        options.log(`hub audit scores: wrote ${result.wrote} rows${result.failed.length === 0 ? '' : `, ${result.failed.length} repos failed`}`)
+    // docketship#408: and the scores whose source is billing, transcripts, the night's evals or the slop catalog, for each repo that has the source.
+    ...(auditSource === undefined && sourcedScores === undefined ? {} : {
+      measure: async (night: { evals: EvalNightReport | undefined }) => {
+        const now = () => new Date((options.now ?? Date.now)())
+        if (auditSource !== undefined) {
+          const result = await measureAuditScores({ repos: github.repos(), github: auditSource.github, store: auditSource.store, now, warn: options.log })
+          options.log(`hub audit scores: wrote ${result.wrote} rows${result.failed.length === 0 ? '' : `, ${result.failed.length} repos failed`}`)
+        }
+        if (sourcedScores !== undefined) {
+          const result = await measureSourcedScores({ repos: sourcedScores.repos(), billing: sourcedScores.billing, transcripts: sourcedScores.transcripts, evals: night.evals, evalRepos: sourcedScores.evalRepos(), slop: sourcedScores.slop, store: sourcedScores.store, now, warn: options.log })
+          options.log(`hub audit sources: wrote ${result.wrote} rows${result.failed.length === 0 ? '' : `, ${result.failed.length} repos failed`}`)
+        }
         // docketship#409: an audit whose score drifted three nights running gets its thread, within the launch limits.
-        if (launch === undefined) return
+        if (auditSource === undefined || launch === undefined) return
         const machine = launch.defaultMachine
         const drift = await launchDriftedAudits({
           repos: github.repos(),
           store: auditSource.store,
           ...(options.auditBands === undefined ? {} : { bands: options.auditBands }),
-          now: () => new Date((options.now ?? Date.now)()),
+          now,
           rules: options.auditRules ?? (async () => null),
           hasLiveWork: async (repo, audit) => {
             const threads = (await link.list()).map(threadFactsOf)

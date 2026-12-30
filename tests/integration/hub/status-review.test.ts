@@ -45,7 +45,7 @@ function world(start: number, setting: StatusReviewSetting) {
   const held: { setting: StatusReviewSetting; evals?: { night(dueAt: string): Promise<EvalNightReport> } } = { setting: setting }
   const collected = { calls: 0, failing: false }
   // docketship#407: the due instants the nightly score measurement ran for, and whether it throws.
-  const measured = { at: [] as string[], failing: false }
+  const measured = { at: [] as string[], failing: false, evals: [] as Array<EvalNightReport | undefined> }
   // A PR whose review names an old head: one stall, so a report has something to list.
   const input: { -readonly [K in keyof StatusReviewInput]: StatusReviewInput[K] } = {
     now: new Date(start),
@@ -87,7 +87,7 @@ function world(start: number, setting: StatusReviewSetting) {
       setting: async () => held.setting,
       recordsOf: (subject) => automation.filter((r) => r.threadId === subject),
       record: async (rec) => void automation.push(rec),
-      measure: async () => { if (measured.failing) throw new Error('gh: HTTP 403'); measured.at.push(new Date(clock.at).toISOString()) },
+      measure: async (night) => { if (measured.failing) throw new Error('gh: HTTP 403'); measured.at.push(new Date(clock.at).toISOString()); measured.evals.push(night.evals) },
       collect: async () => { collected.calls += 1; if (collected.failing) throw new Error('gh: HTTP 502'); return { ...input, now: new Date(clock.at) } },
       now: () => clock.at,
       newId: () => `${name}-${automation.length}`,
@@ -473,6 +473,16 @@ describe('the nightly review acts on what it finds and asks nothing', () => {
     expect(asked).toEqual(['2026-12-21T09:00:00.000Z'])
     expect(value.evals).toEqual(night)
     expect(reviewSummary(value as Parameters<typeof reviewSummary>[0]).map((l) => l.text)).toContain('ship-chained-on-check fell from 3/3 to 1/3')
+    // docketship#408: the same night reaches the score measurement, which turns it into the eval-pass score.
+    expect(w.measured.evals).toEqual([night])
+  })
+
+  it('hands the score measurement no eval night while the hub has no eval hook', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    const hub = w.hub('hub-a')
+    await hub.review.sync()
+    await hub.advance(NINE)
+    expect(w.measured.evals).toEqual([undefined])
   })
 
   it('runs the evals once per due instant: a second hub that finds the claim held runs none', async () => {

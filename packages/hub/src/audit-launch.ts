@@ -1,10 +1,9 @@
 // docketship#409 (reqts/audit-scores.md, "Drift and launch" and "Brief templates"): after the nightly review writes the audit scores, an audit whose score is worse than its 30-day median by more than its
 // band on three nights in a row gets one thread for that repo. The launch, the live-work lookup, the load reading and the rules file are ports, so a test passes fakes and no test starts a thread.
 // A launch and a skipped launch are each an `AuditEvent` of the scorecard store; a skip leaves the trigger armed, so the next night evaluates the same rows again.
-import { AUDIT_METRICS, type AuditMetric } from '../../../src/core/audit-scores.ts'
 import {
-  bandOf, describeDrift, driftOf, failedLimit,
-  type AuditBand, type AuditDrift, type AuditEvent, type AuditName, type LaunchLimit,
+  bandOf, describeDrift, DRIFT_METRICS, driftOf, failedLimit,
+  type AuditBand, type AuditDrift, type AuditEvent, type AuditName, type DriftMetric, type LaunchLimit,
 } from '../../../src/core/audit-drift.ts'
 import { dayOf } from '../../../src/core/scorecard.ts'
 import { titleSlug, worktreeNames } from '../../../src/launch/worktree.ts'
@@ -33,7 +32,7 @@ export interface AuditLaunchDeps {
   repos: readonly string[]
   store: Pick<ScorecardStore, 'audits' | 'auditEvents' | 'putAuditEvent'>
   /** Bands from the config, over the defaults, field by field. */
-  bands?: Partial<Record<AuditMetric, Partial<AuditBand>>>
+  bands?: Partial<Record<DriftMetric, Partial<AuditBand>>>
   now: () => Date
   /** The text of the workspace's `audits/rules.md`, or null when the file does not exist. */
   rules: () => Promise<string | null>
@@ -81,7 +80,7 @@ export async function launchDriftedAudits(deps: AuditLaunchDeps): Promise<AuditL
   for (const repo of new Set(deps.repos.map((name) => name.toLowerCase()))) {
     const rows = all.filter((row) => row.repo.toLowerCase() === repo)
     const byAudit = new Map<AuditName, AuditDrift[]>()
-    for (const metric of AUDIT_METRICS) {
+    for (const metric of DRIFT_METRICS) {
       const drift = driftOf(rows, metric, today, bandOf(metric, deps.bands))
       if (drift !== null) byAudit.set(drift.audit, [...(byAudit.get(drift.audit) ?? []), drift])
     }

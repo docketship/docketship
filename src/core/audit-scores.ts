@@ -2,10 +2,10 @@
 // A score is one `scorecard_day` row per repo, day and metric, in the columns the agent metrics already use (`AuditScoreRow`).
 import { dayOf } from './scorecard.ts'
 
-export type AuditMetric = 'ci-median' | 'ci-unrelated-failure' | 'open-items' | 'idle-items'
+export type AuditMetric = 'ci-median' | 'ci-unrelated-failure' | 'open-items' | 'idle-items' | 'cloud-cost' | 'tool-wait' | 'eval-pass' | 'slop-matches'
 
 /** The audit metrics, in the order a night writes them. */
-export const AUDIT_METRICS: readonly AuditMetric[] = ['ci-median', 'ci-unrelated-failure', 'open-items', 'idle-items']
+export const AUDIT_METRICS: readonly AuditMetric[] = ['ci-median', 'ci-unrelated-failure', 'open-items', 'idle-items', 'cloud-cost', 'tool-wait', 'eval-pass', 'slop-matches']
 
 /**
  * One day row of an audit score. A gauge fits the agent metrics' columns by this convention:
@@ -13,6 +13,8 @@ export const AUDIT_METRICS: readonly AuditMetric[] = ['ci-median', 'ci-unrelated
  * - `ci-unrelated-failure`: `hits` PR runs failed on a check the default branch also failed that day, of `total` PR runs that reached a verdict.
  * - `open-items`: `total` is the open issues plus the open PRs.
  * - `idle-items`: `hits` open items had no activity for 30 days, of `total` open items.
+ * - docketship#408 (`src/core/audit-sources.ts`): `cloud-cost` holds the month-to-date spend in whole US cents in `total`; `tool-wait` holds the milliseconds waited in `sumMs` over `total` finished tool calls, summed per day;
+ *   `eval-pass` holds `hits` passed trials of `total` conclusive trials; `slop-matches` holds the catalog matches plus knip findings in `total`.
  */
 export interface AuditScoreRow {
   repo: string

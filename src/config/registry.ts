@@ -78,6 +78,8 @@ export interface RegistryProject {
   tracker?: string;
   /** docketship#1494: true lets the bridge store an epic's derived short code as the `id:` line of the epic's body. Unset: the picker only reads this repo's issues. */
   write_epic_ids?: boolean;
+  /** docketship#408: the cloud profile (an AWS CLI profile name) whose month-to-date spend the nightly review records as this repo's `cloud-cost` score. Unset: the repo has no cloud billing source and no score. */
+  cloud_profile?: string;
 }
 
 /**
@@ -124,6 +126,8 @@ export function readRegistry(registryPath: string | undefined, defaults: Default
     if (typeof e.risk === 'string') project.risk = e.risk;
     if (typeof e.story_default === 'string') project.story_default = e.story_default;
     if (typeof e.tracker === 'string') project.tracker = e.tracker;
+    if (typeof e.cloud_profile === 'string' && e.cloud_profile !== '') project.cloud_profile = e.cloud_profile;
+    else if (e.cloud_profile !== undefined && typeof e.cloud_profile !== 'string') process.stderr.write(`picker: registry entry ${index}: cloud_profile must be a string, the repo has no cloud cost score\n`);
     if (e.write_epic_ids === true) project.write_epic_ids = true;
     else if (e.write_epic_ids !== undefined && e.write_epic_ids !== false) process.stderr.write(`picker: registry entry ${index}: write_epic_ids must be a boolean, the repo stays read only\n`);
     // INBOX-5: `<n>d` or `<n>h`; buildProjectOptions parses it and warns on a value it cannot read.

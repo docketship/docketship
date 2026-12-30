@@ -81,8 +81,9 @@ export interface StatusReviewOptions {
   collect: () => Promise<StatusReviewInput>
   /** docketship#317: the repairs. Absent: the review lists stalls and repairs nothing. */
   repairs?: StatusReviewRepairHooks
-  /** docketship#407: measures the audit scores of every registry repo. It runs once per due instant, under the report's claim and after the report is written, so a throw is warned and the report stands. Absent: no score is measured. */
-  measure?: () => Promise<void>
+  /** docketship#407: measures the audit scores of every registry repo. It runs once per due instant, under the report's claim and after the report is written, so a throw is warned and the report stands. Absent: no score is measured.
+   * docketship#408: `evals` is the night's eval report, which the `eval-pass` score reads; absent when the review ran no evals. */
+  measure?: (night: { evals: EvalNightReport | undefined }) => Promise<void>
   /** docketship#405: scores the eval cases once per due instant, under the report's claim. Absent: the report carries no `evals` field. */
   evals?: { night(dueAt: string): Promise<EvalNightReport> }
   now: () => number
@@ -236,7 +237,7 @@ export function createStatusReview(options: StatusReviewOptions): StatusReview {
         const stories = options.repairs === undefined ? [] : await fileDefects(options.repairs, dueAt, defectsOf(options.repairs, dueAt, stalls, repairs))
         const evals = options.evals === undefined ? undefined : await evalNight(options.evals, dueAt)
         await write(dueAt, { kind: 'report', stalls, repairs, stories, ...(evals === undefined ? {} : { evals }) })
-        await options.measure?.().catch((error: unknown) => warn(`hub status-review: the audit scores for ${dueAt} were not measured: ${errorMessage(error)}`))
+        await options.measure?.({ evals }).catch((error: unknown) => warn(`hub status-review: the audit scores for ${dueAt} were not measured: ${errorMessage(error)}`))
       })
     } catch (error) {
       return retryOrGiveUp(cron, due, attempt, errorMessage(error))
