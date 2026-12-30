@@ -288,6 +288,7 @@ The hub reads `.github/docketship.yml` through the GitHub contents API, so no cl
 | `reviewer_nudge` | boolean | `true` | Nudges reviewers on held PRs when configured. |
 | `verify` | object | none | Optional verification gate checked before closing a story. |
 | `pre_merge` | object | none | Optional pre-merge check configuration. |
+| `done_check.item_limit` | `<n>m` | `10m` | In `.github/docketship.yml` on the default branch only: the limit on each `done-check` item in this repo. A PR body's `Done-check item limit:` line and `--item-timeout` win over it, and the hub's 25-minute run limit caps it. |
 | `merge_freeze` | boolean or window | none | Pauses automatic merges while active. |
 | `sandbox` | string | `none` | Sandbox verification mode for the repo. |
 | `lesson_promote_after` | duration | none | Delay before promoting curated lessons. |

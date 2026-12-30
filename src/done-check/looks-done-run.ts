@@ -3,7 +3,7 @@
 // no `## Handoff` edit. `journey:` items, `post-deploy` items and a `test:` item with no test file are left unrun and named (the story's `## Won't`). Closing the story is the owner's answer to the card.
 import type { LooksDoneReport } from '../core/looks-done.js'
 import { looksDonePlan } from '../core/looks-done.js'
-import { ITEM_TIMEOUT_MS, fluxRepoReader, parseDoneCheckItems, readItems, runItemsInCheckout, type DoneCheckIo, type DoneCheckItem } from './done-check.js'
+import { ITEM_TIMEOUT_MS, fluxRepoReader, repoItemLimitMs, parseDoneCheckItems, readItems, runItemsInCheckout, type DoneCheckIo, type DoneCheckItem } from './done-check.js'
 
 export type LooksDoneRun =
   | { kind: 'ran'; report: LooksDoneReport; sha: string }
@@ -44,7 +44,7 @@ export async function runLooksDone(io: DoneCheckIo, input: { repo: string; story
   opts.signal?.throwIfAborted()
   const checkout = await io.checkoutAt(sha, opts.signal)
   try {
-    const ran = await runItemsInCheckout(items, { repo, pr, sha, isFlux: fluxRepoReader(io, repo, opts.signal) }, checkout, io, sha, async () => true, ITEM_TIMEOUT_MS, opts.signal)
+    const ran = await runItemsInCheckout(items, { repo, pr, sha, isFlux: fluxRepoReader(io, repo, opts.signal) }, checkout, io, sha, async () => true, (await repoItemLimitMs(io, repo, opts.signal)) ?? ITEM_TIMEOUT_MS, opts.signal)
     if ('nodeMissing' in ran) return { kind: 'node-missing', why: ran.nodeMissing }
     for (const result of ran.results) {
       // An item that could not run (a path the machine lacks, a missing program) proves nothing either way: it is left unrun, as a journey is.
