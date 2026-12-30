@@ -60,6 +60,18 @@ function setup(rig: Partial<Rig> = {}) {
   return { store, r, run, seedCi, events }
 }
 
+describe('the scores of docketship#408 launch no audit', () => {
+  it('records slop-matches rising for three nights and launches no thread, since its audit has no brief template', async () => {
+    const { store, r, run, events } = setup()
+    for (let i = 0; i < 30; i++) store.scorecard.putAudit({ repo: REPO, day: dayAgo(3 + i), metric: 'slop-matches', hits: 0, total: 10, sumMs: 0 })
+    for (let i = 0; i < 3; i++) store.scorecard.putAudit({ repo: REPO, day: dayAgo(2 - i), metric: 'slop-matches', hits: 0, total: 100 + i, sumMs: 0 })
+    const result = await run()
+    expect(result.launched).toEqual([])
+    expect(r.launched).toEqual([])
+    expect(events()).toEqual([])
+  })
+})
+
 describe('a score worse than its band for three nights launches the audit', () => {
   it('launches one thread from the audit template with the trigger numbers filled in', async () => {
     const { r, run, seedCi, events } = setup()

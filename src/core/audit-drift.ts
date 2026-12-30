@@ -1,12 +1,16 @@
 // docketship#409 (reqts/audit-scores.md, "Drift and launch"): when an audit score has drifted, and which limit stops its launch. Pure; no I/O.
 // A score drifts when it is worse than its baseline (the median of the 30 days before the three nights under test) by more than its band on each of three consecutive nights.
-import type { AuditMetric, AuditScoreRow } from './audit-scores.ts'
+import type { AuditScoreRow } from './audit-scores.ts'
 import { dayOf } from './scorecard.ts'
 
 export type AuditName = 'tests-and-ci' | 'stale-items'
 
+/** The scores whose drift launches an audit thread. The four scores of docketship#408 (cloud-cost, tool-wait, eval-pass, slop-matches) are recorded and shown; their audits have no brief template yet, so they launch nothing. */
+export type DriftMetric = 'ci-median' | 'ci-unrelated-failure' | 'open-items' | 'idle-items'
+export const DRIFT_METRICS: readonly DriftMetric[] = ['ci-median', 'ci-unrelated-failure', 'open-items', 'idle-items']
+
 /** The audit whose thread a metric's drift launches. */
-const AUDIT_OF: Record<AuditMetric, AuditName> = {
+const AUDIT_OF: Record<DriftMetric, AuditName> = {
   'ci-median': 'tests-and-ci',
   'ci-unrelated-failure': 'tests-and-ci',
   'open-items': 'stale-items',
@@ -31,7 +35,7 @@ interface MetricSpec {
 
 const rounded = (value: number): string => String(Math.round(value * 10) / 10)
 
-const AUDIT_METRIC_SPECS: Record<AuditMetric, MetricSpec> = {
+const AUDIT_METRIC_SPECS: Record<DriftMetric, MetricSpec> = {
   'ci-median': { value: (row) => (row.total === 0 ? null : row.sumMs / row.total / 1000), unit: 's', band: { percent: 20, minAbsolute: 30 }, show: (v) => `${rounded(v)} s` },
   'ci-unrelated-failure': { value: (row) => (row.total === 0 ? null : row.hits / row.total), unit: 'share', band: { percent: 20, minAbsolute: 0.05 }, show: (v) => `${rounded(v * 100)}%` },
   'open-items': { value: (row) => row.total, unit: 'items', band: { percent: 20, minAbsolute: 5 }, show: (v) => `${rounded(v)} items` },
@@ -57,7 +61,7 @@ function median(values: readonly number[]): number {
 
 /** The numbers behind a trigger: what the metric read on each of the three nights, oldest first, against its baseline. */
 export interface AuditDrift {
-  metric: AuditMetric
+  metric: DriftMetric
   audit: AuditName
   baseline: number
   /** The baseline plus the band: a night above this is outside it. */
@@ -69,7 +73,7 @@ export interface AuditDrift {
 }
 
 /** The band in force for `metric`: the workspace's settings over the default, field by field. */
-export function bandOf(metric: AuditMetric, configured: Partial<Record<AuditMetric, Partial<AuditBand>>> | undefined): AuditBand {
+export function bandOf(metric: DriftMetric, configured: Partial<Record<DriftMetric, Partial<AuditBand>>> | undefined): AuditBand {
   const base = AUDIT_METRIC_SPECS[metric].band
   const set = configured?.[metric]
   return { percent: set?.percent ?? base.percent, minAbsolute: set?.minAbsolute ?? base.minAbsolute }
@@ -79,7 +83,7 @@ export function bandOf(metric: AuditMetric, configured: Partial<Record<AuditMetr
  * The drift of `metric` on the night of `today` (a UTC `YYYY-MM-DD`), or null. `rows` are one repo's rows of that metric, of any days.
  * Null when a night of the last three has no value, when fewer than 14 of the 30 baseline days hold a row, or when a night sits inside its band.
  */
-export function driftOf(rows: readonly AuditScoreRow[], metric: AuditMetric, today: string, band: AuditBand): AuditDrift | null {
+export function driftOf(rows: readonly AuditScoreRow[], metric: DriftMetric, today: string, band: AuditBand): AuditDrift | null {
   const spec = AUDIT_METRIC_SPECS[metric]
   const byDay = new Map<string, number>()
   for (const row of rows) {
