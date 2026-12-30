@@ -93,6 +93,7 @@ import { readSharedSentModel, THREAD_LAUNCH_SET } from '../../../src/launch/shar
 import { createStoreSentModels, pendingSentModels } from './launch-model.ts'
 import { createAdoptedPruner } from './adopted-prune.ts'
 import { createRowLogWrites, createRowWrites } from './row-writes.ts'
+import { auditGitHub, measureAuditScores } from './audit-scores.ts'
 import { createScorecard, scorecardGitHub } from './scorecard.ts'
 import type { ScorecardDeps } from './scorecard-service.ts'
 import { readRowLogArchive, type ArchivedEntry } from './rows/row-log-archive.ts'
@@ -1697,6 +1698,7 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     review: (prKey: string) => statusReviewPress(prKey),
     retry: (key: string) => statusReviewRetry(key),
   }
+  const auditSource = options.hubStore === undefined || options.gh === undefined ? undefined : { github: auditGitHub(options.gh), store: options.hubStore.scorecard }
   const statusReview = options.allowCommands !== true ? undefined : createStatusReview({
     deadlines: createRowDeadlines({
       now: () => (options.now ?? Date.now)(),
@@ -1715,6 +1717,13 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     },
     collect: () => collectStatus(),
     ...(statusRepairs === undefined ? {} : { repairs: statusRepairs }),
+    // docketship#407: the nightly review also measures the GitHub-sourced audit scores of every registry repo, when the hub keeps a store and has a `gh`.
+    ...(auditSource === undefined ? {} : {
+      measure: async () => {
+        const result = await measureAuditScores({ repos: github.repos(), github: auditSource.github, store: auditSource.store, now: () => new Date((options.now ?? Date.now)()), warn: options.log })
+        options.log(`hub audit scores: wrote ${result.wrote} rows${result.failed.length === 0 ? '' : `, ${result.failed.length} repos failed`}`)
+      },
+    }),
     now: () => (options.now ?? Date.now)(),
     newId: randomUUID,
     warn: options.log,

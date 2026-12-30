@@ -219,7 +219,8 @@ export const answerDelta = (repo: string, subject: string, since: string, until:
   return { ...delta(`answer:${subject}:${until}`, repo, dayOf(until), 'answer-time', { total: 1, sumMs: Math.max(0, Date.parse(until) - Date.parse(since)) }), ...(number === undefined ? {} : { number: Number(number) }), title: subject.replace(/^[a-z]+:/, '') }
 }
 
-const SCORECARD_METRICS: readonly ScorecardMetric[] = ['hands-off-merge', 'fix-first-try', 'answer-time', 'merge-reverted']
+/** The agent metrics. The audit scores (`src/core/audit-scores.ts`) share the day table and are read apart from these. */
+export const SCORECARD_METRICS: readonly ScorecardMetric[] = ['hands-off-merge', 'fix-first-try', 'answer-time', 'merge-reverted']
 
 /** The days the normal pools: this many UTC days, ending the day before `today`. */
 export const NORMAL_DAYS = 14

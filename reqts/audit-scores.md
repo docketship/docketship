@@ -42,6 +42,12 @@ Audits run once leave no record. A repo's CI can creep from 4 to 7 minutes over 
 
 A repo with no source for a score (no cloud profile, no `evals/`, no catalog) gets no row for it, never a zero.
 
+Built in docketship#407 (the four GitHub-sourced scores, written by the nightly status review through `src/core/audit-scores.ts` and `packages/hub/src/audit-scores.ts`):
+
+- The rows live in `scorecard_day` beside the agent metrics. `ScorecardStore.days()` and `window()` return only the agent metrics; `audits()` returns the audit scores, so the scorecard page, `GET /api/scorecard` and the digest do not change.
+- Columns: `ci-median` holds the median in `sumMs` with `total` 1; `ci-unrelated-failure` holds `hits` unrelated runs of `total` PR runs that reached a verdict (`success` or `failure`); `open-items` holds the count in `total`; `idle-items` holds `hits` idle items of `total` open items.
+- A PR run is unrelated when it failed and the default branch failed a run of the same workflow on the same UTC day. A second measurement of the night replaces the first.
+
 ## Drift and launch
 
 - Baseline: the median of the score's previous 30 days. A score with fewer than 14 days of rows has no baseline and launches nothing.
@@ -61,7 +67,7 @@ Audit briefs ship in `src/templates/audits/<audit>.md`, with the house rules any
 
 ## Left to the builder
 
-- How `ci-unrelated-failure` decides a failed check is unrelated to the diff (path ownership of the check, or the same check failing on develop that day).
+- How `ci-unrelated-failure` decides a failed check is unrelated to the diff: decided in #407 (the same workflow failing on the default branch that day); path ownership of the check stays open.
 - Where the slop pattern catalog lives and its format.
 - How `tool-wait` reaches the hub from each agent machine (the agent link already reports machine facts).
 - The scorecard page layout for gauges and the drift marker; that is a design choice for the owner on a design-forks page.

@@ -79,6 +79,8 @@ export interface StatusReviewOptions {
   collect: () => Promise<StatusReviewInput>
   /** docketship#317: the repairs. Absent: the review lists stalls and repairs nothing. */
   repairs?: StatusReviewRepairHooks
+  /** docketship#407: measures the audit scores of every registry repo. It runs once per due instant, under the report's claim and after the report is written, so a throw is warned and the report stands. Absent: no score is measured. */
+  measure?: () => Promise<void>
   now: () => number
   newId: () => string
   warn?: (message: string) => void
@@ -220,6 +222,7 @@ export function createStatusReview(options: StatusReviewOptions): StatusReview {
         const repairs = options.repairs === undefined ? [] : await repairAll(options.repairs, dueAt, stalls)
         const stories = options.repairs === undefined ? [] : await fileDefects(options.repairs, dueAt, defectsOf(options.repairs, dueAt, stalls, repairs))
         await write(dueAt, { kind: 'report', stalls, repairs, stories })
+        await options.measure?.().catch((error: unknown) => warn(`hub status-review: the audit scores for ${dueAt} were not measured: ${errorMessage(error)}`))
       })
     } catch (error) {
       return retryOrGiveUp(cron, due, attempt, errorMessage(error))

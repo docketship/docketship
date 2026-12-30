@@ -42,6 +42,8 @@ function world(start: number, setting: StatusReviewSetting) {
   const automation: AutomationRecord[] = []
   const held = { setting: setting }
   const collected = { calls: 0, failing: false }
+  // docketship#407: the due instants the nightly score measurement ran for, and whether it throws.
+  const measured = { at: [] as string[], failing: false }
   // A PR whose review names an old head: one stall, so a report has something to list.
   const input: { -readonly [K in keyof StatusReviewInput]: StatusReviewInput[K] } = {
     now: new Date(start),
@@ -82,6 +84,7 @@ function world(start: number, setting: StatusReviewSetting) {
       setting: async () => held.setting,
       recordsOf: (subject) => automation.filter((r) => r.threadId === subject),
       record: async (rec) => void automation.push(rec),
+      measure: async () => { if (measured.failing) throw new Error('gh: HTTP 403'); measured.at.push(new Date(clock.at).toISOString()) },
       collect: async () => { collected.calls += 1; if (collected.failing) throw new Error('gh: HTTP 502'); return { ...input, now: new Date(clock.at) } },
       now: () => clock.at,
       newId: () => `${name}-${automation.length}`,
@@ -97,7 +100,7 @@ function world(start: number, setting: StatusReviewSetting) {
       },
     }
   }
-  return { clock, automation, held, collected, hub, input, sent }
+  return { clock, automation, held, collected, measured, hub, input, sent }
 }
 
 /** docketship#316: a thread the hub launched on a story that has since closed. */
@@ -150,6 +153,22 @@ describe('daily status review', () => {
     const value = JSON.parse(record?.value ?? '{}') as { kind: string; stalls: Array<{ kind: string; subject: string; threadId?: string; repair?: string }> }
     expect(value.stalls).toEqual([expect.objectContaining({ kind: 'thread-outlives-subject', subject: STORY, threadId: t.threadId, repair: 'settle' })])
     expect(w.automation.map((r) => r.rule)).toEqual(['heal:status-review-settle-finished', 'status-review'])
+  })
+
+  it('measures the audit scores once per due day, after the report is written, and writes the report when the measurement throws', async () => {
+    const w = world(NINE - 60 * MIN, { enabled: true, time: '09:00' })
+    const a = w.hub('hub-a')
+    const b = w.hub('hub-b')
+    await a.review.sync()
+    await b.review.sync()
+    await a.advance(NINE)
+    await b.advance(NINE)
+    expect(reports(w)).toHaveLength(1)
+    expect(w.measured.at).toEqual(['2026-12-21T09:00:00.000Z'])
+    w.measured.failing = true
+    await a.advance(NINE + DAY)
+    expect(reports(w)).toHaveLength(2)
+    expect(w.measured.at).toHaveLength(1)
   })
 
   it('cancels the deadline when the owner turns the setting off, and re-arms when the time changes', async () => {
