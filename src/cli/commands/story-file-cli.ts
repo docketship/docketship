@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs'
 import { readLocalLeakDenylist } from '../../adapters/leak-denylist-live.js'
 import type { OutboundLeakOptions } from '../../core/outbound-leak.js'
-import { ownRepo } from '../../core/own-repo.js'
 import { appWriteGhAsync } from '../../github-app/app-write-gh.js'
 import { ports, type GitHubPort } from '../../ports/index.js'
 import { ghPort } from '../../producer/issue-graph/fetch.js'
@@ -70,14 +69,17 @@ export async function runStoryFile(argv: string[], io: StoryFileIo): Promise<num
   }
 }
 
-export async function resolvePublicGuard(repo: string): Promise<OutboundLeakOptions> {
+/**
+ * Whether the public-repo leak rules apply to `repo`. Only a `.private` read that prints `true` makes the repo private: a failed read (an expired or
+ * rate-limited `gh`) or any other output leaves the rules on, because the App token that files the story is a different credential and can still post.
+ */
+export async function resolvePublicGuard(repo: string, gh: Pick<GitHubPort, 'run'> = ghPort): Promise<OutboundLeakOptions> {
   const denylist = readLocalLeakDenylist()
   try {
-    const { stdout } = await ghPort.run(['api', `repos/${repo}`, '--jq', '.private'])
-    const isPublic = stdout.trim() === 'false'
-    return { isPublic, denylist }
+    const { stdout } = await gh.run(['api', `repos/${repo}`, '--jq', '.private'])
+    return { isPublic: stdout.trim() !== 'true', denylist }
   } catch {
-    return { isPublic: repo.toLowerCase() === ownRepo().toLowerCase(), denylist }
+    return { isPublic: true, denylist }
   }
 }
 
