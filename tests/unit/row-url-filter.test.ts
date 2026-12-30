@@ -17,6 +17,11 @@ describe('parseRowUrlFilter', () => {
     expect(parseRowUrlFilter('?need=bogus')).toBeNull()
     expect(parseRowUrlFilter('?need=bogus&repo=o/r')).toEqual({ repo: 'o/r' })
   })
+
+  it.each(['constructor', '__proto__'])('ignores need=%s, a key every object inherits', (need) => {
+    expect(parseRowUrlFilter(`?need=${need}`)).toBeNull()
+    expect(parseRowUrlFilter(`?need=${need}&repo=o/r`)).toEqual({ repo: 'o/r' })
+  })
 })
 
 describe('rowMatchesUrlFilter', () => {

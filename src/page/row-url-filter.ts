@@ -26,7 +26,7 @@ export function parseRowUrlFilter(search: string): RowUrlFilter | null {
   const need = params.get('need')?.toLowerCase() ?? ''
   const repo = params.get('repo')?.trim() ?? ''
   const filter: RowUrlFilter = {
-    ...(need in URL_NEEDS || need === OTHER ? { need } : {}),
+    ...(Object.hasOwn(URL_NEEDS, need) || need === OTHER ? { need } : {}),
     ...(repo === '' ? {} : { repo }),
   }
   return filter.need === undefined && filter.repo === undefined ? null : filter
