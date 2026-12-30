@@ -16,6 +16,6 @@ Trigger rules ({{rulesRead}}):
 - before writing a subagent brief: rules/child-briefs.md
 - a follow-up to file or a story to draft: rules/follow-ups.md
 - waiting on a command or a check-back, or a dev server: rules/waiting.md
-- a commit or a push: rules/shipping.md
+- before a suite run, a commit or a push: rules/shipping.md
 - a rebase or a conflict: rules/rebasing.md
 - writing or editing a Done-when or `## Overlap` line: rules/done-when-drafting.md
