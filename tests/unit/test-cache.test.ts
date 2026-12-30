@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { finishRecording, startRecording, stopRecording } from '../helpers/test-cache-recorder.js'
 import TestCacheReporter from '../helpers/test-cache-reporter.js'
-import { MAX_ENTRIES_PER_KEY, RUN_DIR_PREFIX, editedSince, envKey, globalInputsHash, moduleCachePath, pruneModuleCaches, pruneRunDirs, recordFileName, lookupPass, recordPass, resultKey, snapshotInputs } from '../helpers/test-cache.js'
+import { MAX_ENTRIES_PER_KEY, RUN_DIR_PREFIX, editedSince, envKey, globalInputsHash, moduleCachePath, pruneModuleCaches, pruneRunDirs, recordFileName, lookupPass, recordPass, resultKey, snapshotInputs, treeMarker } from '../helpers/test-cache.js'
 import { keyForSpec, passedBefore } from '../helpers/test-cache-sequencer.js'
 import { realTmpDir } from '../helpers/tmp.js'
 
@@ -357,6 +357,88 @@ describe('reporter write loop', () => {
       process.env = saved
     }
     expect(log.filter((m) => m.startsWith('test cache: could not write records: '))).toHaveLength(1)
+  })
+})
+
+describe('whole-worktree records for a file that spawns a child process', () => {
+  /** A git repo with a tracked source file, an ignored build directory, and one test file. */
+  function gitRepo() {
+    const root = realTmpDir()
+    for (const [name, text] of Object.entries({ 'package.json': '{}', 'pnpm-lock.yaml': 'a', '.nvmrc': '24', 'vitest.config.ts': 'c', '.gitignore': 'dist\nnode_modules\n.test-cache\n', 'spawn.test.ts': 't', 'src/dep.ts': 'd', 'dist/cli.js': 'b' })) {
+      mkdirSync(join(root, name, '..'), { recursive: true })
+      writeFileSync(join(root, name), text)
+    }
+    for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'init']]) execFileSync('git', args, { cwd: root })
+    return root
+  }
+
+  /** Runs the reporter over one passed, uncacheable module in `root`. `duringRun` edits the repo after the sequencer read the worktree. */
+  async function reportUncacheablePass(root: string, duringRun: (root: string) => void = () => {}) {
+    const runDir = realTmpDir()
+    const saved = { ...process.env }
+    const moduleId = join(root, 'spawn.test.ts')
+    const mod = { moduleId, state: () => 'passed', project: { name: 'node', config: { setupFiles: [] }, vite: { environments: {} } } }
+    try {
+      process.env.DOCKETSHIP_TEST_CACHE_RUN_DIR = runDir
+      process.env.DOCKETSHIP_TEST_CACHE_RUN_OWNER = String(process.pid)
+      process.env.DOCKETSHIP_TEST_CACHE_RUN_START = String(Date.now() + 60_000)
+      const before = treeMarker(root)
+      if (before === null) delete process.env.DOCKETSHIP_TEST_CACHE_TREE_START
+      else process.env.DOCKETSHIP_TEST_CACHE_TREE_START = before
+      duringRun(root)
+      delete process.env.DOCKETSHIP_PRE_PUSH
+      writeFileSync(join(runDir, recordFileName(moduleId)), JSON.stringify({ test: moduleId, files: [], dirs: [], exists: [], uncacheable: true }))
+      const reporter = new TestCacheReporter()
+      reporter.onInit({ config: { root }, version: '5.1.0' } as never)
+      await reporter.onTestRunEnd([mod] as never, [])
+    } finally {
+      process.env = saved
+    }
+    return () => passedBefore(join(root, '.test-cache'), mod, '5.1.0', root, undefined)
+  }
+
+  it('reuses the pass while the worktree holds the same files', async () => {
+    const root = gitRepo()
+    const passed = await reportUncacheablePass(root)
+    expect(passed()).toBe(true)
+  })
+
+  it.each([
+    ['a tracked file changes', (root: string) => writeFileSync(join(root, 'src/dep.ts'), 'changed')],
+    ['an untracked file appears', (root: string) => writeFileSync(join(root, 'src/new.ts'), 'n')],
+    ['a tracked file is deleted', (root: string) => rmSync(join(root, 'src/dep.ts'))],
+    ['the test file changes', (root: string) => writeFileSync(join(root, 'spawn.test.ts'), 'changed')],
+  ])('reruns the file when %s', async (_label, change) => {
+    const root = gitRepo()
+    const passed = await reportUncacheablePass(root)
+    change(root)
+    expect(passed()).toBe(false)
+  })
+
+  it('still reuses the pass when only an ignored file changes', async () => {
+    const root = gitRepo()
+    const passed = await reportUncacheablePass(root)
+    writeFileSync(join(root, 'dist/cli.js'), 'rebuilt')
+    expect(passed()).toBe(true)
+  })
+
+  it('writes no record when a repo file changed while the tests ran', async () => {
+    const root = gitRepo()
+    const passed = await reportUncacheablePass(root, (r) => writeFileSync(join(r, 'src/dep.ts'), 'edited mid-run'))
+    expect(passed()).toBe(false)
+  })
+
+  it('still writes the record when a test rewrote a repo file with the same content', async () => {
+    const root = gitRepo()
+    const passed = await reportUncacheablePass(root, (r) => writeFileSync(join(r, 'src/dep.ts'), 'd'))
+    expect(passed()).toBe(true)
+  })
+
+  it('writes no record outside a git repository', async () => {
+    const root = gitRepo()
+    rmSync(join(root, '.git'), { recursive: true })
+    const passed = await reportUncacheablePass(root)
+    expect(passed()).toBe(false)
   })
 })
 

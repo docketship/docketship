@@ -17,7 +17,20 @@ A local suite run skips a test file that already passed, in any worktree of this
 
 ## Uncacheable files
 
-A test file whose worker calls a `node:child_process` function gets no record, because the child's reads are invisible. Neither does one that calls `glob`, `globSync`, `opendir` or their `fs.promises` forms, whose reads the recorder cannot list, or `cpSync`/`cp` with a source inside the repo. Such a file runs every time.
+A test file whose worker calls a `node:child_process` function gets no record of listed inputs, because the child's reads are invisible. Neither does one that calls `glob`, `globSync`, `opendir` or their `fs.promises` forms, whose reads the recorder cannot list, or `cpSync`/`cp` with a source inside the repo. Such a file gets a whole-worktree record instead (below).
+
+### Whole-worktree records
+
+On `develop` at `a3ce695`, 187 of 1,369 test files were uncacheable. A `pnpm test:affected` on a branch that changed none of their inputs ran all 187 and took 154 s (2026-12-28, 2 workers), so every `git push` paid that after `pnpm check` had run the same files on the same tree.
+
+- A passing uncacheable file gets an entry with two inputs: its own test file, and `tree:.`.
+- The `tree:.` marker is `treeMarker(root)`: a sha256 over the path and content of every file `git ls-files --cached --others --exclude-standard` lists and the worktree still holds. Tracked files, and untracked files no ignore rule covers, are in it. `dist/`, `node_modules/` and `.test-cache/` are out, as they are for a listed input.
+- The sequencer reads the marker once before the first test file runs and stores it in `DOCKETSHIP_TEST_CACHE_TREE_START`. The reporter reads the marker again after the run and writes whole-worktree entries only when the two are equal, so an edit made while the tests ran leaves no entry. The comparison is by content because `tests/unit/gen-diagrams-script.test.ts` rewrites `packages/core/diagrams/` with the same text on every run.
+- A lookup accepts the entry while the worktree hashes the same. Any change to any listed file, a new untracked file, or a deleted file makes the file run again.
+- A directory that is not a git worktree gets no whole-worktree entry.
+- In PR CI the restored entries carry develop's marker, which a PR's tree never equals, so every uncacheable file still runs there.
+
+One marker read took 174 to 230 ms over 3,116 files (2026-12-28).
 
 Two cases keep their record (#1715):
 

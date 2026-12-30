@@ -2,7 +2,7 @@
 import { join, resolve } from 'node:path'
 import type { TestSpecification } from 'vitest/node'
 import { DurationSequencer } from './duration-sequencer.js'
-import { envKey, globalInputsHash, lookupPass, mainCheckoutRoot, repoRelative, resultKey } from './test-cache.js'
+import { TREE_INPUT, TREE_START_ENV, envKey, globalInputsHash, lookupPass, mainCheckoutRoot, repoRelative, resultKey, treeMarker } from './test-cache.js'
 
 type Spec = { moduleId: string; project: { name: string; config: { setupFiles?: string[] } } }
 
@@ -41,6 +41,14 @@ export class CachingSequencer extends DurationSequencer {
     const { root } = this.ctx.config
     const cacheDir = join(mainCheckoutRoot(root), '.test-cache')
     const caches = { globalHash: new Map<string, string>(), marker: new Map<string, string>() }
+    // Read once, before any test file runs: lookups of whole-worktree records reuse it, and the reporter compares it with the
+    // worktree after the run.
+    const tree = treeMarker(root)
+    if (tree === null) delete process.env[TREE_START_ENV]
+    else {
+      process.env[TREE_START_ENV] = tree
+      caches.marker.set(TREE_INPUT, tree)
+    }
     const run = sorted.filter((spec) => !passedBefore(cacheDir, spec, this.ctx.version, root, process.env.DOCKETSHIP_PRE_PUSH, caches))
     console.log(`test cache: ${sorted.length - run.length} of ${sorted.length} files passed before at these inputs; running ${run.length}.`)
     return run

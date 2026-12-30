@@ -2,11 +2,11 @@
 // reqts/test-result-cache.md has the design. This module holds the keys, the lookup and the atomic write; the sequencer,
 // the recorder and the reporter call it.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-/** Recorded input id (`file:<rel>`, `dir:<rel>`, `exists:<rel>`) to its content marker. */
+/** Recorded input id (`file:<rel>`, `dir:<rel>`, `exists:<rel>`, or `tree:.` for the whole worktree) to its content marker. */
 export type Inputs = Record<string, string>
 
 export interface CacheEntry {
@@ -64,6 +64,36 @@ const dirMarker = (abs: string): string => {
   }
 }
 
+/** Input id of a whole-worktree record: the one input, besides its own test file, of a test file whose reads cannot be listed. */
+export const TREE_INPUT = 'tree:.'
+
+/** Holds the worktree marker the sequencer read before the first test file ran. */
+export const TREE_START_ENV = 'DOCKETSHIP_TEST_CACHE_TREE_START'
+
+/**
+ * A hash of the content of the worktree at `root`: every path `git ls-files --cached --others --exclude-standard` lists and the
+ * worktree still holds, so `dist/`, `node_modules/` and `.test-cache/` stay out, as they do for a listed input. Null when `root`
+ * is not a git worktree.
+ */
+export function treeMarker(root: string): string | null {
+  const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, GIT_INDEX_FILE: _index, ...env } = process.env
+  const out = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', env, maxBuffer: 256 * 1024 * 1024 })
+  if (out.status !== 0) return null
+  const hash = createHash('sha256')
+  for (const rel of [...new Set(out.stdout.split('\0'))].sort()) {
+    if (rel === '') continue
+    const abs = join(root, rel)
+    try {
+      const stat = lstatSync(abs)
+      if (stat.isDirectory()) continue
+      hash.update(`${rel}\0${stat.isSymbolicLink() ? `link:${readlinkSync(abs)}` : sha(readFileSync(abs))}\n`)
+    } catch {
+      // A tracked file the worktree no longer holds: its absence changes the marker.
+    }
+  }
+  return hash.digest('hex')
+}
+
 /** The marker `id` has right now, memoized in `cache` when provided. */
 function currentMarker(root: string, id: string, cache?: Map<string, string>): string {
   const hit = cache?.get(id)
@@ -71,7 +101,7 @@ function currentMarker(root: string, id: string, cache?: Map<string, string>): s
   const colon = id.indexOf(':')
   const kind = id.slice(0, colon)
   const abs = join(root, id.slice(colon + 1))
-  const marker = kind === 'file' ? fileMarker(abs) : kind === 'dir' ? dirMarker(abs) : existsSync(abs) ? '1' : '0'
+  const marker = kind === 'tree' ? (treeMarker(root) ?? 'no-tree') : kind === 'file' ? fileMarker(abs) : kind === 'dir' ? dirMarker(abs) : existsSync(abs) ? '1' : '0'
   cache?.set(id, marker)
   return marker
 }
