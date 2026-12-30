@@ -37,7 +37,7 @@ export interface AuditItem {
   updatedAt: string
 }
 
-export interface AuditInput {
+interface AuditInput {
   repo: string
   now: Date
   /** The workflow runs of pull requests that started in the last `CI_WINDOW_DAYS` days. */
