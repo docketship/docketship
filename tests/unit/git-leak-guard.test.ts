@@ -79,4 +79,61 @@ describe('scripts/git-leak-guard.ts', () => {
     expect(bad.status).toBe(1)
     expect(bad.stderr).toContain('denylist')
   })
+
+  describe('--push', () => {
+    function repoWithBase(): { repo: string; denylist: string; commit: (message: string) => string; push: () => { status: number | null; stderr: string } } {
+      const repo = tmpDir('git-leak-guard-push-')
+      const denylist = join(tmpDir('git-leak-guard-deny-'), 'deny.txt')
+      writeFileSync(denylist, 'SecretClientOrg\n')
+      expect(runGit(repo, ['init', '-q', '-b', 'main']).status).toBe(0)
+      expect(runGit(repo, ['config', 'user.name', 'Test User']).status).toBe(0)
+      expect(runGit(repo, ['config', 'user.email', '12345+test@users.noreply.github.com']).status).toBe(0)
+      const commit = (message: string): string => {
+        expect(runGit(repo, ['add', '-A']).status).toBe(0)
+        expect(runGit(repo, ['commit', '-q', '--no-verify', '-m', message]).status).toBe(0)
+        return runGit(repo, ['rev-parse', '--short=9', 'HEAD']).stdout.trim()
+      }
+      writeFileSync(join(repo, 'ok.ts'), 'export const value = 1\n')
+      commit('chore: base')
+      expect(runGit(repo, ['branch', 'base']).status).toBe(0)
+      const push = (): { status: number | null; stderr: string } =>
+        spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', GUARD, '--push', 'base..HEAD'], { cwd: repo, encoding: 'utf8', env: { ...process.env, DOCKETSHIP_LEAK_DENYLIST: denylist } })
+      return { repo, denylist, commit, push }
+    }
+
+    it('passes a clean range and rejects a denylist term in the pushed tip', () => {
+      const { repo, commit, push } = repoWithBase()
+      writeFileSync(join(repo, 'more.ts'), 'export const more = 2\n')
+      commit('feat: more')
+      expect(push().status).toBe(0)
+      writeFileSync(join(repo, 'bad.ts'), 'export const org = "SecretClientOrg"\n')
+      commit('feat: bad')
+      const bad = push()
+      expect(bad.status).toBe(1)
+      expect(bad.stderr).toContain('denylist')
+    })
+
+    it('rejects a term that one commit adds and a later commit of the same push deletes', () => {
+      const { repo, commit, push } = repoWithBase()
+      writeFileSync(join(repo, 'notes.ts'), 'export const org = "SecretClientOrg"\n')
+      const added = commit('feat: notes')
+      expect(runGit(repo, ['rm', '-q', 'notes.ts']).status).toBe(0)
+      commit('chore: drop notes')
+      const res = push()
+      expect(res.status).toBe(1)
+      expect(res.stderr).toContain('denylist')
+      expect(res.stderr).toContain(added)
+    })
+
+    it('rejects a term that one commit adds and a later commit of the same push rewrites away', () => {
+      const { repo, commit, push } = repoWithBase()
+      writeFileSync(join(repo, 'notes.ts'), 'export const org = "SecretClientOrg"\n')
+      const added = commit('feat: notes')
+      writeFileSync(join(repo, 'notes.ts'), 'export const org = "example"\n')
+      commit('fix: notes')
+      const res = push()
+      expect(res.status).toBe(1)
+      expect(res.stderr).toContain(added)
+    })
+  })
 })

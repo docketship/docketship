@@ -161,6 +161,22 @@ function checkStaged(repoRoot: string, denylistPath: string | undefined, allowPe
   return 0
 }
 
+/** The new path and blob id of each entry in `git diff-tree -r -z` raw output (`:<modes> <old> <new> <status>\0<path>\0`, two paths for a rename or copy). */
+function parseRawDiff(raw: string): { file: string; blob: string }[] {
+  const tokens = raw.split('\0')
+  const out: { file: string; blob: string }[] = []
+  for (let i = 0; i < tokens.length; i += 1) {
+    const meta = tokens[i] ?? ''
+    if (!meta.startsWith(':')) continue
+    const fields = meta.split(' ')
+    const twoPaths = /^[RC]/.test(fields[4] ?? '')
+    const file = tokens[i + (twoPaths ? 2 : 1)] ?? ''
+    i += twoPaths ? 2 : 1
+    if (file !== '') out.push({ file, blob: fields[3] ?? '' })
+  }
+  return out
+}
+
 function checkPush(repoRoot: string, range: string, denylistPath: string | undefined, allowPersonal: boolean): number {
   const denylist = loadDenylistTerms(denylistPath)
   const problems: string[] = []
@@ -173,7 +189,11 @@ function checkPush(repoRoot: string, range: string, denylistPath: string | undef
   const commits = revs.stdout.toString('utf8').split('\n').filter(Boolean)
   if (commits.length === 0) return 0
 
+  // The newest commit of the range, so a range that does not end at HEAD is read from its own tree.
+  const tip = commits[0] ?? 'HEAD'
   const changedFiles = new Set<string>()
+  /** Each file version a commit of the range wrote, by blob id, so a version a later commit deleted or rewrote is still scanned. */
+  const versions: { sha: string; file: string; blob: string }[] = []
   for (const sha of commits) {
     const meta = git(['show', '-s', '--format=%ae%n%ce%n%B', sha], repoRoot).stdout.toString('utf8')
     const [authorEmail = '', committerEmail = '', ...msgLines] = meta.split('\n')
@@ -184,11 +204,45 @@ function checkPush(repoRoot: string, range: string, denylistPath: string | undef
     for (const hit of checkCommitMessage(msgLines.join('\n'), denylist)) {
       problems.push(`${sha.slice(0, 9)} commit message: ${hit}`)
     }
-    const diffNames = git(['diff-tree', '--no-commit-id', '--name-only', '-r', '--diff-filter=ACMR', sha, '-z'], repoRoot)
-    for (const file of diffNames.stdout.toString('utf8').split('\0').filter(Boolean)) {
+    const raw = git(['diff-tree', '--no-commit-id', '-r', '--diff-filter=ACMR', sha, '-z'], repoRoot)
+    for (const { file, blob } of parseRawDiff(raw.stdout.toString('utf8'))) {
       changedFiles.add(file)
+      versions.push({ sha, file, blob })
       const rule = checkForbiddenPath(file)
       if (rule !== null) problems.push(`${sha.slice(0, 9)} ${file}: ${rule}`)
+    }
+  }
+
+  // A secret added in one commit and deleted or rewritten in a later commit of the same push still reaches the remote in the earlier commit.
+  // Each such version is scanned from its own commit; a version the tip still holds is scanned once, below.
+  const tipBlobs = new Map<string, string>()
+  for (const entry of git(['ls-tree', '-r', '-z', tip], repoRoot).stdout.toString('utf8').split('\0').filter(Boolean)) {
+    const [meta = '', path = ''] = entry.split('\t')
+    tipBlobs.set(path, meta.split(' ')[2] ?? '')
+  }
+  const scanned = new Set<string>()
+  for (const sha of commits) {
+    const stale = versions.filter((v) => v.sha === sha && tipBlobs.get(v.file) !== v.blob && !scanned.has(`${v.file}\0${v.blob}`))
+    if (stale.length === 0) continue
+    const tempDir = mkdtempSync(join(tmpdir(), 'git-leak-guard-push-'))
+    try {
+      copyAllowFiles(repoRoot, tempDir)
+      for (const v of stale) {
+        scanned.add(`${v.file}\0${v.blob}`)
+        const blob = git(['cat-file', 'blob', v.blob], repoRoot)
+        if (blob.status !== 0) continue
+        const dst = join(tempDir, v.file)
+        mkdirSync(dirname(dst), { recursive: true })
+        writeFileSync(dst, blob.stdout)
+      }
+      const scan = runLeakScan(tempDir, denylistPath)
+      if (!scan.ok) {
+        for (const line of scan.output.split('\n')) {
+          if (line !== '' && !/^\d+ findings$/.test(line)) problems.push(`${sha.slice(0, 9)} (a later commit in this push changed or deleted the file): ${line}`)
+        }
+      }
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
     }
   }
 
@@ -197,7 +251,7 @@ function checkPush(repoRoot: string, range: string, denylistPath: string | undef
     try {
       copyAllowFiles(repoRoot, tempDir)
       for (const file of changedFiles) {
-        const blob = git(['show', `HEAD:${file}`], repoRoot)
+        const blob = git(['show', `${tip}:${file}`], repoRoot)
         if (blob.status !== 0) continue
         const dst = join(tempDir, file)
         mkdirSync(dirname(dst), { recursive: true })
