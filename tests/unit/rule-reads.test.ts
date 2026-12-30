@@ -45,7 +45,7 @@ describe('scripts/rule-reads.ts', () => {
     const r = run('--root', root({}), '--last', '20', '--since', SINCE)
     expect(r.status, r.stderr).toBe(0)
     const lines = r.stdout.trim().split('\n')
-    expect(lines).toHaveLength(13)
+    expect(lines).toHaveLength(RULE_NAMES.length)
     expect(lines.map((l) => l.split(':')[0]).sort()).toEqual(RULE_NAMES)
     expect(lines.every((l) => /^[a-z-]+: \d+ of \d+$/.test(l))).toBe(true)
     expect(lines).toContain('before-pr: 0 of 0')
