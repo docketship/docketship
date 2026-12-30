@@ -124,6 +124,14 @@ describe('docketship#1431: each partial keeps one golden and one full render pro
     expect(golden).toContain('`- <approach>: expected <X>, saw <Y>`')
     expect(golden).toMatch(/resumed thread reads `## Dead ends` before its first edit/)
   })
+  // docketship#412: the three shipping rules sit in the work rules, so every brief that carries them reaches a thread without a rules-file read.
+  it.each(['partial-work-rules', 'full-start-issue'])('docketship#412: the %s golden carries the Ship steps rule inline and no pointer to rules/shipping.md', (name) => {
+    const golden = readFileSync(new URL(`../fixtures/brief/golden/${name}.txt`, import.meta.url), 'utf8')
+    expect(golden).toContain('- Ship steps: a check, `git commit` and `git push` each run in their own command')
+    expect(golden).toContain('`| tail`, `| head` and `| grep` return the last command\'s status')
+    expect(golden).toContain('Right before a push to a branch with a PR, run `')
+    expect(golden).not.toContain('rules/shipping.md')
+  })
   // docketship#3456: rebasing a thread's own branch is a default permission, and the one conflict it cannot keep both sides of goes to `## Parked`.
   // docketship#4271: the Rebasing rule moved to rules/rebasing.md, which the Start brief points to; the contract keeps the do-it paragraph that says the same.
   const rebaseText = (text: string) => {
