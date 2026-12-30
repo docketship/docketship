@@ -68,7 +68,10 @@ export async function renewRelaySession(opts: {
       return null
     }
     try {
-      record = await refreshUserTokenRecord({ clientId: opts.clientId, store, fetch: opts.fetch, now: opts.now }, { ...record, refreshToken: record.refreshToken })
+      // GitHub has already spent the old refresh token, so an unsaved record leaves a dead one on disk. The new access token still buys this session.
+      const onSaveError = (err: unknown): void =>
+        opts.log(`relay: cannot save the refreshed GitHub user token to ${userTokenPathFor(sessionPath)} (${reasonOf(err)}); the refresh token on disk is spent, so run relay-login once the path is writable`)
+      record = await refreshUserTokenRecord({ clientId: opts.clientId, store, fetch: opts.fetch, now: opts.now, onSaveError }, { ...record, refreshToken: record.refreshToken })
     } catch (err) {
       // The read broker refreshes the same file; if it won the race, use the newer token it saved.
       const current = store.read()
