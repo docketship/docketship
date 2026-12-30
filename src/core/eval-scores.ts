@@ -15,7 +15,7 @@ interface EvalCaseReport extends EvalCaseScore {
 }
 
 /** The first part of a night: what one run produced. */
-export type EvalNight = { kind: 'scored'; cases: EvalCaseScore[]; costUsd: number } | { kind: 'no-score'; reason: string }
+type EvalNight = { kind: 'scored'; cases: EvalCaseScore[]; costUsd: number } | { kind: 'no-score'; reason: string }
 
 /** What the report stores for a night. */
 export type EvalNightReport = { kind: 'scored'; cases: EvalCaseReport[]; costUsd: number } | { kind: 'no-score'; reason: string }
