@@ -235,6 +235,14 @@ describe('Copy for T3 (docketship#419)', () => {
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy()
   })
 
+  it('reads Copy failed when the clipboard refuses, and goes back to Copy for T3', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => { throw new Error('blocked') }) }, configurable: true })
+    show(taskWithRun())
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy for T3' }))
+    expect(await screen.findByRole('button', { name: 'Copy failed' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy for T3' })).toBeTruthy(), { timeout: 3_500 })
+  })
+
   it('shows Copy for T3 beside Discuss in T3 on a card with no run', async () => {
     stub()
     show(card({ options: [DONE, T3, SETTLE] }))
