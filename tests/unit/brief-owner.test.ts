@@ -50,4 +50,30 @@ describe('docketship#3293: briefs name the owner from config', () => {
     expect(withoutTag(workRules)).not.toMatch(/James/)
     expect(withoutTag(ruleTexts())).not.toMatch(/James/)
   })
+
+  it('discussMessage includes ownerRun commands, steps, where, changes and pasteBack when present', () => {
+    const base = DISCUSS_CASES['discuss-story-brief']![0]
+    const withRun = {
+      ...base,
+      decision: {
+        ...base.decision!,
+        ownerRun: {
+          commands: ['cd /work/widgets/infra', 'pulumi up --stack prod'],
+          steps: ['Confirm the preview count.', 'Run the apply command.'],
+          where: 'Your laptop, AWS profile prod',
+          when: 'now',
+          changes: 'Creates 2 alarms.',
+          pasteBack: 'The Resources summary line.',
+        },
+      },
+    }
+    const message = discussMessage(withRun, [])
+    expect(message).toContain('cd /work/widgets/infra')
+    expect(message).toContain('pulumi up --stack prod')
+    expect(message).toContain('1. Confirm the preview count.')
+    expect(message).toContain('Where: Your laptop, AWS profile prod')
+    expect(message).toContain('Changes: Creates 2 alarms.')
+    expect(message).toContain('Paste back: The Resources summary line.')
+    expect(message).toContain('work through this hands-on step')
+  })
 })

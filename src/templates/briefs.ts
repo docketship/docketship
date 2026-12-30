@@ -291,13 +291,35 @@ const issueUrlOfRef = (ref: string): string => {
   return at < 0 ? ref : `https://github.com/${ref.slice(0, at)}/issues/${ref.slice(at + 1)}`
 }
 
+function discussOwnerRunBlock(option: ActionTarget): string {
+  const run = option.decision?.ownerRun
+  if (run === undefined) return ''
+  const lines: string[] = ['', `Hands-on step on this card (work through this hands-on step with ${ownerName()} when asked):`]
+  if (run.where !== null) lines.push(`- Where: ${run.where}`)
+  if (run.when !== null) lines.push(`- When: ${run.when}`)
+  if (run.steps !== undefined && run.steps.length > 0) {
+    lines.push('- Steps:')
+    for (let i = 0; i < run.steps.length; i += 1) lines.push(`  ${i + 1}. ${run.steps[i]}`)
+  }
+  if (run.commands.length > 0) {
+    lines.push('- Commands:')
+    lines.push('```sh')
+    lines.push(...run.commands)
+    lines.push('```')
+  }
+  if (run.changes !== null) lines.push(`- Changes: ${run.changes}`)
+  if (run.pasteBack !== null) lines.push(`- Paste back: ${run.pasteBack}`)
+  return lines.join('\n')
+}
+
 function discussBriefLines(option: ActionTarget): string {
   const brief = option.decision?.brief
+  const runBlock = discussOwnerRunBlock(option)
   if (brief === undefined) {
     const rec = option.decision?.recommendation
-    return [`- ${option.decision?.noBrief ?? 'The thread wrote no brief for this card.'}`, ...(rec === undefined ? [] : [`- Recommendation: ${squash(rec, DISCUSS_LIMITS.part)}`])].join('\n')
+    return [`- ${option.decision?.noBrief ?? 'The thread wrote no brief for this card.'}`, ...(rec === undefined ? [] : [`- Recommendation: ${squash(rec, DISCUSS_LIMITS.part)}`])].join('\n') + runBlock
   }
-  return [`- What: ${squash(brief.what, DISCUSS_LIMITS.part)}`, `- Why owner: ${squash(brief.why, DISCUSS_LIMITS.part)}`, `- Evidence: ${squash(brief.evidence, DISCUSS_LIMITS.part)}`, `- Recommendation: ${squash(brief.recommendation, DISCUSS_LIMITS.part)}`, `- Options: ${squash(brief.options, DISCUSS_LIMITS.part)}`].join('\n')
+  return [`- What: ${squash(brief.what, DISCUSS_LIMITS.part)}`, `- Why owner: ${squash(brief.why, DISCUSS_LIMITS.part)}`, `- Evidence: ${squash(brief.evidence, DISCUSS_LIMITS.part)}`, `- Recommendation: ${squash(brief.recommendation, DISCUSS_LIMITS.part)}`, `- Options: ${squash(brief.options, DISCUSS_LIMITS.part)}`].join('\n') + runBlock
 }
 
 function discussFactLines(option: ActionTarget): string {

@@ -34,6 +34,32 @@ const SHELL_LANGS = new Set(['sh', 'bash', 'zsh', 'shell', 'console', 'terminal'
 const countsAsCommands = (lang: string, inRun: boolean): boolean => inRun || SHELL_LANGS.has(lang.toLowerCase())
 
 
+/** Strips raw `<!-- docketship:... -->` HTML marker comments from reader-facing text. Pure, zero regex. */
+export function stripDocketshipComments(text: string): string {
+  const startTag = '<!-- docketship:'
+  if (!text.includes(startTag)) return text
+  let out = ''
+  let at = 0
+  while (at < text.length) {
+    const idx = text.indexOf(startTag, at)
+    if (idx < 0) {
+      out += text.slice(at)
+      break
+    }
+    out += text.slice(at, idx)
+    const end = text.indexOf('-->', idx + startTag.length)
+    if (end < 0) break
+    at = end + 3
+  }
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+const stripOrNull = (text: string | null): string | null => {
+  if (text === null) return null
+  const cleaned = stripDocketshipComments(text)
+  return cleaned === '' ? null : cleaned
+}
+
 /**
  * The step of a `## For the owner` block, or null when it holds no command and no numbered step. Commands come from fenced code blocks (any fence under a `Run:` or `Steps:` part,
  * a shell-language fence anywhere) and from a one-line `Run: \`cmd\`` part. `When:`, `Where:`, `Changes:` (or `What changes:`) and `Paste back:` sub-lines fill the other fields,
@@ -85,20 +111,21 @@ export function parseOwnerRun(block: string): OwnerRun | null {
     }
     const numbered = inRun ? NUMBERED.exec(line) : null
     if (numbered !== null) {
-      steps.push(numbered[1]!.trim())
+      const cleaned = stripDocketshipComments(numbered[1]!.trim())
+      if (cleaned !== '') steps.push(cleaned)
       inStep = true
       field = null
       continue
     }
-    if (inStep && line.trim() !== '' && headingOf(line) === null) {
-      steps[steps.length - 1] += ` ${line.trim()}`
+    if (inStep && line.trim() !== '' && headingOf(line) === null && steps.length > 0) {
+      steps[steps.length - 1] = stripDocketshipComments(`${steps[steps.length - 1]} ${line.trim()}`)
       continue
     }
     if (field !== null && inRun && line.trim() !== '' && headingOf(line) === null) fields[field].push(withoutBoldAndTicks(bulletBody(line.trimStart()) ?? line))
   }
   if (commands.length === 0 && steps.length === 0) return null
   const text = (key: keyof typeof fields): string | null => {
-    const joined = fields[key].join(' ').replace(/\s+/g, ' ').trim()
+    const joined = stripDocketshipComments(fields[key].join(' ')).replace(/\s+/g, ' ').trim()
     return joined === '' ? null : joined
   }
   return { commands, ...(commands.length === 0 ? { steps } : {}), where: text('where'), when: text('when'), changes: text('changes'), pasteBack: text('pasteBack') }
@@ -118,6 +145,10 @@ function parseLeadingCd(line: string): { target: string; rest: string } | null {
     if (end < 0) return null
     return { target: after.slice(1, end), rest: after.slice(end + 1) }
   }
+  if (after[0] === '<') {
+    const close = after.indexOf('>', 1)
+    if (close > 0) return { target: after.slice(0, close + 1), rest: after.slice(close + 1) }
+  }
   const sep = after.search(/[\s;&|]/)
   return sep < 0 ? { target: after, rest: '' } : { target: after.slice(0, sep), rest: after.slice(sep) }
 }
@@ -125,12 +156,16 @@ function parseLeadingCd(line: string): { target: string; rest: string } | null {
 const isSelfContainedCommand = (line: string): boolean => line.startsWith('(') || line.startsWith('ssh ') || line.startsWith('ssh\t')
 const isAbsoluteOrDynamicTarget = (target: string): boolean =>
   target === '' || target === '-' || target.startsWith('/') || target.startsWith('~') || target.startsWith('$') || target.startsWith('..') || target.includes('/..')
+const isPlaceholderTarget = (target: string): boolean => {
+  const trimmed = target.trim()
+  return trimmed.startsWith('<') && trimmed.endsWith('>') && trimmed.length >= 3
+}
 
 function resolveRelativeCd(line: string, root: string): string | null {
   const cd = parseLeadingCd(line)
   if (cd === null || isAbsoluteOrDynamicTarget(cd.target)) return null
   const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
-  const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
+  const abs = cleaned === '' || cleaned === '.' || isPlaceholderTarget(cleaned) ? root : `${root}/${cleaned}`
   return `cd ${quoteShellPath(abs)}${cd.rest}`
 }
 
@@ -180,20 +215,36 @@ export function withAbsoluteCdBlock(block: string, project: string): string {
   return withAbsoluteCd(block.split('\n'), project).join('\n')
 }
 
-/** Normalizes every Hands-on command list on a card (`ownerRun.commands`, `lastMessage.commands`, `inputs[].command`) to open with a full-path `cd`. */
+/** Normalizes every Hands-on command list on a card (`ownerRun.commands`, `lastMessage.commands`, `inputs[].command`) to open with a full-path `cd`, and strips raw docketship marker comments from `ownerRun` text fields. */
 export function withAbsoluteCdDecision(decision: Decision, project: string): Decision {
-  if (project.trim() === '') return decision
+  const hasProject = project.trim() !== ''
   let changed = false
   let ownerRun = decision.ownerRun
-  if (ownerRun !== undefined && ownerRun.commands.length > 0) {
-    const next = withAbsoluteCd(ownerRun.commands, project)
-    if (next.length !== ownerRun.commands.length || next.some((v, i) => v !== ownerRun!.commands[i])) {
-      ownerRun = { ...ownerRun, commands: next }
+  if (ownerRun !== undefined) {
+    const nextCmds = hasProject && ownerRun.commands.length > 0 ? withAbsoluteCd(ownerRun.commands, project) : ownerRun.commands
+    const cmdsChanged = nextCmds.length !== ownerRun.commands.length || nextCmds.some((v, i) => v !== ownerRun!.commands[i])
+    const nextSteps = ownerRun.steps === undefined ? undefined : ownerRun.steps.map(stripDocketshipComments).filter((s) => s !== '')
+    const stepsChanged = nextSteps !== undefined && (nextSteps.length !== ownerRun.steps!.length || nextSteps.some((v, i) => v !== ownerRun!.steps![i]))
+    const nextWhere = stripOrNull(ownerRun.where)
+    const nextWhen = stripOrNull(ownerRun.when)
+    const nextChanges = stripOrNull(ownerRun.changes)
+    const nextPasteBack = stripOrNull(ownerRun.pasteBack)
+    const proseChanged = nextWhere !== ownerRun.where || nextWhen !== ownerRun.when || nextChanges !== ownerRun.changes || nextPasteBack !== ownerRun.pasteBack
+    if (cmdsChanged || stepsChanged || proseChanged) {
+      ownerRun = {
+        ...ownerRun,
+        commands: nextCmds,
+        ...(nextSteps === undefined ? {} : { steps: nextSteps }),
+        where: nextWhere,
+        when: nextWhen,
+        changes: nextChanges,
+        pasteBack: nextPasteBack,
+      }
       changed = true
     }
   }
   let lastMessage = decision.lastMessage
-  if (lastMessage !== undefined && lastMessage.commands.length > 0) {
+  if (hasProject && lastMessage !== undefined && lastMessage.commands.length > 0) {
     const next = lastMessage.commands.map((cmd) => withAbsoluteCdBlock(cmd, project))
     if (next.some((v, i) => v !== lastMessage!.commands[i])) {
       lastMessage = { ...lastMessage, commands: next }
@@ -201,7 +252,7 @@ export function withAbsoluteCdDecision(decision: Decision, project: string): Dec
     }
   }
   let inputs = decision.inputs
-  if (inputs !== undefined && inputs.some((item) => item.command !== undefined)) {
+  if (hasProject && inputs !== undefined && inputs.some((item) => item.command !== undefined)) {
     const next = inputs.map((item) => (item.command === undefined ? item : { ...item, command: withAbsoluteCdBlock(item.command, project) }))
     if (next.some((v, i) => v.command !== inputs![i]!.command)) {
       inputs = next

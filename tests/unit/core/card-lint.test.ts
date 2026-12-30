@@ -48,6 +48,8 @@ describe('secondPersonText', () => {
     ['The owner has to run the script.', 'You have to run the script.'],
     ['Ask the owner before merging.', 'Ask you before merging.'],
     ['Pick a branch for the owner.', 'Pick a branch for you.'],
+    ['Because the owner note asks them to confirm.', 'Because your note asks them to confirm.'],
+    ['Check the owner comment on the PR.', 'Check your comment on the PR.'],
   ])('writes the generic owner as you: %s', (input, expected) => {
     expect(secondPersonText(input, [])).toBe(expected)
   })
