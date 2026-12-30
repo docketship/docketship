@@ -69,7 +69,7 @@ export interface PrNode {
   /** Same field as on `OpenPr`: the rollup reads `failure` while a context is still running. */
   checksRunning?: true;
   /** #1459: copied from the `OpenPr`: the pending commit statuses a pending rollup waits on. */
-  pendingStatus?: { name: string; since: string };
+  pendingStatus?: { name: string; since: string; description?: string };
   /** docketship#3477: copied from the `OpenPr`: the newest check or status time at the head. */
   checksAt?: string;
   /** reqts/merge-queue-enqueue.md: copied from the `OpenPr`: the PR is in its base branch's merge queue. */

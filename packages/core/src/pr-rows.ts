@@ -206,9 +206,13 @@ function holdsOf(pr: PrSnapshot, policy: RepoPolicy, closedIssues: readonly Issu
   return holds
 }
 
-/** The pending commit status that has outlived {@link STALE_PENDING_STATUS_MS}, for a PR whose rollup is pending on it; null otherwise (an unparseable `since` reads as not stale). */
-function staleStatusOf(pr: PrSnapshot, now: Date): { name: string; since: string } | null {
+/**
+ * The pending commit status that has outlived {@link STALE_PENDING_STATUS_MS}, for a PR whose rollup is pending on it; null otherwise (an unparseable `since` reads as not stale).
+ * docketship#393: a `docketship/done-when` status whose description starts `untrusted body` is a done-check refusal, pending on purpose so no Fix thread starts; it never reads stale.
+ */
+function staleStatusOf(pr: PrSnapshot, now: Date): { name: string; since: string; description?: string } | null {
   if (pr.checks !== 'pending' || pr.pendingStatus === undefined) return null // tiered: `pr` came through withReadyChecks
+  if (pr.pendingStatus.name === 'docketship/done-when' && pr.pendingStatus.description?.startsWith('untrusted body') === true) return null
   const since = Date.parse(pr.pendingStatus.since)
   return Number.isNaN(since) || now.getTime() - since <= STALE_PENDING_STATUS_MS ? null : pr.pendingStatus
 }
