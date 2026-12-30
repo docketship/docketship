@@ -4,7 +4,7 @@ import { stripDocketshipMarkers } from './card-markers.js'
 import type { AttentionRow } from './attention.js'
 
 /** The row fields the prompt reads. */
-export type T3PromptRow = Pick<AttentionRow, 'repo' | 'key' | 'kind' | 'title' | 'url' | 'presentation'>
+type T3PromptRow = Pick<AttentionRow, 'repo' | 'key' | 'kind' | 'title' | 'url' | 'presentation'>
 
 const clean = (text: string | null | undefined): string => stripDocketshipMarkers(text ?? '').replace(/\s+/g, ' ').trim()
 const section = (heading: string, lines: readonly string[]): string[] => (lines.length === 0 ? [] : ['', `${heading}:`, ...lines])
