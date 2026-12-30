@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { awsBilling, slopRgArgs, slopSource, transcriptFiles, type RunProgram } from '../../../packages/hub/src/audit-sources-live.ts'
 import { auditSourcedReposOf } from '../../../packages/hub/src/serve-live.ts'
-import { knipFindingCount, repoOfCwd, SLOP_CATALOG, sumRgCounts } from '../../../src/core/audit-sources.ts'
+import { knipFindingCount, SLOP_CATALOG, sumRgCounts } from '../../../src/core/audit-sources.ts'
 import { RunError } from '../../../src/ports/types.ts'
 
 const NOW = new Date('2026-12-30T09:00:00Z')
@@ -85,14 +85,6 @@ describe('pure readers', () => {
 
   it('ignores rg lines that carry no count', () => {
     expect(sumRgCounts('./a.ts:2\nwarning: x\n./b.ts:0\n')).toBe(2)
-  })
-
-  it('picks the checkout with the longest directory and recognises a T3 worktree by the checkout’s name', () => {
-    const repos = [{ repo: 'acme/app', dir: '/work/app' }, { repo: 'acme/app-docs', dir: '/work/app-docs' }, { repo: 'acme/remote' }]
-    expect(repoOfCwd('/work/app-docs/src', repos)).toBe('acme/app-docs')
-    expect(repoOfCwd('/work/app/.worktrees/x', repos)).toBe('acme/app')
-    expect(repoOfCwd('/home/me/.t3/worktrees/app/t3-1', repos)).toBe('acme/app')
-    expect(repoOfCwd('/elsewhere', repos)).toBeNull()
   })
 })
 

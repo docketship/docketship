@@ -153,11 +153,12 @@ describe('audit sources: tool-wait', () => {
       '/t/a.jsonl': { text: text(use('1', 'Bash', '2026-12-30T08:00:00Z', `${DIR}/.worktrees/story-1`), result('1', '2026-12-30T08:00:10Z', `${DIR}/.worktrees/story-1`)), mtimeMs: recent },
       '/t/b.jsonl': { text: text(use('1', 'Bash', '2026-12-30T08:00:00Z', '/work/site'), result('1', '2026-12-30T08:00:20Z', '/work/site')), mtimeMs: recent },
       '/t/c.jsonl': { text: text(use('1', 'Bash', '2026-12-30T08:00:00Z', '/work/app-other'), result('1', '2026-12-30T08:01:00Z', '/work/app-other')), mtimeMs: recent },
+      '/t/d.jsonl': { text: text(use('1', 'Bash', '2026-12-30T08:00:00Z', '/home/me/.t3/worktrees/site/t3-1'), result('1', '2026-12-30T08:00:05Z', '/home/me/.t3/worktrees/site/t3-1')), mtimeMs: recent },
     })
     const { measure, row } = setup({ transcripts: t.source, repos: [APP, { repo: 'acme/site', dir: '/work/site' }] })
     await measure()
     expect(row('tool-wait')?.sumMs).toBe(10_000)
-    expect(row('tool-wait', 'acme/site')?.sumMs).toBe(20_000)
+    expect(row('tool-wait', 'acme/site')?.sumMs).toBe(25_000)
   })
 
   it('does not read a file older than 7 days that no earlier run saw', async () => {

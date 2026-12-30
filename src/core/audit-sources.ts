@@ -31,7 +31,7 @@ interface CheckoutOf {
 }
 
 /** The repo whose checkout holds `cwd`: the checkout itself, one of its `.worktrees/`, or a T3 worktree at `.t3/worktrees/<checkout name>/`. The longest matching checkout wins, so `/work/app-other` is not `/work/app`. */
-export function repoOfCwd(cwd: string, repos: readonly CheckoutOf[]): string | null {
+function repoOfCwd(cwd: string, repos: readonly CheckoutOf[]): string | null {
   let best: { repo: string; length: number } | null = null
   for (const { repo, dir } of repos) {
     if (dir === undefined || dir === '') continue
