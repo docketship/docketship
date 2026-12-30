@@ -1,6 +1,7 @@
 // docketship#4095: `ScorecardStore` (src/ports/scorecard-store.ts) over the hub store's connection. `hub-store.ts` passes its prepared-statement cache and its own-transaction writer.
 import type { StatementSync } from 'node:sqlite'
-import { eventUrl, type ScorecardDay, type ScorecardDelta, type ScorecardEvent, type ScorecardMetric } from '../core/scorecard.ts'
+import { AUDIT_METRICS, type AuditMetric, type AuditScoreRow } from '../core/audit-scores.ts'
+import { eventUrl, SCORECARD_METRICS, type ScorecardDay, type ScorecardDelta, type ScorecardEvent, type ScorecardMetric } from '../core/scorecard.ts'
 import type { ScorecardStore } from '../ports/scorecard-store.ts'
 
 export interface ScorecardSql {
@@ -12,6 +13,11 @@ export interface ScorecardSql {
 /** `column` with the lowercase repo `?1` renamed to `?2` where a `:` or the start of the text precedes it and `#` follows it. */
 const renamed = (column: string): string => `substr(replace(':' || ${column}, ':' || ?1 || '#', ':' || ?2 || '#'), 2)`
 const names = (column: string): string => `instr(':' || ${column}, ':' || ? || '#') > 0`
+
+/** `metric IN (?, ?, ...)` over `metrics`, whose names are bound after the other parameters. */
+const inList = (metrics: readonly string[]): string => `metric IN (${metrics.map(() => '?').join(', ')})`
+
+const auditRow = (row: Record<string, unknown>): AuditScoreRow => ({ repo: String(row.repo), day: String(row.day), metric: String(row.metric) as AuditMetric, hits: Number(row.hits), total: Number(row.total), sumMs: Number(row.sum_ms) })
 
 const dayRow = (row: Record<string, unknown>): ScorecardDay => ({ repo: String(row.repo), day: String(row.day), metric: String(row.metric) as ScorecardMetric, hits: Number(row.hits), total: Number(row.total), sumMs: Number(row.sum_ms) })
 
@@ -56,14 +62,25 @@ export function createScorecardStore({ sql, write }: ScorecardSql): ScorecardSto
       })
     },
     days(): ScorecardDay[] {
-      return sql('SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day ORDER BY repo, day, metric').all().map(dayRow)
+      return sql(`SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE ${inList(SCORECARD_METRICS)} ORDER BY repo, day, metric`).all(...SCORECARD_METRICS).map(dayRow)
     },
     window({ sinceDay, repo }) {
       // One repo reads its primary-key range; every repo reads the days from `sinceDay`, a table of repos times days times four metrics.
       return (repo === undefined
-        ? sql('SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE day >= ? ORDER BY repo, day, metric').all(sinceDay)
-        : sql('SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE repo = ? AND day >= ? ORDER BY day, metric').all(repo, sinceDay)
+        ? sql(`SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE day >= ? AND ${inList(SCORECARD_METRICS)} ORDER BY repo, day, metric`).all(sinceDay, ...SCORECARD_METRICS)
+        : sql(`SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE repo = ? AND day >= ? AND ${inList(SCORECARD_METRICS)} ORDER BY day, metric`).all(repo, sinceDay, ...SCORECARD_METRICS)
       ).map(dayRow)
+    },
+    putAudit(row) {
+      write(() => {
+        sql('INSERT INTO scorecard_day (repo, day, metric, hits, total, sum_ms) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(repo, day, metric) DO UPDATE SET hits = excluded.hits, total = excluded.total, sum_ms = excluded.sum_ms').run(row.repo, row.day, row.metric, row.hits, row.total, row.sumMs)
+      })
+    },
+    audits({ sinceDay, repo }) {
+      return (repo === undefined
+        ? sql(`SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE day >= ? AND ${inList(AUDIT_METRICS)} ORDER BY repo, day, metric`).all(sinceDay, ...AUDIT_METRICS)
+        : sql(`SELECT repo, day, metric, hits, total, sum_ms FROM scorecard_day WHERE repo = ? AND day >= ? AND ${inList(AUDIT_METRICS)} ORDER BY day, metric`).all(repo, sinceDay, ...AUDIT_METRICS)
+      ).map(auditRow)
     },
     events({ sinceDay, repo }) {
       return sql('SELECT repo, day, metric, number, title, detail, hit, sum_ms FROM scorecard_event WHERE repo = ? AND day >= ? ORDER BY day, metric, number').all(repo, sinceDay).map(eventRow)
