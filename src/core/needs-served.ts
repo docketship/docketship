@@ -1,4 +1,5 @@
 // docketship#3795: which needs-you cards the hub serves. A card reaches the owner with a pick or a recommendation, and while the question it asks still holds. Pure.
+import { isClaudeAuthError } from './auth-error.js'
 import { cardQuestions, cardRecommendation, choicesPicked } from './card-contract.js'
 import { mergeAskedNumbers } from './card-refs.js'
 import { closedInText } from './needs-dedupe.js'
@@ -36,17 +37,24 @@ interface SiblingIndex {
   repos: ReadonlySet<string>
   byNumber: ReadonlyMap<string, ReadonlyMap<number, readonly ServedRow[]>>
   first403ByRepo: ReadonlyMap<string, string>
+  /** docketship#419: the lowest-numbered live card that reports the Claude sign-in outage; the sign-in belongs to the machine, so one card covers every repo. */
+  firstAuth: string | null
 }
 
 const numberOfKey = (key: string): number => Number(/#(\d+)$/.exec(key)?.[1] ?? NaN)
 
 const CREDENTIAL_403_SOURCES = ['gh-token', 'docketship app', 'installation token', 'application token', 'token lookup'] as const
 
-/** True when a Needs-you card reports a hub/app credential 403 outage. */
+const cardText = (row: ServedRow): string => `${row.presentation.label}\n${row.presentation.decision?.question ?? ''}\n${row.presentation.decision?.why ?? ''}`
+
+/** docketship#419: true when a Needs-you card reports the Claude sign-in outage (`Claude could not authenticate`), whether the card asks or asks for a fix. */
+const isClaudeAuthCard = (row: ServedRow): boolean => isClaudeAuthError(cardText(row))
+
+/** True when a Needs-you card reports a hub/app credential 403 outage. A card that asks (docketship#419) joins the dedupe with a card that needs a fix. */
 function isCredential403Card(row: ServedRow): boolean {
   if (row.presentation.staleFault?.id === 'hub-403') return true
-  if (row.presentation.need !== 'fix') return false
-  const text = `${row.presentation.label}\n${row.presentation.decision?.question ?? ''}\n${row.presentation.decision?.why ?? ''}`.toLowerCase()
+  if (row.presentation.need !== 'fix' && row.presentation.need !== 'answer') return false
+  const text = cardText(row).toLowerCase()
   if (text.includes('credential does not reach') || text.includes('resource not accessible by integration')) return true
   return text.includes('403') && CREDENTIAL_403_SOURCES.some((src) => text.includes(src))
 }
@@ -62,6 +70,7 @@ function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string
   const repos = new Set<string>()
   const byNumber = new Map<string, Map<number, ServedRow[]>>()
   const first403ByRepo = new Map<string, string>()
+  let firstAuth: string | null = null
   for (const s of siblings) {
     const repo = s.repo.toLowerCase()
     repos.add(repo)
@@ -70,6 +79,7 @@ function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string
       const held = first403ByRepo.get(repo)
       if (held === undefined || keyOrder(s.key, held) < 0) first403ByRepo.set(repo, s.key)
     }
+    if (s.presentation.section === 'needs-you' && (checked === undefined || checked === 'open') && isClaudeAuthCard(s) && (firstAuth === null || keyOrder(s.key, firstAuth) < 0)) firstAuth = s.key
     const n = numberOfKey(s.key)
     if (Number.isNaN(n)) continue
     let numbers = byNumber.get(repo)
@@ -78,7 +88,7 @@ function indexSiblings(siblings: readonly ServedRow[], live?: ReadonlyMap<string
     if (held === undefined) numbers.set(n, [s])
     else held.push(s)
   }
-  return { repos, byNumber, first403ByRepo }
+  return { repos, byNumber, first403ByRepo, firstAuth }
 }
 
 const URL_END = new Set([' ', '\t', '\n', '\r', ')', ']', '>', ',', "'", '"', '`'])
@@ -143,6 +153,7 @@ function staleReason(row: ServedRow, siblings: SiblingIndex, live?: ReadonlyMap<
     const first = siblings.first403ByRepo.get(repo)
     if (first !== undefined && first !== row.key) return `same repo 403 outage already shown on ${refOf(first)}`
   }
+  if (siblings.firstAuth !== null && siblings.firstAuth !== row.key && isClaudeAuthCard(row)) return `Claude sign-in outage already shown on ${refOf(siblings.firstAuth)}`
   if (/\bmerge\b/i.test(decision.question)) {
     for (const linked of linkedPrRefs(row)) {
       const linkedRepo = linked.repo.toLowerCase()

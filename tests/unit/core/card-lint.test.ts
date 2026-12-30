@@ -262,3 +262,14 @@ describe('a vocative greeting to the owner (docketship#292)', () => {
     expect(secondPerson('The owner, a read-only path does not exist.', owner)).toBe('You, a read-only path does not exist.')
   })
 })
+
+// docketship#419: "the owner note" is a possessive; the rewrite wrote "you note".
+describe('secondPersonText: "the owner" before a note (docketship#419)', () => {
+  it.each([
+    ['Read the owner note on the issue.', 'Read your note on the issue.'],
+    ['The owner notes are in the thread.', 'Your notes are in the thread.'],
+    ['Per the owner note, hold the merge.', 'Per your note, hold the merge.'],
+  ])('writes %j as %j', (input, expected) => {
+    expect(secondPersonText(input)).toBe(expected)
+  })
+})

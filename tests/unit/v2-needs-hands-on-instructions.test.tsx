@@ -211,3 +211,34 @@ describe('a paste-back that ends in a full stop prints no double stop (docketshi
     expect(out).not.toContain('..')
   })
 })
+
+// docketship#419: a card offers one click that copies a prompt a fresh T3 thread can act on with no other context.
+describe('Copy for T3 (docketship#419)', () => {
+  const stub = (): ReturnType<typeof vi.fn> => {
+    const writeText = vi.fn(async (_text: string) => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    return writeText
+  }
+
+  it('copies a self-contained prompt (question, why, the step, the commands, the issue link) and reads Copied', async () => {
+    const writeText = stub()
+    show(taskWithRun())
+    await screen.findByText('Open a shell on a host inside the VPC.')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy for T3' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const prompt = String(writeText.mock.calls[0]![0])
+    expect(prompt).toContain(STEP)
+    expect(prompt).toContain('The sandbox cannot reach the database.')
+    expect(prompt).toContain(COMMAND)
+    expect(prompt).toContain('https://github.com/acme/app/issues/279')
+    expect(prompt).toContain('Open a shell on a host inside the VPC.')
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy()
+  })
+
+  it('shows Copy for T3 beside Discuss in T3 on a card with no run', async () => {
+    stub()
+    show(card({ options: [DONE, T3, SETTLE] }))
+    await screen.findByRole('button', { name: 'Copy for T3' })
+    expect(screen.getByRole('button', { name: 'Discuss in T3' })).toBeTruthy()
+  })
+})

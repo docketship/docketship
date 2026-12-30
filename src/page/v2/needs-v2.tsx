@@ -3,6 +3,7 @@ import { browserNow } from '../../adapters/browser.js'
 import { needsYouLabel, needsYouTotal, ownerQueue, type AttentionRow } from '../../core/attention.js'
 import { isPick, withoutRunOption, type BriefQuestion } from '../../core/brief-options.js'
 import { secondPersonDecision } from '../../core/card-lint.js'
+import { copyForT3Prompt } from '../../core/card-t3-prompt.js'
 import { checkedAgo, clearedLines } from '../../core/card-text.js'
 import { afterRepeats, doThisCaption, repeatsWords, sameSentence } from '../../core/card-headline.js'
 import { cardQuestions, cardRecommendation, choicesPicked, type CardRec } from '../../core/card-contract.js'
@@ -331,6 +332,18 @@ function QuestionGroups({ questions, rec, choose, offered = [], press, afterRun 
 
 function Options({ questions, rec, ...rest }: ChoiceProps & { questions: BriefQuestion[]; rec: Rec }): JSX.Element {
   return questions.length === 1 && questions[0]!.multi !== true ? <ChoiceList question={questions[0]!} rec={rec} {...rest} /> : <QuestionGroups questions={questions} rec={rec} {...rest} />
+}
+
+/** docketship#419: one click copies a prompt a new T3 thread can act on with no other context (question, reasons, the owner's step, commands, link). It reads "Copied" for a moment. */
+function CopyForT3({ row }: { row: AttentionRow }): JSX.Element {
+  const [note, setNote] = useState('Copy for T3')
+  const resetTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(resetTimer.current), [])
+  const flash = (text: string): void => { setNote(text); window.clearTimeout(resetTimer.current); resetTimer.current = window.setTimeout(() => setNote('Copy for T3'), COPIED_MS) }
+  const copy = (): void => {
+    void Promise.resolve().then(() => navigator.clipboard.writeText(copyForT3Prompt(row))).then(() => flash('Copied'), () => flash('Copy failed'))
+  }
+  return <button type="button" className="v2-ghost" title="Copy this card as a prompt for a new T3 thread with no other context" onClick={copy}>{note}</button>
 }
 
 /** The block of commands the owner runs: gate and place, the block with Copy, what it changes, and a box that sends the pasted output back. */
@@ -1084,6 +1097,7 @@ export function NeedsV2({ loadAttention = loadAttentionRows, loadCleared = loadC
                   ? <button key={op} type="button" className="v2-ghost" disabled={lock.locked} onClick={() => hold(op)}>{OP_LABEL[op]}</button>
                   : <Press key={op} kind="ghost" onPress={() => send(op)}>{OP_LABEL[op] ?? op}</Press>)) : null}
                 {rowOps.includes('discuss') ? <button type="button" className="v2-ghost" disabled={lock.locked} title="Open this card's thread, or start a discussion thread with the card's context" onClick={discuss}>Discuss in T3</button> : null}
+                <CopyForT3 row={row} />
                 {row.url ? <a className="v2-ghost v2-nd-open" href={row.url} target="_blank" rel="noreferrer" title={row.kind === 'pr' ? 'Open the PR on GitHub in a new tab' : 'Open the issue on GitHub in a new tab'}>{row.kind === 'pr' ? 'Open PR ↗' : 'Open issue ↗'}</a> : null}
               </div>
               <button type="button" className="v2-cap v2-nd-flag" title="Flag this card as wrong, so it is re-checked" disabled={flag !== null || lock.locked} onClick={() => setFlag({ text: cardRef.current?.innerText ?? cardRef.current?.textContent ?? '', note: '' })}>⚑ FLAG</button>

@@ -2,6 +2,7 @@
 // A brief's `## For the owner` block holds the step as a `- Run:` part (or a fenced shell block); this parses it. Pure: the block text in, the step out.
 // The Run comment of docketship#3257 (`docketship:run`, a machine-built block with a gate) stays the richer form; this one is plain text a thread writes inside its brief.
 
+import { stripDocketshipMarkers } from './card-markers.js'
 import { fenceOpen, headingOf, labelLine, type LabelLine, withoutBoldAndTicks, wholeCodeSpan, bulletBody } from './md-lines.js'
 import type { Decision } from './model.js'
 
@@ -47,7 +48,7 @@ export function parseOwnerRun(block: string): OwnerRun | null {
   let inRun = false
   let fence: { close: string; take: boolean } | null = null
   let field: keyof typeof fields | null = null
-  for (const line of block.split('\n')) {
+  for (const line of stripDocketshipMarkers(block).split('\n')) {
     if (fence !== null) {
       if (line.trim().startsWith(fence.close)) fence = null
       else if (fence.take && line.trim() !== '') commands.push(line.trim())
@@ -107,6 +108,9 @@ export function parseOwnerRun(block: string): OwnerRun | null {
 const SAFE_SHELL_PATH = /^[A-Za-z0-9_./:@+-]+$/
 const quoteShellPath = (path: string): string => (SAFE_SHELL_PATH.test(path) ? path : `'${path.replace(/'/g, "'\\''")}'`)
 
+/** The end of a `<placeholder>` token at the start of `text` (`<repo root>` holds a space), or -1 when `text` does not open with a complete one. */
+const placeholderEnd = (text: string): number => (text.startsWith('<') ? text.indexOf('>') : -1)
+
 /** Parses a leading `cd <target><rest>` command into its unquoted target path and any trailing shell tokens (` && ...`), or null when `line` is not a `cd` command. */
 function parseLeadingCd(line: string): { target: string; rest: string } | null {
   if (!line.startsWith('cd ') && !line.startsWith('cd\t')) return null
@@ -118,17 +122,35 @@ function parseLeadingCd(line: string): { target: string; rest: string } | null {
     if (end < 0) return null
     return { target: after.slice(1, end), rest: after.slice(end + 1) }
   }
-  const sep = after.search(/[\s;&|]/)
-  return sep < 0 ? { target: after, rest: '' } : { target: after.slice(0, sep), rest: after.slice(sep) }
+  // docketship#419: `<repo root>` holds a space, so a target that opens with `<` runs to its `>` before the next shell separator is looked for.
+  const held = placeholderEnd(after) + 1
+  const sep = after.slice(held).search(/[\s;&|]/)
+  return sep < 0 ? { target: after, rest: '' } : { target: after.slice(0, held + sep), rest: after.slice(held + sep) }
 }
 
 const isSelfContainedCommand = (line: string): boolean => line.startsWith('(') || line.startsWith('ssh ') || line.startsWith('ssh\t')
+
+/** docketship#419: the words a placeholder uses when it stands for the repo checkout (`<repo root>`, `<path-to-repo-checkout>`, `<project dir>`). Any other `<...>` is the brief's own blank. */
+const CHECKOUT_WORDS = ['repo', 'checkout', 'root', 'path-to', 'path to', 'project', 'worktree']
+
+/** The text after a leading checkout placeholder in `target` (`''` for `<repo root>`, `infra` for `<repo root>/infra`), or null when `target` opens with no such placeholder. */
+function afterCheckoutPlaceholder(target: string): string | null {
+  const end = placeholderEnd(target)
+  if (end < 0) return null
+  const name = target.slice(1, end).toLowerCase()
+  if (!CHECKOUT_WORDS.some((word) => name.includes(word))) return null
+  return target.slice(end + 1).replace(/^\/+/, '')
+}
+
 const isAbsoluteOrDynamicTarget = (target: string): boolean =>
-  target === '' || target === '-' || target.startsWith('/') || target.startsWith('~') || target.startsWith('$') || target.startsWith('..') || target.includes('/..')
+  target === '' || target.startsWith('<') || target === '-' || target.startsWith('/') || target.startsWith('~') || target.startsWith('$') || target.startsWith('..') || target.includes('/..')
 
 function resolveRelativeCd(line: string, root: string): string | null {
   const cd = parseLeadingCd(line)
-  if (cd === null || isAbsoluteOrDynamicTarget(cd.target)) return null
+  if (cd === null) return null
+  const sub = afterCheckoutPlaceholder(cd.target)
+  if (sub !== null) return `cd ${quoteShellPath(sub === '' ? root : `${root}/${sub.replace(/\/+$/, '')}`)}${cd.rest}`
+  if (isAbsoluteOrDynamicTarget(cd.target)) return null
   const cleaned = cd.target.replace(/^\.\//, '').replace(/\/+$/, '')
   const abs = cleaned === '' || cleaned === '.' ? root : `${root}/${cleaned}`
   return `cd ${quoteShellPath(abs)}${cd.rest}`
@@ -167,7 +189,7 @@ export function withAbsoluteCd(commands: readonly string[], project: string): st
   for (let i = startRest; i < out.length; i += 1) {
     const entry = out[i]!.trim()
     const nextCd = parseLeadingCd(entry)
-    if (nextCd === null || !hasChainedCommand(nextCd.rest)) continue
+    if (nextCd === null || !(hasChainedCommand(nextCd.rest) || afterCheckoutPlaceholder(nextCd.target) !== null)) continue
     const resolved = resolveRelativeCd(entry, root)
     if (resolved !== null) out[i] = resolved
   }
@@ -180,15 +202,34 @@ export function withAbsoluteCdBlock(block: string, project: string): string {
   return withAbsoluteCd(block.split('\n'), project).join('\n')
 }
 
-/** Normalizes every Hands-on command list on a card (`ownerRun.commands`, `lastMessage.commands`, `inputs[].command`) to open with a full-path `cd`. */
+const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((v, i) => v === b[i])
+const cleanText = (text: string | null): string | null => {
+  if (text === null) return null
+  const cleaned = stripDocketshipMarkers(text)
+  return cleaned === '' ? null : cleaned
+}
+
+/** docketship#419: an owner run with each docketship comment removed from its text and its `cd` lines resolved against `project`; the same object when nothing changed. */
+function cleanOwnerRun(run: OwnerRun, project: string): OwnerRun {
+  const commands = withAbsoluteCd(run.commands.map(stripDocketshipMarkers).filter((c) => c !== ''), project)
+  const steps = run.steps?.map(stripDocketshipMarkers).filter((s) => s !== '')
+  const where = cleanText(run.where)
+  const when = cleanText(run.when)
+  const changes = cleanText(run.changes)
+  const pasteBack = cleanText(run.pasteBack)
+  const unchanged = sameList(commands, run.commands) && (steps === undefined || sameList(steps, run.steps ?? [])) && where === run.where && when === run.when && changes === run.changes && pasteBack === run.pasteBack
+  if (unchanged) return run
+  return { ...run, commands, ...(steps === undefined ? {} : { steps }), where, when, changes, pasteBack }
+}
+
+/** Normalizes every Hands-on command list on a card (`ownerRun.commands`, `lastMessage.commands`, `inputs[].command`) to open with a full-path `cd`. It also drops each docketship comment from the question, why and owner run (docketship#419). */
 export function withAbsoluteCdDecision(decision: Decision, project: string): Decision {
-  if (project.trim() === '') return decision
   let changed = false
   let ownerRun = decision.ownerRun
-  if (ownerRun !== undefined && ownerRun.commands.length > 0) {
-    const next = withAbsoluteCd(ownerRun.commands, project)
-    if (next.length !== ownerRun.commands.length || next.some((v, i) => v !== ownerRun!.commands[i])) {
-      ownerRun = { ...ownerRun, commands: next }
+  if (ownerRun !== undefined) {
+    const next = cleanOwnerRun(ownerRun, project)
+    if (next !== ownerRun) {
+      ownerRun = next
       changed = true
     }
   }
@@ -208,9 +249,14 @@ export function withAbsoluteCdDecision(decision: Decision, project: string): Dec
       changed = true
     }
   }
+  const question = stripDocketshipMarkers(decision.question)
+  const why = stripDocketshipMarkers(decision.why)
+  if (question !== decision.question || why !== decision.why) changed = true
   if (!changed) return decision
   return {
     ...decision,
+    question,
+    why,
     ...(ownerRun === undefined ? {} : { ownerRun }),
     ...(lastMessage === undefined ? {} : { lastMessage }),
     ...(inputs === undefined ? {} : { inputs }),

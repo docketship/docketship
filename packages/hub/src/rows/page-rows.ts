@@ -19,6 +19,7 @@ import { extractTargetOf, withCardExtract, type CardExtract, type ExtractTarget 
 import { secondPersonDecision } from '../../../../src/core/card-lint.js'
 import { withInsight, type CardInsight } from '../../../../src/core/card-insight.js'
 import { withServedNeeds, type LiveCardState } from '../../../../src/core/needs-served.js'
+import { stripDocketshipMarkers } from '../../../../src/core/card-markers.js'
 import { withAbsoluteCdDecision } from '../../../../src/core/owner-run.js'
 import { fixWaitsOnStory, namingPersonStep, staleRedDaysOf, waitingOnBridge, waitingOnPr, waitingOnProcess, waitingOnStaleRed, waitingOnStory } from '../../../../src/core/red-card.js'
 import { normalizeProject } from '../../../../src/config/project-path.js'
@@ -458,13 +459,17 @@ export function buildPageRows(input: BuildPageRowsInput): PageRow[] {
   return withAbsoluteCdRows(withPicks(withExtracts(withServedNeeds(withApproved(withAsks(withStale(withDeployWaits(out, input.deployWaits), input.stale), input.askRewriteOf), input.approvedCards), siblings, input.live), input.cardExtractOf), input.recommendationPickOf, input.cardInsightOf, input.onRecommendationReads, input.cardReasonOf))
 }
 
-/** Ensures every Hands-on command block carries a full-path `cd` resolved against the row's local checkout directory (`row.project`). */
+/**
+ * Ensures every Hands-on command block carries a full-path `cd` resolved against the row's local checkout directory (`row.project`), and that no `<!-- docketship:... -->` comment
+ * reaches the card's label or its owner run (docketship#419).
+ */
 function withAbsoluteCdRows(rows: PageRow[]): PageRow[] {
   return rows.map((row) => {
+    const label = stripDocketshipMarkers(row.presentation.label)
     const decision = row.presentation.decision
-    if (decision === undefined || row.project === '') return row
-    const next = withAbsoluteCdDecision(decision, row.project)
-    return next === decision ? row : { ...row, presentation: { ...row.presentation, decision: next } }
+    const next = decision === undefined ? undefined : withAbsoluteCdDecision(decision, row.project)
+    if (label === row.presentation.label && (decision === undefined || next === decision)) return row
+    return { ...row, presentation: { ...row.presentation, label, ...(next === undefined ? {} : { decision: next }) } }
   })
 }
 

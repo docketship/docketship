@@ -161,3 +161,37 @@ describe('withServedNeeds reads the sibling list once per call (#4363)', () => {
     expect(served[1]!.presentation.label).toBe('Waiting: PR x/y#3810 already has its own card in Needs you')
   })
 })
+
+// docketship#419: an `asking` card (need `answer`) that reports a 403 outage joins the repo's 403 dedupe, and the machine-wide Claude sign-in outage shows once.
+describe('withServedNeeds collapses auth outage cards (docketship#419)', () => {
+  it('counts an asking 403 outage card in the same-repo 403 dedupe', () => {
+    const first = row('pr:o/r#10', 'pr', { section: 'needs-you', need: 'fix', label: 'A machine credential does not reach /api/gh-token', decision: { question: 'Fix 403?', why: 'gh-token returned 403', options: [] } as unknown as Presentation['decision'] })
+    const asking = row('story:o/r#30', 'story', { section: 'needs-you', need: 'answer', label: 'Asking: docketship app returned 403', decision: { question: 'Post the review?', why: 'docketship app returned 403 on the token lookup', options: [] } as unknown as Presentation['decision'] })
+    const all = [asking, first]
+    const served = withServedNeeds(all, all)
+    expect(served.map((r) => [r.key, r.presentation.section])).toEqual([['story:o/r#30', 'waiting'], ['pr:o/r#10', 'needs-you']])
+    expect(served[0]!.presentation.label).toBe('Waiting: same repo 403 outage already shown on #10')
+  })
+
+  it('collapses duplicate Claude could-not-authenticate cards to the lowest-numbered one (#7 here), across repos', () => {
+    const auth = (key: string, repo: string, need: 'fix' | 'answer'): ServedRow => row(key, 'story', { section: 'needs-you', need, label: 'Claude could not authenticate', decision: { question: 'Sign Claude in again?', why: 'Claude could not authenticate. For subscription login, run `claude auth login` on this machine.', options: [] } as unknown as Presentation['decision'] }, repo)
+    const a = auth('story:o/r#41', 'o/r', 'fix')
+    const b = auth('story:o/r#12', 'o/r', 'answer')
+    const c = auth('story:x/y#7', 'x/y', 'fix')
+    const normal = card('story:o/r#50', 'Approve the spec?')
+    const all = [a, b, c, normal]
+    const served = withServedNeeds(all, all)
+    expect(served.map((r) => [r.key, r.presentation.section])).toEqual([
+      ['story:o/r#41', 'waiting'],
+      ['story:o/r#12', 'waiting'],
+      ['story:x/y#7', 'needs-you'],
+      ['story:o/r#50', 'needs-you'],
+    ])
+    expect(served[0]!.presentation.label).toBe('Waiting: Claude sign-in outage already shown on #7')
+  })
+
+  it('leaves a lone Claude could-not-authenticate card in Needs you', () => {
+    const only = row('story:o/r#41', 'story', { section: 'needs-you', need: 'fix', label: 'Claude could not authenticate', decision: { question: 'Sign in?', why: 'Claude could not authenticate.', options: [] } as unknown as Presentation['decision'] })
+    expect(withServedNeeds([only], [only])[0]!.presentation.section).toBe('needs-you')
+  })
+})

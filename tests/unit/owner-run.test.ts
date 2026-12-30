@@ -193,3 +193,66 @@ describe('withAbsoluteCd: Hands-on commands always start with a full-path cd', (
     expect(row?.presentation.decision?.ownerRun?.commands[0]).toBe('cd /work/widgets/infra/platform')
   })
 })
+
+// docketship#419: a brief that writes `cd <repo root>` or `cd <path-to-repo-checkout>` gets the absolute checkout path; the placeholder never reaches the owner's shell.
+describe('withAbsoluteCd: placeholder cd targets (docketship#419)', () => {
+  const ROOT = '/work/widgets'
+
+  it('replaces <repo root> and <path-to-...> with the checkout path, with no quoting around the angle brackets', () => {
+    expect(withAbsoluteCd(['cd <repo root>', 'pnpm install'], ROOT)).toEqual(['cd /work/widgets', 'pnpm install'])
+    expect(withAbsoluteCd(['cd <path-to-repo-checkout> && pnpm install'], ROOT)).toEqual(['cd /work/widgets && pnpm install'])
+    expect(withAbsoluteCd(['cd <repo root>/infra/platform', 'pulumi up'], ROOT)).toEqual(['cd /work/widgets/infra/platform', 'pulumi up'])
+    expect(withAbsoluteCd(['cd "<repo root>"', 'ls'], ROOT)).toEqual(['cd /work/widgets', 'ls'])
+  })
+
+  it('quotes a checkout path that holds a space and leaves no placeholder behind', () => {
+    expect(withAbsoluteCd(['cd <repo root>', 'ls'], '/work/My Repos/widgets')).toEqual(["cd '/work/My Repos/widgets'", 'ls'])
+  })
+
+  it('resolves a standalone placeholder cd that sits after the first command', () => {
+    expect(withAbsoluteCd(['cd /work/widgets/infra', './select.sh', 'cd <repo root>', 'pnpm check'], ROOT)).toEqual(['cd /work/widgets/infra', './select.sh', 'cd /work/widgets', 'pnpm check'])
+  })
+
+  it('leaves a placeholder that names something other than the checkout as written, never prefixing the root onto it', () => {
+    expect(withAbsoluteCd(['cd <bucket name>', 'ls'], ROOT)).toEqual(['cd <bucket name>', 'ls'])
+  })
+
+  it('resolves a placeholder cd inside a multi-line block', () => {
+    expect(withAbsoluteCdBlock('cd <repo root>\npnpm check', ROOT)).toBe('cd /work/widgets\npnpm check')
+  })
+})
+
+describe('docketship markers in an owner run (docketship#419)', () => {
+  const MARK = '<!-- docketship:questions [{"question":"Which?","options":["a","b"]}] -->'
+
+  it('parseOwnerRun drops a docketship comment from steps, commands and fields', () => {
+    const block = `- Run:\n  - Where: the build box ${MARK}\n  1. Open the console. ${MARK}\n  2. Press deploy.\n`
+    const run = parseOwnerRun(block)
+    expect(run?.steps).toEqual(['Open the console.', 'Press deploy.'])
+    expect(run?.where).toBe('the build box')
+    const withCmd = parseOwnerRun(`- Run: \`pnpm sync\` ${MARK}\n`)
+    expect(withCmd?.commands).toEqual(['pnpm sync'])
+  })
+
+  it('withAbsoluteCdDecision strips a marker that a stored ownerRun already carries', () => {
+    const d = withAbsoluteCdDecision({
+      question: 'Q?', why: 'w', options: [],
+      ownerRun: { commands: ['cd <repo root>', `pnpm sync ${MARK}`], steps: [`Open the page ${MARK}`], where: `box ${MARK}`, when: null, changes: null, pasteBack: null },
+    } as never, '/work/widgets')
+    expect(d.ownerRun?.commands).toEqual(['cd /work/widgets', 'pnpm sync'])
+    expect(d.ownerRun?.steps).toEqual(['Open the page'])
+    expect(d.ownerRun?.where).toBe('box')
+  })
+
+  it('buildPageRows strips a docketship comment from the card label', () => {
+    const story = issueFacts('acme/widgets', 3623, { labels: ['needs-decision'], parked: [`Run pulumi up? ${MARK}`] })
+    const feed = rowFeed({ issues: [story] })
+    const sources = feed.pageRows.sources()
+    if (sources === null) throw new Error('no sources')
+    const rows = buildPageRows({ rows: feed.pageRows.rows(), github: sources.github, project: () => '/work/widgets', threadUrlFor: () => null, laggingRepos: new Set(), now: sources.at })
+    const row = rows.find((r) => r.key === 'story:acme/widgets#3623')
+    expect(row).toBeDefined()
+    expect(row?.presentation.label).not.toContain('docketship:')
+    expect(row?.presentation.decision?.question ?? '').not.toContain('docketship:')
+  })
+})

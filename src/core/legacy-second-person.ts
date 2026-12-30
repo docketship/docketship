@@ -71,7 +71,7 @@ function legacyYouFor(raw: string, names: readonly string[], login: string | und
   const sorted = [...names].sort((a, b) => b.length - a.length)
   if (sorted.length === 0 && login === undefined) return scoped
   const text = withoutGreetings(scoped, sorted, login)
-  let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?)\b)/gi, `${MARK}your${MARK}`)
+  let out = text.replace(/\bthe owner(?=\s+(?:items?|steps?|checks?|inputs?|briefs?|questions?|cards?|sections?|notes?)\b)/gi, `${MARK}your${MARK}`)
   if (login !== undefined) out = out.replace(new RegExp(`(?<![\\w@])@?${escape(login)}(?![\\w-])`, 'gi'), `${MARK}you${MARK}`)
   // docketship#224: a name in capitals (`ALEX RIVERA`) is the same person. A match in all lowercase stays when the name has capitals, so a first name that is also a verb (`Grant`) does not turn `grant` into "you".
   for (const name of sorted) out = out.replace(new RegExp(`(?<![\\w@])${escape(name)}(?!\\w|-\\w)`, 'gi'), (found) => (name.toLowerCase() !== 'the owner' && found === found.toLowerCase() && name !== name.toLowerCase() ? found : `${MARK}you${MARK}`))
