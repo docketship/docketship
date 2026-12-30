@@ -98,3 +98,17 @@ describe('docketship#4271: `docketship rule <file>` prints a rules file with the
     expect(result.out).not.toContain('{{')
   })
 })
+
+// docketship#412: three eval sessions never opened rules/shipping.md and broke its rules, so the Start brief carries the three shipping rules itself.
+describe('docketship#412: the Start brief carries the three shipping rules without a rules file', () => {
+  for (const mode of MODES) {
+    it(`${mode.name}: the brief itself names the chained check, the piped verdict and the stale pull request`, () => {
+      const brief = firstMessage(ROWS['start-issue'], [], [], { ...(mode.autostart ? { autostart: true as const } : {}), profile: mode.profile })
+      expect(brief).toContain('`git push` each run in their own command')
+      expect(brief).toContain('`| tail`, `| head` and `| grep`')
+      expect(brief).toMatch(/Right before a push to a branch with a PR, run `[^`]* <owner\/repo> pull <n>`/)
+      expect(brief).toContain('refs/remotes/origin/develop')
+      expect(brief).not.toContain('rules/shipping.md')
+    })
+  }
+})
