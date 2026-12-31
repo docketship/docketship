@@ -5,6 +5,7 @@ import type { Server } from 'node:http'
 import { afterAll, describe, expect, it } from 'vitest'
 import { generateOpenApiDocument } from '../../../packages/hub/scripts/gen-openapi.ts'
 import { createHubApp } from '../../../packages/hub/src/app.ts'
+import { createAgentLink, createMemoryThreadStore } from '../../../packages/hub/src/index.ts'
 import { createHubGithub, GH_SIGNED_OUT, NO_INSTALLATION, TOKEN_MINT_FAILED, type HubGithub, type HubGithubOptions } from '../../../packages/hub/src/github.ts'
 import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-store-mirror.js'
 import type { MirrorIssue } from '../../../src/github-mirror/types.js'
@@ -709,5 +710,73 @@ describe('hub GitHub reads through the gh login (#5156)', () => {
     expect(res.status).toBe(503)
     expect(((await res.json()) as { message: string }).message).toBe(GH_SIGNED_OUT)
     expect(GH_SIGNED_OUT).toContain('gh auth login')
+  })
+})
+
+// docketship#431: a branch pushed with no PR becomes a row at the push. The relay's `push` frame names the ref; the hub reads that one branch (one GraphQL call) and the next rows read holds it, with no backfill between.
+describe('hub GitHub mirror: a push delivery (#431)', () => {
+  const NOW = new Date('2026-11-05T12:00:00.000Z')
+  const SHA = 'd'.repeat(40)
+  const branchNode = (name: string, over: Record<string, unknown> = {}) => ({ name, compare: { behindBy: 3 }, associatedPullRequests: { totalCount: 0 }, target: { oid: SHA, committedDate: '2026-11-05T11:00:00Z', author: { name: 'Reviewer One', user: { login: 'reviewer-one' } } }, ...over })
+  const pushFrame = (ref: string, over: Record<string, unknown> = {}) => ({ type: 'delivery', id: `push-${ref}`, repo: REPO, event: 'push', state: { ref, after: SHA, created: true, deleted: false, ...over } })
+
+  /** A hub that serves rows over a mirror held with one open PR (`story/7-open`); the fake gh answers a one-branch read from `branches`, and records every run. */
+  const pushHub = async (branches: Record<string, unknown>) => {
+    const runs: string[][] = []
+    const gh: Pick<GitHubPort, 'run'> = {
+      async run(args) {
+        runs.push([...args])
+        const asked = args.find((arg) => arg.startsWith('ref=refs/heads/'))
+        if (asked !== undefined) return { stdout: JSON.stringify({ data: { repository: { ref: branches[asked.slice('ref=refs/heads/'.length)] ?? null } } }), stderr: '' }
+        return { stdout: '{}', stderr: '' }
+      },
+    }
+    const state = createMemoryStateStore()
+    const mirror = createStateStoreMirrorStore({ store: state })
+    await mirror.saveMeta(REPO, { repo: REPO, defaultBranch: 'develop', etag: null })
+    await mirror.savePrs(REPO, [{ number: 40, title: 'feat: open', state: 'open', draft: false, baseRef: 'develop', headRef: 'story/7-open', headSha: 'a'.repeat(40), updatedAt: '2026-11-04T09:00:00Z', labels: [], checks: 'success' }], [40], [])
+    const { broker } = fakeBroker(INSTALLATION_TOKEN)
+    const github = createHubGithub({ store: state, gh, broker, repos: [REPO] })
+    const threads = createMemoryThreadStore()
+    await threads.replace('m1', { bootId: 'b1', lastSeq: 1, stale: false, threads: [] })
+    const link = createAgentLink({ store: threads, timeoutMs: 1000, log: () => undefined, newId: () => 'req' })
+    const { server, base } = await listenHub(createHubApp({ token: TOKEN, version: '1', github, link, rows: { now: () => NOW } }))
+    servers.push(server)
+    return { github, base, runs }
+  }
+  const branchKeys = async (base: string): Promise<string[]> => ((await (await get(base, '/api/rows?kind=branch')).json()) as { data: Array<{ key: string }> }).data.map((row) => row.key)
+  const branchReads = (runs: string[][]): string[][] => runs.filter((args) => args.some((arg) => arg.startsWith('ref=refs/heads/')))
+
+  it('makes a pushed branch no PR names a branch row on the next rows read, from one read of that branch and no backfill', async () => {
+    const { github, base, runs } = await pushHub({ 'study/six-folders': branchNode('study/six-folders') })
+    expect(await branchKeys(base)).toEqual([])
+    expect(await github.applyDelivery(pushFrame('refs/heads/study/six-folders'))).toEqual({ applied: true, backfilled: true })
+    expect(await branchKeys(base)).toEqual([`branch:${REPO}@study/six-folders`])
+    expect(branchReads(runs)).toHaveLength(1)
+    expect(runs.filter((args) => args.join(' ').includes('refs(refPrefix'))).toEqual([])
+  })
+
+  it('adds no branch row for a push to a branch an open PR names, and none for a push to the default branch', async () => {
+    const { github, base, runs } = await pushHub({ 'story/7-open': branchNode('story/7-open', { associatedPullRequests: { totalCount: 1 } }), develop: branchNode('develop', { compare: { behindBy: 0 } }) })
+    await github.applyDelivery(pushFrame('refs/heads/story/7-open', { created: false }))
+    await github.applyDelivery(pushFrame('refs/heads/develop', { created: false }))
+    expect(await branchKeys(base)).toEqual([])
+    // The default branch is never read; a push to it names no branch row.
+    expect(branchReads(runs).every((args) => !args.includes('ref=refs/heads/develop'))).toBe(true)
+  })
+
+  it('drops the row of a branch whose deletion the push names', async () => {
+    const { github, base } = await pushHub({ 'study/six-folders': branchNode('study/six-folders') })
+    await github.applyDelivery(pushFrame('refs/heads/study/six-folders'))
+    expect(await branchKeys(base)).toEqual([`branch:${REPO}@study/six-folders`])
+    await github.applyDelivery(pushFrame('refs/heads/study/six-folders', { created: false, deleted: true }))
+    expect(await branchKeys(base)).toEqual([])
+  })
+
+  it('leaves the row set unchanged for a tag push and for a push whose branch GitHub no longer lists', async () => {
+    const { github, base } = await pushHub({})
+    expect(await github.applyDelivery(pushFrame('refs/tags/v1.0.0'))).toEqual({ applied: false, backfilled: false })
+    await github.applyDelivery(pushFrame('refs/heads/gone-already'))
+    expect(await branchKeys(base)).toEqual([])
   })
 })

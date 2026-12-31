@@ -11,7 +11,7 @@ import { FrameSchema } from '../../../src/github-app/relay-source.ts'
 import type { TokenBroker } from '../../../src/github-app/token-broker.ts'
 import { createBackfiller, heldIsNewer, type Backfiller } from '../../../src/github-mirror/backfill.ts'
 import { fetchGraphAsync, fetchIssueAsync, type IssueRead } from '../../../src/producer/issue-graph/fetch.ts'
-import { fetchPrWork, type RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.ts'
+import { fetchPrWork, fetchPushedBranch, type PushedBranch, type RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.ts'
 import { createGhBackfillSource, type GhBackfillSourceOptions } from '../../../src/github-mirror/adapters/gh-backfill.ts'
 import { graphIssueToMirror, lacksAuthorAssociation, lacksBlockerCount, lacksSubIssueReason, openPrToMirror, reduceIssueExt, workFromMirror } from '../../../src/github-mirror/adapters/picker.ts'
 import { otherRepo } from '../../../src/github-mirror/reduce-edge.ts'
@@ -532,6 +532,22 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
     await store.appendChange({ repo, kind: 'prs', numbers: changed, removed })
     writes += 1
   }
+  /**
+   * docketship#431: the branch a push delivery moved, read alone (one GraphQL call) and merged into the meta's `pushedBranches`, so the branch row appears at the push and not at the next backfill. A deleted branch, one GitHub no longer
+   * lists, and one it cannot compare leave the list; the default branch is never read. Returns whether the list changed; a repo with no work read yet (no default branch held) changes nothing, since a backfill reads every branch.
+   */
+  const readPushedBranchBack = async (repo: string, push: { branch: string; deleted: boolean }, gh: Pick<GitHubPort, 'run'>): Promise<boolean> => {
+    const meta = await store.loadMeta(repo)
+    if (meta === null || meta.defaultBranch === null || push.branch === meta.defaultBranch) return false
+    const held: PushedBranch[] = workFromMirror(meta, []).work.pushedBranches ?? []
+    const read = push.deleted ? null : await fetchPushedBranch(repo, meta.defaultBranch, push.branch, gh)
+    const next = [...held.filter((branch) => branch.name !== push.branch), ...(read === null ? [] : [read])]
+    if (JSON.stringify(next) === JSON.stringify(held)) return false
+    await store.saveMeta(repo, { ...meta, ext: { ...meta.ext, pushedBranches: next } })
+    await store.appendChange({ repo, kind: 'meta', numbers: [], removed: [] })
+    writes += 1
+    return true
+  }
   /** Each repo's override file (lowercase key), as the last read or the stored copy holds it. */
   const repoFiles = new Map<string, RepoFileHeld>()
   /** One conditional read of the repo's file through the App token, stored beside the mirror. A failed read keeps the earlier file and logs; it never fails the backfill. */
@@ -875,6 +891,18 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
         return { applied: false, backfilled: read.issues || read.prs }
       }
     }
+    // docketship#431: a push to a branch reads that branch alone, and the next rows read holds its row. It touches no issue or PR, so nothing below applies to it.
+    const pushed = event === 'push' && installation !== undefined ? PushStateSchema.safeParse(state) : null
+    if (pushed?.success === true && pushed.data.ref.startsWith('refs/heads/') && pushed.data.ref !== 'refs/heads/') {
+      const push = { branch: pushed.data.ref.slice('refs/heads/'.length), deleted: pushed.data.deleted === true }
+      try {
+        const changed = await readPushedBranchBack(canonical, push, installation as Pick<GitHubPort, 'run'>)
+        return { applied: changed, backfilled: changed }
+      } catch (error) {
+        options.log?.(`hub github: reading the pushed branch ${push.branch} of ${canonical} failed: ${error instanceof Error ? error.message : String(error)}`)
+        return none
+      }
+    }
     try {
       await moveMarkerRefs(canonical, event, state)
     } catch (error) {
@@ -1118,6 +1146,8 @@ export const createHubGithub = (options: HubGithubOptions): HubGithub => {
 
 /** The events whose patch names an edge between two issues. */
 const EDGE_EVENTS = new Set(['sub_issues', 'issue_dependencies'])
+/** docketship#431: the patch `webhookState` builds for a branch `push`: the ref it moved and whether it deleted it. */
+const PushStateSchema = z.object({ ref: z.string(), deleted: z.boolean().optional() })
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 

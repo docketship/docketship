@@ -54,6 +54,11 @@ export function webhookState(event: string, payload: unknown): WebhookState | nu
       return typeof payload.sha === 'string' && payload.sha !== '' && typeof payload.context === 'string' && typeof payload.state === 'string'
         ? { sha: payload.sha, context: payload.context, state: payload.state, branches: Array.isArray(payload.branches) ? payload.branches : [] }
         : null
+    // docketship#431: a push names the branch it moved and whether it created or deleted it, so the hub reads that one branch and does not wait for a backfill. A tag push (`refs/tags/...`) carries none.
+    case 'push': {
+      if (typeof payload.ref !== 'string' || !payload.ref.startsWith('refs/heads/') || payload.ref === 'refs/heads/') return null
+      return { ref: payload.ref, created: payload.created === true, deleted: payload.deleted === true }
+    }
     case 'repository': {
       const repository = payload.repository
       if (!isRecord(repository) || typeof repository.full_name !== 'string') return null

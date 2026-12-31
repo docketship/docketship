@@ -97,3 +97,10 @@ export const PUSHED_BRANCHES_QUERY = `query($owner:String!,$name:String!,$first:
     }
   }
 }`;
+
+/** docketship#431: the one branch a push delivery names, read with the node shape of `PUSHED_BRANCHES_QUERY` (`ref` is null when GitHub no longer lists the branch). */
+export const PUSHED_BRANCH_QUERY = `query($owner:String!,$name:String!,$ref:String!,$base:String!){
+  repository(owner:$owner,name:$name){
+    ref(qualifiedName:$ref){name compare(headRef:$base){behindBy} associatedPullRequests(first:1,states:[OPEN,MERGED]){totalCount} target{... on Commit{oid committedDate author{name user{login}}}}}
+  }
+}`;
