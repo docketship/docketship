@@ -5723,6 +5723,7 @@ paths:
                       - epic
                       - pr
                       - env
+                      - branch
                       - lesson
                   repo:
                     type: string
@@ -22377,6 +22378,7 @@ components:
             - epic
             - pr
             - env
+            - branch
             - lesson
         - type: object
           properties:
@@ -22389,6 +22391,7 @@ components:
                   - epic
                   - pr
                   - env
+                  - branch
                   - lesson
             $nin:
               type: array
@@ -22399,6 +22402,7 @@ components:
                   - epic
                   - pr
                   - env
+                  - branch
                   - lesson
             $lt:
               type: string
@@ -22407,6 +22411,7 @@ components:
                 - epic
                 - pr
                 - env
+                - branch
                 - lesson
             $lte:
               type: string
@@ -22415,6 +22420,7 @@ components:
                 - epic
                 - pr
                 - env
+                - branch
                 - lesson
             $gt:
               type: string
@@ -22423,6 +22429,7 @@ components:
                 - epic
                 - pr
                 - env
+                - branch
                 - lesson
             $gte:
               type: string
@@ -22431,6 +22438,7 @@ components:
                 - epic
                 - pr
                 - env
+                - branch
                 - lesson
             $ne:
               type: string
@@ -22439,6 +22447,7 @@ components:
                 - epic
                 - pr
                 - env
+                - branch
                 - lesson
           additionalProperties: false
     RowKindFilter:
@@ -23016,6 +23025,7 @@ components:
             - epic
             - pr
             - env
+            - branch
             - lesson
         repo:
           type: string

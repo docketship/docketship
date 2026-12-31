@@ -4,13 +4,14 @@ The picker page's one list: every tracked issue, epic and PR as a row, in sectio
 
 ## Covers
 
-- actions: open-issue, open-epic, open-pr, open-blocker
+- actions: open-issue, open-epic, open-pr, open-blocker, open-branch
 
 ## Sub-features
 
 - Sections: needs-you, running, ready, draft, waiting, held, proposed, epics, snoozed, tidy, done (`data-section` on each list).
 - Row state words: Ready, Running, Blocked, Held, Queued, Failed, and the rest of `src/core/model.ts`'s `RowState`.
-- Go-to links: Open issue, Open epic, Open PR, Open blocker, each an anchor to GitHub.
+- Go-to links: Open issue, Open epic, Open PR, Open blocker, Open branch, each an anchor to GitHub.
+- Branch rows: a branch pushed with no PR reads "Branch with no PR: <author>, <N> commits, last push <date>" in Waiting, with Open branch to its GitHub page (docketship#425).
 
 ## How to get to it (user's view)
 

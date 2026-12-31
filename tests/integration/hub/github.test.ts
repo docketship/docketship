@@ -13,6 +13,7 @@ import type { GhRunOptions, GitHubPort } from '../../../src/ports/types.js'
 import type { FetchResult } from '../../../src/producer/issue-graph/fetch.js'
 import type { GraphIssue } from '../../../src/producer/issue-graph/schema.js'
 import type { OpenPr, RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.js'
+import { PUSHED_BRANCHES_QUERY } from '../../../src/producer/pr-graph/query.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import { listenHub } from '../../helpers/hub-listen.js'
 
@@ -80,6 +81,8 @@ const fakeGh = () => {
     async run(args: readonly string[], opts?: GhRunOptions) {
       runs.push({ args, repo: opts?.repo, token: opts?.env?.GH_TOKEN })
       // #2632: a filled mirror is read by cursor, through the REST list of issues updated since; GitHub answers it with a status line and a body.
+      // docketship#425: the work read also reads the repo's branches in one more GraphQL call; the fake answers it with a page of none.
+      if (args.some((arg) => arg.includes('refs(refPrefix'))) return { stdout: '{"data":{"repository":{"refs":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}', stderr: '' }
       return { stdout: (args.at(-1) ?? '').includes('/issues?since=') ? 'HTTP/2.0 200 OK\r\n\r\n[]' : '{}', stderr: '' }
     },
   }
@@ -292,7 +295,7 @@ describe('hub GitHub mirror (#2046)', () => {
     expect(list.data.map((pr) => pr.number)).toEqual([1000, 1008, 1133])
     expect(list.data[0]?.ext).toBeUndefined()
     // One backfill read both lists, the repo's override file (#2082) and its feature map directory (#4794); the later requests came from the mirror.
-    expect(runs.map((run) => run.args[3] ?? run.args[2])).toEqual(['query=issues', 'query=prs', 'Accept: application/vnd.github.raw+json', 'repos/acme/app/contents/verify/features'])
+    expect(runs.map((run) => run.args[3] ?? run.args[2])).toEqual(['query=issues', 'query=prs', `query=${PUSHED_BRANCHES_QUERY}`, 'Accept: application/vnd.github.raw+json', 'repos/acme/app/contents/verify/features'])
   })
 
   it('asks the token broker for the installation token and never runs gh on the login', async () => {
@@ -304,7 +307,7 @@ describe('hub GitHub mirror (#2046)', () => {
     expect(((await res.json()) as { title: string }).title).toBe('Another issue')
     expect(asked.length).toBeGreaterThan(0)
     expect(new Set(asked)).toEqual(new Set([REPO]))
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
     for (const run of runs) {
       expect(run.repo).toBe(REPO)
       expect(run.token).toBe(INSTALLATION_TOKEN)
@@ -319,7 +322,7 @@ describe('hub GitHub mirror (#2046)', () => {
 
     expect(res.status).toBe(200)
     expect(new Set(asked)).toEqual(new Set([REPO]))
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
     for (const run of runs) expect(run.token).toBeUndefined()
   })
 
@@ -358,13 +361,13 @@ describe('hub GitHub mirror (#2046)', () => {
   it('runs one backfill for ten gap reads of one missing number, and another only after the cooldown', async () => {
     const { base, runs, clock } = await readyHub()
     for (let i = 0; i < 10; i += 1) expect((await get(base, '/api/repos/acme/app/issues/999')).status).toBe(404)
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
     expect((await get(base, '/api/repos/acme/app/issues/998')).status).toBe(404)
     expect((await get(base, '/api/repos/acme/app/pulls/997')).status).toBe(404)
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
     clock.at += 60_001
     expect((await get(base, '/api/repos/acme/app/issues/999')).status).toBe(404)
-    expect(runs.length).toBe(8)
+    expect(runs.length).toBe(10)
   })
 
   it('rejects an owner or name that is not a plain GitHub name, and lowercases the repo for the mirror and the broker', async () => {
@@ -388,7 +391,7 @@ describe('hub GitHub mirror (#2046)', () => {
       const { base, runs } = await readyHub(token)
       const res = await get(base, '/api/repos/acme/app/issues/8')
       expect(res.status, JSON.stringify(token)).toBe(200)
-      expect(runs.map((run) => run.token)).toEqual([undefined, undefined, undefined, undefined])
+      expect(runs.map((run) => run.token)).toEqual([undefined, undefined, undefined, undefined, undefined])
     }
   })
 
@@ -410,9 +413,9 @@ describe('hub GitHub mirror (#2046)', () => {
     expect(runs).toEqual([])
     expect(asked).toEqual([])
     expect(await github.applyDelivery(opened('ACME/App', 'd-1'))).toEqual({ applied: true, backfilled: true })
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
     expect(await github.applyDelivery(opened('acme/app', 'd-2'))).toEqual({ applied: true, backfilled: false })
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
   })
 
   it('refuses a user token broker at creation', () => {
@@ -438,7 +441,7 @@ describe('hub GitHub mirror (#2046)', () => {
   it('never lets a login token in baseEnv reach the gh child except the broker token', async () => {
     const { base, runs, envs } = await envHub()
     expect((await get(base, '/api/repos/acme/app/issues/8')).status).toBe(200)
-    expect(runs.length).toBe(4)
+    expect(runs.length).toBe(5)
     for (const env of envs) {
       expect(env.GH_TOKEN).toBe(INSTALLATION_TOKEN)
       expect(env.GITHUB_TOKEN).toBeUndefined()
