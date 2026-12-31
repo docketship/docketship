@@ -69,6 +69,20 @@
     "role": null,
     "gatedLabel": null
   },
+  "open-branch": {
+    "group": "goto",
+    "effect": "navigate",
+    "pending": "link",
+    "wait": "Opening",
+    "label": "Open branch",
+    "tip": "Open branch: this branch on GitHub",
+    "cellClass": "btn-open",
+    "buttonWord": null,
+    "textOpenWord": null,
+    "threadNoun": null,
+    "role": null,
+    "gatedLabel": null
+  },
   "stop": {
     "group": "thread",
     "effect": "stop-run",

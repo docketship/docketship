@@ -1,7 +1,7 @@
 // Row lifecycle (reqts/row-lifecycle.md §1.1, §7): rows(t) = derive(github, t3, ledger, policy, t). Pure: the same
 // sources and `now` return the same rows, in subject-key order, and the earliest instant a row changes with the clock alone.
 import { CONFIG_FAULT_PAUSE_MS } from './config-block.js';
-import { closeHold, epicFacts, envFacts, prFacts, STANDING_LABEL, storyAnnotations } from './facts.js';
+import { BRANCH_NO_PR_MAX_AGE_MS, branchFacts, closeHold, epicFacts, envFacts, prFacts, STANDING_LABEL, storyAnnotations } from './facts.js';
 import { attemptHoldOf, currentGroup, groupWork, isAttemptSubject, type AttemptMember } from './attempt-launch.js';
 import { attemptPrOf, deriveGroup, type AttemptGroupInput, type AttemptPr } from './attempt-group.js';
 import { storyNumberOfBranch } from './story-branch.js';
@@ -716,6 +716,25 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
       return { row: { key: env.key, kind: 'env', repo: env.repo, title: `${env.branch} is red at ${env.sha.slice(0, 7)}`, url: '', state, presentation, annotations, hidden: false }, busy: null };
     });
     if (entry.row !== null) rows.set(env.key, entry.row);
+  }
+
+  // docketship#425: a branch row exists while a pushed branch with commits the default branch lacks has no PR. It starts no thread, so it has no work, and it ages out 180 days after its last commit.
+  for (const branch of github.branches ?? []) {
+    if (scope !== undefined && !scope.has(branch.key)) continue;
+    if (visited > 0 && visited % DERIVE_SLICE === 0) yield;
+    visited++;
+    const repoPolicy = policyOf(branch.repo);
+    const entry = memo(branch.key, [branch, repoPolicy], () => {
+      const facts = branchFacts(branch, nowMs);
+      if (facts === null) return { row: null, busy: null };
+      // The row leaves once the last commit is older than the age limit, so the cached copy ends then.
+      timer(Date.parse(branch.lastCommitAt) + BRANCH_NO_PR_MAX_AGE_MS + 1);
+      const annotations = annotationsFor(facts, { stale: null, new: false }, branch.key, false);
+      const state = stateOf({ kind: 'none' }, facts);
+      const presentation = present(state, annotations, repoPolicy, { kind: 'branch' });
+      return { row: { key: branch.key, kind: 'branch', repo: branch.repo, title: branch.branch, url: branch.url, state, presentation, annotations, hidden: false }, busy: null };
+    });
+    if (entry.row !== null) rows.set(branch.key, entry.row);
   }
 
   // A story row in `waiting` whose PR has its own row is hidden (§3.3), unless the story belongs to an epic: the epic group, the

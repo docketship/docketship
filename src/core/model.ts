@@ -9,9 +9,9 @@ import { DEFAULT_FIX_SKIP_CHECKS } from './process-checks.js';
 import { DEFAULT_REVIEW_STANDARD, type ReviewBlock, type ReviewStandard } from './review-standard.js';
 import type { VerifyFailure, VerifyPolicy } from './verify-gate.js';
 
-/** `story:owner/repo#N`, `epic:owner/repo#N`, `pr:owner/repo#N`, or `env:owner/repo@branch` (the keys `producer/work-graph/schema.ts` already uses). */
+/** `story:owner/repo#N`, `epic:owner/repo#N`, `pr:owner/repo#N`, `env:owner/repo@branch`, or `branch:owner/repo@branch` (the keys `producer/work-graph/schema.ts` already uses). */
 export type SubjectKey = string;
-export type SubjectKind = 'story' | 'epic' | 'pr' | 'env' | 'lesson';
+export type SubjectKind = 'story' | 'epic' | 'pr' | 'env' | 'branch' | 'lesson';
 
 /** `owner/repo#N`, lowercase. */
 export type IssueRefKey = string;
@@ -231,10 +231,25 @@ export interface EnvSnapshot {
   checks: Checks;
 }
 
+/** docketship#425: a branch pushed to the repo with commits the default branch lacks, that no PR names. `author` is the last commit's login (`null`: no account), `ahead` the commits the default branch lacks. */
+export interface BranchSnapshot {
+  key: SubjectKey;
+  repo: string;
+  branch: string;
+  sha: string;
+  author: string | null;
+  lastCommitAt: string;
+  ahead: number;
+  /** The branch's page on GitHub. */
+  url: string;
+}
+
 export interface GithubSnapshot {
   issues: IssueFacts[];
   prs: PrSnapshot[];
   envs: EnvSnapshot[];
+  /** docketship#425: absent in a snapshot built before pushed branches were read. */
+  branches?: BranchSnapshot[];
   problem: SourceProblem | null;
 }
 
@@ -583,7 +598,16 @@ export interface EnvFacts {
   sha: string;
 }
 
-export type Facts = Disposition | PrFacts | EnvFacts;
+/** docketship#425: a pushed branch no PR names. A branch row has no other state: the owner opens it on GitHub. */
+export interface BranchFacts {
+  kind: 'branch-no-pr';
+  author: string | null;
+  commits: number;
+  /** The last commit's time. */
+  lastPushAt: string;
+}
+
+export type Facts = Disposition | PrFacts | EnvFacts | BranchFacts;
 
 // --- Work (§3.2) ---
 
@@ -668,7 +692,7 @@ export const SECTIONS = ['needs-you', 'running', 'ready', 'draft', 'waiting', 'h
 export type Section = (typeof SECTIONS)[number];
 
 export const ACTION_OPS = [
-  'open', 'open-pr', 'open-blocker', 'open-issue', 'open-epic', 'stop', 'reply', 'resolve-conflict', 'resume', 'settle', 'retry', 'dismiss', 'restore', 'retire',
+  'open', 'open-pr', 'open-blocker', 'open-issue', 'open-epic', 'open-branch', 'stop', 'reply', 'resolve-conflict', 'resume', 'settle', 'retry', 'dismiss', 'restore', 'retire',
   'start', 'start-new', 'start-attempts', 'keep-attempt', 'answer', 'answer-with-text', 'review', 'define', 'repro', 'verify', 'unblock', 'fix', 'thread-on-this', 'discuss',
   'approve', 'activate', 'release', 'undefer', 'reopen', 'close', 'snooze', 'unsnooze',
   'mark-reviewed', 'close-pr', 'rerun-checks', 'merge', 'merge-now', 'accept-item', 'file-follow-up', 'answer-input', 'flag', 'bind', 'cancel', 'move-to-top', 'start-now', 'comment-line', 'turn-on', 'promote', 'retire-lesson', 'open-lesson', 'open-evidence',

@@ -32,6 +32,8 @@ export function linkFor(row: PageRow, op: ActionOp): string | null {
     }
     case 'open-epic':
       return row.epic === null ? null : row.epic.url
+    case 'open-branch':
+      return row.url === '' ? null : row.url
     default:
       return null
   }

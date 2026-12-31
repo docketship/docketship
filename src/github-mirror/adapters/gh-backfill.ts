@@ -7,7 +7,7 @@ import { unresolvedRunPrs } from '../../producer/issue-graph/run-prs.js'
 import { errorMessage } from '../../util/errors.js'
 import { createRepoProbe } from '../../../packages/hub/src/github-read/github-reads.js'
 import type { GitHubPort } from '../../ports/index.js'
-import { fetchRepoWork, type RepoWorkHeld } from '../../producer/pr-graph/fetch.js'
+import { fetchPushedBranches, fetchRepoWork, type PushedBranch, type RepoWorkHeld } from '../../producer/pr-graph/fetch.js'
 import type { MirrorBackfillSource } from '../backfill.js'
 import { graphFromMirror, graphIssueToMirror, lowerRefs, lowerRunPrs, openPrToMirror } from './picker.js'
 
@@ -18,6 +18,10 @@ export interface GhBackfillSourceOptions {
   readGraph?: (repo: string, gh: Pick<GitHubPort, 'run'>) => Promise<FetchResult>
   /** The PR read; default `(repo, gh) => fetchRepoWork(repo, null, gh)`. A test injects a fake. */
   readWork?: (repo: string, gh: Pick<GitHubPort, 'run'>) => Promise<RepoWorkHeld>
+  /** docketship#425: the read of a repo's branches beside the PR read, from the repo's default branch; default `fetchPushedBranches`. A test injects a fake. */
+  readPushedBranches?: (repo: string, defaultBranch: string | null, gh: Pick<GitHubPort, 'run'>) => Promise<PushedBranch[]>
+  /** Where a read left unread says so; default `console.warn`. */
+  warn?: (line: string) => void
   /** #2632: the one-issue read of a since read; default `fetchIssueAsync`. A test injects a fake. */
   readIssue?: (repo: string, number: number, gh: Pick<GitHubPort, 'run'>) => Promise<IssueRead>
 }
@@ -28,6 +32,8 @@ export function createGhBackfillSource(options: GhBackfillSourceOptions = {}): M
   const readGraph = options.readGraph ?? fetchGraphAsync
   const readWork = options.readWork ?? ((repo: string, port: Pick<GitHubPort, 'run'>) => fetchRepoWork(repo, null, port))
   const readIssue = options.readIssue ?? fetchIssueAsync
+  const readPushedBranches = options.readPushedBranches ?? fetchPushedBranches
+  const warn = options.warn ?? ((line: string) => console.warn(line))
   const probe = createRepoProbe(gh)
   return {
     async changedIssues(repo, since) {
@@ -72,7 +78,12 @@ export function createGhBackfillSource(options: GhBackfillSourceOptions = {}): M
     },
     async work(repo) {
       const { work } = await readWork(repo, gh)
-      return { prs: work.prs.map(openPrToMirror), branches: work.branches }
+      // docketship#425: a failed branch read leaves the held branches in the meta (the backfill writes only what it read) and says so; it never fails the PR read.
+      const pushedBranches = await readPushedBranches(repo, work.defaultBranch, gh).catch((err: unknown) => {
+        warn(`pushed branches for ${repo} left unread: ${errorMessage(err)}`)
+        return undefined
+      })
+      return { prs: work.prs.map(openPrToMirror), branches: work.branches, ...(pushedBranches === undefined ? {} : { pushedBranches }) }
     },
   }
 }

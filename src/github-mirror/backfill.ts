@@ -9,7 +9,7 @@ export interface MirrorBackfillSource {
   issues(repo: string): Promise<{ issues: MirrorIssue[]; etag: string | null; defaultBranch: string | null; /** The resolved states of the issues a `blocked` marker names in other repos; saved on the meta as the picker's publish saves them. */ markerRefs?: MirrorMeta['markerRefs']; /** #3274: the state and base of the PRs open stories' Run steps name; saved on the meta beside the marker refs. */ runPrs?: MirrorMeta['runPrs'] }>
   prs(repo: string): Promise<MirrorPr[]>
   /** The open PRs and the branch heads of one work read. Preferred over `prs` when present: the heads land in the meta, where env rows derive from them. */
-  work?(repo: string): Promise<{ prs: MirrorPr[]; branches: ReadonlyArray<{ name: string; sha: string; checks: unknown }> }>
+  work?(repo: string): Promise<{ prs: MirrorPr[]; branches: ReadonlyArray<{ name: string; sha: string; checks: unknown }>; /** docketship#425: the repo's other branches with their commits ahead of the default branch; absent when the read of them failed, so the held ones stay. */ pushedBranches?: ReadonlyArray<unknown> }>
   /**
    * #2632: the issues of `repo` updated since `since` (an ISO time, inclusive), as `{ number, updatedAt }`; `null` when the list is cut off by the page size, so the caller reads the repo whole.
    * With `issue`, it makes a forced backfill of a filled mirror a cursor read.
@@ -296,7 +296,7 @@ export function createBackfiller({ store, source, now = Date.now, cooldownMs = 6
     const sinceRunPrs = sinceIssues !== null && pickerMeta && source.runPrs !== undefined ? ((await source.runPrs(repo, sinceIssues, meta?.defaultBranch ?? null)) ?? undefined) : undefined
     const [readNext, nextWork] = await Promise.all([
       sinceIssues !== null && meta !== null ? Promise.resolve({ issues: sinceIssues, etag: meta.etag, defaultBranch: meta.defaultBranch, markerRefs: sinceRefs, runPrs: sinceRunPrs }) : source.issues(repo),
-      !pickerMeta || source.work === undefined ? source.prs(repo).then((prs) => ({ prs, branches: undefined })) : source.work(repo),
+      !pickerMeta || source.work === undefined ? source.prs(repo).then((prs) => ({ prs, branches: undefined, pushedBranches: undefined })) : source.work(repo),
     ])
     const nextPrs = nextWork.prs
     const nextIssues = sinceIssues === null ? readNext : { ...readNext, issues: await sweepLinks(repo, readNext.issues, new Set(nextPrs.map((pr) => pr.number))) }
@@ -328,7 +328,7 @@ export function createBackfiller({ store, source, now = Date.now, cooldownMs = 6
     if (prDiff.changed.length > 0 || prDiff.removed.length > 0) await store.savePrs(repo, nextPrs, prDiff.changed, prDiff.removed)
     // The meta is shared with the picker's publishes (the work etags, the consumer's `ext`), so a backfill overwrites only the fields it read (#1180).
     // The issues side (`ext.issues`, the marker refs) and the work side (`ext.branches`) are the fields a picker publish writes; a backfill that read them writes them the same way.
-    const ext = { ...meta?.ext, ...(nextWork.branches === undefined ? {} : { issues: true, branches: nextWork.branches }) }
+    const ext = { ...meta?.ext, ...(nextWork.branches === undefined ? {} : { issues: true, branches: nextWork.branches }), ...(nextWork.pushedBranches === undefined ? {} : { pushedBranches: nextWork.pushedBranches }) }
     await store.saveMeta(repo, {
       ...meta,
       repo,

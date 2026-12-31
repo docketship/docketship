@@ -40,6 +40,8 @@ const PrExtSchema = OpenPrSchema.omit({ number: true, title: true, isDraft: true
 const MetaExtSchema = z.object({
   issues: z.literal(true).optional(),
   branches: z.array(z.object({ name: z.string(), sha: z.string(), checks: CheckSchema })).optional(),
+  /** docketship#425: `PushedBranch` of each branch a work read found with commits the default branch lacks; absent until a work read that read them landed. */
+  pushedBranches: z.array(z.object({ name: z.string(), sha: z.string(), author: z.string().nullable(), authorIsBot: z.boolean(), lastCommitAt: z.string(), ahead: z.number(), hasPr: z.boolean() })).optional(),
 })
 type MetaExt = z.infer<typeof MetaExtSchema>
 
@@ -363,12 +365,14 @@ export function workWithPrs(meta: MirrorMeta, work: RepoWorkHeld['work'], record
  */
 export function workFromMirror(meta: MirrorMeta, prs: readonly MirrorPr[], previous?: RepoWorkHeld): RepoWorkHeld {
   const held = new Map((previous?.work.prs ?? []).map((pr) => [pr.number, pr]))
+  const ext = metaExtOf(meta)
   return {
     work: {
       repo: meta.repo,
       defaultBranch: meta.defaultBranch,
       prs: prs.map((pr) => mirrorPrToOpenPr(pr, held.get(pr.number) ?? previousPrFromExt(meta, pr))).sort((a, b) => a.number - b.number),
-      branches: metaExtOf(meta).branches ?? [],
+      branches: ext.branches ?? [],
+      ...(ext.pushedBranches === undefined ? {} : { pushedBranches: ext.pushedBranches }),
     },
     pullsEtag: meta.pullsEtag ?? previous?.pullsEtag ?? null,
     checkEtags: { ...(previous?.checkEtags ?? {}), ...(meta.checkEtags ?? {}) },
@@ -394,7 +398,7 @@ export function mirrorStateFromGraph(etag: string | null, graph: Graph): { issue
 export function mirrorStateFromWork(held: RepoWorkHeld): { prs: MirrorPr[]; meta: Pick<MirrorMeta, 'repo' | 'defaultBranch' | 'pullsEtag' | 'checkEtags' | 'ext'> } {
   return {
     prs: held.work.prs.map(openPrToMirror),
-    meta: { repo: held.work.repo, defaultBranch: held.work.defaultBranch, pullsEtag: held.pullsEtag, checkEtags: held.checkEtags, ext: { branches: held.work.branches } },
+    meta: { repo: held.work.repo, defaultBranch: held.work.defaultBranch, pullsEtag: held.pullsEtag, checkEtags: held.checkEtags, ext: { branches: held.work.branches, ...(held.work.pushedBranches === undefined ? {} : { pushedBranches: held.work.pushedBranches }) } },
   }
 }
 

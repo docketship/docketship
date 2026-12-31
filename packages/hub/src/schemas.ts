@@ -77,7 +77,7 @@ const page = <T extends z.ZodType>(item: T) => z.object({ total: z.number().int(
 
 /** `SECTIONS` in `src/core/model.ts`; a test holds the two lists equal (this file stays free of `src/` imports so the spec generator runs on it alone). */
 export const ROW_SECTIONS = ['needs-you', 'running', 'ready', 'draft', 'waiting', 'held', 'proposed', 'epics', 'snoozed', 'tidy', 'done'] as const
-const ROW_KINDS = ['story', 'epic', 'pr', 'env', 'lesson'] as const
+const ROW_KINDS = ['story', 'epic', 'pr', 'env', 'branch', 'lesson'] as const
 
 /**
  * A row as the picker page reads it (`PageRow` in `packages/hub/src/rows/page-rows-types.ts`): the core `Row` `deriveRows` builds plus the display fields `buildPageRows` adds.

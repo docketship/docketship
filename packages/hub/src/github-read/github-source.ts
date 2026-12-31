@@ -11,6 +11,7 @@ import {
   prKeyOf,
   storyKeyOf,
   type DataFinding,
+  type BranchSnapshot,
   type EnvSnapshot,
   type GithubSnapshot,
   type IssueFacts,
@@ -345,8 +346,8 @@ function issueFactsAfter(prev: Graph, prevFacts: readonly IssueFacts[], graph: G
   return facts
 }
 
-/** Maps the work graph's PR and env nodes. `reviewedSha` looks up the reviewed-sha comment by `pr:owner/repo#N`. */
-export function prSnapshotsFromWorkGraph(graph: WorkGraph, reviewedSha: (prKey: string) => string | null = () => null): { prs: PrSnapshot[]; envs: EnvSnapshot[] } {
+/** Maps the work graph's PR, env and branch nodes. `reviewedSha` looks up the reviewed-sha comment by `pr:owner/repo#N`. */
+export function prSnapshotsFromWorkGraph(graph: WorkGraph, reviewedSha: (prKey: string) => string | null = () => null): { prs: PrSnapshot[]; envs: EnvSnapshot[]; branches: BranchSnapshot[] } {
   const byKey = new Map<string, WorkGraphNode>(graph.nodes.map((n) => [n.key, n]))
   const closesOf = new Map<string, WorkGraphEdge[]>()
   for (const e of graph.edges) {
@@ -360,6 +361,7 @@ export function prSnapshotsFromWorkGraph(graph: WorkGraph, reviewedSha: (prKey: 
   }
   const prs: PrSnapshot[] = []
   const envs: EnvSnapshot[] = []
+  const branches: BranchSnapshot[] = []
   for (const node of graph.nodes) {
     if (node.kind === 'pr') {
       prs.push({
@@ -404,9 +406,11 @@ export function prSnapshotsFromWorkGraph(graph: WorkGraph, reviewedSha: (prKey: 
       })
     } else if (node.kind === 'env') {
       envs.push({ key: envKeyOf(node.repo, node.branch), repo: node.repo, branch: node.branch, sha: node.sha, checks: node.checks })
+    } else if (node.kind === 'branch') {
+      branches.push({ key: node.key, repo: node.repo, branch: node.branch, sha: node.sha, author: node.author, lastCommitAt: node.lastCommitAt, ahead: node.ahead, url: node.url })
     }
   }
-  return { prs, envs }
+  return { prs, envs, branches }
 }
 
 /** #896: the work graph of `prWork` over `graphs`, as the derive reads it: PR, env, epic and story nodes. */
@@ -525,6 +529,7 @@ interface PrSide {
   signature: string
   prs: PrSnapshot[]
   envs: EnvSnapshot[]
+  branches: BranchSnapshot[]
 }
 
 /** docketship#3404: `work`'s PR side from the cache when its work is the same object and `graph` gives the PR side the signature it was built with; else built from this repo's work and graph alone. */
@@ -548,7 +553,7 @@ export function createGithubSource(deps: GithubSourceDeps): GithubSource {
   // docketship#3404: each repo's PR and env snapshots, kept while the repo's PR work is the same object and its issue graph gives the PR side the same signature (`prSideSignature`).
   // A write to one issue gives its repo a new graph object but usually the same signature, and a write to one repo's PRs moves that repo alone.
   const prSides = new Map<string, PrSide>()
-  let prCache: { sides: readonly PrSide[]; prs: PrSnapshot[]; envs: EnvSnapshot[] } | null = null
+  let prCache: { sides: readonly PrSide[]; prs: PrSnapshot[]; envs: EnvSnapshot[]; branches: BranchSnapshot[] } | null = null
   // docketship#3379: each repo's graph of the last snapshot, so a new graph that keeps most issue objects rebuilds only the facts that read a moved issue (`issueFactsAfter`).
   const lastGraph = new Map<string, Graph>()
   // docketship#2873: the hub's page-rows compute reuses a row whose inputs are the same objects as the compute before. A PR keeps its object while its reviewed sha is the same,
@@ -594,7 +599,7 @@ export function createGithubSource(deps: GithubSourceDeps): GithubSource {
     const graphOf = new Map(held.map((h) => [h.graph.repo, h.graph]))
     const sides = work.map((w) => prSideOf(prSides, w, graphOf.get(w.repo)))
     for (const repo of [...prSides.keys()]) if (!work.some((w) => w.repo === repo)) prSides.delete(repo)
-    if (prCache === null || !sameItems(prCache.sides, sides)) prCache = { sides, prs: sides.flatMap((side) => side.prs), envs: sides.flatMap((side) => side.envs) }
+    if (prCache === null || !sameItems(prCache.sides, sides)) prCache = { sides, prs: sides.flatMap((side) => side.prs), envs: sides.flatMap((side) => side.envs), branches: sides.flatMap((side) => side.branches) }
     const reviewedSha = deps.reviewedSha ?? (() => null)
     const prs = prCache.prs.map((pr) => {
       const sha = reviewedSha(pr.key)
@@ -604,7 +609,7 @@ export function createGithubSource(deps: GithubSourceDeps): GithubSource {
       withSha.set(pr, next)
       return next
     })
-    return { issues: steady(issues, withPrSideClosers(resolved, prs, (repo) => graphOf.get(repo)?.defaultBranch ?? null)), prs, envs: prCache.envs, problem }
+    return { issues: steady(issues, withPrSideClosers(resolved, prs, (repo) => graphOf.get(repo)?.defaultBranch ?? null)), prs, envs: prCache.envs, branches: prCache.branches, problem }
   }
   return {
     snapshot(): GithubSnapshot {

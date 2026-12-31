@@ -147,6 +147,19 @@ describe('the whole-shape mappings (#1138)', () => {
     })
   })
 
+  // docketship#425: the pushed branches of a work read ride in the meta's `ext`, next to the environment branches.
+  it('mirrorStateFromWork saves the pushed branches in the meta ext and workFromMirror reads them back', () => {
+    const pushedBranches = [{ name: 'study/six-folders', sha: 'sha9', author: 'reviewer-one', authorIsBot: false, lastCommitAt: '2026-12-17T10:00:00Z', ahead: 94, hasPr: false }]
+    const held: RepoWorkHeld = { work: { repo: REPO, defaultBranch: 'develop', prs: [], branches: [], pushedBranches }, pullsEtag: null, checkEtags: {} }
+    const { meta: saved } = mirrorStateFromWork(held)
+    expect(saved.ext).toMatchObject({ pushedBranches })
+    expect(workFromMirror({ ...meta, ext: saved.ext }, []).work.pushedBranches).toEqual(pushedBranches)
+  })
+
+  it('workFromMirror leaves pushedBranches absent for a meta that no work read of this kind wrote', () => {
+    expect(workFromMirror(meta, []).work.pushedBranches).toBeUndefined()
+  })
+
   it('workFromMirror keeps the previous copy\'s rich fields and mirrorStateFromWork saves the work side', () => {
     const previous: RepoWorkHeld = {
       work: { repo: REPO, defaultBranch: 'develop', prs: [pr(12, { files: ['src/a.ts'], reviewDecision: 'APPROVED' })], branches: [{ name: 'develop', sha: 'sha0', checks: 'success' }] },

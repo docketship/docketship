@@ -83,3 +83,17 @@ export const PR_COMMITS_QUERY = `query($owner:String!,$name:String!,$number:Int!
     }
   }
 }`;
+
+/**
+ * docketship#425: every branch of a repo with the commits it holds that the default branch (`$base`) lacks, its last commit's author and time, and whether an open or merged PR names it as head.
+ * `compare(headRef:$base)` runs on each branch as the base, so its `behindBy` counts the branch's own commits. One query per repo costs 1 point for 100 branches
+ * (`tests/fixtures/recordings/pr-query-cost.json`): the `refs` connection is one request and `associatedPullRequests(first:1)` adds 100 node requests.
+ */
+export const PUSHED_BRANCHES_QUERY = `query($owner:String!,$name:String!,$first:Int!,$base:String!,$after:String){
+  repository(owner:$owner,name:$name){
+    refs(refPrefix:"refs/heads/",first:$first,after:$after,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){
+      pageInfo{hasNextPage endCursor}
+      nodes{name compare(headRef:$base){behindBy} associatedPullRequests(first:1,states:[OPEN,MERGED]){totalCount} target{... on Commit{oid committedDate author{name user{login}}}}}
+    }
+  }
+}`;
