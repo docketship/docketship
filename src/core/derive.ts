@@ -2,6 +2,7 @@
 // sources and `now` return the same rows, in subject-key order, and the earliest instant a row changes with the clock alone.
 import { CONFIG_FAULT_PAUSE_MS } from './config-block.js';
 import { BRANCH_NO_PR_MAX_AGE_MS, branchFacts, closeHold, epicFacts, envFacts, prFacts, STANDING_LABEL, storyAnnotations } from './facts.js';
+import { draftNextDayAt } from './draft-pr.js';
 import { attemptHoldOf, currentGroup, groupWork, isAttemptSubject, type AttemptMember } from './attempt-launch.js';
 import { attemptPrOf, deriveGroup, type AttemptGroupInput, type AttemptPr } from './attempt-group.js';
 import { storyNumberOfBranch } from './story-branch.js';
@@ -664,6 +665,11 @@ function* deriveRowsSteps(sources: Sources, now: Date, cache?: RowCache, only?: 
     const entry = memo(pr.key, [pr, verifyHold, verifyUnreleased, attemptHold, closedIssues, repoPolicy, threadsRead(threads), launches, automationOf(threads), lookup.snoozeOf(pr.key), checksRead(threads), refusal, tries, stackedOn, queueEjected, batchFailed, clearedAt, laneHold, ownPrRecords, baseTip, threadsRead(storyThreads.flat()), taken.map((t) => t.relaunch ?? null)], () => {
       let facts: Facts = prFacts(pr, closedIssues, repoPolicy, now, refusal === null ? null : `merge refused: ${plainRefusal(refusal)}`, stackedOn, refusal === null || pr.headSha === null ? null : { sha: pr.headSha, tries }, queueEjected, laneHold, attemptHold, batchFailed);
       if (facts.kind === 'closed') return { row: null, busy: null };
+      // docketship#426: the row re-derives when a draft's whole-day count next changes, which is also when a foreign draft reaches 7 days.
+      if (facts.kind === 'draft') {
+        const nextDay = draftNextDayAt(pr, now);
+        if (nextDay !== null) timer(nextDay);
+      }
       const w = withoutDoneReviewAsk(workFor(pr.key, threads, launches, repoPolicy), pr);
       // docketship#4195: a Fix thread's done claim on this row runs the repo's verify command like a story build thread's does; a stopped gate asks the owner with the command and the output tail.
       if (repoPolicy.verify !== undefined && w.kind === 'ended' && w.ending.kind === 'claims-done' && launches.some((l) => l.threadId === w.thread.threadId && l.kind === 'fix')) {

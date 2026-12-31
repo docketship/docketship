@@ -5,6 +5,7 @@ import { attemptHoldOf } from './attempt-launch.js'
 import { blockerHoldOf, unlistedBlockerOf } from './blocker-hold.js'
 import { withReadyChecks } from './checks.js'
 import { DONE_WHEN_CONTEXT, UNTRUSTED_BODY_VALUE } from './done-when-line.js'
+import { draftFacts } from './draft-pr.js'
 import { holdMatchText } from './hold-text.js'
 import { closedStoriesDetail } from './epic-detail.js'
 import { DEFAULT_REPO_POLICY, NO_STORIES_HEADING } from './model.js'
@@ -353,7 +354,7 @@ export function prFacts(snapshot: PrSnapshot, closedIssues: IssueFacts[], policy
   const pr = withReadyChecks(snapshot, policy.checks)
   // docketship#1937: a closing issue missing from the snapshot reads as unknown, so the PR keeps its state.
   if (pr.closes.length > 0 && closedIssues.length === pr.closes.length && closedIssues.every((issue) => issue.state === 'closed')) return { kind: 'closing-closed', closed: closedIssues.map((issue) => ({ ref: `${issue.repo}#${issue.number}`, reason: issue.stateReason, at: issue.closedAt })) }
-  if (pr.isDraft) return { kind: 'draft' }
+  if (pr.isDraft) return draftFacts(pr, policy, now)
   const why: Array<'checks' | 'stale-status' | 'conflict' | 'changes-requested' | 'queue-ejected' | 'batch-failed'> = []
   // docketship#2349: `afterPr: none` does not wait for CI, so running or failing checks read as neither `checking` nor red.
   const waitsForChecks = policy.afterPr !== 'none'

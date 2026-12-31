@@ -1,7 +1,8 @@
 // Row lifecycle (reqts/row-lifecycle.md §3.1, §4): the facts functions are pure, so each rule gets one case.
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { STALE_PENDING_STATUS_MS, epicFacts, envFacts, mergeVerdictOf, prFacts } from '../../../src/core/facts.js'
 import { storyFacts } from '../../helpers/story-oracle.js'
+import { setOwner, type Owner } from '../../../src/core/owner.js'
 import type { ReviewBlock } from '../../../src/core/review-standard.js'
 import { DEFAULT_REPO_POLICY, type EnvSnapshot, type IssueFacts, type IssueRef, type Marker, type PrSnapshot, type RepoPolicy } from '../../../src/core/model.js'
 
@@ -990,5 +991,38 @@ describe('prFacts under afterPr', () => {
       expect(prFacts(pr({ baseRef: 'main', headRef: 'story/x' }), [], plain, now).kind).toBe('mergeable')
       expect(prFacts(pr({ baseRef: 'main', headRef: 'develop' }), [], plain, now).kind).toBe('mergeable')
     })
+  })
+})
+
+// docketship#426: a draft PR names its author and the days since its last push; a draft someone other than the owner or the App opened, idle over 7 days, asks the owner.
+describe('prFacts, a draft PR names its author and age (#426)', () => {
+  const draft = (over: Partial<PrSnapshot> = {}, p: RepoPolicy = lowRisk) => prFacts(pr({ isDraft: true, ...over }), [], p, now)
+  const gate = (reviewers: string[]) => ({ id: 'gate', stage: 'pr' as const, paths: [], labels: [], reviewers, clearedBy: 'approval' as const, nudgeAfterMs: null, blocksStart: false, blocksMerge: false })
+  let previous: Owner
+  beforeAll(() => { previous = setOwner({ login: 'the-owner', name: 'The Owner' }) })
+  afterAll(() => { setOwner(previous) })
+
+  it('names a reviewer author and the whole days since the last push, and flags it once the push is 7 days old', () => {
+    expect(draft({ author: 'reviewer-a', lastPushAt: daysAgo(30) })).toEqual({ kind: 'draft', by: 'reviewer-a', days: 30, stale: true })
+    expect(draft({ author: 'reviewer-a', lastPushAt: daysAgo(3) })).toEqual({ kind: 'draft', by: 'reviewer-a', days: 3 })
+    expect(draft({ author: 'reviewer-a', lastPushAt: new Date(now.getTime() - 7 * 86_400_000 + 3_600_000).toISOString() })).toEqual({ kind: 'draft', by: 'reviewer-a', days: 6 })
+    expect(draft({ author: 'reviewer-a', lastPushAt: daysAgo(7) })).toEqual({ kind: 'draft', by: 'reviewer-a', days: 7, stale: true })
+  })
+
+  it('reads a login in an approvals gate as an author to ask about, and any other non-owner login too', () => {
+    const gated = policy({ risk: 'low', approvals: [gate(['gate-reviewer'])] })
+    expect(draft({ author: 'gate-reviewer', lastPushAt: daysAgo(9) }, gated)).toMatchObject({ stale: true })
+    expect(draft({ author: 'someone-else', lastPushAt: daysAgo(9) }, gated)).toMatchObject({ stale: true })
+  })
+
+  it('names the owner or the App as the author and never flags the draft', () => {
+    expect(draft({ author: 'The-Owner', lastPushAt: daysAgo(30) })).toEqual({ kind: 'draft', by: 'The-Owner', days: 30 })
+    expect(draft({ author: 'docketship[bot]', authorIsBot: true, lastPushAt: daysAgo(30) })).toEqual({ kind: 'draft', by: 'docketship[bot]', days: 30 })
+  })
+
+  it('names no days and never flags a draft whose read carried no push time, and names no author when none was read', () => {
+    expect(draft({ author: 'reviewer-a', createdAt: daysAgo(12) })).toEqual({ kind: 'draft', by: 'reviewer-a' })
+    expect(draft({ createdAt: daysAgo(2), lastPushAt: daysAgo(2) })).toEqual({ kind: 'draft', days: 2 })
+    expect(draft({ author: null, lastPushAt: daysAgo(2) })).toEqual({ kind: 'draft', days: 2 })
   })
 })

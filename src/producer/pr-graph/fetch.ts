@@ -54,6 +54,8 @@ export interface OpenPr {
   /** docketship#3877: the body's last edit; absent when the body was never edited. A null editor is a deleted account. */
   bodyEdit?: { at: string; editor: { login: string; isBot: boolean } | null };
   requestedReviewers?: string[];
+  /** docketship#426: the head commit's `committedDate`; absent when the read carried none. */
+  lastPushAt?: string;
   /** reqts/reviewer-nudge-72h.md: when the wait on `requestedReviewers` began: the newest request of a reviewer still requested, else the newest ready-for-review event. Absent when the read carried neither. */
   reviewRequestedAt?: string;
   /** TEAM-5 (#672): the bodies of the PR's newest 20 comments, where other bridges' thread markers live. Absent in a snapshot held from before TEAM-5. */
@@ -159,7 +161,7 @@ const PrNodeSchema = z.object({
   timelineItems: z.object({ nodes: z.array(z.object({ __typename: z.string(), createdAt: z.string().optional(), requestedReviewer: z.object({ login: z.string().optional() }).nullable().optional() }).nullable()) }).optional(),
   labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
   closingIssuesReferences: z.object({ nodes: z.array(z.object({ number: z.number(), repository: z.object({ nameWithOwner: z.string() }) })) }),
-  commits: z.object({ nodes: z.array(z.object({ commit: z.object({ statusCheckRollup: PrRollupSchema }) })) }),
+  commits: z.object({ nodes: z.array(z.object({ commit: z.object({ committedDate: z.string().nullish(), statusCheckRollup: PrRollupSchema }) })) }),
   comments: z.object({ nodes: z.array(z.object({ body: z.string() }).nullable()) }).optional(),
 });
 
@@ -439,6 +441,7 @@ async function toOpenPr(repo: string, node: PrNode, gh: Pick<GitHubPort, 'run'>,
     ...(node.lastEditedAt == null ? {} : { bodyEdit: { at: node.lastEditedAt, editor: node.editor == null ? null : { login: node.editor.login, isBot: node.editor.__typename === 'Bot' } } }),
     requestedReviewers: (node.reviewRequests?.nodes ?? []).flatMap((r) => r.requestedReviewer?.login ?? []),
     ...withReviewRequestedAt(node),
+    ...(node.commits.nodes[0]?.commit.committedDate == null ? {} : { lastPushAt: node.commits.nodes[0].commit.committedDate }),
     comments: (node.comments?.nodes ?? []).flatMap((c) => (c === null ? [] : [c.body])),
     ...(await humanCommitsOf(repo, node, gh, prior)),
   };

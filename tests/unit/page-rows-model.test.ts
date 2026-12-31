@@ -192,6 +192,16 @@ describe('lists: which list each row lands in, by who acts next', () => {
     expect(rows.map(place)).toEqual(Array(9).fill('nothing:waiting'))
   })
 
+  // docketship#426: a draft PR row names its author and the days since the last push; one a reviewer opened moves to Needs you after 7 days.
+  it('names a draft PR author and age, and moves a draft idle over 7 days from a reviewer to Needs you', () => {
+    const fresh = makeRow({ n: 1, kind: 'pr', state: idle({ kind: 'draft', by: 'reviewer-a', days: 3 }) })
+    const stale = makeRow({ n: 2, kind: 'pr', state: idle({ kind: 'draft', by: 'reviewer-a', days: 30, stale: true }) })
+    const owned = makeRow({ n: 3, kind: 'pr', state: idle({ kind: 'draft', by: 'the-owner', days: 30 }) })
+    expect([fresh, stale, owned].map((r) => r.presentation.label)).toEqual(['Draft PR by reviewer-a, 3 days', 'Draft PR by reviewer-a, 30 days', 'Draft PR by the-owner, 30 days'])
+    expect([fresh, stale, owned].map((r) => r.presentation.section)).toEqual(['waiting', 'needs-you', 'waiting'])
+    expect(stale.presentation.primary).toBe('open-pr')
+  })
+
   it('puts a working thread in Claude working and an epic in Epics', () => {
     const working = makeRow({ n: 1, state: { kind: 'busy', work: { kind: 'working', thread: { threadId: 't' }, lastActivityAt: 't' }, facts: { kind: 'ready' } } })
     expect(place(working)).toBe('nothing:working')

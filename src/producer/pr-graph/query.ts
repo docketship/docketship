@@ -11,7 +11,7 @@ const PR_FIELDS = `number title url isDraft mergeable isInMergeQueue baseRefName
         files(first:100){totalCount pageInfo{hasNextPage endCursor} nodes{path changeType additions deletions}}
         labels(first:20){nodes{name}}
         closingIssuesReferences(first:20){nodes{number repository{nameWithOwner}}}
-        commits(last:1){nodes{commit{statusCheckRollup{state contexts(first:100){pageInfo{hasNextPage endCursor} nodes{__typename ... on CheckRun{name conclusion startedAt completedAt} ... on StatusContext{context state description createdAt}}}}}}}
+        commits(last:1){nodes{commit{committedDate statusCheckRollup{state contexts(first:100){pageInfo{hasNextPage endCursor} nodes{__typename ... on CheckRun{name conclusion startedAt completedAt} ... on StatusContext{context state description createdAt}}}}}}}
         comments(last:20){nodes{body}}`;
 
 /** #825: the page size is the `$first` variable (`PR_PAGE_SIZE` to start). With `first:50` the query costs 4 points by GitHub's cost formula (`tests/fixtures/recordings/pr-query-cost.json`); the `reviewRequests` connection of TEAM-2 (#43) took it from 2, the `comments` connection of TEAM-5 (#672) left it at 3, and the failing-check contexts of #1091 took it to 4; the StatusContext `createdAt` of #1459 is one more field of those contexts. */
