@@ -127,7 +127,7 @@ export function issueStepLines(parks: boolean, issue: { issueStatus: string; rep
   if (parks) {
     return {
       ...pr,
-      inputStep: `write each open question as a bullet under \`## Parked\` in the issue body (gh api repos/${repo}/issues/${number} -X PATCH -F body=@file), add the \`needs-decision\` label (gh issue edit ${url} --add-label needs-decision), and end the turn. If the story is blocked, run: ${issueStatus} ${repo} ${number} blocked "<reason>", then end the turn.`,
+      inputStep: `write each open question as a bullet under \`## Parked\` in the issue body (body-edit command), add the \`needs-decision\` label (gh issue edit ${url} --add-label needs-decision), and end the turn. If the story is blocked, run: ${issueStatus} ${repo} ${number} blocked "<reason>", then end the turn.`,
       goalAlso: '`blocked` (set in step 2), or `## Parked` is written and `needs-decision` is added (step 2), and your final message names the reason.',
     }
   }

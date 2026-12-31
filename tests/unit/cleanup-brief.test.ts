@@ -28,7 +28,8 @@ describe('cleanupMessage (docketship#838)', () => {
     expect(text).toMatch(/body-template acme\/widgets story/)
     for (const tag of ['`test:`', '`cmd:`', '`owner:`']) expect(text).toContain(tag)
     expect(text).toContain('`after:`')
-    expect(text).toContain(`gh api repos/${REPO}/issues/<number> -X PATCH -F body=@file`)
+    expect(text).toContain(`body-edit ${REPO} <number> --append-file <file>`)
+    expect(text).not.toContain('-X PATCH -F body=@file')
   })
 
   // A story created from 2026-10-30 on needs a `## Related` section (#1207). Its Draft row passes the cleanup's filter, and a brief with no step for it left the row Draft after the cleanup ran.

@@ -451,6 +451,7 @@ A thread runs helper subcommands of the bundled `cli.js`. Each variable below re
 | `DOCKETSHIP_EPIC_VERIFY` | `epic-verify` |
 | `DOCKETSHIP_VERIFY_LIVE` | `verify-live` |
 | `DOCKETSHIP_BODY_TEMPLATE` | `body-template` |
+| `DOCKETSHIP_BODY_EDIT` | `body-edit` |
 | `DOCKETSHIP_BRIEF` | `brief post` |
 | `DOCKETSHIP_RUN` | `run post` |
 | `DOCKETSHIP_STORY_RELATED` | `story related` |

@@ -34,7 +34,7 @@ describe('the owner-only rule in the briefs', () => {
 })
 
 describe('the owner-only tag in the other briefs', () => {
-  const vars = { repo: 'o/r', number: '1', url: 'u' }
+  const vars = { repo: 'o/r', number: '1', url: 'u', bodyEdit: 'docketship body-edit' }
   it.each(['_no-ask', '_unwatched', '_unwatched-pr'])('%s asks for the tag and the ## Guesses fallback', (name) => {
     const text = renderTemplate(name, vars)
     expect(text).toContain('Owner-only: <class>')

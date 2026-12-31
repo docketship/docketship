@@ -227,7 +227,8 @@ describe('#565: the Fix brief carries the Context bundle, the Policy line and th
       const text = await launch({ autostart: true })
       expect(contextOf(text)).toContain("\nIntent: fix (the bridge's autostart tick pressed Fix on this PR; nobody is watching, so park questions instead of asking)\n")
       expect(text).toContain('This thread was started by the bridge')
-      expect(text).toContain('gh api repos/acme/widgets/issues/5 -X PATCH')
+      expect(text).toContain('(body-edit command)')
+      expect(text).not.toContain('-X PATCH -F body=@file')
       expect(text).toContain('gh issue edit https://github.com/acme/widgets/issues/5 --add-label needs-decision')
     })
 
@@ -238,7 +239,8 @@ describe('#565: the Fix brief carries the Context bundle, the Policy line and th
       const text = launched[0]?.text ?? ''
       expect(text).toContain('This thread was started by the bridge')
       expect(text).toContain('This PR closes no story, so its questions go on the PR.')
-      expect(text).toContain('gh api repos/acme/widgets/issues/91 -X PATCH -F body=@file')
+      expect(text).toContain('body-edit acme/widgets 91')
+      expect(text).not.toContain('-X PATCH -F body=@file')
       expect(text).toContain("gh api repos/acme/widgets/issues/91/labels -X POST -f 'labels[]=needs-decision'")
       expect(text).toContain('James answers on https://github.com/acme/widgets/pull/91 and removes the label')
     })
