@@ -1,5 +1,6 @@
 // docketship#2700 (reqts/answer-pass.md): a story thread's open question goes to an answer pass before it reaches James's needs-you section.
 // The hub runs over fake agents on the real WebSocket link; the model and `gh` are injected, so no test calls a model or GitHub.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import { stopRigs, rig, threadOf, keyOf, auth, REPO, type Rig, type AgentThread } from '../../helpers/hub-rig.js'
 import { DEFAULT_REPO_POLICY } from '../../../src/core/model.ts'
@@ -17,10 +18,10 @@ const QUESTION = 'Which backoff should the retry use, 1 s or 2 s?'
 const asked = (text: string): Partial<AgentThread> => ({ threadId: ID, openUserInput: { text, askedAt: '2026-11-06T11:59:40.000Z' } })
 const quiet = (): AgentThread => threadOf(STORY, 'p-beta', { threadId: ID })
 
-interface Gh { calls: string[][]; body: string; state: 'open' | 'closed'; failPatch: boolean; run(args: readonly string[]): Promise<{ stdout: string; stderr: string }> }
+interface Gh { calls: string[][]; body: string; state: 'open' | 'closed'; failPatch: boolean; reads: number; afterRead?: (read: number, gh: Gh) => void; run(args: readonly string[]): Promise<{ stdout: string; stderr: string }> }
 const fakeGh = (): Gh => {
   const gh: Gh = {
-    calls: [], state: 'open', body: '## Done when\n- test: it works\n\n## Won\'t\n- Anything else.\n', failPatch: false,
+    calls: [], reads: 0, state: 'open', body: '## Done when\n- test: it works\n\n## Won\'t\n- Anything else.\n', failPatch: false,
     async run(args) {
       gh.calls.push([...args])
       if (args[0] === 'pr') return { stdout: JSON.stringify([{ number: 99, title: 'fix: the retry backoff is 2 s', state: 'OPEN', headRefName: 'story/8-x' }]), stderr: '' }
@@ -30,7 +31,10 @@ const fakeGh = (): Gh => {
         if (field !== undefined) gh.body = field.slice('body='.length)
         return { stdout: '{}', stderr: '' }
       }
-      return { stdout: JSON.stringify({ number: STORY, state: gh.state, body: gh.body, labels: [{ name: 'story' }] }), stderr: '' }
+      gh.reads += 1
+      const answer = { stdout: JSON.stringify({ number: STORY, state: gh.state, body: gh.body, labels: [{ name: 'story' }], updated_at: issueUpdatedAt(gh.body, gh.state) }), stderr: '' }
+      gh.afterRead?.(gh.reads, gh)
+      return answer
     },
   }
   return gh
@@ -110,6 +114,21 @@ describe('a story thread opens a question', () => {
     expect(gh.body).toContain('## Done when\n- test: it works')
     // docketship#315: the agent tells this answer from the owner's by the note it carries.
     expect(HUB_ANSWER_MARKS.some((mark) => String((sentTo(r, 'answer')[0] as { text?: string }).text).includes(mark))).toBe(true)
+  })
+
+  it('keeps a correction made to the story after the model call, and still writes the ## Guesses entry (docketship#432)', async () => {
+    const { fn } = answerer(() => ({ kind: 'answer', text: 'Use 2 s.', rejected: '1 s: the retry already waits 1 s.' }))
+    const gh = fakeGh()
+    gh.body = '## Done when\n- test: it works\n\nWrong sentence.\n\n## Won\'t\n- Anything else.\n'
+    // Read 1 is the pass's own read before the model call; read 2 is the read the write starts from. The correction lands right after it.
+    gh.afterRead = (read, held) => { if (read === 2) held.body = held.body.replace('Wrong sentence.', 'Right sentence.') }
+    const r = await start(fn, gh)
+    ask(r, QUESTION)
+    await until(() => sentTo(r, 'answer').length === 1)
+    expect(gh.body).toContain('Right sentence.')
+    expect(gh.body).not.toContain('Wrong sentence.')
+    expect(gh.body).toContain('## Guesses')
+    expect(gh.body).toContain('Use 2 s.')
   })
 
   it('keeps an owner-only question in needs-you and never starts the pass', async () => {

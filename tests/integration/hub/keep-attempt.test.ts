@@ -1,6 +1,7 @@
 // reqts/parallel-attempts.md, "Keep this one closes the other PRs and settles their threads" (docketship#4103): `POST /api/rows/{story}:keep-attempt` keeps one attempt of a comparing group:
 // it rewrites the kept PR's body to `Closes #N`, closes every other attempt PR, and sends `thread.settle` to every other attempt's thread. A real hub with fake agents over the WebSocket
 // agent link and a fake `gh` over one `world`. No test spawns `gh` or reaches T3.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import { withKeyPrefix } from '../../../packages/hub/src/prefixed-store.ts'
 import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-store-mirror.js'
@@ -37,10 +38,17 @@ interface RowView {
 const rowOf = async (r: Rig, key: string): Promise<RowView> => (await (await fetch(`${r.hub.url}/api/rows/${encodeURIComponent(key)}`, { headers: auth })).json()) as RowView
 
 /** One fake GitHub: each attempt PR is open with the body an attempt writes, `gh pr close` and the body PATCH change it, and every call is recorded. */
-function fakeGh() {
+function fakeGh(hooks: { afterRead?: (pr: number, read: number, world: Map<number, { state: 'OPEN' | 'CLOSED'; body: string }>) => void } = {}) {
+  const readsOf = new Map<number, number>()
+  /** Counts one read of a PR's body, by `pr view` or by the REST issue read, and lets a test land another writer's edit right after it. */
+  const afterRead = (number: number): void => {
+    readsOf.set(number, (readsOf.get(number) ?? 0) + 1)
+    hooks.afterRead?.(number, readsOf.get(number)!, world)
+  }
   const world = new Map<number, { state: 'OPEN' | 'CLOSED'; body: string }>(PRS.map((n) => [n, { state: 'OPEN', body: `Attempt ${n}.\n\nRefs #7` }]))
   const calls: string[][] = []
-  const pull = (args: readonly string[]): number => Number(/pulls\/(\d+)/.exec(args[1] ?? '')?.[1] ?? args[2])
+  // docketship#432: the body edit goes through `editBody`, which reads and writes `repos/<r>/issues/<n>`; a PR answers that path.
+  const pull = (args: readonly string[]): number => Number(/(?:pulls|issues)\/(\d+)/.exec(args[1] ?? '')?.[1] ?? args[2])
   return {
     world,
     calls,
@@ -51,11 +59,20 @@ function fakeGh() {
       if (args[0] === 'pr' && args[1] === 'view') {
         const pr = world.get(Number(args[2]))
         if (pr === undefined) throw new Error(`no PR ${args[2]}`)
-        return { stdout: JSON.stringify({ state: pr.state, isDraft: false, mergeable: 'MERGEABLE', labels: [], headRefOid: 'a'.repeat(40), baseRefName: 'develop', closingIssuesReferences: [], body: pr.body }), stderr: '' }
+        const answer = { stdout: JSON.stringify({ state: pr.state, isDraft: false, mergeable: 'MERGEABLE', labels: [], headRefOid: 'a'.repeat(40), baseRefName: 'develop', closingIssuesReferences: [], body: pr.body }), stderr: '' }
+        afterRead(Number(args[2]))
+        return answer
       }
       if (args[0] === 'pr' && args[1] === 'close') {
         world.get(Number(args[2]))!.state = 'CLOSED'
         return { stdout: '', stderr: '' }
+      }
+      if (args[0] === 'api' && !args.includes('PATCH') && /issues\/\d+$/.test(args[1] ?? '')) {
+        const pr = world.get(pull(args))
+        if (pr === undefined) throw new Error(`no PR ${args[1]}`)
+        const answer = { stdout: JSON.stringify({ body: pr.body, state: pr.state.toLowerCase(), updated_at: issueUpdatedAt(pr.body, pr.state) }), stderr: '' }
+        afterRead(pull(args))
+        return answer
       }
       if (args[0] === 'api' && args.includes('PATCH')) {
         const body = args.find((a) => a.startsWith('body='))?.slice('body='.length)
@@ -69,8 +86,8 @@ function fakeGh() {
 }
 
 /** A comparing group: three attempts, each ended with a green PR. */
-async function comparingGroup(options: { openPrs?: number[] } = {}): Promise<{ r: Rig; gh: ReturnType<typeof fakeGh>; ids: string[] }> {
-  const gh = fakeGh()
+async function comparingGroup(options: { openPrs?: number[]; ghHooks?: Parameters<typeof fakeGh>[0] } = {}): Promise<{ r: Rig; gh: ReturnType<typeof fakeGh>; ids: string[] }> {
+  const gh = fakeGh(options.ghHooks)
   const r = await rig({ gh })
   expect((await verb(r, 7, 'start-attempts', { models: MODELS })).status).toBe(202)
   const rows = await until(() => launchRows(r), (l) => l.length >= 3)
@@ -115,6 +132,20 @@ describe('docketship#4103: keep-attempt', () => {
     // The decision is durable: the kept attempt's launch record names it, and no other record does.
     const records = await launchRows(r)
     expect(records.map((l) => l.args?.attempt?.keptAt !== undefined)).toEqual([false, true, false])
+  })
+
+  it('keeps a correction made to the kept PR after the first read of its body, and still writes Closes #7 (docketship#432)', async () => {
+    // The correction lands after the first read of PR 42's body that the keep request makes, whichever call reads it.
+    let armed = false
+    const { r, gh } = await comparingGroup({ ghHooks: { afterRead: (pr, _read, world) => { if (armed && pr === 42) { armed = false; world.get(42)!.body = world.get(42)!.body.replace('Attempt 42.', 'Attempt 42, corrected.') } } } })
+    armed = true
+
+    const res = await verb(r, 7, 'keep-attempt', { index: 2 })
+
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(gh.world.get(42)!.body).toContain('Attempt 42, corrected.')
+    expect(gh.world.get(42)!.body).toContain('Closes #7')
+    expect(gh.world.get(42)!.body).not.toContain('Refs #7')
   })
 
   it('answers 200 to the same request sent twice and writes no second close, patch or settle once the threads are settled', async () => {

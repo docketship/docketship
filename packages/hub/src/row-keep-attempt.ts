@@ -8,6 +8,7 @@ import { BadRequest, Conflict, Forbidden, GeneralError, Unavailable } from '@fea
 import type { Params } from '@feathersjs/feathers'
 import { z } from 'zod'
 import { attemptOf } from '../../../src/core/attempt-launch.ts'
+import { editBody } from '../../../src/github-writes/body-edit.ts'
 import type { ActionOp, LaunchRecord } from '../../../src/core/model.ts'
 import { SharedLaunchSchema } from '../../../src/launch/shared-ledger.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
@@ -90,12 +91,9 @@ export const createKeepAttempt = (deps: RowKeepAttemptDeps) => async (data: unkn
 
   // 1. The kept PR's body. A body that fails to write leaves the group comparing: nothing is stored yet.
   try {
-    const read = PrReadSchema.parse(JSON.parse((await gh.run(['pr', 'view', String(keptNumber), '--repo', row.repo, '--json', 'state,body'], { repo: row.repo })).stdout))
-    const next = closingBody(read.body ?? '', row.number)
-    if (next !== null) {
-      await gh.run(['api', `repos/${row.repo}/pulls/${keptNumber}`, '-X', 'PATCH', '-f', `body=${next}`], { repo: row.repo })
-      touched.push({ kind: 'pr', number: keptNumber })
-    }
+    // docketship#432: `editBody` reads the PR body itself, so the Closes line goes into the body as it stands at the write, not as `pr view` read it earlier.
+    const edited = await editBody(gh, { repo: row.repo, number: keptNumber, opts: { repo: row.repo }, change: { kind: 'rewrite', apply: (body) => closingBody(body, row.number) } })
+    if (edited.wrote) touched.push({ kind: 'pr', number: keptNumber })
   } catch (error) {
     throw new GeneralError(`attempt ${keptIndex}'s PR #${keptNumber} body was not rewritten to close #${row.number}: ${errorMessage(error)}`)
   }

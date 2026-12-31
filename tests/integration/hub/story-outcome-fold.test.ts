@@ -16,6 +16,7 @@ import { unacceptedReviewItems } from '../../../src/producer/issue-graph/classif
 import { acceptedItemComment, reviewItemKey } from '../../../src/core/review-items.ts'
 import type { DeliverySink, DeliverySource } from '../../../src/producer/runtime/deliveries.ts'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.ts'
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.ts'
 import { healRig } from '../../helpers/hub-heal-rig.ts'
 import { testRowFeed } from '../../helpers/hub-row-feed.ts'
 import { issue, REPO, STORY, T0, THREAD } from '../../helpers/runtime-fixtures.ts'
@@ -66,7 +67,7 @@ function fakeGh(issues: Record<number, FakeIssue>, over: { merged?: boolean; fai
       const number = Number(path[1])
       const held = issues[number]
       if (held === undefined) throw new Error('HTTP 404: Not Found')
-      if (!args.includes('PATCH')) return reply({ number, state: held.state, body: held.body, labels: (held.labels ?? []).map((name) => ({ name })) })
+      if (!args.includes('PATCH')) return reply({ number, state: held.state, body: held.body, labels: (held.labels ?? []).map((name) => ({ name })), updated_at: issueUpdatedAt(held.body, held.state) })
       const failure = over.failPatch?.()
       if (failure !== undefined) throw new Error(failure)
       const body = (args.find((a) => a.startsWith('body=')) ?? 'body=').slice('body='.length)

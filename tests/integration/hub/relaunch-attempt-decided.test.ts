@@ -1,5 +1,6 @@
 // docketship#4724, reqts/parallel-attempts.md: `POST /api/rows/{story}:relaunch-attempt` starts nothing for an attempt whose group is `kept` or stored as `abandoned`: the owner or the budget already decided
 // what happens to the group's attempts, and a relaunch would run a discarded attempt and spend a story launch. A real hub with fake agents over the WebSocket agent link and a fake `gh`. No test spawns `gh` or reaches T3.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { withKeyPrefix } from '../../../packages/hub/src/prefixed-store.ts'
 import { createStateStoreMirrorStore } from '../../../src/github-mirror/state-store-mirror.js'
@@ -38,7 +39,7 @@ const rowOf = async (r: Rig): Promise<RowView> => (await (await fetch(`${r.hub.u
 const fakeGh = () => ({
   async run(args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
     if (args[0] === 'pr' && args[1] === 'view') return { stdout: JSON.stringify({ state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', labels: [], headRefOid: 'a'.repeat(40), baseRefName: 'develop', closingIssuesReferences: [], body: 'Refs #7' }), stderr: '' }
-    return { stdout: '{"body":""}', stderr: '' }
+    return { stdout: JSON.stringify({ body: '', state: 'open', updated_at: issueUpdatedAt('', 'open') }), stderr: '' }
   },
 })
 

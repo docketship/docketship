@@ -1,5 +1,6 @@
 // docketship#2958 (reqts/picker-home-redesign.md, piece 3): a thread asks James through a typed `docketship_ask` block, and James answers it from the picker.
 // The hub runs over a fake agent on the real WebSocket link; the answerer and `gh` are injected, so no test calls a model, GitHub or T3.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -46,7 +47,7 @@ const sentTo = (r: Rig, kind: string) => r.machines.beta?.inbox.filter((m) => m.
 const asks = async (r: Rig): Promise<Array<{ threadId: string; repo: string; frees: number; askedAt: string; ask: { pick: string; options: Array<{ label: string }> } }>> =>
   (await fetch(`${r.hub.url}/api/asks`, { headers: auth })).json() as never
 
-const fakeGh = { async run(): Promise<{ stdout: string; stderr: string }> { return { stdout: JSON.stringify({ number: STORY, state: 'open', body: '## Done when\n- test: x\n', labels: [] }), stderr: '' } } }
+const fakeGh = { async run(): Promise<{ stdout: string; stderr: string }> { return { stdout: JSON.stringify({ number: STORY, state: 'open', body: '## Done when\n- test: x\n', labels: [], updated_at: issueUpdatedAt('## Done when\n- test: x\n', 'open') }), stderr: '' } } }
 
 const start = async (hubOver: Record<string, unknown> = {}, betaThreads: AgentThread[] = [threadOf(STORY, 'p-beta', { threadId: ID })]): Promise<Rig> => {
   const journalDir = mkdtempSync(join(tmpdir(), 'ask-journal-'))

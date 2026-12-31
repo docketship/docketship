@@ -1,5 +1,6 @@
 // docketship#4079: `docketship lesson compact --closed [--dry-run] [--repo <owner/repo>]` folds the Guesses and Parked sections of stories that closed before the hub did it on the close event. With no
 // `--repo` it covers the repos the hub serves. It lists closed issues and merged PRs over REST and writes with each repo's App token. The hub routes and `gh` are fakes; no test reaches either.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { describe, expect, it } from 'vitest'
 import { lessonCli, type HubCliDeps } from '../../../packages/hub/src/cli.ts'
 import { acceptedItemComment, reviewItemKey } from '../../../src/core/review-items.ts'
@@ -39,7 +40,7 @@ function rig(world: World) {
   const calls: string[][] = []
   const sleeps: number[] = []
   const posted: Array<{ repo: string; number: number; body: string; token: string | undefined }> = []
-  const restOf = (issue: FakeIssue) => ({ number: issue.number, state: issue.state ?? 'closed', body: issue.body, labels: (issue.labels ?? []).map((name) => ({ name })), pull_request: issue.pull === true ? {} : null, comments: issue.comments?.length ?? 0 })
+  const restOf = (issue: FakeIssue) => ({ number: issue.number, state: issue.state ?? 'closed', body: issue.body, labels: (issue.labels ?? []).map((name) => ({ name })), pull_request: issue.pull === true ? {} : null, comments: issue.comments?.length ?? 0, updated_at: issueUpdatedAt(issue.body, issue.state ?? 'closed') })
   const gh: NonNullable<HubCliDeps['gh']> = {
     run: async (args, opts) => {
       calls.push([...args])

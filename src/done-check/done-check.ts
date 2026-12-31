@@ -52,6 +52,7 @@ import { FLUX_JOURNEY_REPOS } from '../verify/feature-entry.js'
 import { journeyRefOfLine, readJourneyMap, runLiveJourneys, type JourneyResult } from '../verify/journeys.js'
 import type { GitHubPort, RunResult } from '../ports/index.js'
 import { appWriteGhAsync } from '../github-app/app-write-gh.js'
+import { editBody } from '../github-writes/body-edit.js'
 import { ghPort } from '../producer/issue-graph/fetch.js'
 import { errorMessage } from '../util/errors.js'
 import { DONE_CHECK_LIMIT_MS } from '../../packages/core/src/run-limit.js'
@@ -274,6 +275,17 @@ export async function ghWrite(io: Pick<DoneCheckIo, 'gh' | 'commentGh' | 'err'>,
     return
   }
   await ghRead({ gh: writer }, args, signal)
+}
+
+/** docketship#432: the `gh` an `editBody` call runs through: a read goes through `io.gh`, a write through `ghWrite` so it carries the App. */
+function bodyEditGh(io: Pick<DoneCheckIo, 'gh' | 'commentGh' | 'err'>, repo: string, signal?: AbortSignal): Pick<GitHubPort, 'run'> {
+  return {
+    run: async (args) => {
+      if (!args.includes('PATCH')) return ghRead(io, args, signal)
+      await ghWrite(io, repo, args, signal)
+      return { stdout: '', stderr: '' }
+    },
+  }
 }
 
 const PrCommentSchema = z.object({ id: z.number(), type: z.string().nullable(), body: z.string().nullable() })
@@ -1109,10 +1121,9 @@ async function runAtMergeCommit(repo: string, pr: number, atSha: string, io: Don
     await ghRead(io, ['api', `repos/${repo}/statuses/${sha}`, '-f', `state=${state}`, '-f', `context=${DONE_CHECK_CONTEXT}`, '-f', `description=${statusDescription(results, ownerOpen)}`], opts.signal)
     if (opts.comment !== false) await postDoneCheckComment(io, repo, pr, comment, opts.signal)
     if (passed) {
-      for (const [i, number] of closing.entries()) {
-        const checked = checkOffHandoff(bodies[i] ?? view.body ?? '', items)
-        if (checked !== null) await ghWrite(io, repo, ['api', `repos/${repo}/issues/${number}`, '-X', 'PATCH', '-f', `body=${checked}`], opts.signal)
-      }
+      // docketship#432: `editBody` ticks each Handoff line in the body it read last, so an edit made since the run read the story survives.
+      // A body the run did not trust and found nothing to run in reads as '' in `bodies`; that story is left alone, as before.
+      for (const [i, number] of closing.entries()) if ((bodies[i] ?? '') !== '') await editBody(bodyEditGh(io, repo, opts.signal), { repo, number, change: { kind: 'rewrite', apply: (body) => checkOffHandoff(body, items) } })
     }
     io.out(comment)
     io.out(`${DONE_CHECK_CONTEXT} ${state} at ${sha}\n`)

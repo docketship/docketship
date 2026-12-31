@@ -2,20 +2,16 @@
 import { z } from 'zod'
 import { addParkedQuestion, type ParkQuestion } from '../core/park-question.js'
 import type { GitHubPort } from '../ports/index.js'
+import { editBody } from './body-edit.js'
 import { ensureLabels } from './ensure-labels.js'
 
 type ParkGh = Pick<GitHubPort, 'run'>
 
-const IssueBodySchema = z.object({ body: z.string().nullable() })
 const CommentLineSchema = z.object({ id: z.number().int(), body: z.string().nullable() })
 
-/** Reads the live body and writes what `change` answers; null writes nothing. Returns whether it wrote. */
+/** Reads the live body and writes what `change` answers; null writes nothing. An edit another writer made since the read survives (#432: `editBody`). Returns whether it wrote. */
 export async function rewriteIssueBody(gh: ParkGh, repo: string, number: number, change: (body: string) => string | null): Promise<boolean> {
-  const read = IssueBodySchema.parse(JSON.parse((await gh.run(['api', `repos/${repo}/issues/${number}`], { repo })).stdout))
-  const body = change(read.body ?? '')
-  if (body === null) return false
-  await gh.run(['api', `repos/${repo}/issues/${number}`, '-X', 'PATCH', '-f', `body=${body}`], { repo })
-  return true
+  return (await editBody(gh, { repo, number, opts: { repo }, change: { kind: 'rewrite', apply: change } })).wrote
 }
 
 /** Reads every comment of the issue and edits each one `change` answers a new text for; null leaves a comment as it is. Returns how many it edited. */

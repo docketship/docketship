@@ -1,3 +1,4 @@
+import { concurrentIssue } from '../helpers/fakes/concurrent-issue.js'
 import { describe, expect, it, vi } from 'vitest'
 import { executeDoneCheck, type DoneCheckIo } from '../../src/done-check/done-check.js'
 import { fakeGitHub } from '../helpers/fakes/github.js'
@@ -14,6 +15,13 @@ const elsewhere = (number: number) => ({ number, repository: { name: 'other', ow
 
 function setup(closing: unknown[], sources: Record<number, SourceFixture>, prBody = '') {
   const calls: string[][] = []
+  // docketship#432: the Handoff tick goes through `editBody`, which reads and writes `repos/<r>/issues/<n>` over REST.
+  const restIssue = (args: readonly string[]): string | null => {
+    const number = Number(/\/issues\/(\d+)$/.exec(String(args[1]))?.[1])
+    const source = sources[number]
+    return source === undefined ? null : (issues.get(number) ?? issues.set(number, concurrentIssue(source.body)).get(number)!).serve(args)?.stdout ?? null
+  }
+  const issues = new Map<number, ReturnType<typeof concurrentIssue>>()
   const exec = vi.fn(async (_command: string) => ({ code: 0 as number | null, output: 'ok' }))
   const dir = tmpDir('done-check-cross-repo-')
   const io: DoneCheckIo = {
@@ -21,7 +29,7 @@ function setup(closing: unknown[], sources: Record<number, SourceFixture>, prBod
       run: (args) => {
         calls.push([...args])
         if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ headRefOid: SHA, mergeCommit: { oid: MERGE }, body: prBody, closingIssuesReferences: closing })
-        return sourceReply(args, { ...sources, 9: { body: prBody } }) ?? ''
+        return sourceReply(args, { ...sources, 9: { body: prBody } }) ?? restIssue(args) ?? ''
       },
     }),
     checkout: async () => ({ dir, cleanup: async () => {} }),
