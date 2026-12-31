@@ -7,7 +7,7 @@ import { isPromotionPr } from '../../../src/core/facts.ts'
 import { storyNumberOfBranch } from '../../../src/core/story-branch.ts'
 import { closingIssuesFromBody } from '../../../src/github-mirror/closing-keywords.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
-import { readStoryIssue, storyIssueOf, writeStoryBody } from './story-outcome-fold.ts'
+import { foldStoryBody, readStoryIssue, storyIssueOf } from './story-outcome-fold.ts'
 import { planRekey, postAcceptance, reviewItemsOf, type RekeyPlan } from './review-item-rekey.ts'
 
 export interface OutcomeBackfillOptions {
@@ -183,7 +183,11 @@ export async function compactClosedStories(options: OutcomeBackfillOptions): Pro
           gone += 1
           break
         }
-        await writeStoryBody(gh, repo, number, result.body)
+        // docketship#432: the fold is computed again from the body `editBody` reads, so an edit made since the read above survives.
+        if (!(await foldStoryBody(gh, repo, number, merged.get(number) ?? null))) {
+          gone += 1
+          break
+        }
         compacted += 1
         await options.sleep(WRITE_GAP_MS)
         break

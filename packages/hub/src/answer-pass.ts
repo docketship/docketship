@@ -5,6 +5,7 @@
 import { answerDone, appendGuess, askSubjectOf, firstCommentAllowed, keptWithOwner, OWNER_ONLY_DEFAULT, passSubjectOf, recommendedAnswer, type AnswerContext, type AnswerDecision, type AskSubject } from '../../../src/core/answer-pass.ts'
 import type { RepoPolicy } from '../../../src/core/model.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
+import { editBody } from '../../../src/github-writes/body-edit.ts'
 import { subjectOf } from '../../../src/launch/ids.ts'
 import { HUB_ANSWERED_MARK, HUB_APPLIED_MARK, type AgentLinkThread } from '@docketship/contracts'
 type Questions = NonNullable<AgentLinkThread['openUserInput']>['questions']
@@ -163,10 +164,8 @@ export function createAnswerPass(options: AnswerPassOptions): AnswerPass {
       // docketship#2768: the held thread can have changed during the model call (the agent's replay after a resume, or the owner answering in T3), so the question is read again before anything is written.
       if (fromHeld && !(await stillAsked(threadId, askedAt))) return log(`answer pass: ${threadId}'s question was closed while the pass ran; nothing sent`)
       // The record first: a reply with no `## Guesses` entry would leave the owner no trace of the answer.
-      const fresh = await readIssue(model.gh, repo, story)
-      if (fresh === null) return log(`answer pass: ${repo}#${story} vanished before the guess was written; ${threadId} stays with ${ownerName()}`)
-      const body = appendGuess(fresh.body, { threadId, askedAt, question, answer: decision.text, rejected: decision.rejected })
-      await model.gh.run(['api', `repos/${repo}/issues/${story}`, '-X', 'PATCH', '-f', `body=${body}`])
+      // docketship#432: `editBody` reads the body itself and adds the entry to the body it wrote against, so a correction made since the model call survives. An issue that vanished throws here and the pass leaves the question with the owner.
+      await editBody(model.gh, { repo, number: story, change: { kind: 'rewrite', apply: (body) => appendGuess(body, { threadId, askedAt, question, answer: decision.text, rejected: decision.rejected }) } })
       if (fromHeld && !(await stillAsked(threadId, askedAt))) return log(`answer pass: ${threadId}'s question was closed before the reply; nothing sent (the ## Guesses entry stays)`)
       // The mask stays until the reply is sent, so the row never reads needs-you in between.
       await options.reply(threadId, replyText(decision.text, subject.kind))

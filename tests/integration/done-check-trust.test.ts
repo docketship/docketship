@@ -1,3 +1,4 @@
+import { concurrentIssue } from '../helpers/fakes/concurrent-issue.js'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { executeDoneCheck, type DoneCheckIo } from '../../src/done-check/done-check.js'
@@ -38,6 +39,7 @@ function setup(scenario: Scenario) {
   const sources: Record<number, SourceFixture> = { ...(scenario.more ?? {}) }
   if (scenario.issue !== undefined) sources[7] = scenario.issue
   if (scenario.pr !== undefined) sources[9] = scenario.pr
+  const issues = new Map<number, ReturnType<typeof concurrentIssue>>()
   const closing = [...(scenario.issue === undefined ? [] : [7]), ...Object.keys(scenario.more ?? {}).map(Number)].map((number) => ({ number }))
   const io: DoneCheckIo = {
     gh: fakeGitHub({
@@ -46,6 +48,9 @@ function setup(scenario: Scenario) {
         if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ headRefOid: SHA, mergeCommit: { oid: MERGE }, body: scenario.pr?.body ?? '', closingIssuesReferences: closing })
         const source = sourceReply(args, sources)
         if (source !== null) return source
+        // docketship#432: the Handoff tick goes through `editBody`, which reads and writes `repos/<r>/issues/<n>` over REST.
+        const restNumber = Number(/\/issues\/(\d+)$/.exec(String(args[1]))?.[1])
+        if (sources[restNumber] !== undefined) return (issues.get(restNumber) ?? issues.set(restNumber, concurrentIssue(sources[restNumber]!.body)).get(restNumber)!).serve(args)?.stdout ?? ''
         if (String(args[1]) === `repos/${repo}/commits/${SHA}/status`) return statusReply(args, scenario.statuses ?? [])
         const collaborator = new RegExp(`^repos/${repo}/collaborators/(.+)$`).exec(String(args[1]))?.[1]
         if (collaborator !== undefined) {

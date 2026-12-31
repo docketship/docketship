@@ -12,6 +12,7 @@ import { acceptedItemComment, ownerDoneWhenItems } from '../../src/core/review-i
 import { doneWhenLineOf, doneWhenUnrunnableOnly } from '../../src/core/done-when-line.js'
 import { sourceReply } from '../helpers/done-check-source.js'
 import { FLUX_JOURNEY_REPOS } from '../../src/verify/feature-entry.js'
+import { concurrentIssue, type ConcurrentIssue } from '../helpers/fakes/concurrent-issue.js'
 import { fakeGitHub } from '../helpers/fakes/github.js'
 import { tmpDir } from '../helpers/tmp.js'
 
@@ -1442,7 +1443,10 @@ describe('done-check parsing', () => {
 describe('done-check --at', () => {
   const MERGE_SHA = 'b'.repeat(39) + '2'
 
-  function fakeAtIo(issueBody: string, extra: Partial<DoneCheckIo> = {}) {
+  function fakeAtIo(issueBody: string, extra: Partial<DoneCheckIo> = {}, hooks: { afterRead?: (read: number, issue: ConcurrentIssue) => void; afterSourceRead?: (issue: ConcurrentIssue) => void } = {}) {
+    // docketship#432: the Handoff tick goes through `editBody`, which reads and writes the issue over REST; the GraphQL source read above it stays a fixture.
+    const issue = concurrentIssue(issueBody, hooks)
+    let sourceRead = false
     const calls: string[][] = []
     const execs: Array<{ command: string; cwd: string }> = []
     const err: string[] = []
@@ -1452,8 +1456,15 @@ describe('done-check --at', () => {
         calls.push([...args])
         if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ mergeCommit: { oid: MERGE_SHA }, body: 'Closes #7', closingIssuesReferences: [{ number: 7 }] })
         const source = sourceReply(args, { 7: issueBody })
-      if (source !== null) return source
-        return ''
+        if (source !== null) {
+          // The run reads the story's body here, then runs its items; a correction can land while they run.
+          if (args.includes('number=7') && !sourceRead) {
+            sourceRead = true
+            hooks.afterSourceRead?.(issue)
+          }
+          return source
+        }
+        return issue.serve(args)?.stdout ?? ''
       } }),
       checkout: async () => { throw new Error('the head-sha checkout must not run in --at mode') },
       checkoutAt: async (sha) => {
@@ -1470,7 +1481,7 @@ describe('done-check --at', () => {
       err: (t) => void err.push(t),
       ...extra,
     }
-    return { io, calls, execs, atDir, err }
+    return { io, calls, execs, atDir, err, issue }
   }
 
   const statusCall = (calls: string[][]) => calls.find((c) => c[0] === 'api' && c[1] === `repos/o/r/statuses/${MERGE_SHA}`)
@@ -1693,6 +1704,16 @@ describe('done-check --at', () => {
     expect(patch).toBeDefined()
     expect(patch![5]).toContain('- [x] `cmd:` `./check.sh <merge sha>` exits 0')
     expect(patch![5]).not.toContain('- [ ]')
+  })
+
+  it('keeps a correction made to the closing issue after the run read it, and still ticks the Handoff item (docketship#432)', async () => {
+    const body = `${doneWhen('`cmd:` `./check.sh <merge sha>` exits 0')}\n## Handoff\n\n- [ ] \`cmd:\` \`./check.sh <merge sha>\` exits 0\n\nNote: wrong sentence.\n`
+    // The run reads the body once, runs its items, then ticks the Handoff line; the correction lands after that first read.
+    const { io, issue } = fakeAtIo(body, {}, { afterSourceRead: (held) => held.edit('wrong sentence', 'right sentence') })
+    expect(await runDoneCheck(['o/r', '9', '--at', MERGE_SHA], io)).toBe(0)
+    expect(issue.body).toContain('- [x] `cmd:` `./check.sh <merge sha>` exits 0')
+    expect(issue.body).toContain('right sentence')
+    expect(issue.body).not.toContain('wrong sentence')
   })
 
   it('a failed item stays unchecked and posts a failure status', async () => {
@@ -2080,7 +2101,7 @@ describe('done-check scratch worktree cleanup (#1687)', () => {
     },
   })
   const prView = JSON.stringify({ headRefOid: SHA, mergeCommit: { oid: MERGE }, body: 'Closes #7', closingIssuesReferences: [{ number: 7 }] })
-  const answerGh = (args: readonly string[]): string => (args[0] === 'pr' && args[1] === 'view' ? prView : sourceReply(args, { 7: body }) ?? '')
+  const answerGh = (args: readonly string[]): string => (args[0] === 'pr' && args[1] === 'view' ? prView : sourceReply(args, { 7: body }) ?? concurrentIssue(body).serve(args)?.stdout ?? '')
 
   it.each([
     ['--at', ['o/r', '9', '--at', MERGE]],

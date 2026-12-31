@@ -2,6 +2,7 @@
 // `{ body, state, state_reason }` (or the raw body for `--jq .body`); `gh api repos/R/issues/N -X PATCH -f body=...` replaces the body; `gh api repos/R/issues?state=all` lists every issue.
 // #897: an issue also holds comments. `repos/R/issues/N/comments` lists (`--paginate`) and posts them; `repos/R/issues/comments/ID` edits and deletes one. Reads and writes are recorded in `calls`.
 import fs from 'node:fs'
+import { issueUpdatedAt } from './fakes/concurrent-issue.js'
 import { fakeGitHub } from './fakes/github.js'
 
 export interface FakeIssue {
@@ -127,6 +128,6 @@ export class FakeIssuesGithub {
     this.readCounts.set(readKey, (this.readCounts.get(readKey) ?? 0) + 1)
     this.beforeRead?.(issue, this.readCounts.get(readKey) as number)
     if (args[args.indexOf('--jq') + 1] === '.body') return `${issue.body}\n`
-    return JSON.stringify({ body: issue.body, state: issue.state, state_reason: issue.stateReason })
+    return JSON.stringify({ body: issue.body, state: issue.state, state_reason: issue.stateReason, updated_at: issueUpdatedAt(issue.body, issue.state) })
   }
 }

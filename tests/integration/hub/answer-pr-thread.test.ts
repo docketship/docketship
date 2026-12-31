@@ -1,5 +1,6 @@
 // docketship#4317 (reqts/answer-pass.md, "PR threads"): a PR thread's open question reaches the answer pass in a repo whose policy lets a thread comment on its own, and the red PR row's card shows the question.
 // A real hub over fake agents on the real link; the model and `gh` are injected, so no test calls a model or GitHub.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import { stopRigs, rig, threadOf, auth, REPO, type Rig, type AgentThread, type RigOptions } from '../../helpers/hub-rig.js'
 import { DEFAULT_REPO_POLICY } from '../../../src/core/model.ts'
@@ -61,7 +62,7 @@ describe('a PR thread opens a question in a repo that lets a thread comment on i
         calls.push([...args])
         if (args[0] === 'pr') return { stdout: '[]', stderr: '' }
         if (args.includes('PATCH')) return { stdout: '{}', stderr: '' }
-        return { stdout: JSON.stringify({ number: PR, state: 'open', body: 'Adds the cast guard.\n' }), stderr: '' }
+        return { stdout: JSON.stringify({ number: PR, state: 'open', body: 'Adds the cast guard.\n', updated_at: issueUpdatedAt('Adds the cast guard.\n') }), stderr: '' }
       },
     }
     const seen: AnswerContext[] = []

@@ -1,5 +1,6 @@
 // reqts/automation-liveness.md: GET /api/system/health lists each automation and flags an answer pass that is off while a question waits for it.
 // The hub runs over a fake agent on the real WebSocket link; the model and `gh` are injected.
+import { issueUpdatedAt } from '../../helpers/fakes/concurrent-issue.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import { stopRigs, rig, threadOf, keyOf, auth, type Rig, type AgentThread } from '../../helpers/hub-rig.js'
 import { threadIdFor } from '../../../src/launch/ids.ts'
@@ -18,7 +19,7 @@ const gh = {
   async run(args: readonly string[]): Promise<{ stdout: string; stderr: string }> {
     if (args[0] === 'pr') return { stdout: '[]', stderr: '' }
     if (args.includes('PATCH')) return { stdout: '{}', stderr: '' }
-    return { stdout: JSON.stringify({ number: STORY, state: 'open', body: '## Done when\n- test: it works\n', labels: [] }), stderr: '' }
+    return { stdout: JSON.stringify({ number: STORY, state: 'open', body: '## Done when\n- test: it works\n', labels: [], updated_at: issueUpdatedAt('## Done when\n- test: it works\n', 'open') }), stderr: '' }
   },
 }
 const answerer = (decide: AnswerDecision) => async (_ctx: AnswerContext): Promise<AnswerDecision> => decide

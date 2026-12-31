@@ -3,6 +3,7 @@
 // The story is read live, because it may have reopened since the event. On a hub that runs a curator, the fold waits while a thread bound to the story has a `pending` run, or has not settled and so has
 // no run yet; the run turning `final` is the next event. A hub that runs no curator folds at the close, since no record would ever be written. This module owns no timer.
 import { compactBody } from '../../../src/core/story-outcome.ts'
+import { editBody } from '../../../src/github-writes/body-edit.ts'
 import { isEpic } from '../../../src/producer/issue-graph/classify.js'
 import type { CuratorRunStore } from '../../../src/ports/lesson-store.ts'
 import type { GitHubPort } from '../../../src/ports/types.ts'
@@ -58,8 +59,20 @@ export async function readStoryIssue(gh: Pick<GitHubPort, 'run'>, repo: string, 
   return storyIssueOf(JSON.parse((await gh.run(['api', `repos/${repo}/issues/${number}`], { repo })).stdout) as RestIssue)
 }
 
-export async function writeStoryBody(gh: Pick<GitHubPort, 'run'>, repo: string, number: number, body: string): Promise<void> {
-  await gh.run(['api', `repos/${repo}/issues/${number}`, '-X', 'PATCH', '-f', `body=${body}`], { repo })
+/**
+ * docketship#432: folds the story's log sections into its `## Outcome` line through `editBody`. The fold is computed from the body `editBody` read last, so a correction made since the caller's read
+ * survives, and a story that is no longer closed or no longer folds is left as it is. Returns whether it wrote.
+ */
+export async function foldStoryBody(gh: Pick<GitHubPort, 'run'>, repo: string, number: number, pr: number | null): Promise<boolean> {
+  const change = {
+    kind: 'rewrite' as const,
+    apply: (body: string, info: { state: string | null }): string | null => {
+      if (info.state !== 'closed') return null
+      const result = compactBody(body, { pr })
+      return result.kind === 'folded' ? result.body : null
+    },
+  }
+  return (await editBody(gh, { repo, number, change, opts: { repo } })).wrote
 }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -96,11 +109,8 @@ export function createOutcomeFold(options: OutcomeFoldOptions): OutcomeFold {
     // docketship#4451: the PATCH changes the text an old accept key hashes, so the new-key accept comment goes first.
     await rekeyBeforeFold(options.gh, repo, number, first.body)
     const pr = await mergedPrClosing(options.gh, repo, number)
-    // The PR reads take time, and the write replaces the whole body: the body is read again right before it.
-    const issue = await readStoryIssue(options.gh, repo, number)
-    const result = compactBody(issue.body, { pr })
-    if (!issue.closed || result.kind !== 'folded') return
-    await writeStoryBody(options.gh, repo, number, result.body)
+    // The PR reads take time, and the write replaces the whole body: `editBody` reads the body again, computes the fold from that read, and rereads it right before the write (docketship#432).
+    await foldStoryBody(options.gh, repo, number, pr)
   }
 
   function start(story: ClosedStory): Promise<void> {
