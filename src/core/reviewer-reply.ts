@@ -10,7 +10,7 @@ export interface ReviewerReplyPlan {
 }
 
 /** What a reply is written on: a PR (gates with stage `pr` or `both`) or a story issue (gates with stage `story` or `both`). */
-export type ReplySubject = 'pr' | 'story'
+type ReplySubject = 'pr' | 'story'
 
 const lower = (text: string): string => text.toLowerCase()
 

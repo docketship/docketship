@@ -28,6 +28,7 @@ describe('a held story with an unread gate reviewer reply', () => {
     expect(storyStateName(disposition)).toBe('HeldMarker')
     expect(row.label).toBe('Reply from @reviewer-a on 1 Dec')
     expect(row.section).toBe('needs-you')
+    expect(row.decision?.question).toContain('@reviewer-a replied on this held story')
   })
 
   it.each([
