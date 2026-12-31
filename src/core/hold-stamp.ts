@@ -16,6 +16,11 @@ export function heldSince(by: string | null | undefined, at: string | undefined)
   return by === null || by === undefined ? `since ${dayOf(at)}` : `by ${by} since ${dayOf(at)}`
 }
 
+/** docketship#424: `Reply from @reviewer-a on 1 Dec`, the label of a held row whose gate reviewer has commented since the hold. */
+export function replyFrom(by: string, at: string): string {
+  return `Reply from @${by} on ${dayOf(at)}`
+}
+
 /** `3 tries at 2d0155c`: the attempts the hub spent and the short head sha they ran at. */
 export function triesAt(refusal: MergeRefusalStamp): string {
   return `${refusal.tries} ${refusal.tries === 1 ? 'try' : 'tries'} at ${refusal.sha.slice(0, 7)}`

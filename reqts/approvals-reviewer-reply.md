@@ -48,12 +48,22 @@ A wake is skipped when the story's thread has a live run (the thread reads the l
 
 Both effects run only on the hub that holds the `launch` automation lease.
 
+## A held story with no PR (docketship#424)
+
+A story held by a status marker (a `blocked` marker with no refs) often has no PR, so no label moves and the hook above wakes nothing. Three additions cover it.
+
+1. **Live wake.** An `issue_comment` on an open story, from a login in any gate's `reviewers`, written after the marker was, wakes the story when no PR label write already did. The wake is the same pair of verbs (`reply` to the newest thread, else one `answer-with-text` launch) and carries the comment URL. The hub writes no label and does not lift the hold. A comment older than the marker, from a login in no gate, or on a story no marker holds wakes nothing.
+2. **Backfill.** `FRESH_MS` rejects a reply older than 15 minutes, so a hub that was down or a hook that was not yet shipped left replies unread. `backfill()` reads the issue comments of each held story whose issue changed after its marker (design principle 0: an unchanged held story costs no API call). The newest gate-reviewer comment written after the marker wakes the story once. The in-process seen set holds every comment id the pass read, and a thread whose last activity follows the comment skips the wake after a restart. The hub runs a pass one minute after start and every 6 hours.
+3. **Row.** A held-marker row whose newest comment since the marker is a gate reviewer's reads `Reply from @<login> on <day>` and sits in Needs you (`held-reply`; `Disposition.held.why.reply`). A later comment by anyone else (the woken thread's answer) returns the row to `Held by <owner> since <day>`. `reviewerReplyPlan(gates, login, labels, 'story')` reads a story's labels under gates of stage `story` or `both`, and the wake text names the waiting label when the story carries one.
+
 ## Non-goals
 
 - The hub does not clear the gate. `cleared_by` still decides the merge.
 - The hub does not judge whether the reply answers every question. The woken thread decides and re-adds the reviewer's label when it asks again.
 - A `pull_request_review` of state `approved` or `changes_requested` is not a reply here. `cleared_by: approval` already covers an approval; a changes-requested review already reads `needs-you/fix`.
 - A PR that closes no single story gets the label write and no wake.
+- A held story's wake never clears the hold. The woken thread decides whether the reply answers the questions.
+- A reply from a login outside every gate's `reviewers` is not read. Slack and email replies are not read.
 
 ## Where it lives
 
@@ -61,4 +71,5 @@ Both effects run only on the hub that holds the `launch` automation lease.
 - `src/core/reviewer-reply.ts`: pure plan (`reviewerReplyPlan`), no I/O.
 - `packages/hub/src/github.ts`: `onReviewerReply` option, `reviewerReplyOf` payload reader.
 - `packages/hub/src/reviewer-reply.ts`: the hook (freshness, seen set, lease, label write, wake).
-- `packages/hub/src/serve.ts`: wires the hook next to `onPrComment`.
+- `packages/hub/src/serve.ts`: wires the hook next to `onPrComment`, reads the held stories from the rows, and runs the backfill timer.
+- `packages/core/src/story-rows.ts` (`blocked-marker-held`) and `src/core/present.ts` (`held-reply`): the row's `reply` fact and label.
