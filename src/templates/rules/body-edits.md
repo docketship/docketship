@@ -1,0 +1,5 @@
+- Body edits: an issue or PR body edit goes through `{{bodyEdit}} <owner/repo> <n> <change>`, where the change is one of:
+  - `--append-file <file>`: appends the file's text as a block after the body (a `## Handoff` block, a Triage line under `## RESUME`, a `## Dead ends` entry).
+  - `--replace '<exact old text>' --with '<new text>'`: swaps one string that appears once in the body. A bullet under an existing `## Parked` heading: `--replace '## Parked' --with $'## Parked\n- <bullet>'`.
+  The command reads the body, reads it again right before it writes, and writes only when `updated_at` has not moved. When it has moved, the command applies the change to the fresh body and tries again, up to 3 times, then exits nonzero naming the PR or issue. Another writer's edit made after this thread read the body survives. A PR number works as `<n>`. Run it as the App: the command looks up the App token itself.
+  Never write a whole body back with a `gh api` PATCH that sets `body=`: it puts back every sentence another writer corrected after this thread read the body (docketship#427, 2026-12-31).

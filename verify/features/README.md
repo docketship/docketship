@@ -26,6 +26,7 @@ A `## Covers` section names the row actions and CLI subcommands the file documen
 | [sandbox-drive.md](sandbox-drive.md) | The sandbox and the drive commands that script the page |
 | [hub-cli.md](hub-cli.md) | The rebuild hub's CLI and sandbox: hub serve, agent run, hub sandbox, hub get, hub call |
 | [gh-cli.md](gh-cli.md) | GitHub reads and App tokens through the hub: gh get, gh-token |
+| [body-edit.md](body-edit.md) | Edit an issue or PR body by one named change and keep another writer's edit: `body-edit` |
 | [agent-cli.md](agent-cli.md) | The thread-side commands: doctor, mirror sync, story related, raptor candidates |
 | [join-cli.md](join-cli.md) | Join a machine to the hub: the setup page's pairing code and `docketship join <code>` |
 | [setup-cli.md](setup-cli.md) | Install the hub and an agent on this machine with `npx docketship setup` |

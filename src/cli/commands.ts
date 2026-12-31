@@ -43,6 +43,12 @@ export const COMMANDS: CliCommand[] = [
     run: async (argv) => (await import('./commands/issue-status-cli.js')).issueStatusMain(argv),
   },
   {
+    name: 'body-edit',
+    hidden: true,
+    usage: 'body-edit <owner/repo> <number> --append-file <path> | --replace <old> --with <new>',
+    run: async (argv) => (await import('./commands/body-edit-cli.js')).bodyEditMain(argv),
+  },
+  {
     name: 'audit',
     hidden: true,
     usage: 'audit <owner/repo> --since YYYY-MM-DD [--until YYYY-MM-DD] | audit --threads [--json]',

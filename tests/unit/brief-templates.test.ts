@@ -251,7 +251,8 @@ describe('story #718: the Approve walkthrough brief', () => {
   it('lists the drafting problems of the row and offers the bold-line fix only when the row has some', () => {
     expect(plain).not.toContain('drafting problems')
     expect(withLint).toContain('The picker found these drafting problems in the issue: Done when is a bold line ("**Done when**" on line 4)')
-    expect(withLint).toContain('replace that line with a "## Done when" heading and PATCH the issue body')
+    expect(withLint).toContain('replace that line with a "## Done when" heading: ')
+    expect(withLint).toMatch(/body-edit \S+ \d+ --replace '<that line>' --with '## Done when'/)
   })
 
   it('leaves out the story build: no start, no second approval', () => {

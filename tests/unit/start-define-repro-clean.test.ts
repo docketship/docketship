@@ -51,9 +51,10 @@ describe('defineMessage (docketship#313)', () => {
     expect(text).toMatch(/body-template example-org\/example-app story/)
   })
 
-  it('names the three Done-when tags and the PATCH that writes the draft into the issue', () => {
+  it('names the three Done-when tags and the body-edit command that appends the draft to the issue', () => {
     for (const tag of ['`test:`', '`cmd:`', '`owner:`']) expect(text).toContain(tag)
-    expect(text).toContain('gh api repos/example-org/example-app/issues/42 -X PATCH -F body=@file')
+    expect(text).toContain('body-edit example-org/example-app 42 --append-file <file>')
+    expect(text).not.toContain('-X PATCH -F body=@file')
   })
 
   it('ends with the contract, so the thread ends in one of the three endings', () => {

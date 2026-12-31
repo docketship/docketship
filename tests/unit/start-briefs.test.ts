@@ -30,7 +30,8 @@ describe('firstMessage autostart parking (docketship#724)', () => {
     expect(text).toContain('started by the bridge')
     expect(text).toContain('## Parked')
     expect(text).toContain('gh issue edit https://github.com/example-org/example-app/issues/1 --add-label needs-decision')
-    expect(text).toContain('gh api repos/example-org/example-app/issues/1 -X PATCH -F body=@file')
+    expect(text).toContain('(body-edit command)')
+    expect(text).not.toContain('-X PATCH -F body=@file')
     expect(text).toContain('end your turn')
   })
 
@@ -126,7 +127,8 @@ describe('GitHub issue instructions', () => {
       expect(text).toContain('https://github.com/example-org/example-app/issues/42')
       expect(text).toContain('## Done when')
       expect(text).toContain("## Won't")
-      expect(text).toContain('gh api repos/example-org/example-app/issues/42 -X PATCH -F body=@file')
+      expect(text).toContain('with the body-edit command')
+      expect(text).not.toContain('-X PATCH -F body=@file')
       expect(text).toContain('docketship issue-status example-org/example-app 42 needs-input "<question>"')
       expect(text).toContain('docketship issue-status example-org/example-app 42 active')
       expect(text).toContain('story/')
@@ -204,12 +206,12 @@ describe('GitHub issue instructions', () => {
     })
   })
 
-  it('firstMessage for a row that has a goal opens with /goal and still names the issue and PATCH command', () => {
+  it('firstMessage for a row that has a goal opens with /goal and still names the issue and the body-edit command', () => {
     const text = firstMessage({ ...issueOption, goal: 'EP-1 is done' })
     expect(text.startsWith('/goal This goal is satisfied when EITHER')).toBe(true)
     expect(text).toContain('EP-1 is done')
     expect(text).toContain('https://github.com/example-org/example-app/issues/42')
-    expect(text).toContain('gh api repos/example-org/example-app/issues/42 -X PATCH -F body=@file')
+    expect(text).toContain('with the body-edit command')
     expect(text).not.toContain('docs/goals')
   })
 })

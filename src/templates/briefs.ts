@@ -8,7 +8,7 @@ import { FLUX_JOURNEY_REPOS, featureEntryFor, readFeatureFiles } from '../verify
 import type { CleanupRow } from '../launch/autostart.js'
 import { FULL_PROFILE, type ProviderProfile } from '../core/provider-profile.js'
 import type { ActionTarget } from '../../packages/hub/src/rows/action-target.js'
-import { bodyTemplateCommand, briefCommand, capabilityVars, epicVerifyCommand, ghTokenCommand, issueStatusCommand, lessonCommand, parksDecisions, renderAction, renderTemplate, ruleVars, storyFileCommand, storyRelatedCommand, type TemplateOverride, type VariableRecorder, sandboxUpCommand, verifyLiveCommand } from './templates.js'
+import { bodyEditCommand, bodyTemplateCommand, briefCommand, capabilityVars, epicVerifyCommand, ghTokenCommand, issueStatusCommand, lessonCommand, parksDecisions, renderAction, renderTemplate, ruleVars, storyFileCommand, storyRelatedCommand, type TemplateOverride, type VariableRecorder, sandboxUpCommand, verifyLiveCommand } from './templates.js'
 import { ownerName } from '../core/owner.js'
 
 /**
@@ -20,7 +20,7 @@ import { ownerName } from '../core/owner.js'
 function issueVars(option: ActionTarget, parks = false, profile: ProviderProfile = FULL_PROFILE): Record<string, string> | null {
   const ref = parseIssueUrl(option.url, 'github-exact')
   if (option.url === undefined || ref === null) return null
-  const vars = { url: option.url, repo: ref.repo, number: String(ref.number), issueStatus: issueStatusCommand(), bodyTemplate: bodyTemplateCommand(), storyRelated: storyRelatedCommand() }
+  const vars = { url: option.url, repo: ref.repo, number: String(ref.number), issueStatus: issueStatusCommand(), bodyEdit: bodyEditCommand(), bodyTemplate: bodyTemplateCommand(), storyRelated: storyRelatedCommand() }
   const capability = capabilityVars(profile)
   return { ...vars, issueSteps: renderTemplate('_issue-steps', { ...vars, ...issueStepLines(parks, vars, option.attempt !== undefined), wakeName: capability.wakeName, noWatch: capability.noWatch, stopCap: capability.stopCap }) }
 }
@@ -259,7 +259,7 @@ export function approveMessage(option: ActionTarget, options: { profile?: Provid
   if (issue === null) throw new Error(`story ${option.id} has no GitHub issue to approve`)
   const lint = option.lint === undefined || option.lint.length === 0
     ? ''
-    : ` The picker found these drafting problems in the issue: ${option.lint.join('; ')}. When one of them is a bold "**Done when**" line, offer the one-line fix as an option in the same question (replace that line with a "## Done when" heading and PATCH the issue body: gh api repos/${issue.repo}/issues/${issue.number} -X PATCH -F body=@file), and apply it only after ${ownerName()} picks it.`
+    : ` The picker found these drafting problems in the issue: ${option.lint.join('; ')}. When one of them is a bold "**Done when**" line, offer the one-line fix as an option in the same question (replace that line with a "## Done when" heading: \`${issue.bodyEdit} ${issue.repo} ${issue.number} --replace '<that line>' --with '## Done when'\`), and apply it only after ${ownerName()} picks it.`
   return renderTemplate('approve-issue', { ...rowVars(option), ...issue, lint, explain: approveExplain(parks), choice: approveChoice(parks), contract: ruleVars(undefined, false, profile).contract })
 }
 
@@ -269,7 +269,7 @@ export function approveMessage(option: ActionTarget, options: { profile?: Provid
  */
 export function cleanupMessage(repo: string, rows: readonly CleanupRow[]): string {
   const list = rows.map((r) => `- #${r.number} "${r.title}" (${r.url}): ${r.problem}`).join('\n')
-  return renderTemplate('cleanup-repo', { repo, count: String(rows.length), rows: list, bodyTemplate: bodyTemplateCommand(), storyRelated: storyRelatedCommand() })
+  return renderTemplate('cleanup-repo', { repo, count: String(rows.length), rows: list, bodyEdit: bodyEditCommand(), bodyTemplate: bodyTemplateCommand(), storyRelated: storyRelatedCommand() })
 }
 
 /** docketship#4855: the first message of a lesson's promote thread. */

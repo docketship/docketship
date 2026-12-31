@@ -213,7 +213,7 @@ Files in "JSON and text files" above that the hub treats as settings (`prefs.jso
 | `DOCKETSHIP_CHECKOUTS` | `src/onboard/context.ts:15` |
 | `DOCKETSHIP_RELAY_URL`, `DOCKETSHIP_RELAY_CLIENT_ID` | `src/onboard/steps.ts:89-90` |
 | `DOCKETSHIP_SANDBOX_DIR` | `src/sandbox/state.ts:54` |
-| `DOCKETSHIP_BODY_TEMPLATE`, `_EPIC_VERIFY`, `_GH_GET`, `_GH_TOKEN_COMMAND`, `_SANDBOX_UP`, `_ISSUE_STATUS`, `_POLICY`, `_RAPTOR`, `_STORY_FILE`, `_STORY_RELATED`, `_VERIFY_LIVE` | `src/templates/templates.ts:44-112` |
+| `DOCKETSHIP_BODY_TEMPLATE`, `_BODY_EDIT`, `_EPIC_VERIFY`, `_GH_GET`, `_GH_TOKEN_COMMAND`, `_SANDBOX_UP`, `_ISSUE_STATUS`, `_POLICY`, `_RAPTOR`, `_STORY_FILE`, `_STORY_RELATED`, `_VERIFY_LIVE` | `src/templates/templates.ts:44-112` |
 | `T3_STATE_DB` | `src/t3/db.ts:19`; `tools/conductor/core/t3db.ts:18` (deleted in chore/docketship-audit-cleanup) |
 | `T3_APP_NAME` | `src/t3/open-thread.ts:5` |
 | `T3_DEVTOOLS_PORT` | `packages/agent/src/machine-live.ts:29` |

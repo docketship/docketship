@@ -5,7 +5,7 @@ import { fixMessage, fixTarget } from './fix-thread.js'
 import { FULL_PROFILE, type ProviderProfile } from '../core/provider-profile.js'
 import type { ActionTarget } from '../../packages/hub/src/rows/action-target.js'
 import { repoOf } from '../templates/template-source.js'
-import { renderTemplate, ruleVars, type TemplateAction, type TemplateOverride, type VariableRecorder } from '../templates/templates.js'
+import { bodyEditCommand, renderTemplate, ruleVars, type TemplateAction, type TemplateOverride, type VariableRecorder } from '../templates/templates.js'
 import { answerMessage, defineMessage, discussMessage, firstMessage, reproMessage, reviewMessage, unblockMessage, verifyMessage, approveMessage } from '../templates/briefs.js'
 import { createThreadRunner, type MessageFor, type StarterDeps, type StartOverrides, type ThreadResult } from './start.js'
 import type { T3Client } from '../t3/client.js'
@@ -187,10 +187,10 @@ function fixParking(option: ActionTarget): string {
     // docketship#1910: a PR that closes no story gets an autostart Fix too; its questions park on the PR.
     const pr = /^pr:([^#\s]+)#(\d+)$/.exec(option.id)
     if (option.kind !== 'pr' || pr?.[1] === undefined || pr[2] === undefined) return ''
-    return `\n\n${renderTemplate('_unwatched-pr', { repo: pr[1], number: pr[2], url: option.prUrl ?? `https://github.com/${pr[1]}/pull/${pr[2]}` })}`
+    return `\n\n${renderTemplate('_unwatched-pr', { bodyEdit: bodyEditCommand(), repo: pr[1], number: pr[2], url: option.prUrl ?? `https://github.com/${pr[1]}/pull/${pr[2]}` })}`
   }
   const [, repo, number] = closed
-  return `\n\n${renderTemplate('_unwatched', { repo, number, url: `https://github.com/${repo}/issues/${number}` })}`
+  return `\n\n${renderTemplate('_unwatched', { bodyEdit: bodyEditCommand(), repo, number, url: `https://github.com/${repo}/issues/${number}` })}`
 }
 
 /** The Fix brief: the fix text, the parking instruction for an autostarted one, the Context bundle and the shared rules. The bridge's Fix and the hub's `rows/{id}:fix` (docketship#2231) both build it here. */

@@ -142,6 +142,14 @@ export function ghTokenCommand(env: NodeJS.ProcessEnv = ports().env.all(), base:
   return bundleCommand('gh-token', readEnv(env, 'GH_TOKEN_COMMAND'), base)
 }
 
+/**
+ * #427: the command a thread runs to edit an issue or PR body by one named change, keeping any edit another writer made after the thread read the body.
+ * Resolved like `issueStatusCommand`; DOCKETSHIP_BODY_EDIT replaces it whole.
+ */
+export function bodyEditCommand(env: NodeJS.ProcessEnv = ports().env.all(), base: string | URL = SRC_ROOT_URL): string {
+  return bundleCommand('body-edit', readEnv(env, 'BODY_EDIT'), base)
+}
+
 /** #4396: the command a Repro thread runs to start a sandbox bridge. Resolved like `issueStatusCommand`; DOCKETSHIP_SANDBOX_UP replaces it whole. */
 export function sandboxUpCommand(env: NodeJS.ProcessEnv = ports().env.all(), base: string | URL = SRC_ROOT_URL): string {
   return bundleCommand('sandbox up --json', readEnv(env, 'SANDBOX_UP'), base)
@@ -378,7 +386,7 @@ function partialVars(dir: string, autostart: boolean, profile: ProviderProfile):
   // docketship#4271: the one line each partial's pointer block opens with.
   const rulesRead = `read a file with \`${ruleCommand(autostart, profile)} <file>\` before you act on its trigger`
   return {
-    workRules: { ghGet: ghGetCommand(), ghToken: ghTokenCommand(), policy: policyCommand(), storyRelated: storyRelatedCommand(), storyFile: storyFileCommand(), raptor: raptorCommand(), secretsRule: capability.secretsRule, waitRules: capability.waitRules, ciNode: ciNodeMajor(dir), rulesRead },
+    workRules: { ghGet: ghGetCommand(), ghToken: ghTokenCommand(), bodyEdit: bodyEditCommand(), policy: policyCommand(), storyRelated: storyRelatedCommand(), storyFile: storyFileCommand(), raptor: raptorCommand(), secretsRule: capability.secretsRule, waitRules: capability.waitRules, ciNode: ciNodeMajor(dir), rulesRead },
     contract: { ownerOnly: ownerOnlyRule(parks), verifyLive: verifyLiveCommand(), brief: briefCommand(), run: runCommand(), checksWake: capability.checksWake, rulesRead, ...contractLines(parks, capability) },
   }
 }
