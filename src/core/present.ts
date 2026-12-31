@@ -13,7 +13,7 @@ import type {
 import { ownerName } from './owner.js'
 import { DEFAULT_FIX_SKIP_CHECKS } from './process-checks.js'
 import { VERIFY_NOT_RUN_HOLD, VERIFY_UNPASSED_HOLD } from './verify-gate.js'
-import { heldSince, triesAt } from './hold-stamp.js'
+import { heldSince, replyFrom, triesAt } from './hold-stamp.js'
 import { heldLabel, runWaitOf } from './run-wait.js'
 import { groupAsking, groupPresentation, type AttemptGroupInput } from './attempt-group.js'
 
@@ -288,7 +288,7 @@ function doneUnseenPresentation(work: BusyWork): Presentation {
 export type FactsKey =
   | 'story-ready' | 'epic-ready' | 'in-review'
   | 'approve' | 'activate' | 'answer' | 'review' | 'define' | 'repro' | 'verify' | 'stopped' | 'done-claimed' | 'verify-failed'
-  | 'blocked' | 'held-label' | 'held-marker' | 'held-data' | 'held-external' | 'held-untrusted' | 'deferred' | 'closed-items' | 'closed'
+  | 'blocked' | 'held-label' | 'held-marker' | 'held-reply' | 'held-data' | 'held-external' | 'held-untrusted' | 'deferred' | 'closed-items' | 'closed'
   | 'pr-closed' | 'pr-closing-closed' | 'pr-draft' | 'pr-checking' | 'pr-red' | 'pr-verify-failed' | 'pr-needs-review' | 'pr-blocked' | 'pr-auto' | 'pr-verify-unrun' | 'pr-mergeable' | 'pr-queued' | 'env-red'
 
 const THREAD = act('thread-on-this')
@@ -319,6 +319,8 @@ export const FACTS_TABLE: Record<FactsKey, PresentRule> = {
   blocked: { section: 'waiting', primary: 'open-blocker', actions: [act('unblock'), THREAD, act('open-blocker'), act('snooze'), CLOSE] },
   'held-label': { section: 'held', primary: 'release', actions: [act('release'), act('unblock'), THREAD, act('snooze'), CLOSE] },
   'held-marker': { section: 'held', primary: 'release', actions: [act('release'), act('unblock'), THREAD, act('snooze'), CLOSE] },
+  // docketship#424: a gate reviewer commented after the marker was written and nobody answered, so the owner reads the reply before the hold lifts.
+  'held-reply': { section: 'needs-you', need: 'review', primary: 'open-issue', actions: [act('release'), act('unblock'), THREAD, CLOSE] },
   // policy holds: an outside reviewer's label holds the story. Nothing here starts or releases it; the hold lifts when that person acts on GitHub.
   'held-external': { section: 'waiting', primary: 'open-issue', actions: [THREAD, act('snooze'), CLOSE] },
   // docketship#3289: a story filed by a login outside the trusted set. Nothing here starts it; the hold lifts when a trusted login adds `approved` on GitHub.
@@ -356,7 +358,7 @@ function factsKey(facts: Facts, subject: PresentSubject): FactsKey {
     case 'held':
       switch (facts.why.code) {
         case 'on-hold-label': return 'held-label'
-        case 'marker': return 'held-marker'
+        case 'marker': return facts.why.reply === undefined ? 'held-marker' : 'held-reply'
         case 'data': return 'held-data'
         case 'external': return 'held-external'
         case 'untrusted-author': return 'held-untrusted'
@@ -410,7 +412,7 @@ function factsLabel(facts: Facts, subject: PresentSubject): string {
     case 'held':
       switch (facts.why.code) {
         case 'on-hold-label': return facts.why.at === undefined ? 'Held: on-hold label' : `Held ${heldSince(facts.why.by, facts.why.at)}`
-        case 'marker': return facts.why.at === undefined ? `Held: ${orElse(facts.why.text, 'marker')}` : `Held ${heldSince(facts.why.by, facts.why.at)}`
+        case 'marker': return facts.why.reply !== undefined ? replyFrom(facts.why.reply.by, facts.why.reply.at) : facts.why.at === undefined ? `Held: ${orElse(facts.why.text, 'marker')}` : `Held ${heldSince(facts.why.by, facts.why.at)}`
         case 'data': return orElse(facts.why.finding.text, 'Data problem')
         case 'external': return `Waiting on ${facts.why.text}`
         case 'untrusted-author': return `Held: filed by ${facts.why.login === null ? 'a deleted account' : `@${facts.why.login}`}, waiting for a trusted login to add approved`

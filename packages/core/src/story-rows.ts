@@ -7,12 +7,19 @@ import { ownerName } from '../../../src/core/owner.ts'
 import { heldForUntrustedAuthor, trustedAuthorsOf } from '../../../src/core/trust.ts'
 import { ownerInputsGate } from '../../../src/core/owner-inputs.ts'
 import { evaluateApprovals } from '../../../src/core/approvals.ts'
+import { unreadGateReply } from '../../../src/core/reviewer-reply.ts'
 
 /** docketship#3490: the label event's actor and time, as the `on-hold` hold carries them; empty when the read carried no event. */
 export const holdStampOf = (issue: Pick<IssueFacts, 'heldBy'>): { by?: string | null; at?: string } => (issue.heldBy == null ? {} : { by: issue.heldBy.login, at: issue.heldBy.at })
 
 /** docketship#3494: the status comment's author and time, as the `marker` hold carries them; empty when the read carried no stamp. */
 export const markerStampOf = (issue: Pick<IssueFacts, 'markerBy'>): { by?: string | null; at?: string } => (issue.markerBy === undefined ? {} : { by: issue.markerBy.login, at: issue.markerBy.at })
+
+/** docketship#424: `{ reply }` when a gate reviewer's comment since the marker was written has no later answer; empty otherwise. */
+const replyOf = (issue: Pick<IssueFacts, 'markerBy' | 'recentComments'>, policy: RepoPolicy): { reply?: { by: string; at: string } } => {
+  const reply = unreadGateReply(policy.approvals ?? [], issue.markerBy?.at, issue.recentComments ?? [])
+  return reply === null ? {} : { reply }
+}
 
 export const STORY_STATES = [
   'Ready', 'InReview', 'ClosedDone', 'ClosedDropped', 'ClosedItems', 'Define', 'Repro', 'Review', 'Answer', 'Approve',
@@ -247,7 +254,7 @@ export const STORY_ROWS: readonly StoryRow[] = [
     id: 'blocked-marker-held', phase: 'base', to: 'HeldMarker', trigger: 't3',
     event: 'A blocked marker with no refs',
     guard: 'a blocked marker with no refs',
-    when: ({ issue }) => (issue.marker?.status === 'blocked' && issue.markerRefs.length === 0 ? { kind: 'held', why: { code: 'marker', text: issue.marker.reason ?? '', ...markerStampOf(issue) } } : null),
+    when: ({ issue, policy }) => (issue.marker?.status === 'blocked' && issue.markerRefs.length === 0 ? { kind: 'held', why: { code: 'marker', text: issue.marker.reason ?? '', ...markerStampOf(issue), ...replyOf(issue, policy) } } : null),
   },
   {
     id: 'blocked-marker-blocked', phase: 'base', to: 'Blocked', trigger: 't3',

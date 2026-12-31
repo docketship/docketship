@@ -383,6 +383,10 @@ function framing(state: RowState, p: Presentation, fixNote: string | null | unde
       }
       break
     case 'needs-review': return heldFrame(facts.holds, pr)
+    // docketship#424: a gate reviewer commented after the status marker was written and nobody answered; the hold stays until the owner or the woken thread lifts it.
+    case 'held':
+      if (facts.why.code !== 'marker' || facts.why.reply === undefined) break
+      return { question: `@${facts.why.reply.by} replied on this held story. Read the reply and decide whether it answers what the hold waits on?`, why: 'A gate reviewer commented after the status marker was written, and no later comment answers it. The hub did not lift the hold.' }
     case 'needs-owner':
       switch (facts.need) {
         case 'approve':

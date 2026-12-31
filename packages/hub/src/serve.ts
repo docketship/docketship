@@ -162,7 +162,7 @@ import { ghMergedPrs } from './bug-service.ts'
 import { createEnvFeeds, developHeadOf } from './env-feeds.ts'
 import { threadFactsOf } from './rows-service.ts'
 import { createPrCommentHook, type PrComment } from './pr-comment.ts'
-import { createReviewerReplyHook, reviewerLabelWriter, type ReviewerReply } from './reviewer-reply.ts'
+import { createReviewerReplyHook, issueCommentsReader, reviewerLabelWriter, type HeldStory, type ReviewerReply } from './reviewer-reply.ts'
 import { createFrameSamples } from './frame-samples.ts'
 import type { StoredAccountUsage } from '../../../src/usage/store.ts'
 import { machinesDownOf } from './env-service.ts'
@@ -170,6 +170,9 @@ import { machinesDownOf } from './env-service.ts'
 const HUB_LOOPBACK_HOST = '127.0.0.1'
 
 /** docketship#2500: a machine's reported load counts for this long; an agent that stopped reporting (it ended, or lost the link) holds nothing back after it. The agent reports every 10 s. */
+/** docketship#424: the first held-story backfill runs a minute after start, so the mirror and the rows have loaded; later passes run every 6 hours. */
+const REVIEWER_BACKFILL_FIRST_MS = 60_000
+const REVIEWER_BACKFILL_EVERY_MS = 6 * 3_600_000
 const LOAD_REPORT_MAX_AGE_MS = 120_000
 /** docketship#145: the longest the rows stamp keeps a read of the launch runner's slot limits when no input of them moved. */
 const FIX_SLOTS_WINDOW_MS = 10_000
@@ -1819,6 +1822,14 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
     })
     onPrComment = (comment) => prComments.onComment(comment)
     if (options.gh !== undefined) {
+      const heldStoriesOf = async (repo: string): Promise<HeldStory[]> =>
+        (await statusRowsOf(repo)).flatMap((row) => {
+          const facts = row.state.facts
+          if (row.kind !== 'story' || facts.kind !== 'held' || facts.why.code !== 'marker' || facts.why.at === undefined) return []
+          const number = Number(row.key.slice(row.key.lastIndexOf('#') + 1))
+          if (!Number.isInteger(number)) return []
+          return [{ repo, number, since: facts.why.at, labels: github.snapshotRead.issue?.(repo, number)?.labels.map((label) => label.name) ?? [] }]
+        })
       const reviewerReplies = createReviewerReplyHook({
         holds: () => options.automationOwner?.holds('launch') ?? Promise.resolve(false),
         gatesOf: (repo) => rows.policy?.().repos[repo.toLowerCase()]?.approvals ?? [],
@@ -1836,10 +1847,18 @@ export async function startHubServer(given: HubServeOptions): Promise<RunningHub
         threadsOf: async (key) => (bind((await link.list()).map(threadFactsOf), ledger.ledger()).get(key) ?? []).filter((t) => t.archivedAt === null && t.deletedAt === null),
         reply: (key, text) => callRow('reply', key, { text }),
         launch: (key, text) => callRow('answer-with-text', key, { text }),
+        // docketship#424: an open story a status marker holds (its row reads `held` for a marker), dated by the marker's stamp.
+        heldStoryOf: async (repo, number) => (await heldStoriesOf(repo)).find((held) => held.number === number) ?? null,
+        heldStories: async () => (await Promise.all(github.repos().filter((repo) => (rows.policy?.().repos[repo.toLowerCase()]?.approvals ?? []).some((gate) => gate.reviewers.length > 0)).map(async (repo) => (await heldStoriesOf(repo)).filter((held) => (github.snapshotRead.issue?.(repo, held.number)?.updatedAt ?? '') > held.since)))).flat(),
+        commentsOf: issueCommentsReader(appWriter(options.gh)),
         now: options.now ?? Date.now,
         log: options.log ?? (() => undefined),
       })
       onReviewerReply = (reply) => reviewerReplies.onReply(reply)
+      // docketship#424: a gate reviewer's comment older than the 15-minute window (a hub that was down, or a hook that was not yet shipped) wakes its held story on the first pass after start and on each later pass.
+      const backfill = (): void => void reviewerReplies.backfill()
+      setTimeout(backfill, REVIEWER_BACKFILL_FIRST_MS).unref()
+      setInterval(backfill, REVIEWER_BACKFILL_EVERY_MS).unref()
     }
   }
   // docketship#4620: read as the pulls `checks` route reads statuses, on the App installation token. A thread's `:token` is narrowed and has no `statuses: read`.

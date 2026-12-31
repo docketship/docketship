@@ -3,6 +3,7 @@ import { deferredEnd } from '../../packages/core/src/story-rows.js'
 import { evaluateApprovals } from '../../src/core/approvals.js'
 import { matchesHoldGlob, storyAnnotations, type StoryFactsResult } from '../../src/core/facts.js'
 import { ownerInputsGate } from '../../src/core/owner-inputs.js'
+import { unreadGateReply } from '../../src/core/reviewer-reply.js'
 import { heldForUntrustedAuthor, trustedAuthorsOf } from '../../src/core/trust.js'
 import { NO_STORIES_HEADING, UNDELIVERED_WAKE_REASON } from '../../src/core/model.js'
 import type { Disposition, IssueFacts, IssueRef, IssueRefKey, RepoPolicy } from '../../src/core/model.js'
@@ -66,7 +67,7 @@ function untrustedAuthorDisposition(issue: IssueFacts, policy: RepoPolicy): Disp
 }
 
 /** A `blocked` marker: refs all non-open skip it, an open ref blocks, no refs reads as a hold. */
-function blockedMarkerDisposition(issue: IssueFacts): Disposition | null {
+function blockedMarkerDisposition(issue: IssueFacts, policy: RepoPolicy): Disposition | null {
   const marker = issue.marker
   if (marker?.status !== 'blocked') return null
   if (issue.kind === 'epic' && /^WAITING ON #children \(thread .+\)$/.test(marker.reason ?? '')) {
@@ -80,7 +81,10 @@ function blockedMarkerDisposition(issue: IssueFacts): Disposition | null {
     const open = issue.children.filter((c) => c.state !== 'closed').map((c) => c.ref)
     return open.length ? { kind: 'blocked', refs: open } : null
   }
-  if (issue.markerRefs.length === 0) return { kind: 'held', why: { code: 'marker', text: marker.reason ?? '', ...markerStampOf(issue) } }
+  if (issue.markerRefs.length === 0) {
+    const reply = unreadGateReply(policy.approvals ?? [], issue.markerBy?.at, issue.recentComments ?? [])
+    return { kind: 'held', why: { code: 'marker', text: marker.reason ?? '', ...markerStampOf(issue), ...(reply === null ? {} : { reply }) } }
+  }
   const closeWait = /^WAITING ON (?:(?:[\w.-]+\/[\w.-]+)?#\d+|#children) \(thread .+\)$/.test(marker.reason ?? '')
   const open = closeWait ? issue.markerRefs.filter((r) => r.state !== 'closed').map((r) => r.ref) : openRefs(issue.markerRefs)
   return open.length > 0 ? { kind: 'blocked', refs: unique(open) } : null
@@ -108,7 +112,7 @@ function hasMatchingLabel(labels: readonly string[], entries: readonly string[])
 
 function storyDisposition(issue: IssueFacts, policy: RepoPolicy, now: Date): Disposition {
   const early =
-    closedDisposition(issue) ?? deferredDisposition(issue, now) ?? untrustedAuthorDisposition(issue, policy) ?? externalHoldDisposition(issue, policy, now) ?? holdDisposition(issue) ?? blockedMarkerDisposition(issue) ?? dependencyDisposition(issue) ?? ownerInputsGate(issue)
+    closedDisposition(issue) ?? deferredDisposition(issue, now) ?? untrustedAuthorDisposition(issue, policy) ?? externalHoldDisposition(issue, policy, now) ?? holdDisposition(issue) ?? blockedMarkerDisposition(issue, policy) ?? dependencyDisposition(issue) ?? ownerInputsGate(issue)
   if (early !== null) return early
   const wakeRecovery = issue.marker?.status === 'ready' && issue.marker.reason === UNDELIVERED_WAKE_REASON
   // A `needs-decision` story with an open closing PR asks its decision: the Fix scan holds that PR's Fix on the label (`storyHold`, src/launch/autostart.ts), so in-review would leave nobody asking.

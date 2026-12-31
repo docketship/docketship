@@ -518,6 +518,7 @@ A row's section comes from `WORK_TABLE` (`present.ts:42-64`) when busy and `FACT
 | `draft` | facts `define` |
 | `waiting` | `ended-waiting-on`, `ended-quota`, `config-blocked`; facts `in-review`, `blocked`, `deferred`, `held-external`, `pr-draft`, `pr-checking`, `pr-auto`, `pr-blocked` |
 | `held` | facts `held-label`, `held-marker` |
+| `needs-you` (held by a marker, unread gate reviewer reply) | facts `held-reply` |
 | `tidy` | facts `held-data`; a row with `goalMissed` (`present.ts:493-501`) |
 | `proposed` | facts `activate` |
 | `epics` | facts `epic-ready` |
