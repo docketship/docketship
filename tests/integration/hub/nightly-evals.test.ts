@@ -15,7 +15,7 @@ const summary = (cases: Array<{ id: string; passed: number; conclusive: number }
 /** An in-memory file store and a process fake whose runs write `next` to the `--out` it was given. */
 function rig(options: { exitCode?: number | null; next?: string | null; root?: string } = {}) {
   const files = new Map<string, string>()
-  const runs: Array<{ args: string[]; cwd: string; timeoutMs: number }> = []
+  const runs: Array<{ args: string[]; cwd: string; timeoutMs: number; env: Record<string, string> }> = []
   const nightly = createNightlyEvals({
     root: options.root ?? ROOT,
     dir: `${STATE}/evals`,
@@ -25,7 +25,7 @@ function rig(options: { exitCode?: number | null; next?: string | null; root?: s
       list: (dir) => [...new Set([...files.keys()].filter((p) => p.startsWith(`${dir}/`)).map((p) => p.slice(dir.length + 1).split('/')[0] ?? ''))].sort(),
     },
     run: async (args, opts) => {
-      runs.push({ args, cwd: opts.cwd, timeoutMs: opts.timeoutMs })
+      runs.push({ args, cwd: opts.cwd, timeoutMs: opts.timeoutMs, env: opts.env })
       const out = args[args.indexOf('--out') + 1] ?? ''
       if (options.next !== undefined && options.next !== null) files.set(`${out}/summary.json`, options.next)
       return { exitCode: options.exitCode === undefined ? 0 : options.exitCode }
@@ -46,6 +46,16 @@ describe('nightly evals', () => {
     const out = run?.args[(run?.args.indexOf('--out') ?? 0) + 1] ?? ''
     expect(out.startsWith(`${STATE}/evals/`)).toBe(true)
     expect(out.startsWith(ROOT)).toBe(false)
+  })
+
+  // docketship#418: on the live hub the `claude` wrapper refuses a directory with no account mapping, and the system temp directory has none, so all 9 trials of the first night ended inconclusive.
+  it('puts the trial sandboxes under the state directory, where the claude wrapper maps an account', async () => {
+    const r = rig({ next: summary([{ id: 'a', passed: 3, conclusive: 3 }]) })
+    await r.nightly.night(NIGHT_2)
+    const [run] = r.runs
+    const out = run?.args[(run?.args.indexOf('--out') ?? 0) + 1] ?? ''
+    expect(run?.env).toEqual({ DOCKETSHIP_EVAL_SANDBOX_ROOT: `${out}/sandbox` })
+    expect(out.startsWith(`${STATE}/evals/`)).toBe(true)
   })
 
   it('reports each case next to the last night that scored, and names a case that fell', async () => {

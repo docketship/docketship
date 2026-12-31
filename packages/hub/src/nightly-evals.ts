@@ -26,8 +26,8 @@ export interface NightlyEvalsOptions {
   /** Where each night's output goes: `<state dir>/evals`. */
   dir: string
   files: NightlyEvalFiles
-  /** Runs the eval script with `args` in `opts.cwd`; resolves the exit code (null when the process was stopped), rejects when it cannot start. */
-  run(args: string[], opts: { cwd: string; timeoutMs: number }): Promise<{ exitCode: number | null }>
+  /** Runs the eval script with `args` in `opts.cwd` and the variables of `opts.env` added to the hub's own; resolves the exit code (null when the process was stopped), rejects when it cannot start. */
+  run(args: string[], opts: { cwd: string; timeoutMs: number; env: Record<string, string> }): Promise<{ exitCode: number | null }>
 }
 
 export interface NightlyEvals {
@@ -64,9 +64,11 @@ export function createNightlyEvals(options: NightlyEvalsOptions): NightlyEvals {
       const own = nameOf(dueAt)
       const out = join(options.dir, own)
       const last = lastScored(own)
+      // docketship#418: each trial's sandbox sits under `<out>/sandbox`, inside the state directory. The system temp directory has no `claude-swap` account mapping, so the wrapper refused every trial there.
+      const env = { DOCKETSHIP_EVAL_SANDBOX_ROOT: join(out, 'sandbox') }
       let exitCode: number | null
       try {
-        ;({ exitCode } = await options.run([script, '--trials', String(NIGHTLY_EVAL_TRIALS), '--concurrency', String(NIGHTLY_EVAL_CONCURRENCY), '--out', out], { cwd: options.root, timeoutMs: NIGHTLY_EVAL_TIMEOUT_MS }))
+        ;({ exitCode } = await options.run([script, '--trials', String(NIGHTLY_EVAL_TRIALS), '--concurrency', String(NIGHTLY_EVAL_CONCURRENCY), '--out', out], { cwd: options.root, timeoutMs: NIGHTLY_EVAL_TIMEOUT_MS, env }))
       } catch (error) {
         return { kind: 'no-score', reason: `the eval run failed to start: ${errorMessage(error)}` }
       }
