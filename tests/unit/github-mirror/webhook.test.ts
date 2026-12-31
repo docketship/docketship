@@ -64,3 +64,17 @@ describe('webhookState for a pull_request_review_comment and a pull_request_revi
     expect(webhookState('pull_request_review', { action: 'submitted', review: { id: 55, body: null } })).toBeNull()
   })
 })
+
+// docketship#431: a push names the branch it moved, so the hub reads that branch at the push.
+describe('webhookState for a push delivery (#431)', () => {
+  it('carries the ref and whether the push created or deleted the branch, and nothing else of the commit list', () => {
+    expect(webhookState('push', { ref: 'refs/heads/study/six-folders', created: true, deleted: false, commits: [{ id: 'x' }], repository: { full_name: 'acme/app' } })).toEqual({ ref: 'refs/heads/study/six-folders', created: true, deleted: false })
+    expect(webhookState('push', { ref: 'refs/heads/gone', deleted: true })).toEqual({ ref: 'refs/heads/gone', created: false, deleted: true })
+  })
+
+  it('sends no patch for a tag push, an empty branch name, or a payload with no ref', () => {
+    expect(webhookState('push', { ref: 'refs/tags/v1.0.0' })).toBeNull()
+    expect(webhookState('push', { ref: 'refs/heads/' })).toBeNull()
+    expect(webhookState('push', { created: true })).toBeNull()
+  })
+})

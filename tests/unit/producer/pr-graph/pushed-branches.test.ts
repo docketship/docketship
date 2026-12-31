@@ -1,7 +1,7 @@
 // docketship#425: one GraphQL query per repo reads every branch with its commits ahead of the default branch, its last commit and whether a PR names it.
 import { describe, expect, it } from 'vitest';
-import { fetchPushedBranches } from '../../../../src/producer/pr-graph/fetch.js';
-import { PUSHED_BRANCHES_QUERY } from '../../../../src/producer/pr-graph/query.js';
+import { fetchPushedBranch, fetchPushedBranches } from '../../../../src/producer/pr-graph/fetch.js';
+import { PUSHED_BRANCH_QUERY, PUSHED_BRANCHES_QUERY } from '../../../../src/producer/pr-graph/query.js';
 
 const REPO = 'acme/widgets';
 
@@ -78,5 +78,31 @@ describe('fetchPushedBranches', () => {
     const gh = fakeGh([]);
     expect(await fetchPushedBranches(REPO, null, gh)).toEqual([]);
     expect(gh.calls).toHaveLength(0);
+  });
+});
+
+// docketship#431: a push delivery reads the one branch it names, with the node shape the whole-repo read uses.
+describe('fetchPushedBranch', () => {
+  const oneBranch = (ref: ReturnType<typeof refNode> | null) => {
+    const calls: string[][] = [];
+    return { calls, async run(args: string[]) { calls.push(args); return { stdout: JSON.stringify({ data: { repository: { ref } } }), stderr: '', exitCode: 0 }; } };
+  };
+
+  it('reads one ref by its qualified name against the default branch, and maps the node the way the whole-repo read does', async () => {
+    const gh = oneBranch(refNode({ name: 'study/six-folders', behindBy: 94, oid: 'c'.repeat(40) }));
+    expect(await fetchPushedBranch(REPO, 'develop', 'study/six-folders', gh)).toEqual({ name: 'study/six-folders', sha: 'c'.repeat(40), author: 'reviewer-one', authorIsBot: false, lastCommitAt: '2026-12-17T10:00:00Z', ahead: 94, hasPr: false });
+    expect(gh.calls).toHaveLength(1);
+    expect(gh.calls[0]).toEqual(expect.arrayContaining([`query=${PUSHED_BRANCH_QUERY}`, 'owner=acme', 'name=widgets', 'ref=refs/heads/study/six-folders', 'base=develop']));
+  });
+
+  it('flags a bot author and a branch a PR names', async () => {
+    const gh = oneBranch(refNode({ name: 'bot-work', behindBy: 2, prs: 1, author: { name: 'dependabot[bot]', user: { login: 'dependabot[bot]' } } }));
+    expect(await fetchPushedBranch(REPO, 'develop', 'bot-work', gh)).toMatchObject({ authorIsBot: true, hasPr: true });
+  });
+
+  it('answers null for a ref GitHub no longer lists, one it cannot compare, and the default branch', async () => {
+    expect(await fetchPushedBranch(REPO, 'develop', 'gone', oneBranch(null))).toBeNull();
+    expect(await fetchPushedBranch(REPO, 'develop', 'x', oneBranch(refNode({ name: 'x', behindBy: null })))).toBeNull();
+    expect(await fetchPushedBranch(REPO, 'develop', 'develop', oneBranch(refNode({ name: 'develop', behindBy: 0 })))).toBeNull();
   });
 });
