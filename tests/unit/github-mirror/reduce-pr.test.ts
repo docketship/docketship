@@ -138,6 +138,16 @@ describe('applyPullRequestEvent (#1133)', () => {
     expect(after?.needsBackfill).toBe(false)
   })
 
+  // docketship#426: a push moves the draft row's last-push time; a PR with no `ext` (no full read yet) has none to move.
+  it('moves ext.lastPushAt to the delivery time on synchronize, and adds none to a PR with no ext', () => {
+    const after = applyPullRequestEvent([held(1, { ext: { author: 'reviewer-a', lastPushAt: '2026-10-01T00:00:00Z' } }), held(2)], prEvent('synchronize', prPayload(1, { head: { sha: 'sha-new', ref: 'feature-1' } })))
+    expect(after?.prs[0]?.ext).toEqual({ author: 'reviewer-a', lastPushAt: '2026-10-29T12:00:00Z' })
+    const bare = applyPullRequestEvent([held(2)], prEvent('synchronize', prPayload(2, { head: { sha: 'sha-new', ref: 'feature-2' } })))
+    expect(bare?.prs[0]?.ext).toBeUndefined()
+    const edited = applyPullRequestEvent([held(1, { ext: { lastPushAt: '2026-10-01T00:00:00Z' } })], prEvent('edited', prPayload(1, { title: 'Changed' })))
+    expect(edited?.prs[0]?.ext).toEqual({ lastPushAt: '2026-10-01T00:00:00Z' })
+  })
+
   it('removes a merged PR', () => {
     const after = applyPullRequestEvent([held(1), held(2)], prEvent('closed', prPayload(1, { state: 'closed', merged: true })))
 

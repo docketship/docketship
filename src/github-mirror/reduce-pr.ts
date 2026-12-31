@@ -160,6 +160,11 @@ function fromPullRequest(raw: z.infer<typeof PullRequestSchema>, checks: MirrorP
   }
 }
 
+/** docketship#426: `pr` with `ext.lastPushAt` set to the delivery's `updated_at`, which a push moves. A PR with no `ext` has no full read to amend, so it stays as is. */
+function withLastPushAt(pr: MirrorPr, at: string): MirrorPr {
+  return pr.ext === undefined || Number.isNaN(Date.parse(at)) ? pr : { ...pr, ext: { ...pr.ext, lastPushAt: at } }
+}
+
 /** #1180: the rebuilt PR keeps the consumer's own fields from the held one. */
 const withExt = (pr: MirrorPr, held: MirrorPr): MirrorPr => (held.ext === undefined ? pr : { ...pr, ext: held.ext })
 
@@ -190,7 +195,7 @@ export function applyPullRequestEvent(prs: readonly MirrorPr[], event: WebhookEv
   if (action === 'synchronize') {
     if (existing === undefined) return null
     // The old results belong to the old SHA, so the new one starts unknown-until-pending rather than a stale pass.
-    const pr = withExt(fromPullRequest(raw, 'pending'), existing)
+    const pr = withLastPushAt(withExt(fromPullRequest(raw, 'pending'), existing), raw.updated_at)
     return {
       prs: prs.map((held) => (held.number === pr.number ? pr : held)),
       changed: [pr.number],

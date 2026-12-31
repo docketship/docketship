@@ -41,6 +41,8 @@ interface PrNode {
   /** reqts/reviewer-nudge-72h.md: the PR's review request and ready-for-review events, oldest first. */
   timeline?: Array<{ __typename: 'ReviewRequestedEvent'; createdAt: string; requestedReviewer: { login?: string } | null } | { __typename: 'ReadyForReviewEvent'; createdAt: string } | null>;
   comments?: Array<string | null>;
+  /** docketship#426: the head commit's `committedDate`; absent: the node carries none (an older recording). */
+  committed?: string | null;
 }
 
 const prNode = (p: PrNode) => ({
@@ -64,7 +66,7 @@ const prNode = (p: PrNode) => ({
   files: p.filesNull === true ? null : { totalCount: p.filesTotal ?? p.filePaths?.length ?? 1, pageInfo: { hasNextPage: p.filesNext !== undefined, endCursor: p.filesNext ?? null }, nodes: (p.filePaths ?? ['src/a.ts']).map((path, i) => ({ path, ...(p.changeTypes === undefined ? {} : { changeType: p.changeTypes[i] }), ...(p.lines === undefined ? {} : { additions: p.lines[0], deletions: p.lines[1] }) })) },
   labels: { nodes: [{ name: 'bug' }] },
   closingIssuesReferences: { nodes: (p.closing ?? []).map((c) => ({ number: c.number, repository: { nameWithOwner: c.repo } })) },
-  commits: { nodes: [{ commit: { statusCheckRollup: p.rollup === null ? null : { state: p.rollup ?? 'SUCCESS', ...(p.contexts === undefined ? {} : { contexts: { pageInfo: { hasNextPage: p.contextsNext !== undefined, endCursor: p.contextsNext ?? null }, nodes: p.contexts } }) } } }] },
+  commits: { nodes: [{ commit: { ...(p.committed === undefined ? {} : { committedDate: p.committed }), statusCheckRollup: p.rollup === null ? null : { state: p.rollup ?? 'SUCCESS', ...(p.contexts === undefined ? {} : { contexts: { pageInfo: { hasNextPage: p.contextsNext !== undefined, endCursor: p.contextsNext ?? null }, nodes: p.contexts } }) } } }] },
 });
 
 const head = (oid: string, state: string | null) => ({ target: { oid, statusCheckRollup: state === null ? null : { state } } });
@@ -1151,6 +1153,23 @@ describe('a check on the ignored list', () => {
     const pr = await prOf([run('gate', 'FAILURE'), run('clean-mac', 'FAILURE')]);
     expect(pr.failingCheckContexts).toEqual([{ name: 'gate', conclusion: 'FAILURE', state: null }]);
     expect(pr.checks).toBe('failure');
+  });
+});
+
+describe('last push time (docketship#426)', () => {
+  const read = async (committed: string | null | undefined) => {
+    const f = fake([page({ prs: [{ number: 1, ...(committed === undefined ? {} : { committed }) }] })], alwaysFresh);
+    return (await fetchRepoWork(REPO, null, gh(f.run))).work.prs[0];
+  };
+
+  it('asks for the head commit\'s committedDate', () => {
+    expect(PR_GRAPH_QUERY).toContain('commits(last:1){nodes{commit{committedDate statusCheckRollup');
+  });
+
+  it('reads it as lastPushAt, and leaves the field absent when the node carries none', async () => {
+    expect((await read('2026-12-01T09:30:00Z'))?.lastPushAt).toBe('2026-12-01T09:30:00Z');
+    expect(await read(null)).not.toHaveProperty('lastPushAt');
+    expect(await read(undefined)).not.toHaveProperty('lastPushAt');
   });
 });
 

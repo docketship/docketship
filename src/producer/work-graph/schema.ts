@@ -60,6 +60,8 @@ export interface PrNode {
   requestedReviewers?: string[];
   /** reqts/reviewer-nudge-72h.md: copied from the `OpenPr`; absent in an older snapshot. */
   reviewRequestedAt?: string;
+  /** docketship#426: copied from the `OpenPr`; absent in an older snapshot. */
+  lastPushAt?: string;
   /** TEAM-5 (#672): copied from the `OpenPr`; absent in an older snapshot. */
   comments?: string[];
   /** #1091: the failing check contexts of the head rollup, copied from the `OpenPr`: a CheckRun's name and conclusion, a StatusContext's context name and state. Absent in an older snapshot. */

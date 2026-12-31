@@ -1038,3 +1038,20 @@ describe('a spent red PR row', () => {
     expect((p.decision?.options ?? []).filter((o) => !offered.includes(o.op))).toEqual([])
   })
 })
+
+// docketship#426: a draft PR row names its author and the days since the last push; a stale draft by someone else asks the owner.
+describe('draft PR row (#426)', () => {
+  it('names the author and days in the waiting row', () => {
+    expect(run(idle({ kind: 'draft', by: 'reviewer-a', days: 3 }), none, 'pr')).toMatchObject({ section: 'waiting', label: 'Draft PR by reviewer-a, 3 days' })
+    expect(run(idle({ kind: 'draft', by: 'reviewer-a', days: 1 }), none, 'pr')).toMatchObject({ label: 'Draft PR by reviewer-a, 1 day' })
+    expect(run(idle({ kind: 'draft', days: 2 }), none, 'pr')).toMatchObject({ label: 'Draft PR, 2 days' })
+    expect(run(idle({ kind: 'draft', by: 'reviewer-a' }), none, 'pr')).toMatchObject({ label: 'Draft PR by reviewer-a' })
+    expect(ops(idle({ kind: 'draft', by: 'reviewer-a', days: 3 }), none, 'pr')).toEqual(['thread-on-this', 'open-pr'])
+  })
+
+  it('moves a stale draft to Needs you with Open PR first and the same label', () => {
+    const stale = idle({ kind: 'draft', by: 'reviewer-a', days: 30, stale: true })
+    expect(run(stale, none, 'pr')).toMatchObject({ section: 'needs-you', need: 'review', primary: 'open-pr', label: 'Draft PR by reviewer-a, 30 days' })
+    expect(ops(stale, none, 'pr')).toEqual(['thread-on-this', 'discuss', 'open-pr'])
+  })
+})

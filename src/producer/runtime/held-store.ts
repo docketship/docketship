@@ -31,6 +31,7 @@ export const OpenPrSchema = z.object({
   bodyEdit: z.object({ at: z.string(), editor: z.object({ login: z.string(), isBot: z.boolean() }).nullable() }).optional(),
   requestedReviewers: z.array(z.string()).optional(),
   reviewRequestedAt: z.string().optional(),
+  lastPushAt: z.string().optional(),
   comments: z.array(z.string()).optional(),
   humanCommits: z.number().int().nonnegative().optional(),
   humanCommitsSha: z.string().optional(),

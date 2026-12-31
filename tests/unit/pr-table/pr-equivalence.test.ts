@@ -139,3 +139,21 @@ describe('prState equals prFacts', () => {
     expect([...reachedRows].sort()).toEqual(PR_ROWS.map((r) => r.id).sort())
   })
 })
+
+// docketship#426: both implementations read a draft's author and idle days, and flag a stale foreign draft.
+describe('prState equals prFacts on a draft PR (#426)', () => {
+  const low: RepoPolicy = { ...DEFAULT_REPO_POLICY, risk: 'low' }
+  const both = (snapshot: PrSnapshot) => {
+    const code = prFacts(snapshot, [], low, sweepNow)
+    const { facts } = evaluatePr({ pr: snapshot, closedIssues: [], policy: low }, sweepNow)
+    expect(facts).toEqual(code)
+    return code
+  }
+  const daysBack = (n: number): string => new Date(sweepNow.getTime() - n * 86_400_000).toISOString()
+
+  it('names the author and days, and flags only a foreign author idle over 7 days', () => {
+    expect(both(pr({ isDraft: true, author: 'reviewer-a', lastPushAt: daysBack(30) }))).toEqual({ kind: 'draft', by: 'reviewer-a', days: 30, stale: true })
+    expect(both(pr({ isDraft: true, author: 'reviewer-a', lastPushAt: daysBack(2) }))).toEqual({ kind: 'draft', by: 'reviewer-a', days: 2 })
+    expect(both(pr({ isDraft: true, author: 'bot[app]', authorIsBot: true, lastPushAt: daysBack(30) }))).toEqual({ kind: 'draft', by: 'bot[app]', days: 30 })
+  })
+})

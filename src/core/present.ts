@@ -289,7 +289,7 @@ export type FactsKey =
   | 'story-ready' | 'epic-ready' | 'in-review'
   | 'approve' | 'activate' | 'answer' | 'review' | 'define' | 'repro' | 'verify' | 'stopped' | 'done-claimed' | 'verify-failed'
   | 'blocked' | 'held-label' | 'held-marker' | 'held-data' | 'held-external' | 'held-untrusted' | 'deferred' | 'closed-items' | 'closed'
-  | 'pr-closed' | 'pr-closing-closed' | 'pr-draft' | 'pr-checking' | 'pr-red' | 'pr-verify-failed' | 'pr-needs-review' | 'pr-blocked' | 'pr-auto' | 'pr-verify-unrun' | 'pr-mergeable' | 'pr-queued' | 'env-red' | 'branch-no-pr'
+  | 'pr-closed' | 'pr-closing-closed' | 'pr-draft' | 'pr-draft-stale' | 'pr-checking' | 'pr-red' | 'pr-verify-failed' | 'pr-needs-review' | 'pr-blocked' | 'pr-auto' | 'pr-verify-unrun' | 'pr-mergeable' | 'pr-queued' | 'env-red' | 'branch-no-pr'
 
 const THREAD = act('thread-on-this')
 /** Close ends the issue on GitHub, so the click asks first (the page's old inline "Yes, close" step). */
@@ -332,6 +332,8 @@ export const FACTS_TABLE: Record<FactsKey, PresentRule> = {
   // docketship#1937: Close PR ends the PR on GitHub; reopening a closing story is Open issue, then Reopen on its row.
   'pr-closing-closed': { section: 'needs-you', need: 'close', primary: 'close-pr', actions: [act('close-pr', { confirm: 'Close this PR? Its closing stories are already closed.' }), THREAD, act('open-pr')] },
   'pr-draft': { section: 'waiting', primary: 'open-pr', actions: [THREAD, act('open-pr')] },
+  // docketship#426: a draft a reviewer or other non-owner opened, idle over 7 days: the owner answers or closes it.
+  'pr-draft-stale': { section: 'needs-you', need: 'review', primary: 'open-pr', actions: [act('open-pr'), THREAD] },
   'pr-checking': { section: 'waiting', primary: 'open-pr', actions: [THREAD, act('open-pr')] },
   'pr-red': { section: 'needs-you', need: 'fix', primary: 'fix', actions: [act('fix'), act('rerun-checks'), THREAD, act('close-pr', { confirm: 'Close this PR? Its change will not land.' }), act('open-pr')] },
   // #3191: Merge and Close PR sit beside Start review; the owner's Merge press is the review, and Mark reviewed stays for a PR that carries the needs-review label. factsPresentation fills in Merge's confirm and disabled text from the holds.
@@ -384,7 +386,7 @@ function factsKey(facts: Facts, subject: PresentSubject): FactsKey {
       }
     case 'ready': return subject.kind === 'epic' ? 'epic-ready' : 'story-ready'
     case 'closing-closed': return 'pr-closing-closed'
-    case 'draft': return 'pr-draft'
+    case 'draft': return facts.stale === true ? 'pr-draft-stale' : 'pr-draft'
     case 'red': return 'pr-red'
     case 'checking': return 'pr-checking'
     case 'needs-review': return onlyBlockers(facts.holds) === null ? 'pr-needs-review' : 'pr-blocked'
@@ -439,7 +441,7 @@ function factsLabel(facts: Facts, subject: PresentSubject): string {
       }
     case 'ready': return subject.kind === 'epic' ? `${plural(subject.openChildren ?? 0, 'open story', 'open stories')}` : 'Ready'
     case 'closing-closed': return 'closing stories closed: close or reopen'
-    case 'draft': return 'Draft PR'
+    case 'draft': return `Draft PR${facts.by === undefined ? '' : ` by ${facts.by}`}${facts.days === undefined ? '' : `, ${plural(facts.days, 'day', 'days')}`}`
     case 'red': return `Red: ${facts.why.map((w) => (w === 'stale-status' && facts.staleStatus !== undefined ? `status ${facts.staleStatus.name} pending since ${facts.staleStatus.since}` : RED_REASONS[w])).join(', ')}`
     case 'checking': return facts.uncomputed === true ? 'GitHub has not computed mergeability' : 'Checks running'
     case 'needs-review': {

@@ -195,6 +195,8 @@ export interface PrSnapshot {
   run?: RunRead | null;
   /** docketship#2349: the findings block the PR's review thread recorded, or null/absent when none was. Read against the repo's `reviewStandard` when `afterPr` is `ai-review`. */
   review?: ReviewBlock | null;
+  /** docketship#426: the head commit's `committedDate`; absent when the read carried none. */
+  lastPushAt?: string;
   /** TEAM-2 (#43): the PR author's login, or null when GitHub reports none (a deleted account). */
   author?: string | null;
   /** TEAM-2 (#43): true when the author is a GitHub App or other bot. */
@@ -577,7 +579,8 @@ export interface MergeRefusalStamp {
 
 export type PrFacts =
   | { kind: 'closed'; how: 'merged' | 'closed' }
-  | { kind: 'draft' }
+  /** docketship#426: `by` is the author's login, `days` the whole days since the last push (absent when the read carried none), `stale` is set for a draft a non-owner opened that is idle over 7 days. */
+  | { kind: 'draft'; by?: string; days?: number; stale?: true }
   /** docketship#1937: every issue the PR closes is already closed, so the PR has nothing left to merge for; the owner closes it or reopens a story. */
   | { kind: 'closing-closed'; closed?: Array<{ ref: string; reason: string | null; at: string | null }> }
   /** docketship#1459: `staleStatus` names the commit status behind a `stale-status` reason, and when it began pending. */

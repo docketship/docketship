@@ -3,6 +3,7 @@
 // first match wins. The Mermaid diagram renders from these same rows. Pure: no I/O, `now` is an argument, and the only import from src/ is a type.
 import type { IssueFacts, MergeRefusalStamp, PrFacts, PrSnapshot, RepoPolicy } from '../../../src/core/model.ts'
 import { evaluateApprovals } from '../../../src/core/approvals.ts'
+import { draftFacts } from '../../../src/core/draft-pr.ts'
 import type { TriggerKind } from './story-rows.ts'
 
 export const PR_STATES = ['ClosingClosed', 'Draft', 'Red', 'Checking', 'Mergeable', 'NeedsReview', 'Auto'] as const
@@ -237,7 +238,7 @@ export const PR_ROWS: readonly PrRow[] = [
     id: 'draft', to: 'Draft', trigger: 'webhook',
     event: 'A draft PR opens, or a PR returns to draft',
     guard: 'the PR is a draft',
-    when: ({ pr }) => (pr.isDraft ? { kind: 'draft' } : null),
+    when: ({ pr, policy }, now) => (pr.isDraft ? draftFacts(pr, policy, now) : null),
   },
   {
     id: 'red', to: 'Red', trigger: 'webhook',

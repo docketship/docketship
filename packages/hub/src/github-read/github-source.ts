@@ -394,6 +394,7 @@ export function prSnapshotsFromWorkGraph(graph: WorkGraph, reviewedSha: (prKey: 
         ...(node.bodyEdit === undefined ? {} : { bodyEdit: node.bodyEdit }),
         ...(node.requestedReviewers === undefined ? {} : { requestedReviewers: [...node.requestedReviewers] }),
         ...(node.reviewRequestedAt === undefined ? {} : { reviewRequestedAt: node.reviewRequestedAt }),
+        ...(node.lastPushAt === undefined ? {} : { lastPushAt: node.lastPushAt }),
         // #1091: the failure signature is the context's conclusion (a CheckRun) or state (a StatusContext), as GitHub reports it.
         ...(node.checksRunning === true ? { checksRunning: true as const } : {}),
         ...(node.pendingStatus === undefined ? {} : { pendingStatus: node.pendingStatus }),
