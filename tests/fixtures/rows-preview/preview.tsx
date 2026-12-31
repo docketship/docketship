@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client'
 import { setOwner } from '../../../src/core/owner.js'
 import { RowsV2 } from '../../../src/page/v2/rows-v2.js'
-import { EXPAND_NUMBERS, rowsV2FixtureProps } from './preview-fixtures.ts'
+import { branchRowFixture, EXPAND_NUMBERS, rowsV2FixtureProps } from './preview-fixtures.ts'
 import { withViews } from './views-fixtures.ts'
 
 // The page learns the owner from `GET /api/env`; the harness reads none, so it installs the mockup's owner.
@@ -13,7 +13,8 @@ if (root !== null) {
   const RECONNECTING: 'reconnecting' = 'reconnecting'
   const notices = location.hash === '#notices'
   // `#busy`: a press never settles, so a screenshot can catch the pressed button's busy state.
-  const base = rowsV2FixtureProps(location.hash === '#long')
+  // `#branch`: a pushed branch with no PR joins the rows (docketship#425).
+  const base = rowsV2FixtureProps(location.hash === '#long', location.hash === '#branch' ? [branchRowFixture()] : [])
   const api = location.hash === '#busy' ? { ...base.api, act: () => new Promise<never>(() => undefined) } : base.api
   // `#expand`: one row of each panel kind starts open (the mockup `rows-expand.html`).
   const initialExpanded = location.hash === '#expand' ? base.initial.rows.filter((r) => EXPAND_NUMBERS.includes(r.number)).map((r) => r.key) : undefined

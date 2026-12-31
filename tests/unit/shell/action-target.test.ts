@@ -288,6 +288,17 @@ describe('actionTargetOfRow for an env', () => {
   })
 })
 
+// docketship#425: a pushed branch's row is a branch, not a story: no ladder id, no issue number, no epic.
+describe('actionTargetOfRow for a pushed branch with no PR', () => {
+  it('carries the branch and its head sha, and reads as no story', () => {
+    const key = `branch:${REPO}@study/six-folders`
+    const snapshot = { key, repo: REPO, branch: 'study/six-folders', sha: 'cafebabe1234', author: 'reviewer-one', lastCommitAt: '2026-12-17T10:00:00Z', ahead: 94, url: `https://github.com/${REPO}/tree/study/six-folders` }
+    const target = actionTargetOfRow(row(key, 'branch', { kind: 'branch-no-pr', author: 'reviewer-one', commits: 94, lastPushAt: '2026-12-17T10:00:00Z' }, { title: 'study/six-folders', url: snapshot.url }), ctx({ ...github(), branches: [snapshot] }))
+    expect(target).toMatchObject({ id: key, kind: 'env', rung: 'story', project: PROJECT, parentId: null, blockedBy: [], branch: 'study/six-folders', sha: 'cafebabe1234', url: snapshot.url })
+    expect(target.ladderId).toBeUndefined()
+  })
+})
+
 describe('actionTargetOfRow mergeVerdict (#818)', () => {
   const policy: PolicySnapshot = { repos: { [REPO.toLowerCase()]: { ...DEFAULT_REPO_POLICY, risk: 'low', mergeHold: { hold: [], holdPaths: ['infra/**'], labels: [] } } } }
   const withPolicy = (gh: GithubSnapshot) => ({ ...ctx(gh), policy })

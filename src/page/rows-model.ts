@@ -245,7 +245,7 @@ export function computeChains(rows: readonly PageRow[]): Map<SubjectKey, ChainPo
   const result = new Map<SubjectKey, ChainPosition>()
   const byParent = new Map<string, PageRow[]>()
   for (const row of rows) {
-    if (row.kind === 'env') continue
+    if (row.kind === 'env' || row.kind === 'branch') continue
     const parent = row.kind === 'epic' ? '' : (row.epic?.key ?? '')
     byParent.set(parent, [...(byParent.get(parent) ?? []), row])
   }
