@@ -1,6 +1,6 @@
 // docketship#426: what a draft PR row says about its author and age, and when it asks the owner. Pure: `now` is an argument and the owner comes from `currentOwner`.
-import type { PrFacts, PrSnapshot, RepoPolicy } from './model.js'
-import { currentOwner } from './owner.js'
+import type { PrFacts, PrSnapshot, RepoPolicy } from './model.ts'
+import { currentOwner } from './owner.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
