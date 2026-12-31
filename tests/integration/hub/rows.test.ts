@@ -100,12 +100,12 @@ afterAll(async () => {
   await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))))
 })
 
-const hub = async (threads: readonly AgentThread[] = [agentThread]) => {
+const hub = async (threads: readonly AgentThread[] = [agentThread], meta: MirrorMeta = META) => {
   const state = createMemoryStateStore()
   const mirrorStore = createStateStoreMirrorStore({ store: state })
   await mirrorStore.saveIssues(REPO, [...ISSUES], ISSUES.map((i) => i.number), [])
   await mirrorStore.savePrs(REPO, [...PRS], PRS.map((p) => p.number), [])
-  await mirrorStore.saveMeta(REPO, META)
+  await mirrorStore.saveMeta(REPO, meta)
   const github = createHubGithub({ store: state, repos: [REPO] })
   const threadStore: ThreadStore = createMemoryThreadStore()
   await threadStore.replace('m1', { bootId: 'b1', lastSeq: 1, stale: false, threads })
@@ -241,6 +241,19 @@ describe('hub rows service (#2055)', () => {
     servers.push(server)
     expect(await rowsOf(base)).toEqual({ total: 0, limit: 10, skip: 0, data: [] })
   })
+
+  // docketship#425: a branch the mirror's work read found, with no PR naming it, is a row of kind `branch`.
+  it('#425: serves a pushed branch no PR names as a branch row that reads its author, commit count and last push and opens on GitHub', async () => {
+    const pushed = (name: string, over: Record<string, unknown> = {}) => ({ name, sha: 'c'.repeat(40), author: 'reviewer-one', authorIsBot: false, lastCommitAt: '2026-10-21T10:00:00Z', ahead: 94, hasPr: false, ...over });
+    const meta: MirrorMeta = { ...META, ext: { pushedBranches: [pushed('study/six-folders'), pushed('story/7-hub-rows'), pushed('bot-work', { author: 'dependabot[bot]', authorIsBot: true }), pushed('stale-work', { lastCommitAt: '2026-01-01T00:00:00Z' })] } };
+    const { base } = await hub([agentThread], meta);
+    const page = await rowsOf(base, '?kind=branch');
+    expect(page.data.map((row) => row.key)).toEqual([`branch:${REPO}@study/six-folders`]);
+    const row = page.data[0]!;
+    expect(row.presentation.label).toBe('Branch with no PR: reviewer-one, 94 commits, last push 2026-10-21');
+    expect(row.url).toBe(`https://github.com/${REPO}/tree/study/six-folders`);
+    expect(row.presentation.actions.map((a) => a.op)).toEqual(['open-branch']);
+  });
 
   it('derives again after another reader appends to the mirror change log (the picker source on the same state store)', async () => {
     const { base, state, derived } = await hub()

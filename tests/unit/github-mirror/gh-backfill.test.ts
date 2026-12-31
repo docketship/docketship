@@ -7,7 +7,7 @@ import type { MirrorIssue } from '../../../src/github-mirror/types.js'
 import { fakeGitHub } from '../../helpers/fakes/github.js'
 import type { FetchResult } from '../../../src/producer/issue-graph/fetch.js'
 import type { GraphIssue } from '../../../src/producer/issue-graph/schema.js'
-import type { OpenPr, RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.js'
+import type { OpenPr, PushedBranch, RepoWorkHeld } from '../../../src/producer/pr-graph/fetch.js'
 
 const REPO = 'acme/app'
 
@@ -215,3 +215,27 @@ describe('createGhBackfillSource (#1140)', () => {
     })
   })
 })
+
+// docketship#425: the work read carries the repo's pushed branches, read once per work read from the repo's default branch.
+describe('createGhBackfillSource work: pushed branches (#425)', () => {
+  const branch: PushedBranch = { name: 'study/six-folders', sha: 'b'.repeat(40), author: 'reviewer-one', authorIsBot: false, lastCommitAt: '2026-12-17T10:00:00Z', ahead: 94, hasPr: false }
+
+  it('returns the pushed branches the read found, asked for against the work read\'s default branch', async () => {
+    const asked: Array<[string, string | null]> = []
+    const source = createGhBackfillSource({ readGraph: async () => fetchResult([]), readWork: async () => workHeld([openPr(7)]), readPushedBranches: async (repo, base) => { asked.push([repo, base]); return [branch] } })
+    const work = await source.work!(REPO)
+    expect(work.pushedBranches).toEqual([branch])
+    expect(work.prs.map((p) => p.number)).toEqual([7])
+    expect(asked).toEqual([[REPO, 'develop']])
+  })
+
+  it('returns the PRs with no pushed branches, and warns, when the branch read fails', async () => {
+    const warnings: string[] = []
+    const source = createGhBackfillSource({ readGraph: async () => fetchResult([]), readWork: async () => workHeld([openPr(7)]), readPushedBranches: async () => { throw new Error('HTTP 502') }, warn: (line) => warnings.push(line) })
+    const work = await source.work!(REPO)
+    expect(work.pushedBranches).toBeUndefined()
+    expect(work.prs.map((p) => p.number)).toEqual([7])
+    expect(warnings).toEqual([`pushed branches for ${REPO} left unread: HTTP 502`])
+  })
+})
+

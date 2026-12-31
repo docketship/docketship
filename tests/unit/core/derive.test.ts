@@ -5,6 +5,7 @@ import { due, explainDue } from '../../../src/core/automation.js';
 import {
   type AutomationRecord,
   DEFAULT_BUDGETS,
+  type BranchSnapshot,
   DEFAULT_REPO_POLICY,
   type EnvSnapshot,
   type IssueFacts,
@@ -121,9 +122,9 @@ function launch(subjectKey: string, over: Partial<LaunchRecord> = {}): LaunchRec
   };
 }
 
-function sources(over: { issues?: IssueFacts[]; prs?: PrSnapshot[]; envs?: EnvSnapshot[]; threads?: ThreadFacts[]; launches?: LaunchRecord[]; snoozes?: SnoozeRecord[]; automation?: AutomationRecord[]; policy?: Partial<RepoPolicy> } = {}): Sources {
+function sources(over: { issues?: IssueFacts[]; prs?: PrSnapshot[]; envs?: EnvSnapshot[]; branches?: BranchSnapshot[]; threads?: ThreadFacts[]; launches?: LaunchRecord[]; snoozes?: SnoozeRecord[]; automation?: AutomationRecord[]; policy?: Partial<RepoPolicy> } = {}): Sources {
   return {
-    github: { issues: over.issues ?? [], prs: over.prs ?? [], envs: over.envs ?? [], problem: null },
+    github: { issues: over.issues ?? [], prs: over.prs ?? [], envs: over.envs ?? [], ...(over.branches === undefined ? {} : { branches: over.branches }), problem: null },
     t3: { threads: over.threads ?? [], problem: null },
     ledger: { launches: over.launches ?? [], adopted: {}, snoozes: over.snoozes ?? [], automation: over.automation ?? [] },
     policy: { repos: { [REPO]: { ...DEFAULT_REPO_POLICY, ...over.policy } } },
@@ -280,6 +281,36 @@ describe('deriveRows', () => {
   it('lists a red environment head and no green ones', () => {
     const { rows } = deriveRows(sources({ envs: [{ key: `env:${REPO}@develop`, repo: REPO, branch: 'develop', sha: 'abc1234def', checks: 'failure' }, { key: `env:${REPO}@main`, repo: REPO, branch: 'main', sha: 'f00', checks: 'success' }] }), NOW);
     expect(rows.map((r) => r.key)).toEqual([`env:${REPO}@develop`]);
+  });
+
+  // docketship#425: a pushed branch with no PR reads as its own row.
+  describe('a pushed branch with no PR (#425)', () => {
+    const branch = (over: Partial<BranchSnapshot> = {}): BranchSnapshot => ({ key: `branch:${REPO}@study/six-folders`, repo: REPO, branch: 'study/six-folders', sha: 'abc1234def', author: 'reviewer-one', lastCommitAt: '2026-10-01T10:00:00Z', ahead: 94, url: `https://github.com/${REPO}/tree/study/six-folders`, ...over });
+
+    it('reads "Branch with no PR: <author>, <N> commits, last push <date>" and offers the branch page on GitHub', () => {
+      const row = byKey(deriveRows(sources({ branches: [branch()] }), NOW).rows, `branch:${REPO}@study/six-folders`);
+      expect(row).toMatchObject({ kind: 'branch', repo: REPO, url: `https://github.com/${REPO}/tree/study/six-folders` });
+      expect(row.presentation.label).toBe('Branch with no PR: reviewer-one, 94 commits, last push 2026-10-01');
+      expect(row.presentation.section).toBe('waiting');
+      expect(row.presentation.actions.map((a) => a.op)).toEqual(['open-branch']);
+      expect(row.presentation.primary).toBe('open-branch');
+    });
+
+    it('reads one commit as "1 commit" and an author GitHub has no account for as "unknown author"', () => {
+      const row = byKey(deriveRows(sources({ branches: [branch({ ahead: 1, author: null })] }), NOW).rows, `branch:${REPO}@study/six-folders`);
+      expect(row.presentation.label).toBe('Branch with no PR: unknown author, 1 commit, last push 2026-10-01');
+    });
+
+    it('lists a branch whose last commit is 179 days old and omits one whose last commit is 181 days old', () => {
+      const young = deriveRows(sources({ branches: [branch({ lastCommitAt: iso(-179 * DAY) })] }), NOW).rows;
+      const old = deriveRows(sources({ branches: [branch({ lastCommitAt: iso(-181 * DAY) })] }), NOW).rows;
+      expect(young.map((r) => r.key)).toEqual([`branch:${REPO}@study/six-folders`]);
+      expect(old).toEqual([]);
+    });
+
+    it('derives the same rows for a snapshot with no branches field', () => {
+      expect(deriveRows(sources(), NOW).rows).toEqual([]);
+    });
   });
 
   it('reads work as unknown when T3 cannot be read, so no launch action is offered', () => {

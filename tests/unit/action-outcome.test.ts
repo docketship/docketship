@@ -32,6 +32,13 @@ describe('actionOutcome', () => {
     expect(actionOutcome(act('open-epic'), ctx())).toEqual({ kind: 'post' })
   })
 
+  // docketship#425: a branch row's Open branch opens the branch's page on GitHub.
+  it('link: open-branch returns the branch page the row carries, and posts when the row has none', () => {
+    const branchRow = makeRow({ over: { kind: 'branch', url: 'https://github.com/o/r/tree/study/six-folders' } })
+    expect(actionOutcome(act('open-branch'), ctx({ row: branchRow }))).toEqual({ kind: 'link', href: 'https://github.com/o/r/tree/study/six-folders' })
+    expect(linkFor(makeRow({ over: { kind: 'branch', url: '' } }), 'open-branch')).toBeNull()
+  })
+
   it('confirm: an action already asking carries its prompt; Yes posts it', () => {
     expect(actionOutcome(act('close', { confirm: 'Close this issue?' }), ctx({ confirming: true }))).toEqual({ kind: 'confirm', prompt: 'Close this issue?' })
     expect(actionOutcome(act('stop'), ctx({ confirming: true }))).toEqual({ kind: 'confirm', prompt: undefined })

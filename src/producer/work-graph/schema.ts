@@ -85,7 +85,24 @@ interface EnvNode {
   checks: Checks;
 }
 
-export type WorkGraphNode = EpicNode | StoryNode | PrNode | EnvNode;
+/**
+ * docketship#425: a branch pushed to the repo that no PR names and that holds commits the default branch lacks. `author` is the last commit's account login
+ * (`null` when GitHub has none), `lastCommitAt` its time, `ahead` the count of commits the default branch lacks.
+ */
+export interface BranchNode {
+  kind: 'branch';
+  key: string;
+  repo: string;
+  branch: string;
+  sha: string;
+  author: string | null;
+  lastCommitAt: string;
+  ahead: number;
+  /** The branch's page on GitHub. */
+  url: string;
+}
+
+export type WorkGraphNode = EpicNode | StoryNode | PrNode | EnvNode | BranchNode;
 
 export interface WorkGraphEdge {
   from: string;
@@ -113,3 +130,4 @@ export const epicKey = (repo: string, number: number): string => `epic:${repo}#$
 export const storyKey = (repo: string, id: string | number): string => `story:${repo}#${id}`;
 export const prKey = (repo: string, number: number): string => `pr:${repo}#${number}`;
 export const envKey = (repo: string, branch: string): string => `env:${repo}@${branch}`;
+export const branchKey = (repo: string, branch: string): string => `branch:${repo}@${branch}`;

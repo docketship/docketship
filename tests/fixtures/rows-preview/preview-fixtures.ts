@@ -112,10 +112,21 @@ const READY: Spec = { n: 4199, repo: 'portable', title: 'A Linear issue maps to 
 
 const asRunning = (r: PageRow): PageRow => ({ ...r, state: { kind: 'busy', work: { kind: 'working', thread: { threadId: 'dk.abc.1' }, lastActivityAt: PREVIEW_NOW }, facts: { kind: 'ready' } } })
 
+/** docketship#425: the row of a branch pushed with no PR, as `deriveRows` reads it (the label comes from the core's own `present`). `#branch` adds it to the rows. */
+export function branchRowFixture(): PageRow {
+  const url = `https://github.com/${OWNER}/hub/tree/study/six-folders`
+  return makeRow({
+    n: 9001,
+    kind: 'branch',
+    state: idle({ kind: 'branch-no-pr', author: 'reviewer-one', commits: 94, lastPushAt: '2026-11-20T10:00:00.000Z' }),
+    over: { key: `branch:${OWNER}/hub@study/six-folders`, repo: `${OWNER}/hub`, title: 'study/six-folders', url, number: 0, filedAt: ago(11), updatedAt: null, threadUrl: null, threadNote: null },
+  })
+}
+
 /** The props of `RowsV2` on the mockup's data. `long` swaps in live-length strings: a two-word owner, long titles and notes, and long repo names. */
-export function rowsV2FixtureProps(long = false): RowsV2Props {
+export function rowsV2FixtureProps(long = false, extraRows: readonly PageRow[] = []): RowsV2Props {
   const longRepo = (r: PageRow): PageRow => (long ? { ...r, repo: `${OWNER}/${r.repo.split('/').at(-1)}-with-a-very-long-repository-name` } : r)
-  const rows = [...SPECS, ...FILLER].map((s) => longRepo(row(s, long))).concat([asRunning(longRepo(row(RUNNING, long))), longRepo(row(READY, long))])
+  const rows = [...SPECS, ...FILLER].map((s) => longRepo(row(s, long))).concat([asRunning(longRepo(row(RUNNING, long))), longRepo(row(READY, long))], extraRows)
   const health = makeHealth({ asOf: new Date(NOW_MS - 4_000).toISOString(), environmentLabels: { macbook: 'Macbook', 'studio-2': 'Studio-2' } })
   // The running and ready rows are rows the owner has already seen; the ten blocked rows marked fresh are NEW.
   const seen = Object.fromEntries(rows.filter((r) => !SPECS.some((s) => s.fresh === true && s.n === r.number)).map((r) => [ackKey(r), ackStatus(r)]))

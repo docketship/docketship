@@ -29,6 +29,8 @@ export const ACTION_SPEC = {
   'open-blocker': { group: 'goto', effect: 'navigate', pending: 'link', launch: false },
   'open-issue': { group: 'goto', effect: 'navigate', pending: 'link', launch: false },
   'open-epic': { group: 'goto', effect: 'navigate', pending: 'link', launch: false },
+  // docketship#425: a pushed branch's page on GitHub.
+  'open-branch': { group: 'goto', effect: 'navigate', pending: 'link', launch: false },
   stop: { group: 'thread', effect: 'stop-run', pending: 'foreground', launch: false },
   reply: { group: 'thread', effect: 'message-thread', pending: 'foreground', launch: false },
   // docketship#3456: the canned rebase-and-resolve instruction, so a conflicting PR's owner sends it without typing it.

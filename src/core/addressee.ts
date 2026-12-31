@@ -93,6 +93,8 @@ export function addresseeOf(row: Row, issue: IssueFacts | undefined, pr: PrSnaps
   const need = row.presentation.need
   switch (row.kind) {
     case 'env':
+    // docketship#425: a branch row has no story or PR; the repo's maintainers read it.
+    case 'branch':
     // docketship#4075: a Promote row opens a PR in a repo, so it waits on a maintainer.
     case 'lesson':
       return { logins: [], maintainers: true }

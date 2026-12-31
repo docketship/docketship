@@ -6,7 +6,7 @@ import { parseFrontmatter } from '../picker/frontmatter.js';
 import { ladderIdIndex, storedTitlePrefix } from '../issue-graph/ladder-id.js';
 import type { Graph, GraphIssue } from '../issue-graph/schema.js';
 import type { OpenPr, RepoWork } from '../pr-graph/fetch.js';
-import { envKey, epicKey, prKey, storyKey, type EpicNode, type PrNode, type StoryNode, type WorkGraph, type WorkGraphEdge, type WorkGraphNode } from './schema.js';
+import { branchKey, envKey, epicKey, prKey, storyKey, type BranchNode, type EpicNode, type PrNode, type StoryNode, type WorkGraph, type WorkGraphEdge, type WorkGraphNode } from './schema.js';
 
 export interface BuildWorkGraphInput {
   repoWork: readonly RepoWork[];
@@ -129,6 +129,7 @@ function addRepoWork(b: GraphBuilder, work: RepoWork, storyIds: StoryIds): void 
   for (const branch of work.branches) {
     b.node({ kind: 'env', key: envKey(work.repo, branch.name), repo: work.repo, branch: branch.name, sha: branch.sha, checks: branch.checks });
   }
+  addPushedBranches(b, work);
   for (const pr of work.prs) {
     const node: PrNode = { kind: 'pr', key: prKey(work.repo, pr.number), repo: work.repo, number: pr.number, title: pr.title, url: pr.url, isDraft: pr.isDraft, checks: pr.checks, headRef: pr.headRef, baseRef: pr.baseRef, headSha: pr.headSha,
       mergeable: pr.mergeable, labels: pr.labels, createdAt: pr.createdAt, body: pr.body, reviewDecision: pr.reviewDecision, files: pr.files, filesTruncated: pr.filesTruncated,
@@ -138,6 +139,22 @@ function addRepoWork(b: GraphBuilder, work: RepoWork, storyIds: StoryIds): void 
     addClosesEdges(b, work.repo, pr, storyIds);
     const base = work.branches.find((branch) => branch.name === pr.baseRef);
     if (base) b.edge({ from: prKey(work.repo, pr.number), to: envKey(work.repo, base.name), kind: 'base' });
+  }
+}
+
+/** The page of a branch on GitHub: each path segment encoded, the slashes of a `feature/x` name kept. */
+const branchUrl = (repo: string, name: string): string => `https://github.com/${repo}/tree/${name.split('/').map(encodeURIComponent).join('/')}`;
+
+/**
+ * docketship#425: a node for each pushed branch that holds commits the default branch lacks and that no PR names: not the default branch or an environment branch, not a branch an open PR
+ * has as its head, not a branch GitHub reports an open or merged PR for, and not a branch whose last commit a bot authored. The 180-day age limit reads `now`, so the row derive applies it.
+ */
+function addPushedBranches(b: GraphBuilder, work: RepoWork): void {
+  const taken = new Set([work.defaultBranch, ...work.branches.map((branch) => branch.name), ...work.prs.map((pr) => pr.headRef)]);
+  for (const branch of work.pushedBranches ?? []) {
+    if (taken.has(branch.name) || branch.hasPr || branch.authorIsBot || branch.ahead <= 0) continue;
+    const node: BranchNode = { kind: 'branch', key: branchKey(work.repo, branch.name), repo: work.repo, branch: branch.name, sha: branch.sha, author: branch.author, lastCommitAt: branch.lastCommitAt, ahead: branch.ahead, url: branchUrl(work.repo, branch.name) };
+    b.node(node);
   }
 }
 

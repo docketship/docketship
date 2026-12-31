@@ -8,7 +8,7 @@ import { canRetry, collapseThrown, createPageSizeMemory, halved, isResourceLimit
 import type { GitHubPort } from '../../ports/index.js';
 import { withRenameSources } from '../../github-writes/pr-rename-sources.js';
 import { probeChecks, probePulls, type CheckEtags } from './probe.js';
-import { PR_CONTEXTS_QUERY, PR_FILES_QUERY, PR_GRAPH_QUERY, PR_ONE_QUERY, PRS_BATCH, prsQuery } from './query.js';
+import { PR_CONTEXTS_QUERY, PR_FILES_QUERY, PR_GRAPH_QUERY, PR_ONE_QUERY, PRS_BATCH, PUSHED_BRANCHES_QUERY, prsQuery } from './query.js';
 import { humanCommitsOf } from './human-commits.js';
 
 export interface OpenPr {
@@ -67,11 +67,27 @@ export interface BranchHead {
   checks: Checks;
 }
 
+/**
+ * docketship#425: one branch of the repo other than the default branch, as `fetchPushedBranches` reads it. `author` is the last commit's account login (`null` when GitHub has none),
+ * `authorIsBot` whether that account is a bot, `ahead` the commits the default branch lacks, `hasPr` whether GitHub reports an open or merged PR with this branch as its head.
+ */
+export interface PushedBranch {
+  name: string;
+  sha: string;
+  author: string | null;
+  authorIsBot: boolean;
+  lastCommitAt: string;
+  ahead: number;
+  hasPr: boolean;
+}
+
 export interface RepoWork {
   repo: string;
   defaultBranch: string | null;
   prs: OpenPr[];
   branches: BranchHead[];
+  /** docketship#425: absent in a snapshot held from before, and when the read of the repo's branches did not run. */
+  pushedBranches?: PushedBranch[];
 }
 
 /** What a poller keeps between calls: the last read plus the ETags that say whether it is still current. Check ETags key on PR head sha or branch name. */
@@ -606,4 +622,53 @@ export async function fetchPrsWork(repo: string, held: RepoWorkHeld, numbers: re
   const live = new Set(headRefs(work));
   for (const ref of Object.keys(checkEtags)) if (!live.has(ref)) delete checkEtags[ref];
   return { work, pullsEtag: held.pullsEtag, checkEtags };
+}
+
+const PushedBranchesPageSchema = z.object({
+  data: z.object({
+    repository: z.object({
+      refs: z.object({
+        pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
+        nodes: z.array(
+          z.object({
+            name: z.string(),
+            compare: z.object({ behindBy: z.number() }).nullable(),
+            associatedPullRequests: z.object({ totalCount: z.number() }),
+            target: z.object({ oid: z.string(), committedDate: z.string(), author: z.object({ name: z.string().nullish(), user: z.object({ login: z.string() }).nullish() }).nullish() }).nullable(),
+          }),
+        ),
+      }),
+    }),
+  }),
+});
+
+/** The branches one page of `fetchPushedBranches` reads, and the pages it follows at most: 500 branches, past which a repo's oldest-listed branches read as absent. */
+const PUSHED_BRANCHES_PAGE = 100;
+const PUSHED_BRANCHES_MAX_PAGES = 5;
+
+const isBotAccount = (login: string | null | undefined, name: string | null | undefined): boolean => [login, name].some((account) => account?.toLowerCase().endsWith('[bot]') === true);
+
+/**
+ * docketship#425: the branches of `repo` other than `defaultBranch`, each with its commits ahead of that branch. One GraphQL call per 100 branches; a repo with no default branch reads none.
+ * A ref GitHub could not compare (`compare` null) or one with no commit is left out. A GraphQL error rejects.
+ */
+export async function fetchPushedBranches(repo: string, defaultBranch: string | null, gh: Pick<GitHubPort, 'run'>): Promise<PushedBranch[]> {
+  const [owner, name] = repo.split('/');
+  if (!owner || !name) throw new Error(`repo must be owner/name, got "${repo}"`);
+  if (defaultBranch === null) return [];
+  const out: PushedBranch[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < PUSHED_BRANCHES_MAX_PAGES; page++) {
+    const args: string[] = ['api', 'graphql', '-f', `query=${PUSHED_BRANCHES_QUERY}`, '-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `first=${PUSHED_BRANCHES_PAGE}`, '-f', `base=${defaultBranch}`];
+    if (after !== null) args.push('-f', `after=${after}`);
+    const refs: z.infer<typeof PushedBranchesPageSchema>['data']['repository']['refs'] = PushedBranchesPageSchema.parse(await readPage(repo, gh, args)).data.repository.refs;
+    for (const node of refs.nodes) {
+      if (node.name === defaultBranch || node.compare === null || node.target === null) continue;
+      const login = node.target.author?.user?.login ?? null;
+      out.push({ name: node.name, sha: node.target.oid, author: login, authorIsBot: isBotAccount(login, node.target.author?.name), lastCommitAt: node.target.committedDate, ahead: node.compare.behindBy, hasPr: node.associatedPullRequests.totalCount > 0 });
+    }
+    if (!refs.pageInfo.hasNextPage) break;
+    after = refs.pageInfo.endCursor;
+  }
+  return out;
 }

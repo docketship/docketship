@@ -294,6 +294,12 @@ export function actionTargetOfRow(row: Row, context: ActionTargetContext): Actio
     return { ...base, id: row.key, rung: 'story', kind: 'env', parentId: null, blockedBy: [], ...head, ...(env === undefined ? {} : { checks: env.checks }) }
   }
 
+  // docketship#425: a pushed branch with no PR is a branch's own row, like an env's: no issue, epic or ladder id, and the row offers no launch action.
+  if (row.kind === 'branch') {
+    const branch = (github.branches ?? []).find((b) => b.key === row.key)
+    return { ...base, id: row.key, rung: 'story', kind: 'env', parentId: null, blockedBy: [], ...(branch === undefined ? {} : { branch: branch.branch, sha: branch.sha }) }
+  }
+
   const issue = github.issues.find((i) => i.key === row.key)
   const epicKey = issue?.epic ?? null
   const epic = epicKey === null ? undefined : github.issues.find((i) => i.key === epicKey)

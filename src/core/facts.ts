@@ -11,7 +11,7 @@ import { DEFAULT_REPO_POLICY, NO_STORIES_HEADING } from './model.js'
 import { reviewOf } from './review-standard.js'
 import type {
   LaunchRecord,
-  Annotations, Disposition, EnvFacts, EnvSnapshot, GithubSnapshot, IssueFacts, IssueRef, IssueRefKey, MergeRefusalStamp, PolicySnapshot, PrFacts, PrSnapshot, RepoPolicy, RequiredCheckPr,
+  Annotations, BranchFacts, BranchSnapshot, Disposition, EnvFacts, EnvSnapshot, GithubSnapshot, IssueFacts, IssueRef, IssueRefKey, MergeRefusalStamp, PolicySnapshot, PrFacts, PrSnapshot, RepoPolicy, RequiredCheckPr,
 } from './model.js'
 
 const DAY_MS = 86_400_000
@@ -383,6 +383,16 @@ export function prFacts(snapshot: PrSnapshot, closedIssues: IssueFacts[], policy
   // The row stays `auto` after `mergesAt`: the auto-merge rule (core/automation.ts) fires on `auto` once the instant passes.
   // docketship#4082: a paused or frozen lane keeps the row `auto` (the PR is otherwise ready) and names the hold, so the row reads `paused: <reason>` until the lane is resumed.
   return { kind: 'auto', mergesAt: new Date(opened + policy.autoMergeWindowMs).toISOString(), ...(laneHold === null ? {} : { held: laneHold }) }
+}
+
+/** docketship#425: a branch whose last commit is older than this reads as abandoned and gets no row. */
+export const BRANCH_NO_PR_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+
+/** docketship#425: a pushed branch's facts, or `null` when its last commit is older than `BRANCH_NO_PR_MAX_AGE_MS` (or has no readable time). */
+export function branchFacts(branch: BranchSnapshot, nowMs: number): BranchFacts | null {
+  const pushed = Date.parse(branch.lastCommitAt);
+  if (Number.isNaN(pushed) || nowMs - pushed > BRANCH_NO_PR_MAX_AGE_MS) return null;
+  return { kind: 'branch-no-pr', author: branch.author, commits: branch.ahead, lastPushAt: branch.lastCommitAt };
 }
 
 export function envFacts(env: EnvSnapshot): EnvFacts | null {

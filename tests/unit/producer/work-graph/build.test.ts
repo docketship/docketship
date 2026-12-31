@@ -3,9 +3,9 @@
 // (epic->story, story->story blocked_by, PR->environment) so the graph is actually "one graph", not three.
 import { describe, expect, it } from 'vitest';
 import type { Graph, GraphIssue } from '../../../../src/producer/issue-graph/schema.js';
-import type { BranchHead, OpenPr, RepoWork } from '../../../../src/producer/pr-graph/fetch.js';
+import type { BranchHead, OpenPr, PushedBranch, RepoWork } from '../../../../src/producer/pr-graph/fetch.js';
 import { buildWorkGraph } from '../../../../src/producer/work-graph/build.js';
-import { envKey, epicKey, prKey, storyKey } from '../../../../src/producer/work-graph/schema.js';
+import { branchKey, envKey, epicKey, prKey, storyKey } from '../../../../src/producer/work-graph/schema.js';
 
 const REPO = 'acme/widgets';
 
@@ -202,3 +202,39 @@ describe('PR author and requested reviewers (TEAM-2, #43)', () => {
     expect(node(6)).not.toHaveProperty('reviewRequestedAt');
   });
 });
+
+// docketship#425: a pushed branch with no PR is a node of its own.
+function pushed(name: string, overrides: Partial<PushedBranch> = {}): PushedBranch {
+  return { name, sha: `${name}-sha`, author: 'reviewer-one', authorIsBot: false, lastCommitAt: '2026-12-17T10:00:00Z', ahead: 94, hasPr: false, ...overrides };
+}
+
+describe('buildWorkGraph: pushed branches (#425)', () => {
+  it('a branch with commits ahead of the default branch and no PR becomes one node carrying its name, author, date and commit count', () => {
+    const g = buildWorkGraph({ repoWork: [repoWork({ pushedBranches: [pushed('study/six-folders')] })], issueGraphs: [] });
+    const nodes = g.nodes.filter((n) => n.kind === 'branch');
+    expect(nodes).toEqual([
+      { kind: 'branch', key: branchKey(REPO, 'study/six-folders'), repo: REPO, branch: 'study/six-folders', sha: 'study/six-folders-sha', author: 'reviewer-one', lastCommitAt: '2026-12-17T10:00:00Z', ahead: 94, url: `https://github.com/${REPO}/tree/study/six-folders` },
+    ]);
+  });
+
+  it('a branch an open PR names as its head makes no node', () => {
+    const work = repoWork({ prs: [pr({ number: 9, headRef: 'study/six-folders' })], pushedBranches: [pushed('study/six-folders')] });
+    expect(buildWorkGraph({ repoWork: [work], issueGraphs: [] }).nodes.filter((n) => n.kind === 'branch')).toEqual([]);
+  });
+
+  it('a branch GitHub reports a PR for (open or merged), a branch authored by a bot, and a branch with no commits ahead make no node', () => {
+    const work = repoWork({ pushedBranches: [pushed('merged-already', { hasPr: true }), pushed('bot-work', { author: 'dependabot[bot]', authorIsBot: true }), pushed('even-with-develop', { ahead: 0 })] });
+    expect(buildWorkGraph({ repoWork: [work], issueGraphs: [] }).nodes.filter((n) => n.kind === 'branch')).toEqual([]);
+  });
+
+  it('the default branch and the environment branches make no branch node', () => {
+    const work = repoWork({ pushedBranches: [pushed('develop'), pushed('main')] });
+    expect(buildWorkGraph({ repoWork: [work], issueGraphs: [] }).nodes.filter((n) => n.kind === 'branch')).toEqual([]);
+  });
+
+  it('a snapshot with no pushedBranches field builds the same graph as before', () => {
+    const g = buildWorkGraph({ repoWork: [repoWork()], issueGraphs: [] });
+    expect(g.nodes.map((n) => n.kind).sort()).toEqual(['env', 'env']);
+  });
+});
+

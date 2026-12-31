@@ -8,6 +8,7 @@ import { DEFAULT_BACKFILL_CHECK_MS, DEFAULT_BACKFILL_INTERVAL_MS, DEFAULT_BACKFI
 import type { TokenBroker } from '../../../src/github-app/token-broker.js'
 import { createHubMirrorStore } from '../../../packages/hub/src/hub-mirror-store.ts'
 import type { MirrorIssue } from '../../../src/github-mirror/types.js'
+import { PUSHED_BRANCHES_QUERY } from '../../../src/producer/pr-graph/query.js'
 import { createMemoryStateStore } from '../../../src/state/memory-state-store.js'
 import type { GithubInputs } from '../../../packages/hub/src/automation-github.ts'
 import type { StateStore } from '../../../src/state/state-store.js'
@@ -404,6 +405,8 @@ describe('hub serve backfill (#2061)', () => {
           const token = opts?.env?.GH_TOKEN
           ghRuns.push(`${opts?.repo ?? ''} ${token === 'ghs_fake' ? 'app' : 'login'} ${args[3] ?? args[2] ?? ''}`)
           if (signedOut && token !== 'ghs_fake') throw Object.assign(new Error(`Command failed: gh ${args.join(' ')}\nTo get started with GitHub CLI, please run:  gh auth login`), { stderr: 'To get started with GitHub CLI, please run:  gh auth login' })
+          // docketship#425: the work read also reads the repo's branches in one more GraphQL call; the fake answers it with a page of none.
+          if (args.some((arg) => arg.includes('refs(refPrefix'))) return { stdout: '{"data":{"repository":{"refs":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}', stderr: '' }
           return { stdout: '{}', stderr: '' }
         },
       },
@@ -432,7 +435,7 @@ describe('hub serve backfill (#2061)', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(summaries(lines)).toHaveLength(1)
     expect(summaries(lines)[0]).toMatch(/^backfill pass: read=2 skipped=0 failed=0 in \d+ms$/)
-    const kinds = ['Accept: application/vnd.github.raw+json', 'query=issues', 'query=prs']
+    const kinds = ['Accept: application/vnd.github.raw+json', 'query=issues', 'query=prs', `query=${PUSHED_BRANCHES_QUERY}`]
     expect([...ghRuns].sort()).toEqual([
       ...kinds.map((kind) => `${NO_APP} login ${kind}`), `${NO_APP} login repos/${NO_APP}/contents/verify/features`,
       ...kinds.map((kind) => `${REPO} app ${kind}`), `${REPO} app repos/${REPO}/contents/verify/features`,

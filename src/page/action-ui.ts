@@ -96,6 +96,13 @@ export const ACTION_UI: Record<ActionOp, ActionUi> = {
     icon: ArrowUpRightIcon,
     cellClass: 'btn-open',
   },
+  'open-branch': {
+    label: 'Open branch',
+    tip: 'Open branch: this branch on GitHub',
+    wait: 'Opening',
+    icon: ArrowUpRightIcon,
+    cellClass: 'btn-open',
+  },
   stop: {
     label: 'Stop',
     tip: 'Stop: end the running thread',

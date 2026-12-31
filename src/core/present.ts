@@ -289,7 +289,7 @@ export type FactsKey =
   | 'story-ready' | 'epic-ready' | 'in-review'
   | 'approve' | 'activate' | 'answer' | 'review' | 'define' | 'repro' | 'verify' | 'stopped' | 'done-claimed' | 'verify-failed'
   | 'blocked' | 'held-label' | 'held-marker' | 'held-data' | 'held-external' | 'held-untrusted' | 'deferred' | 'closed-items' | 'closed'
-  | 'pr-closed' | 'pr-closing-closed' | 'pr-draft' | 'pr-checking' | 'pr-red' | 'pr-verify-failed' | 'pr-needs-review' | 'pr-blocked' | 'pr-auto' | 'pr-verify-unrun' | 'pr-mergeable' | 'pr-queued' | 'env-red'
+  | 'pr-closed' | 'pr-closing-closed' | 'pr-draft' | 'pr-checking' | 'pr-red' | 'pr-verify-failed' | 'pr-needs-review' | 'pr-blocked' | 'pr-auto' | 'pr-verify-unrun' | 'pr-mergeable' | 'pr-queued' | 'env-red' | 'branch-no-pr'
 
 const THREAD = act('thread-on-this')
 /** Close ends the issue on GitHub, so the click asks first (the page's old inline "Yes, close" step). */
@@ -345,6 +345,8 @@ export const FACTS_TABLE: Record<FactsKey, PresentRule> = {
   'pr-queued': { section: 'waiting', primary: 'open-pr', actions: [THREAD, act('open-pr')] },
   'pr-mergeable': { section: 'needs-you', need: 'merge', primary: 'merge', actions: [act('merge', { confirm: 'Merge this PR?' }), THREAD, act('open-pr')] },
   'env-red': { section: 'needs-you', need: 'fix', primary: 'fix', actions: [act('fix'), THREAD] },
+  // docketship#425: a pushed branch no PR names. The owner opens it on GitHub; the row starts no thread and opens no PR (the story's Won't).
+  'branch-no-pr': { section: 'waiting', primary: 'open-branch', actions: [act('open-branch')] },
 }
 
 function factsKey(facts: Facts, subject: PresentSubject): FactsKey {
@@ -389,6 +391,7 @@ function factsKey(facts: Facts, subject: PresentSubject): FactsKey {
     case 'auto': return facts.verifyUnreleased === true ? 'pr-verify-unrun' : 'pr-auto'
     case 'mergeable': return facts.queued === true ? 'pr-queued' : 'pr-mergeable'
     case 'env-red': return 'env-red'
+    case 'branch-no-pr': return 'branch-no-pr'
     default: return assertNever(facts)
   }
 }
@@ -447,6 +450,7 @@ function factsLabel(facts: Facts, subject: PresentSubject): string {
     case 'auto': return facts.held ?? `Auto-merges at ${facts.mergesAt}`
     case 'mergeable': return facts.queued === true ? 'In the merge queue' : 'Ready to merge'
     case 'env-red': return `${facts.branch} red at ${facts.sha.slice(0, 7)}`
+    case 'branch-no-pr': return `Branch with no PR: ${facts.author ?? 'unknown author'}, ${plural(facts.commits, 'commit', 'commits')}, last push ${facts.lastPushAt.slice(0, 10)}`
     default: return assertNever(facts)
   }
 }

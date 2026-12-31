@@ -11,7 +11,7 @@ import { SHOWN_STATES } from './shown-states.js'
 const BARE_LAUNCH_OPS = LAUNCH_OPS.filter((op): op is Exclude<LaunchOp, 'answer-with-text'> => op !== 'answer-with-text')
 
 const NO_ARG_OPS = [
-  'open', 'open-pr', 'open-blocker', 'open-issue', 'open-epic', 'stop', 'settle', 'dismiss', 'restore', 'retire', 'resume', 'resolve-conflict',
+  'open', 'open-pr', 'open-blocker', 'open-issue', 'open-epic', 'open-branch', 'stop', 'settle', 'dismiss', 'restore', 'retire', 'resume', 'resolve-conflict',
   'activate', 'release', 'undefer', 'reopen', 'unsnooze',
   'mark-reviewed', 'close-pr', 'rerun-checks', 'cancel', 'move-to-top', 'turn-on', 'promote', 'retire-lesson', 'open-lesson', 'open-evidence',
 ] as const satisfies readonly ActionOp[]
