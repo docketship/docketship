@@ -140,9 +140,9 @@ export interface PageApi {
   refresh(): Promise<void>
   /** Loads `GET /api/limits/providers?project=`: the provider/model catalog, valid runtime modes, and the project's config defaults. */
   loadProviders(project: string): Promise<ProvidersPayload>
-  /** PICKER-54: `GET /api/prefs`, the bridge's flat preference map. */
+  /** PICKER-54: `GET /api/me/prefs`, the bridge's flat preference map. */
   loadPrefs(): Promise<Record<string, string>>
-  /** PICKER-54: `PUT /api/prefs/:key`, persisting one preference bridge-side. */
+  /** PICKER-54: `PUT /api/me/prefs/:key`, persisting one preference bridge-side. */
   savePref(key: string, value: string): Promise<void>
   /** #896: `GET /api/rows/seen`, this viewer's acks and New markers. Absent: the page keeps them in its own storage only. */
   loadSeen?(): Promise<SeenSnapshot>
@@ -461,7 +461,7 @@ export function clearDone(state: PickerState, key: SubjectKey): PickerView {
 }
 
 /**
- * PICKER-54: reconciles the bridge's own copy of every preference (`GET /api/prefs`, applied once on mount by `use-picker-page.ts`)
+ * PICKER-54: reconciles the bridge's own copy of every preference (`GET /api/me/prefs`, applied once on mount by `use-picker-page.ts`)
  * into the locally-seeded view. Writes each `[key, value]` into `storage`, then re-derives acks, selection and the rest from the
  * now-current storage.
  */

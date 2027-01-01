@@ -33,13 +33,13 @@ describe('the page settings client against the hub', () => {
     const { shared, sent, settings } = await settingsHub()
     await shared.putRecords('prefs', { 'picker.groupBy': { value: 'epic' } })
     expect(await settings.loadPrefs()).toEqual({ 'picker.groupBy': 'epic' })
-    expect(sent).toEqual([{ method: 'GET', path: '/api/prefs', authorization: `Bearer ${TOKEN}` }])
+    expect(sent).toEqual([{ method: 'GET', path: '/api/me/prefs', authorization: `Bearer ${TOKEN}` }])
   })
 
-  it('writes a pref with POST /api/prefs, and the value lands in the shared store key', async () => {
+  it('writes a pref with POST /api/me/prefs, and the value lands in the shared store key', async () => {
     const { shared, sent, settings } = await settingsHub()
     await settings.savePref('startEnvironment:acme/app', 'local')
-    expect(sent).toEqual([{ method: 'POST', path: '/api/prefs', authorization: `Bearer ${TOKEN}` }])
+    expect(sent).toEqual([{ method: 'POST', path: '/api/me/prefs', authorization: `Bearer ${TOKEN}` }])
     expect(await shared.getRecords('prefs', ['startEnvironment:acme/app'])).toEqual({ 'startEnvironment:acme/app': { value: 'local' } })
     expect(await settings.loadPrefs()).toEqual({ 'startEnvironment:acme/app': 'local' })
   })

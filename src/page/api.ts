@@ -95,11 +95,11 @@ export const api: PageApi & Required<Pick<PageApi, 'loadSeen' | 'saveSeen'>> = {
   fixError: async (error) => (pageHubConfig() === null ? ((await call('/api/errors/fix', 'POST', error)).json() as Promise<ThreadResult>) : writes().fixError(error)),
   refresh: async () => (pageHubConfig() === null ? void (await call('/api/refresh', 'POST')) : writes().refresh()),
   loadProviders: async (project) => pageHubSettings()?.loadProviders(project) ?? ((await call(`/api/limits/providers?project=${encodeURIComponent(project)}`, 'GET')).json() as Promise<ProvidersPayload>),
-  loadPrefs: async () => pageHubSettings()?.loadPrefs() ?? ((await call('/api/prefs', 'GET')).json() as Promise<Record<string, string>>),
+  loadPrefs: async () => pageHubSettings()?.loadPrefs() ?? ((await call('/api/me/prefs', 'GET')).json() as Promise<Record<string, string>>),
   savePref: async (key, value) => {
     const hub = pageHubSettings()
     if (hub !== null) return hub.savePref(key, value)
-    await call(`/api/prefs/${encodeURIComponent(key)}`, 'PUT', { value })
+    await call(`/api/me/prefs/${encodeURIComponent(key)}`, 'PUT', { value })
   },
   loadSeen: () => writes().loadSeen(),
   saveSeen: (kind, entries) => writes().saveSeen(kind, entries),

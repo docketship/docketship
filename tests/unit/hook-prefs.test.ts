@@ -1,5 +1,5 @@
 // The hook's view of prefs: a hub-backed bridge keeps them in the shared store, so the local file alone
-// would miss the Settings switch. The bridge's `GET /api/prefs` answers when the file has no value.
+// would miss the Settings switch. The bridge's `GET /api/me/prefs` answers when the file has no value.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -29,7 +29,7 @@ describe('readHookPrefs', () => {
     const fetch = fetchOf({ 'hooks:gh-app-write': 'off' })
     const prefs = await readHookPrefs({ configPath: path.join(dir, 'config.json'), fetch, timeoutMs: 50 })
     expect(prefs['hooks:gh-app-write']).toBe('off')
-    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:8977/api/prefs', expect.anything())
+    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:8977/api/me/prefs', expect.anything())
   })
 
   it('keeps the local map when the bridge fails', async () => {

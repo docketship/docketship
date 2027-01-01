@@ -48,7 +48,7 @@ export function nextDisabledValue(current: string | undefined, repo: string, ena
 
 /**
  * PICKER-54: a flat string map persisted to a bridge-side JSON file through `JsonMapStore`. Backs
- * `GET /api/prefs`/`PUT /api/prefs/:key` so picker preferences survive a
+ * `GET /api/me/prefs`/`PUT /api/me/prefs/:key` so picker preferences survive a
  * switch between the bridge's loopback and tailnet hostnames, which
  * per-origin `localStorage` cannot.
  */

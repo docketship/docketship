@@ -26,7 +26,7 @@ async function apis(withHub: boolean) {
 const requests = (): string[] => (fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
 
 describe('with a hub in the page shell', () => {
-  it('reads projects, prefs and the viewer from the hub and writes a pref with POST /api/prefs', async () => {
+  it('reads projects, prefs and the viewer from the hub and writes a pref with POST /api/me/prefs', async () => {
     const { settingsApi, viewsApi } = await apis(true)
     fetchMock.mockResolvedValueOnce(json({ projects: [{ project: '/a', label: 'a', ready: 1, total: 2 }] }))
     expect(await settingsApi.projects()).toEqual([{ project: '/a', label: 'a', ready: 1, total: 2 }])
@@ -38,7 +38,7 @@ describe('with a hub in the page shell', () => {
     expect(await settingsApi.viewer()).toEqual({ login: 'example-owner', role: 'maintainer', readOnly: false })
     fetchMock.mockResolvedValueOnce(json({ login: 'example-owner', role: 'maintainer', readOnly: false }))
     expect(await viewsApi.viewer()).toMatchObject({ role: 'maintainer' })
-    expect(requests()).toEqual([`GET ${HUB_URL}/api/projects`, `GET ${HUB_URL}/api/prefs`, `POST ${HUB_URL}/api/prefs`, `GET ${HUB_URL}/api/me/viewer`, `GET ${HUB_URL}/api/me/viewer`])
+    expect(requests()).toEqual([`GET ${HUB_URL}/api/projects`, `GET ${HUB_URL}/api/me/prefs`, `POST ${HUB_URL}/api/me/prefs`, `GET ${HUB_URL}/api/me/viewer`, `GET ${HUB_URL}/api/me/viewer`])
     for (const [, init] of fetchMock.mock.calls as Array<[string, RequestInit]>) expect(new Headers(init.headers).get('authorization')).toBe('Bearer hub-token')
   })
 
@@ -157,7 +157,7 @@ describe('with no hub in the page shell', () => {
     await settingsApi.viewer()
     fetchMock.mockResolvedValueOnce(json({ role: 'maintainer' }))
     await viewsApi.viewer()
-    expect(requests()).toEqual(['GET /api/projects', 'GET /api/prefs', 'PUT /api/prefs/picker.groupBy', 'GET /api/me/viewer', 'GET /api/me/viewer'])
+    expect(requests()).toEqual(['GET /api/projects', 'GET /api/me/prefs', 'PUT /api/me/prefs/picker.groupBy', 'GET /api/me/viewer', 'GET /api/me/viewer'])
   })
   it('keeps the bridge routes for the limits, model-select, repo, autostart-repo, template and view cards', async () => {
     const { settingsApi, viewsApi } = await apis(false)

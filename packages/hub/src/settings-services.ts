@@ -1,4 +1,4 @@
-// docketship#2359: the page's settings reads and the pref write, as hub services with the bridge's response bodies: `prefs` (the bridge's `GET /api/prefs` and `PUT /api/prefs/:key`),
+// docketship#2359: the page's settings reads and the pref write, as hub services with the bridge's response bodies: `prefs` (the bridge's `GET /api/me/prefs` and `PUT /api/me/prefs/:key`),
 // `providers`, `viewer`, `projects` and `updater`. Prefs live in the bridges' shared `prefs` set; machine-local answers come from what the hub holds (its launch settings, its rows and the agent link).
 import { BadRequest, NotImplemented, Unavailable } from '@feathersjs/errors'
 import type { Params } from '@feathersjs/feathers'
@@ -47,7 +47,7 @@ export interface ViewerAccessBody {
 }
 
 export interface SettingsOptions {
-  /** The shared prefs as a key to value map. Absent: `GET /api/prefs` answers an empty map. */
+  /** The shared prefs as a key to value map. Absent: `GET /api/me/prefs` answers an empty map. */
   readPrefs?: () => Promise<Record<string, string>>
   /** Who is looking, with the role the default config's member list gives. Absent: the role of `rows.viewer`; with neither, `GET /api/me/viewer` answers 501. */
   access?: () => Promise<ViewerAccessBody>
@@ -89,7 +89,7 @@ export interface SettingsOptions {
   views?: ViewOps
 }
 
-/** The bridge's `PUT /api/prefs/:key`, as a create: the key rides in the body, because a key may hold a colon that a `:verb` path would read as a verb. */
+/** The bridge's `PUT /api/me/prefs/:key`, as a create: the key rides in the body, because a key may hold a colon that a `:verb` path would read as a verb. */
 export class PrefsService {
   private readonly held: HeldRead<Record<string, string>>
 
@@ -97,7 +97,7 @@ export class PrefsService {
     read: () => Promise<Record<string, string>>,
     /** Absent when the hub runs without commands or without a shared store; a write then answers 501. */
     private readonly write: ((key: string, value: string) => Promise<void>) | undefined,
-    /** docketship#2762: `GET /api/prefs` returns the map held from the last read; a bridge's write shows within `PAGE_READ_TTL_MS` plus one read of the store. */
+    /** docketship#2762: `GET /api/me/prefs` returns the map held from the last read; a bridge's write shows within `PAGE_READ_TTL_MS` plus one read of the store. */
     now: () => number,
   ) {
     this.held = createHeldRead(read, { ttlMs: PAGE_READ_TTL_MS, now })
@@ -108,7 +108,7 @@ export class PrefsService {
   }
 
   async create(data: unknown): Promise<{ key: string; value: string }> {
-    const parsed = serviceSchemas.prefs.create.data.safeParse(data)
+    const parsed = serviceSchemas['me/prefs'].create.data.safeParse(data)
     if (!parsed.success) throw new BadRequest('body needs a key string and a value string', { issues: parsed.error.issues })
     const { key, value } = parsed.data
     // The bridge's own refusals: a malformed autostart list stops every automatic tick, and a Settings card's values are validated by its own route.

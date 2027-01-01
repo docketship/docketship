@@ -234,7 +234,7 @@ describe('the action calls the page makes', () => {
     await api.refresh()
     expect(await api.fixError({ message: 'm' } as never)).toEqual({ threadId: 't-fix' })
     await api.savePref('picker.groupBy', 'epic')
-    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual(['POST /api/system:refresh', 'POST /api/system:fix-error', 'POST /api/prefs'])
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual(['POST /api/system:refresh', 'POST /api/system:fix-error', 'POST /api/me/prefs'])
     expect(requests[2]?.body).toEqual({ key: 'picker.groupBy', value: 'epic' })
   })
 

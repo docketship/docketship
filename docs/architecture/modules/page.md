@@ -22,7 +22,7 @@ One bundle (`vite.config.ts:31`, entry `src/page/main.tsx`) holds the page apps.
 | Output | Format | Exit point |
 |---|---|---|
 | One action per press: `POST /api/rows/{subject}/actions` with `{ op, ...args, requestId }` | `ActArgs` (`page-state.ts:66`), `ActResponse` (`page-state.ts:99`) | `src/page/hub-writes.ts:101-130` (called from `src/page/api.ts:82`) |
-| Preference writes `PUT /api/prefs/{key}` (retried, latest value only) | `{ value: string }` | `src/page/pref-sender.ts`, `src/page/api.ts:95` |
+| Preference writes `PUT /api/me/prefs/{key}` (retried, latest value only) | `{ value: string }` | `src/page/pref-sender.ts`, `src/page/api.ts:95` |
 | Ack and New writes `POST /api/rows/seen` | `{ kind, entries }` | `src/page/seen-sender.ts`, `src/page/hub-writes.ts:138` |
 | Visibility heartbeat `POST /api/presence` every 20 s | `{ clientId, visible }` | `src/page/presence.ts:54` |
 | Settings writes (templates, model-select, limits, repos, autostart-repos) and Setup writes | JSON bodies, no schema | `src/page/settings-api.ts`, `src/page/setup-api.ts` |
@@ -208,7 +208,7 @@ Other deletion candidates:
 ## Questions for James
 
 1. Should the hub send `presentation.actor`, `list`, `urgent`, `word`, `tone` and `action.label/tip/href` (client-api-usage.md P1-P25), so the page stops deriving them?
-2. Should the page read preferences only through `/api/prefs` and drop `localStorage` (13 key families), accepting a flash of default theme on first paint?
+2. Should the page read preferences only through `/api/me/prefs` and drop `localStorage` (13 key families), accepting a flash of default theme on first paint?
 3. Should one zod-free or valibot schema module validate `GET /api/rows`, the stream events and the action response, replacing the 32 casts?
 4. Is the row cache `picker:cache` (megabytes in `localStorage`) worth keeping, given the hub answers `GET /api/rows` on load?
 5. Should `GET /api/projects` and `src/page/project-summaries.ts` become one server-computed list the page reads, removing the page copy at `page-state.ts:291`?

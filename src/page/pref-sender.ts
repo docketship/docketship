@@ -14,7 +14,7 @@ function isRefusal(err: unknown): boolean {
 }
 
 /**
- * The page's `PUT /api/prefs/:key` sender (`prefStorage`'s `put` callback). A pref is a whole value, so the queue holds one
+ * The page's `PUT /api/me/prefs/:key` sender (`prefStorage`'s `put` callback). A pref is a whole value, so the queue holds one
  * value per key and a later write replaces an earlier one. One put is in flight at a time, in the order keys were first queued.
  * A key leaves the queue only when its put succeeds with the value still queued; a put that fails leaves it there, and the next attempt waits twice as long as
  * the last (1s, 2s, 4s, up to `PREF_RETRY_MAX_MS`) until a put succeeds. Values live in memory only: a closed tab forgets what it

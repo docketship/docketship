@@ -10,7 +10,7 @@ Size: 2045 source lines in 17 files (1708 in the 12 files of `src/state/`, 337 i
 | Store URL: `config.stateStore.url`, else `DOCKETSHIP_STATE_URL` | `z.object({ url: z.string().min(1) }).optional()` at `src/config/config.ts:194`; env read through `readEnv(env, 'STATE_URL')` | `packages/hub/src/serve-live.ts:448` |
 | Scheme dispatch (`sqlite:<path>`, `memory:`) | string; any other scheme throws `unsupported state store scheme "<scheme>"; use sqlite:<path>` | `src/state/open-state-store.ts:6` |
 | `StateStore` calls from every shared-state module (ledger, prefs, start queue, GitHub mirror, thread state, effect claims, story budget, post-merge claim, token samples, activity) | interfaces `KeyValue` (`state-store.ts:31`), `RecordSets` (`:46`), `ChangeLog` (`:58`), `Leases` (`:89`), joined as `StateStore` (`:125`) | `src/state/sqlite-state-store.ts:25`, `src/state/memory-state-store.ts:4` |
-| `POST /api/prefs` (key in the body), `GET /api/prefs`, `GET /api/rows/seen`, `PATCH /api/rows/seen/{login}` | JSON body `{ key, value }`, `{ kind, entries }` | `packages/hub/src/settings-services.ts:96,92`, `packages/hub/src/seen-service.ts:32,44` |
+| `POST /api/me/prefs` (key in the body), `GET /api/me/prefs`, `GET /api/rows/seen`, `PATCH /api/rows/seen/{login}` | JSON body `{ key, value }`, `{ kind, entries }` | `packages/hub/src/settings-services.ts:96,92`, `packages/hub/src/seen-service.ts:32,44` |
 | `prefs.json`, `reviewed.json` | `z.record(z.string(), z.string())` through `JsonMapStore` | `src/state/json-map-store.ts:17` |
 
 ## Outputs
@@ -20,7 +20,7 @@ Size: 2045 source lines in 17 files (1708 in the 12 files of `src/state/`, 337 i
 | sqlite tables `kv`, `records`, `log` in the file a `sqlite:<path>` store URL names | DDL at `src/state/sqlite-state-store.ts:9-11` | `src/state/sqlite-state-store.ts:25`, opened through `openStateStore` at `packages/hub/src/serve-live.ts:461` |
 | JSON files via temp file, fsync and rename | `writeJson(path, value, { mode? })` | `src/state/json-file.ts:12` |
 | Corrupt JSON set aside as `<path>.corrupt-<epoch ms>` | `readJsonOrQuarantine` | `src/state/json-file.ts:39` |
-| `GET /api/prefs`, `GET /api/rows/seen` responses | `Record<string, string>`, `SeenSnapshot` | `packages/hub/src/settings-services.ts:92`, `packages/hub/src/seen-service.ts:32` |
+| `GET /api/me/prefs`, `GET /api/rows/seen` responses | `Record<string, string>`, `SeenSnapshot` | `packages/hub/src/settings-services.ts:92`, `packages/hub/src/seen-service.ts:32` |
 | Store health (`up`/`down`) on the page banner | `StoreHealth` from `probeStore` (`src/state/store-health.ts:63`) | `storeProbeOf` `src/state/store-health.ts:92` |
 
 ## Formats

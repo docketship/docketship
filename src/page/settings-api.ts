@@ -95,11 +95,11 @@ export const settingsApi: SettingsApi = {
     if (hub !== null) return hub.removeTemplate(action)
     await call(`/api/templates/${action}`, 'DELETE')
   },
-  loadPrefs: async () => pageHubSettings()?.loadPrefs() ?? ((await call('/api/prefs', 'GET')).json() as Promise<Record<string, string>>),
+  loadPrefs: async () => pageHubSettings()?.loadPrefs() ?? ((await call('/api/me/prefs', 'GET')).json() as Promise<Record<string, string>>),
   savePref: async (key, value) => {
     const hub = pageHubSettings()
     if (hub !== null) return hub.savePref(key, value)
-    await call(`/api/prefs/${encodeURIComponent(key)}`, 'PUT', { value })
+    await call(`/api/me/prefs/${encodeURIComponent(key)}`, 'PUT', { value })
   },
   // #2361: the theme sync and the tailnet addresses are machine facts; the hub reads them through the agent when the page has one.
   syncTheme: async () => hubMachine()?.syncTheme() ?? ((await call('/api/theme-setup', 'POST')).json() as Promise<ThreadResult>),

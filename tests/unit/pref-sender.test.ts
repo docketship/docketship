@@ -4,9 +4,9 @@ import { createPrefSender, PREF_RETRY_MAX_MS } from '../../src/page/pref-sender.
 import { HttpFailure } from '../../src/page/retry-after.js'
 import { memoryStorage } from '../helpers/memory-storage.js'
 
-// #917: a PUT /api/prefs/:key that fails is retried with backoff, so a view or selection survives a bridge blip.
+// #917: a PUT /api/me/prefs/:key that fails is retried with backoff, so a view or selection survives a bridge blip.
 
-/** The bridge's `PUT /api/prefs/:key`: `down` makes every put fail, as it does while the bridge restarts or is too slow to answer. */
+/** The bridge's `PUT /api/me/prefs/:key`: `down` makes every put fail, as it does while the bridge restarts or is too slow to answer. */
 function fakeBridge() {
   const prefs: Record<string, string> = {}
   const puts: Array<{ key: string; value: string; ok: boolean }> = []
@@ -19,7 +19,7 @@ function fakeBridge() {
     save: async (key: string, value: string): Promise<void> => {
       at.push(Date.now())
       puts.push({ key, value, ok: !bridge.down })
-      if (bridge.down) throw new Error(`PUT /api/prefs/${key} failed: 502`)
+      if (bridge.down) throw new Error(`PUT /api/me/prefs/${key} failed: 502`)
       prefs[key] = value
     },
   }
@@ -110,7 +110,7 @@ describe('a failed preference save is retried', () => {
     const save = vi.fn(async (key: string, value: string) => {
       if (save.mock.calls.length === 1) {
         await gate
-        throw new Error('PUT /api/prefs failed: 502')
+        throw new Error('PUT /api/me/prefs failed: 502')
       }
       await bridge.save(key, value)
     })

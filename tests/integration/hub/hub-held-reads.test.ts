@@ -1,4 +1,4 @@
-// docketship#2762: the page's seven slow reads (`/api/limits/providers`, `/api/system/health`, `/api/prefs`, `/api/system/activity`, `/api/views`, `/api/me/viewer`, `/api/system/updater`) answer from state the hub holds.
+// docketship#2762: the page's seven slow reads (`/api/limits/providers`, `/api/system/health`, `/api/me/prefs`, `/api/system/activity`, `/api/views`, `/api/me/viewer`, `/api/system/updater`) answer from state the hub holds.
 // Every store call and every source behind them takes SLOW_MS here, the way Redis on Alpha does while the hub is busy. After one cold read each, a read returns in well under that, and a source
 // that changed shows on a later read once the background refresh has finished. A browser reads on its session cookie, so each request here carries one.
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ const REPO = 'acme/app'
 const START = Date.parse('2026-11-07T12:00:00.000Z')
 const SLOW_MS = 400
 const FAST_MS = 300
-const READS = ['/api/limits/providers?project=%2Fwork%2Fapp', '/api/system/health', '/api/prefs', '/api/system/activity', '/api/views', '/api/me/viewer', '/api/system/updater'] as const
+const READS = ['/api/limits/providers?project=%2Fwork%2Fapp', '/api/system/health', '/api/me/prefs', '/api/system/activity', '/api/views', '/api/me/viewer', '/api/system/updater'] as const
 
 const hubs: RunningHub[] = []
 afterEach(async () => {
@@ -95,19 +95,19 @@ describe('the page reads answer from held state (#2762)', () => {
 
   it('shows a changed pref on a later read, after the background refresh, and a pref write shows at once', async () => {
     const rig = await start()
-    expect(await (await rig.get('/api/prefs')).json()).toEqual({})
+    expect(await (await rig.get('/api/me/prefs')).json()).toEqual({})
     rig.slow.arm()
     rig.clock.at += 60 * 60_000
     await rig.raw.putRecords('prefs', { 'picker.runtimeMode': { value: 'auto' } })
-    expect(await (await rig.get('/api/prefs')).json()).toEqual({})
+    expect(await (await rig.get('/api/me/prefs')).json()).toEqual({})
     let seen: unknown = {}
     for (let i = 0; i < 40 && Object.keys(seen as object).length === 0; i += 1) {
       await sleep(100)
-      seen = await (await rig.get('/api/prefs')).json()
+      seen = await (await rig.get('/api/me/prefs')).json()
     }
     expect(seen).toEqual({ 'picker.runtimeMode': 'auto' })
-    const write = await fetch(`${rig.hub.url}/api/prefs`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'picker.model', value: 'opus' }) })
+    const write = await fetch(`${rig.hub.url}/api/me/prefs`, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'picker.model', value: 'opus' }) })
     expect(write.status).toBe(201)
-    expect(await (await rig.get('/api/prefs')).json()).toEqual({ 'picker.runtimeMode': 'auto', 'picker.model': 'opus' })
+    expect(await (await rig.get('/api/me/prefs')).json()).toEqual({ 'picker.runtimeMode': 'auto', 'picker.model': 'opus' })
   })
 })

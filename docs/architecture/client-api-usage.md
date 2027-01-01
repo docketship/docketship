@@ -19,7 +19,7 @@ Scope: `src/page/` (78 TypeScript files, 10,891 lines) and `src/frame/` (12 Type
 | Calls validated by a schema library (zod or similar) | 0 (`rg "from 'zod'" src/page src/frame` finds nothing) |
 | Client paths missing from `bridge.yaml` (deleted in #2368) | 0; `GET /frame.json` and `POST /autostart` belong to the frame server |
 
-The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8` and `src/page/views-api.ts:27` are copies: each builds the JSON request through `fetchThroughRestart`, throws `new Error(message)` on a non-2xx answer, and returns the `Response`. `GET /api/prefs`, `PUT /api/prefs/{key}` and `GET /api/me/viewer` each have two call sites in different files (`api.ts:150-151` and `settings-api.ts:33-34`; `settings-api.ts:35` and `views-api.ts:47`).
+The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8` and `src/page/views-api.ts:27` are copies: each builds the JSON request through `fetchThroughRestart`, throws `new Error(message)` on a non-2xx answer, and returns the `Response`. `GET /api/me/prefs`, `PUT /api/me/prefs/{key}` and `GET /api/me/viewer` each have two call sites in different files (`api.ts:150-151` and `settings-api.ts:33-34`; `settings-api.ts:35` and `views-api.ts:47`).
 
 ## Calls
 
@@ -36,8 +36,8 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | POST | `/api/errors/fix` | `src/page/api.ts:88` | ThreadResult | `as` cast |
 | page | POST | `/api/refresh` | `src/page/api.ts:89` | none | body not read |
 | page | GET | `/api/limits/providers?project=` | `src/page/api.ts:90` | ProvidersPayload | `as` cast |
-| page | GET | `/api/prefs` | `src/page/api.ts:91` | Record<string, string> | `as` cast |
-| page | PUT | `/api/prefs/{key}` | `src/page/api.ts:95` | none | body not read |
+| page | GET | `/api/me/prefs` | `src/page/api.ts:91` | Record<string, string> | `as` cast |
+| page | PUT | `/api/me/prefs/{key}` | `src/page/api.ts:95` | none | body not read |
 | page | GET | hub `/api/rows/seen` | `src/page/hub-writes.ts:71` (called from `src/page/api.ts:97`) | SeenSnapshot | `as` cast |
 | page | PATCH | hub `/api/rows/seen/{login}` | `src/page/hub-writes.ts:138` (called from `src/page/api.ts:98`) | none | body not read |
 | page | GET | `/api/projects` | `src/page/settings-api.ts:24` | { projects: ProjectSummary[] } | `as` cast |
@@ -45,8 +45,8 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | GET | hub `/api/rows?project=` | `src/page/settings-api.ts` | PageRowsPayload | `as` cast |
 | page | PUT | `/api/templates/{action}` | `src/page/settings-api.ts:31` | none | body not read |
 | page | DELETE | `/api/templates/{action}` | `src/page/settings-api.ts:32` | none | body not read |
-| page | GET | `/api/prefs` | `src/page/settings-api.ts:33` | Record<string, string> | `as` cast |
-| page | PUT | `/api/prefs/{key}` | `src/page/settings-api.ts:34` | none | body not read |
+| page | GET | `/api/me/prefs` | `src/page/settings-api.ts:33` | Record<string, string> | `as` cast |
+| page | PUT | `/api/me/prefs/{key}` | `src/page/settings-api.ts:34` | none | body not read |
 | page | GET | `/api/me/viewer` | `src/page/settings-api.ts:35` | ReturnType<SettingsApi['viewer']> | `as` cast |
 | page | GET | `/api/tailnet-access` | `src/page/settings-api.ts:36` | TailnetAccess | `as` cast |
 | page | GET | `/api/model-select` | `src/page/settings-api.ts:37` | ReturnType<SettingsApi['modelSelect']> | `as` cast |
@@ -88,7 +88,7 @@ Notes on the table:
 
 - A guard in the frame checks top-level fields only. `isRowsBody` (`src/frame/serve.ts:86`) checks `rows`, `health.asOf`, `health.unreachable` and `health.environmentLabels`, then `buildFrame` reads `row.state`, `row.closes` and `row.blockedBy` unchecked (`src/frame/build-frame.ts:110-111`, `src/frame/problems.ts:42-44`).
 - `POST /api/limits:autostart` is called from the frame server (`src/frame/serve.ts:267`) on behalf of a kiosk browser `POST /autostart` at `src/frame/serve.ts:254`. No file under `src/frame/page/` posts to `/autostart` (`rg -n autostart src/frame/page` finds no match), so the frame's one write route has no in-repo browser caller.
-- `GET /api/repos/{owner}/{name}` is called as `/api/repos/${repo}` (`src/page/settings-api.ts:94`) with the repo name unencoded. The prefs call encodes its key as `/api/prefs/${encodeURIComponent(key)}` (`src/page/settings-api.ts:67`).
+- `GET /api/repos/{owner}/{name}` is called as `/api/repos/${repo}` (`src/page/settings-api.ts:94`) with the repo name unencoded. The prefs call encodes its key as `/api/me/prefs/${encodeURIComponent(key)}` (`src/page/settings-api.ts:67`).
 - The error envelope differs by route: the action route answers `{ reason }` on 409 and `{ error }` elsewhere (`src/page/api.ts:29-34`); the other two `call()` copies read only `error` (`settings-api.ts:15`, `views-api.ts:34`).
 
 ## Routes the frame server answers itself
@@ -151,18 +151,18 @@ The page reads and writes `localStorage` through a `Storage` interface and mirro
 |---|---|---|---|
 | `src/page/page-state.ts:157-160` | `defaultStorage()` returns `localStorage`, or a no-op store when it is undefined | all keys below | none by itself |
 | `src/page/main.tsx:42-45` | `Object.keys(localStorage)` sweeps every key into the initial snapshot | every key | seeds `prefStorage` |
-| `src/page/pref-storage.ts:31-53` | `mirror.setItem` on every write; `put` sends `PUT /api/prefs/{key}` except for `picker:cache` (`:44`) | every key | `/api/prefs` |
+| `src/page/pref-storage.ts:31-53` | `mirror.setItem` on every write; `put` sends `PUT /api/me/prefs/{key}` except for `picker:cache` (`:44`) | every key | `/api/me/prefs` |
 | `src/page/payload-cache.ts:50,69` | read and write of the full row payload | `picker:cache` | none (browser only, by design, `pref-storage.ts:44`) |
 | `src/page/ack-store.ts:20,45,64,69` | acks and per-project baselines | `picker:acks`, `picker:ack-projects` | `/api/rows/seen` (`seen-sender.ts`) |
 | `src/page/new-clicked-store.ts:16,24,33,41` | New markers | `picker:newClicked`, `picker:newCleared` | `/api/rows/seen` |
-| `src/page/theme-pref.ts:34-35,44,51,61,68-69` | theme, appearance and last T3 theme | `picker.theme`, `picker.appearance`, `picker.t3Theme` | `/api/prefs` | (deleted in the v2 cutover)
-| `src/page/components/theme-picker.tsx:144,154,158` | writes `THEME_KEY` and `APPEARANCE_KEY` directly, not through `saveThemePref` | `picker.theme`, `picker.appearance` | `/api/prefs` |
+| `src/page/theme-pref.ts:34-35,44,51,61,68-69` | theme, appearance and last T3 theme | `picker.theme`, `picker.appearance`, `picker.t3Theme` | `/api/me/prefs` | (deleted in the v2 cutover)
+| `src/page/components/theme-picker.tsx:144,154,158` | writes `THEME_KEY` and `APPEARANCE_KEY` directly, not through `saveThemePref` | `picker.theme`, `picker.appearance` | `/api/me/prefs` |
 | `src/page/theme-bootstrap.ts:16` | inline script in the HTML head reads `localStorage.getItem('picker.theme')` and `'picker.appearance'` before first paint | same | none |
-| `src/page/project-select.ts:35,53` | project selection | `picker.projects` | `/api/prefs` |
-| `src/page/view-pref.ts:15,20,28,33,38,43,50,54` | group-by, view, view epic, row log toggle | `picker.groupBy`, `picker.view`, `picker.viewEpic`, `picker.rowLog` | `/api/prefs` |
-| `src/page/provider-pref.ts:102,114,118,139,143,148,154` | model selection and runtime mode | `picker.modelSelection`, `picker.runtimeMode` | `/api/prefs` | (deleted in the v2 cutover)
-| `src/page/environment-pref.ts:25,31` | start environment per repo | `startEnvironment:<repo>` | `/api/prefs` |
-| `src/page/page-state.ts:447` | `storage.setItem` of every pref the hub returns, except seen keys | all non-seen keys | reads `/api/prefs` |
+| `src/page/project-select.ts:35,53` | project selection | `picker.projects` | `/api/me/prefs` |
+| `src/page/view-pref.ts:15,20,28,33,38,43,50,54` | group-by, view, view epic, row log toggle | `picker.groupBy`, `picker.view`, `picker.viewEpic`, `picker.rowLog` | `/api/me/prefs` |
+| `src/page/provider-pref.ts:102,114,118,139,143,148,154` | model selection and runtime mode | `picker.modelSelection`, `picker.runtimeMode` | `/api/me/prefs` | (deleted in the v2 cutover)
+| `src/page/environment-pref.ts:25,31` | start environment per repo | `startEnvironment:<repo>` | `/api/me/prefs` |
+| `src/page/page-state.ts:447` | `storage.setItem` of every pref the hub returns, except seen keys | all non-seen keys | reads `/api/me/prefs` |
 
 File reads in the frame: `src/frame/serve.ts:7-8,180,310` read the asset files and the kiosk token file (`readFileSync(tokenArg ?? DEFAULT_TOKEN_FILE)`). `src/frame/build-bundle.ts:4` copies files at build time. These run in the frame server process, not in a browser.
 
