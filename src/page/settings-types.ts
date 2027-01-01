@@ -50,9 +50,9 @@ export interface SettingsApi {
   remove(action: string): Promise<void>
   /** Rejects with the bridge's message, which names an unknown variable. */
   preview(action: string, id: string, text: string): Promise<{ text: string; source: TemplateSourceName }>
-  /** #411: `GET /api/prefs`, the bridge's preference map. */
+  /** #411: `GET /api/me/prefs`, the bridge's preference map. */
   loadPrefs(): Promise<Record<string, string>>
-  /** #411: `PUT /api/prefs/:key`. */
+  /** #411: `PUT /api/me/prefs/:key`. */
   savePref(key: string, value: string): Promise<void>
   /** #1863: `POST /api/theme-setup`, the "Match T3" entry of the Theme select. Absent in a fake that has no sync; the entry then appears only after a report is saved. */
   syncTheme?(): Promise<ThreadResult>

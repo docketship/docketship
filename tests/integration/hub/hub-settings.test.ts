@@ -84,70 +84,76 @@ async function bridgePrefs(shared: StateStore) {
   return prefs
 }
 
-describe('GET /api/prefs', () => {
+describe('GET /api/me/prefs', () => {
   it('answers the flat key to value map a bridge stored in the shared prefs set', async () => {
     const r = await rig()
     await r.shared.putRecords('prefs', { 'picker.runtimeMode': { value: 'auto' }, 'repos:disabled': { value: '["a/b"]' } })
-    const res = await get(r, '/api/prefs')
+    const res = await get(r, '/api/me/prefs')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ 'picker.runtimeMode': 'auto', 'repos:disabled': '["a/b"]' })
   })
 
   it('answers an empty map when the shared set holds none', async () => {
     const r = await rig()
-    expect(await (await get(r, '/api/prefs')).json()).toEqual({})
+    expect(await (await get(r, '/api/me/prefs')).json()).toEqual({})
   })
 
   it('answers 401 without the bearer token', async () => {
     const r = await rig()
-    expect((await fetch(`${r.base}/api/prefs`)).status).toBe(401)
+    expect((await fetch(`${r.base}/api/me/prefs`)).status).toBe(401)
+  })
+
+  it('no longer serves the top-level /api/prefs path (#96)', async () => {
+    const r = await rig()
+    expect((await get(r, '/api/prefs')).status).toBe(404)
+    expect((await post(r, '/api/prefs', { key: 'a', value: 'b' })).status).toBe(404)
   })
 })
 
-describe('POST /api/prefs', () => {
+describe('POST /api/me/prefs', () => {
   it('writes the key into the shared prefs set, so a bridge reads the value and the change log names the key', async () => {
     const r = await rig()
     const prefs = await bridgePrefs(r.shared)
-    const res = await post(r, '/api/prefs', { key: 'picker.modelSelection', value: '{"instanceId":"claude"}' })
+    const res = await post(r, '/api/me/prefs', { key: 'picker.modelSelection', value: '{"instanceId":"claude"}' })
     expect(res.status).toBe(201)
     expect(await res.json()).toEqual({ key: 'picker.modelSelection', value: '{"instanceId":"claude"}' })
     expect(await r.shared.getRecords('prefs', ['picker.modelSelection'])).toEqual({ 'picker.modelSelection': { value: '{"instanceId":"claude"}' } })
     await expect.poll(() => prefs.all()['picker.modelSelection'], { timeout: 3000 }).toBe('{"instanceId":"claude"}')
     // The write is visible to the next read of the hub too.
-    expect(await (await get(r, '/api/prefs')).json()).toEqual({ 'picker.modelSelection': '{"instanceId":"claude"}' })
+    expect(await (await get(r, '/api/me/prefs')).json()).toEqual({ 'picker.modelSelection': '{"instanceId":"claude"}' })
   })
 
   it('writes a key that contains a colon, which a path id could not carry', async () => {
     const r = await rig()
-    const res = await post(r, '/api/prefs', { key: 'startEnvironment:acme/app', value: 'local' })
+    const res = await post(r, '/api/me/prefs', { key: 'startEnvironment:acme/app', value: 'local' })
     expect(res.status).toBe(201)
     expect(await r.shared.getRecords('prefs', ['startEnvironment:acme/app'])).toEqual({ 'startEnvironment:acme/app': { value: 'local' } })
   })
 
   it.each(['autostart:repos', 'settings:thread-limits'])('refuses %s with a 400 that names its own route, and stores nothing', async (key) => {
     const r = await rig()
-    const res = await post(r, '/api/prefs', { key, value: '[]' })
+    const res = await post(r, '/api/me/prefs', { key, value: '[]' })
     expect(res.status).toBe(400)
     expect(await r.shared.getAllRecords('prefs')).toEqual({})
   })
 
   it('answers 400 for a body with no value string', async () => {
     const r = await rig()
-    expect((await post(r, '/api/prefs', { key: 'a' })).status).toBe(400)
-    expect((await post(r, '/api/prefs', { value: 'a' })).status).toBe(400)
-    expect((await post(r, '/api/prefs', { key: 'a', value: 3 })).status).toBe(400)
+    expect((await post(r, '/api/me/prefs', { key: 'a' })).status).toBe(400)
+    expect((await post(r, '/api/me/prefs', { value: 'a' })).status).toBe(400)
+    expect((await post(r, '/api/me/prefs', { key: 'a', value: 3 })).status).toBe(400)
   })
 
   it('does not store the page cache key, as the bridge drops it', async () => {
     const r = await rig()
-    const res = await post(r, '/api/prefs', { key: 'picker:cache', value: 'x'.repeat(100) })
+    const res = await post(r, '/api/me/prefs', { key: 'picker:cache', value: 'x'.repeat(100) })
     expect(res.status).toBe(201)
     expect(await r.shared.getAllRecords('prefs')).toEqual({})
   })
 
   it('answers 403 when the hub runs read-only, and stores nothing', async () => {
     const r = await rig({ allowCommands: false })
-    const res = await post(r, '/api/prefs', { key: 'a', value: 'b' })
+    const res = await post(r, '/api/me/prefs', { key: 'a', value: 'b' })
     expect(res.status).toBe(403)
     expect(await r.shared.getAllRecords('prefs')).toEqual({})
   })

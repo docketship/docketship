@@ -65,6 +65,8 @@ A row with no `yes` is open to the shared bearer alone.
 | `machines:journey` | yes |  | yes |  |
 | `machines:probe` | yes |  | yes |  |
 | `machines:revoke` | yes |  |  |  |
+| `me/prefs:create` | yes |  | yes |  |
+| `me/prefs:find` | yes | yes | yes | yes |
 | `me/viewer:find` | yes | yes | yes | yes |
 | `merge-lane:find` | yes | yes | yes |  |
 | `merge-lane:pause` | yes |  | yes |  |
@@ -75,8 +77,6 @@ A row with no `yes` is open to the shared bearer alone.
 | `order:get` | yes | yes | yes |  |
 | `order:update` | yes |  | yes |  |
 | `policy-ceiling:find` | yes | yes | yes |  |
-| `prefs:create` | yes |  | yes |  |
-| `prefs:find` | yes | yes | yes | yes |
 | `projects:find` | yes | yes | yes | yes |
 | `recurring:find` | yes | yes | yes |  |
 | `replay/stats:find` | yes | yes | yes |  |

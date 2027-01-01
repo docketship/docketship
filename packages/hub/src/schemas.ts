@@ -1524,7 +1524,7 @@ export const serviceSchemas = {
     get: { result: OrderViewSchema, idSchema: OrderRepoSchema, idName: 'repo', summary: 'The priority order of a repo\'s epics and stories, brought in line with its open issues, with each epic and story\'s title and open blockers' },
     update: { data: OrderWriteSchema, result: OrderViewSchema, idSchema: OrderRepoSchema, idName: 'repo', summary: 'Store a repo\'s priority order in `story-order:<repo>`; 409 for a stale `version`, 422 for a story ranked above an open story that blocks it' },
   },
-  prefs: {
+  'me/prefs': {
     find: { query: z.strictObject({}), result: PrefsMapSchema, summary: 'The shared prefs the bridges and the page keep, as a flat key to value map' },
     create: { data: PrefWriteSchema, result: PrefWrittenSchema, summary: 'Write one pref into the shared store, where each bridge reads it; the keys a Settings route owns answer 400' },
   },

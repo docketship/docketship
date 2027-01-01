@@ -190,7 +190,7 @@ The owner set these on 2026-11-05:
 |---|---|
 | `/api/rows` | `rows`, `rows/stream`, `rows/{subject}/actions`, `rows/{id}/log`, `rows/{id}/path`, `rows/{subject}/marker-writes`, `rows/seen`, `rows/bindings` |
 | `/api/views` | `views`, `views/{name}`, `views/{name}/publish` |
-| `/api/me` | `prefs`, `prefs/{key}`, `me/viewer`, `presence` |
+| `/api/me` | `me/prefs`, `me/prefs/{key}`, `me/viewer`, `presence` |
 | `/api/repos` | `repos`, `repos/{owner}/{name}`, `autostart-repos`, `projects` |
 | `/api/templates` | `templates`, `templates/{action}`, `templates/{action}/preview` |
 | `/api/limits` | `limits`, `limits/autostart`, `budget/turn`, `model-select`, `limits/providers`; `limits/usage` goes with the peer bridge |

@@ -1,9 +1,9 @@
 /**
- * The prefs keys a bridge route owns. The generic `PUT /api/prefs/:key` answers 400 for each of them, so a page must never send one.
+ * The prefs keys a bridge route owns. The generic `PUT /api/me/prefs/:key` answers 400 for each of them, so a page must never send one.
  * No zod or node imports here: `src/page/main.tsx` bundles this module for the browser.
  */
 
-/** The prefs keys every Settings card writes under; the generic `PUT /api/prefs/:key` route refuses them. */
+/** The prefs keys every Settings card writes under; the generic `PUT /api/me/prefs/:key` route refuses them. */
 export const SETTINGS_KEY_PREFIX = 'settings:'
 
 /** The hooks card's switch: `hooks:gh-app-write` reads `off` to let a `gh` write post on the owner's login again. Unset reads as on, the default the hook ships with. */
@@ -29,7 +29,7 @@ export const REPO_OFF_AT_PREFIX = 'repo-off-at:'
 /** The key a repo's switched-off time is stored under. */
 export const repoOffAtKey = (repo: string): string => `${REPO_OFF_AT_PREFIX}${repo.toLowerCase()}`
 
-/** True for a key that `GET /api/prefs` returns but `PUT /api/prefs/:key` refuses. */
+/** True for a key that `GET /api/me/prefs` returns but `PUT /api/me/prefs/:key` refuses. */
 export function isRouteOwnedPrefKey(key: string): boolean {
   return key === AUTOSTART_REPOS_KEY || key.startsWith(SETTINGS_KEY_PREFIX) || key.startsWith(STORY_ORDER_PREFIX) || key.startsWith(REPO_OFF_AT_PREFIX)
 }

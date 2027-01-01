@@ -36,7 +36,7 @@ describe('docketship request-times', () => {
     const log = logWith([
       line(5 * MINUTE, '/api/me/viewer', 40),
       line(10 * MINUTE, '/api/projects', 2100),
-      line(20 * MINUTE, '/api/prefs', 15),
+      line(20 * MINUTE, '/api/me/prefs', 15),
       line(30 * MINUTE, '/api/rows', 9000),
       line(90 * MINUTE, '/api/me/viewer', 8000),
       'loop-delay: ms=1500',

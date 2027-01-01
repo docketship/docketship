@@ -32,10 +32,10 @@ export function currentLocalStorageSnapshot(mirror: AckStorage): Record<string, 
 /**
  * PICKER-54: an `AckStorage`-shaped adapter (duck-typed, so it also satisfies
  * `project-select.ts`'s `Storage`) backed by an in-memory map seeded from the bridge's own
- * `GET /api/prefs` snapshot (`initial`). `setItem` writes through to `mirror` (the real
+ * `GET /api/me/prefs` snapshot (`initial`). `setItem` writes through to `mirror` (the real
  * `localStorage`-backed `defaultStorage()`, so a same-origin repeat visit's fast cached-paint
  * path, which this adapter does not replace, still sees the latest value; see `main.tsx`'s
- * cached branch) and fires `put` (a `PUT /api/prefs/:key` call) in the background.
+ * cached branch) and fires `put` (a `PUT /api/me/prefs/:key` call) in the background.
  *
  * #896: with `seen` given, the acks and the two New-marker sets keep the whole value in memory but leave the prefs: `seen` gets only
  * the keys a write changed (`POST /api/rows/seen`), so a tab loaded earlier cannot erase another tab's keys. `applySeen` merges the

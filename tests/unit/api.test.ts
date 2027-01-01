@@ -213,7 +213,7 @@ describe('reads', () => {
     try {
       fetchMock.mockResolvedValue(new Response('the bridge is restarting', { status: 503, headers: { 'retry-after': '3' } }))
       const pending = api.loadPrefs()
-      const settled = expect(pending).rejects.toThrow(`GET ${HUB_URL}/api/prefs failed: 503 (the hub is restarting; retry in a minute)`)
+      const settled = expect(pending).rejects.toThrow(`GET ${HUB_URL}/api/me/prefs failed: 503 (the hub is restarting; retry in a minute)`)
       await vi.advanceTimersByTimeAsync(90_000)
       await settled
       await vi.advanceTimersByTimeAsync(60_000)
@@ -225,7 +225,7 @@ describe('reads', () => {
 
   it('a 503 with no Retry-After throws at once with one request', async () => {
     fetchMock.mockResolvedValueOnce(new Response('nope', { status: 503 }))
-    await expect(api.loadPrefs()).rejects.toThrow(`GET ${HUB_URL}/api/prefs failed: 503`)
+    await expect(api.loadPrefs()).rejects.toThrow(`GET ${HUB_URL}/api/me/prefs failed: 503`)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -281,14 +281,14 @@ describe('reads', () => {
     expect(init.method).toBe('GET')
   })
 
-  it('loadPrefs() GETs the hub /api/prefs and savePref() POSTs a {key, value} body to it', async () => {
+  it('loadPrefs() GETs the hub /api/me/prefs and savePref() POSTs a {key, value} body to it', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ 'picker.groupBy': 'epic' }))
     await expect(api.loadPrefs()).resolves.toEqual({ 'picker.groupBy': 'epic' })
-    expect(firstCall()).toMatchObject({ path: `${HUB_URL}/api/prefs`, authorization: 'Bearer hub-token' })
+    expect(firstCall()).toMatchObject({ path: `${HUB_URL}/api/me/prefs`, authorization: 'Bearer hub-token' })
     fetchMock.mockClear()
     fetchMock.mockResolvedValueOnce(jsonResponse({ key: 'picker.groupBy', value: 'epic' }, 201))
     await api.savePref('picker.groupBy', 'epic')
-    expect(firstCall()).toEqual({ path: `${HUB_URL}/api/prefs`, method: 'POST', contentType: 'application/json', authorization: 'Bearer hub-token', body: { key: 'picker.groupBy', value: 'epic' } })
+    expect(firstCall()).toEqual({ path: `${HUB_URL}/api/me/prefs`, method: 'POST', contentType: 'application/json', authorization: 'Bearer hub-token', body: { key: 'picker.groupBy', value: 'epic' } })
   })
 })
 
@@ -355,7 +355,7 @@ describe('transport failures', () => {
       unanswered: true,
     })
     fetchMock.mockResolvedValueOnce(new Response('', { status: 504 }))
-    await expect(api.loadPrefs()).rejects.toThrow(`GET ${HUB_URL}/api/prefs failed: 504 (the hub did not answer in time`)
+    await expect(api.loadPrefs()).rejects.toThrow(`GET ${HUB_URL}/api/me/prefs failed: 504 (the hub did not answer in time`)
   })
 
   it('keeps the error text the bridge sent on a 502 that carries one', async () => {
@@ -376,7 +376,7 @@ describe('a page shell with no hub (docketship#2359)', () => {
     document.head.innerHTML = `<script type="application/json" id="picker-hub-config">${JSON.stringify({ url: HUB_URL, token: 'hub-token' })}</script>`
   })
 
-  it('reads prefs, providers and the updater problem from the bridge and writes a pref with PUT /api/prefs/:key', async () => {
+  it('reads prefs, providers and the updater problem from the bridge and writes a pref with PUT /api/me/prefs/:key', async () => {
     const bridge = await bridgeApi()
     fetchMock.mockResolvedValueOnce(jsonResponse({ 'picker.groupBy': 'epic' }))
     await expect(bridge.loadPrefs()).resolves.toEqual({ 'picker.groupBy': 'epic' })
@@ -387,6 +387,6 @@ describe('a page shell with no hub (docketship#2359)', () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
     await bridge.savePref('picker.groupBy', 'epic')
     const calls = (fetchMock.mock.calls as Array<[string, RequestInit]>).map(([path, init]) => `${init.method ?? 'GET'} ${path}`)
-    expect(calls).toEqual(['GET /api/prefs', 'GET /api/limits/providers?project=%2Fwork%2Fa', 'GET /api/system/updater', 'PUT /api/prefs/picker.groupBy'])
+    expect(calls).toEqual(['GET /api/me/prefs', 'GET /api/limits/providers?project=%2Fwork%2Fa', 'GET /api/system/updater', 'PUT /api/me/prefs/picker.groupBy'])
   })
 })

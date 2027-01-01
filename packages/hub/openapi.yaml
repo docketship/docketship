@@ -39,12 +39,10 @@ tags:
     description: The /api/bugs group
   - name: order
     description: the owner's priority order of a repo's epics and stories, and the write that stores a new one
-  - name: prefs
-    description: The shared prefs the bridges and the page keep, and the write that sets one
+  - name: me
+    description: "The signed-in caller: who is looking and the role that gives them (me/viewer), and the shared prefs the bridges and the page keep with the write that sets one (me/prefs)"
   - name: limits
     description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, and the provider catalog the Start controls offer (limits/providers)
-  - name: me
-    description: "The signed-in caller: who is looking and the role that gives them (me/viewer)"
   - name: projects
     description: The registry projects with the counts of their rows
   - name: touchpoints
@@ -11393,11 +11391,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/prefs:
+  /api/me/prefs:
     get:
       tags:
-        - prefs
-      operationId: prefs.find
+        - me
+      operationId: me.prefs.find
       summary: The shared prefs the bridges and the page keep, as a flat key to value map
       security:
         - cookieAuth: []
@@ -11448,8 +11446,8 @@ paths:
                 $ref: "#/components/schemas/FeathersError"
     post:
       tags:
-        - prefs
-      operationId: prefs.create
+        - me
+      operationId: me.prefs.create
       summary: Write one pref into the shared store, where each bridge reads it; the keys a Settings route owns answer 400
       security:
         - cookieAuth: []

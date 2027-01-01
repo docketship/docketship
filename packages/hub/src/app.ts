@@ -268,10 +268,10 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   views: ['save', 'delete', 'share'],
 }
 
-/** docketship#2229: a write that is a standard method, not a `:verb`: `PATCH /api/rows/seen/{login}`, `POST /api/rows/bindings`, `POST /api/rows/{id}/log`, (docketship#2359) `POST /api/prefs` and (docketship#2952) `PUT /api/order/{repo}`. */
+/** docketship#2229: a write that is a standard method, not a `:verb`: `PATCH /api/rows/seen/{login}`, `POST /api/rows/bindings`, `POST /api/rows/{id}/log`, (docketship#2359) `POST /api/me/prefs` and (docketship#2952) `PUT /api/order/{repo}`. */
 const isCommandWrite = (method: string | undefined, service: string, path: string): boolean => {
   if (method === undefined || method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false
-  return service === 'prefs' || service === 'order' || service === 'api-tokens' || service === 'lessons' || (service === 'rows' && /\/(?:log|bindings|seen\/[^/?]+)\/?(?:\?.*)?$/.test(path))
+  return (service === 'me' && /^\/api\/me\/prefs\/?(?:\?.*)?$/.test(path)) || service === 'order' || service === 'api-tokens' || service === 'lessons' || (service === 'rows' && /\/(?:log|bindings|seen\/[^/?]+)\/?(?:\?.*)?$/.test(path))
 }
 
 /** Every row the hub derives, in pages of the most `find` returns, for the services that summarize them (docketship#2359). */
@@ -799,7 +799,7 @@ export const createHubApp = (options: HubOptions) => {
     'system/activity': frameServices.activity,
     runway: frameServices.runway,
     env: new EnvService(options.env === undefined ? undefined : { ...options.env, issues: (at) => readGithubSnapshot(github, options.rows ?? {}, at).then((snapshot) => snapshot.github.issues) }, (data) => rowsService.askWhy(data), options.githubWrites === undefined ? undefined : { rerun: ciRerunWith(options.githubWrites.gh).rerunRelease, refusal: async (op) => { const gate = options.rows?.roleGate; return gate === undefined ? null : gate.refusal !== undefined ? gate.refusal(op) : gate.cachedRefusal(op) } }),
-    prefs: new PrefsService(options.settings?.readPrefs ?? (async () => ({})), rowWrites === undefined ? undefined : (key, value) => rowWrites.prefs.set(key, value), pageNow),
+    'me/prefs': new PrefsService(options.settings?.readPrefs ?? (async () => ({})), rowWrites === undefined ? undefined : (key, value) => rowWrites.prefs.set(key, value), pageNow),
     'me/viewer': new ViewerService(viewerAccess, pageNow),
     'system/updater': new UpdaterService(options.settings?.updaterProblem ?? (() => null)),
     'system/readiness': readinessService,
