@@ -81,7 +81,7 @@ async function startedGroup(): Promise<{ r: Rig; gh: ReturnType<typeof fakeGh>; 
 async function spendTurns(r: Rig): Promise<{ stop: boolean }> {
   let answer: { stop: boolean } = { stop: false }
   for (let n = 0; n < TURNS; n += 1) {
-    answer = (await (await fetch(`${r.hub.url}/api/budget:turn`, { method: 'POST', headers: auth, body: JSON.stringify({ story: `${REPO}#7` }) })).json()) as { stop: boolean }
+    answer = (await (await fetch(`${r.hub.url}/api/limits/budget:turn`, { method: 'POST', headers: auth, body: JSON.stringify({ story: `${REPO}#7` }) })).json()) as { stop: boolean }
   }
   return answer
 }

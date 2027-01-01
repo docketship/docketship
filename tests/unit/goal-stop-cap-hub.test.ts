@@ -22,7 +22,7 @@ describe('turnRecorderFor (docketship#2363)', () => {
     expect(verdict).toMatchObject({ stop: true, reason: ANSWER.reason })
     expect(fetcher).toHaveBeenCalledTimes(1)
     const [url, init] = fetcher.mock.calls[0] ?? []
-    expect(url).toBe('https://hub.example.test:8975/api/budget:turn')
+    expect(url).toBe('https://hub.example.test:8975/api/limits/budget:turn')
     expect(init?.method).toBe('POST')
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer hub-token')
     expect(JSON.parse(String(init?.body))).toEqual({ story: 'acme/widgets#42' })

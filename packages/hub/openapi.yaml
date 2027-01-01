@@ -11,8 +11,8 @@ tags:
     description: "The hub itself: its version and policy, the page health strip (get health), why it may be behind develop (system/updater), the running-thread counts per machine from the agents' samples (system/activity), the Fix thread an error toast starts (system:fix-error), and a refresh verb"
   - name: repo-settings
     description: The registry repos and the switch that turns each on or off
-  - name: budget
-    description: The /api/budget group
+  - name: limits
+    description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, the provider catalog the Start controls offer (limits/providers), and the story turn the Stop hook counts (limits/budget)
   - name: scorecard
     description: The /api/scorecard group
   - name: rows
@@ -41,8 +41,6 @@ tags:
     description: the owner's priority order of a repo's epics and stories, and the write that stores a new one
   - name: me
     description: "The signed-in caller: who is looking and the role that gives them (me/viewer), and the shared prefs the bridges and the page keep with the write that sets one (me/prefs)"
-  - name: limits
-    description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, and the provider catalog the Start controls offer (limits/providers)
   - name: repos
     description: Mirrored issues and pull requests of allowlisted repos, App installation tokens, and the ordered repos autostart may start in (repos/autostart), and the registry projects with the counts of their rows (repos/projects)
   - name: touchpoints
@@ -1366,12 +1364,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/budget:turn:
+  /api/limits/budget:turn:
     post:
       tags:
-        - budget
-      operationId: budget.turn
-      summary: Count one turn for a story (`owner/repo#N`) in its budget window, as the bridge's POST /api/budget/turn does; answers whether the window has hit a limit
+        - limits
+      operationId: limits.budget.turn
+      summary: Count one turn for a story (`owner/repo#N`) in its budget window, as the bridge's POST /api/limits/budget:turn does; answers whether the window has hit a limit
       security:
         - cookieAuth: []
         - apiToken: []

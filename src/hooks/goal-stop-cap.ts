@@ -4,7 +4,7 @@
 // between them), this hook reads the story's status (its `docketship:status` comment, else the body's legacy marker) from its GitHub issue and, when the marker is parked, prints
 // `{"continue": false}`, which the harness applies over any other hook's `decision: block`. An `active` story is capped only when the thread
 // ends on the settle banner or a `WAITING ON JAMES:` line (docketship#1080); those endings need no issue read.
-// docketship#1073: every Stop also posts one turn for the story to the hub (`POST /api/budget:turn`, docketship#2363); with no hub configured it counts no turn (docketship#4012);
+// docketship#1073: every Stop also posts one turn for the story to the hub (`POST /api/limits/budget:turn`, docketship#2363); with no hub configured it counts no turn (docketship#4012);
 // when the hub answers `stop: true` the story's budget is spent, it has parked the story, and the hook prints `{"continue": false}` whatever the marker reads.
 // A thread that ends on a `WAITING ON...` line after arming a wake (watch_pull_request / t3_background_wait) after its last push is
 // allowed on the first rejection: the wake, not another turn, resumes the work (docketship#887). The marker rule is unchanged.

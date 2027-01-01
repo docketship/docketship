@@ -9,7 +9,7 @@ Size: 800 source lines in 9 files (limits 260, budget 295, tokens 245); tests 12
 |---|---|---|
 | Settings page limits (machine and total thread cap, autostarts per hour, pause time, `peerUrl`) | `ThreadLimits` `src/limits/store.ts:45` from `ThreadLimitsSchema` `:40`; prefs `settings:thread-limits` and `settings:thread-limits:<host>` | `limitsFromPrefs` `src/limits/store.ts:58` |
 | Story spend events (launch, turn, grant, park, one change log per story) | zod entries in a `StateStore` log `story-budget:story:<owner/repo>#<n>` | `createStoryBudget` `src/budget/story-budget.ts:239` |
-| Stop hook turn report (`POST /api/budget:turn`, body `{ story }`) | `TurnAnswerSchema` `src/budget/story-budget.ts:349` on the reply | `hubTurnRecorder` `src/budget/story-budget.ts:359` (caller `src/hooks/goal-stop-cap.ts`), route `packages/hub/openapi.yaml` (`/api/budget:turn`) |
+| Stop hook turn report (`POST /api/limits/budget:turn`, body `{ story }`) | `TurnAnswerSchema` `src/budget/story-budget.ts:349` on the reply | `hubTurnRecorder` `src/budget/story-budget.ts:359` (caller `src/hooks/goal-stop-cap.ts`), route `packages/hub/openapi.yaml` (`/api/limits/budget:turn`) |
 | `cswap list` stdout | free text, ANSI stripped, regex per account line | `parseCswapList` `src/tokens/cswap-parse.ts:54` |
 | Token samples kept in the state store | `TokenSample` `src/tokens/outlook.ts:4` | `readTokenSample` `src/tokens/sample.ts:9` (agent `packages/agent/src/samplers.ts`) |
 | Host load and core count | `LoadReading` `src/limits/load-gate.ts:4`; the agent reads `os.loadavg()` (`packages/agent/src/cli-main.ts:36`) | `loadHoldOf` `src/limits/load-gate.ts:25` |
@@ -22,7 +22,7 @@ Size: 800 source lines in 9 files (limits 260, budget 295, tokens 245); tests 12
 | Thread cap now and autostart slots left | `number`, `number \| null` | `localThreadCap` `:41`, `autostartBudget` `:49` |
 | Budget verdict (limit, spent, budget) and a park (`## Parked` question, GitHub comment, `needs-decision` label) | `BudgetHit` `src/budget/story-budget.ts:17`; gh calls through `issueParker` `:178` | `StoryBudget.check` and `recordTurn` `:220-232` |
 | Frame token outlook (accounts, burn per hour, time left, 7-day warning) | `FrameTokens` `src/tokens/outlook.ts:11`; 503 until a `cswap` sample exists | `tokenOutlook` `src/tokens/outlook.ts:40`, route `GET /api/frame/tokens` (`packages/hub/src/frame-service.ts:87`) |
-| HTTP `GET /api/limits`, `POST /api/limits:save`, `POST /api/limits:reset`, `POST /api/limits:autostart`, `GET /api/limits/{id}` (usage), `POST /api/budget:turn` | JSON | `packages/hub/openapi.yaml:7193,7203,7445,7611,7499,1120`, served by `packages/hub/src/settings-card-services.ts:95` and `packages/hub/src/budget-service.ts` |
+| HTTP `GET /api/limits`, `POST /api/limits:save`, `POST /api/limits:reset`, `POST /api/limits:autostart`, `GET /api/limits/{id}` (usage), `POST /api/limits/budget:turn` | JSON | `packages/hub/openapi.yaml:7193,7203,7445,7611,7499,1120`, served by `packages/hub/src/settings-card-services.ts:95` and `packages/hub/src/budget-service.ts` |
 
 ## Formats
 

@@ -207,7 +207,7 @@ export const SystemHealthQuerySchema = z.strictObject({ project: z.string().opti
 /** The records `system` serves by id. */
 const SystemRecordSchema = z.enum(['health']).describe('`health`: the page header health')
 
-/** docketship#2363: the Stop hook's turn, as the bridge's `POST /api/budget/turn` takes it. */
+/** docketship#2363: the Stop hook's turn, as the bridge's `POST /api/limits/budget:turn` takes it. */
 const BudgetTurnDataSchema = z.strictObject({ story: z.string().regex(/^[\w.-]+\/[\w.-]+#[1-9]\d*$/, 'story: expected owner/repo#N') })
 /** docketship#4162: the scorecard backfill, run inside the hub process so its store writes fire the hub's own `onCommit`. */
 const ScorecardBackfillDataSchema = z.strictObject({
@@ -1382,8 +1382,8 @@ export const serviceSchemas = {
     add: { data: RepoAddSetSchema, result: z.array(RepoSettingSchema), summary: 'Add each repo to the registry (a repo neither the registry nor the GitHub list names answers 400, a hub that cannot write answers 501, a failed registry write 503), switch it on in `repos:disabled`, and answer the list as it stands; `autostart:repos` is left alone' },
   },
   // docketship#2363: the story budget the goal Stop hook posts to. It writes the shared `story-budget:` log, so it is a command verb.
-  budget: {
-    turn: { data: BudgetTurnDataSchema, result: BudgetTurnResultSchema, summary: 'Count one turn for a story (`owner/repo#N`) in its budget window, as the bridge\'s POST /api/budget/turn does; answers whether the window has hit a limit' },
+  'limits/budget': {
+    turn: { data: BudgetTurnDataSchema, result: BudgetTurnResultSchema, summary: 'Count one turn for a story (`owner/repo#N`) in its budget window, as the bridge\'s POST /api/limits/budget:turn does; answers whether the window has hit a limit' },
   },
   // docketship#4162: re-reads each open PR through the hub's own read-back and writes its human commit count; a command verb, since it writes the hub store.
   scorecard: {

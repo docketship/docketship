@@ -9,7 +9,7 @@ The hub replaced the two per-machine bridges (#2368 deleted them). A machine run
 
 | Input | Format | Entry point |
 |---|---|---|
-| Page and CLI requests: `GET /api/rows`, `POST /api/rows/{id}:<verb>` (39 verbs), `/api/system`, `/api/setup`, `/api/repo-settings`, `/api/budget:turn`, `/api/frame/{id}`, `/api/system/activity`, `/api/machine/{id}`, `/api/rows/seen` | 110 paths in OpenAPI, bearer token (`DOCKETSHIP_HUB_TOKEN`) | `packages/hub/openapi.yaml`, `packages/hub/src/app.ts`, `packages/hub/src/auth.ts:5-9` |
+| Page and CLI requests: `GET /api/rows`, `POST /api/rows/{id}:<verb>` (39 verbs), `/api/system`, `/api/setup`, `/api/repo-settings`, `/api/limits/budget:turn`, `/api/frame/{id}`, `/api/system/activity`, `/api/machine/{id}`, `/api/rows/seen` | 110 paths in OpenAPI, bearer token (`DOCKETSHIP_HUB_TOKEN`) | `packages/hub/openapi.yaml`, `packages/hub/src/app.ts`, `packages/hub/src/auth.ts:5-9` |
 | Agent reports and replies over the `/agent-link` WebSocket: `hello`, `registry`, `snapshot`, `changes`, `health`, `reply` | `AgentToHubSchema` (zod, discriminated on `kind`) | `packages/contracts/src/index.ts:378`, `packages/hub/src/agent-link.ts:19` |
 | GitHub webhook frames from the relay Worker | `DeliverySource` | `packages/hub/src/hub-relay.ts` |
 | GitHub reads: issues, pull requests, checks, policy files | `gh` CLI and GitHub App installation tokens | `packages/hub/src/github.ts`, `packages/hub/src/github-read/` |

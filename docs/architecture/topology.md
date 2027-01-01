@@ -193,7 +193,7 @@ The owner set these on 2026-11-05:
 | `/api/me` | `me/prefs`, `me/prefs/{key}`, `me/viewer`, `presence` |
 | `/api/repos` | `repos`, `repos/{owner}/{name}`, `repos/autostart`, `repos/projects` |
 | `/api/templates` | `templates`, `templates/{action}`, `templates/{action}/preview` |
-| `/api/limits` | `limits`, `limits/autostart`, `budget/turn`, `model-select`, `limits/providers`; `limits/usage` goes with the peer bridge |
+| `/api/limits` | `limits`, `limits/autostart`, `limits/budget`, `model-select`, `limits/providers`; `limits/usage` goes with the peer bridge |
 | `/api/setup` | `setup`, `setup/repos/apply`, `setup/repo-setup/apply`, `setup/choices`, `setup/events/sign-in`, `setup/first-view/apply`, `tailnet-access` |
 | `/api/theme` | `host-appearance`, `t3-theme`, `theme-setup`, `t3-theme-report` |
 | `/api/frame` | `frame/closes`, `frame/supply`, `frame/tokens` |
