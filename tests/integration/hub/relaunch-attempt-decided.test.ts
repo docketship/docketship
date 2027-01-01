@@ -88,7 +88,7 @@ describe('docketship#4724: relaunch-attempt in a decided group', () => {
     const { r, rows } = await startedGroup()
     pushAttempts(r, rows, [runningRun, runningRun])
     await until(() => rowOf(r), (v) => v.attempts?.every((a) => a.work.kind === 'working') === true)
-    for (let n = 0; n < TURNS; n += 1) await fetch(`${r.hub.url}/api/budget:turn`, { method: 'POST', headers: auth, body: JSON.stringify({ story: `${REPO}#7` }) })
+    for (let n = 0; n < TURNS; n += 1) await fetch(`${r.hub.url}/api/limits/budget:turn`, { method: 'POST', headers: auth, body: JSON.stringify({ story: `${REPO}#7` }) })
     await until(() => rowOf(r), (v) => v.attempts?.every((a) => a.abandoned === true) === true)
     pushAttempts(r, rows, [failedRun, completedRun])
     const row = await until(() => rowOf(r), (v) => v.attempts?.[0]?.work.kind === 'ended')

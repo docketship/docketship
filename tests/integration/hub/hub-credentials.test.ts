@@ -96,7 +96,7 @@ describe('a machine token reaches the agent routes and the installation token (#
     const r = await rig()
     const machine = await r.machine()
     expect(await status(r, 'GET', '/api/rows', bearer(machine))).toBe(200)
-    expect(await status(r, 'POST', '/api/budget:turn', bearer(machine))).not.toBe(403)
+    expect(await status(r, 'POST', '/api/limits/budget:turn', bearer(machine))).not.toBe(403)
   })
 
   it('gets 403 where it never had business: minting an API token, the Settings writes and revoking a machine', async () => {

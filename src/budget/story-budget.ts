@@ -331,7 +331,7 @@ export function budgetStoriesOf(subject: string, prs: ReadonlyArray<{ key: strin
   return []
 }
 
-/** The body of a turn answer, from the hub's `POST /api/budget:turn`: counts one turn for `story` (`owner/repo#N`) and says whether the window has now hit a limit. */
+/** The body of a turn answer, from the hub's `POST /api/limits/budget:turn`: counts one turn for `story` (`owner/repo#N`) and says whether the window has now hit a limit. */
 export async function recordStoryTurn(budget: Pick<StoryBudget, 'recordTurn' | 'limits'>, story: string) {
   const { spend, hit } = await budget.recordTurn(`story:${story}`)
   return { stop: hit !== null, ...(hit === null ? {} : { reason: describeHit(hit) }), spend, budget: budget.limits }
@@ -346,9 +346,9 @@ const TURN_TIMEOUT_MS = 2_000
 type TurnFetcher = (url: string, init: RequestInit) => Response | Promise<Response>
 type TurnRecorder = (ref: { owner: string; repo: string; number: number }) => Promise<TurnVerdict | null>
 
-/** docketship#2363: the Stop hook's side of the hub's `POST /api/budget:turn`, with the hub's bearer token; null when the hub does not answer, answers an error, or answers a shape it does not know. */
+/** docketship#2363: the Stop hook's side of the hub's `POST /api/limits/budget:turn`, with the hub's bearer token; null when the hub does not answer, answers an error, or answers a shape it does not know. */
 export function hubTurnRecorder(hub: { url: string; token: string }, fetcher: TurnFetcher = (url, init) => ports().env.fetch(url, init)): TurnRecorder {
-  return postedTurnRecorder(`${hub.url.replace(/\/+$/, '')}/api/budget:turn`, { authorization: `Bearer ${hub.token}` }, fetcher)
+  return postedTurnRecorder(`${hub.url.replace(/\/+$/, '')}/api/limits/budget:turn`, { authorization: `Bearer ${hub.token}` }, fetcher)
 }
 
 function postedTurnRecorder(url: string, auth: Record<string, string>, fetcher: TurnFetcher): TurnRecorder {

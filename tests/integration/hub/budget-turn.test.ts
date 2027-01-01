@@ -1,4 +1,4 @@
-// docketship#2363: `POST /api/budget:turn` on the hub records one turn for a story exactly as the bridge's `POST /api/budget/turn` does, in the shared `story-budget:` log.
+// docketship#2363: `POST /api/limits/budget:turn` on the hub records one turn for a story exactly as the bridge's `POST /api/budget/turn` does, in the shared `story-budget:` log.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOG_FROM_START } from '../../../src/state/state-store.js'
 import { turnRecorderFor } from '../../../src/hooks/goal-stop-cap.js'
@@ -11,11 +11,11 @@ const TOKEN = 'test-token'
 const STORY = 'acme/app#7'
 const LOG = `story-budget:story:${STORY.toLowerCase()}`
 const post = (base: string, body: unknown, headers: Record<string, string> = { Authorization: `Bearer ${TOKEN}` }) =>
-  fetch(`${base}/api/budget:turn`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+  fetch(`${base}/api/limits/budget:turn`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
 
 interface TurnAnswer { stop: boolean; reason?: string; spend: { launches: number; turns: number; hours: number }; budget: { launches: number; turns: number; hours: number } }
 
-describe('hub POST /api/budget:turn (docketship#2363)', () => {
+describe('hub POST /api/limits/budget:turn (docketship#2363)', () => {
   it('appends one turn entry to the shared story-budget log and answers the bridge route\'s shape', async () => {
     const r = await rig()
     const res = await post(r.hub.url, { story: STORY })
@@ -59,6 +59,13 @@ describe('hub POST /api/budget:turn (docketship#2363)', () => {
     expect(await r.raw.readAfter(LOG, LOG_FROM_START, { count: 10 })).toEqual([])
   })
 
+  it('answers 404 at the old path /api/budget:turn (docketship#96)', async () => {
+    const r = await rig()
+    const res = await fetch(`${r.hub.url}/api/budget:turn`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ story: STORY }) })
+    expect(res.status).toBe(404)
+    expect(await r.raw.readAfter(LOG, LOG_FROM_START, { count: 10 })).toEqual([])
+  })
+
   it('answers 401 without the bearer token', async () => {
     const r = await rig()
     expect((await post(r.hub.url, { story: STORY }, {})).status).toBe(401)
@@ -76,7 +83,7 @@ describe('hub POST /api/budget:turn (docketship#2363)', () => {
     const record = turnRecorderFor({ hub: { url: r.hub.url, token: TOKEN }, fetcher: (url, init) => { seen.push(url); return fetch(url, init) } })
     const verdict = await record?.({ owner: 'acme', repo: 'app', number: 7 })
     expect(verdict).toEqual({ stop: false })
-    expect(seen).toEqual([`${r.hub.url}/api/budget:turn`])
+    expect(seen).toEqual([`${r.hub.url}/api/limits/budget:turn`])
     expect(await r.raw.readAfter(LOG, LOG_FROM_START, { count: 10 })).toHaveLength(1)
   })
 })

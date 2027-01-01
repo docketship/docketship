@@ -97,7 +97,7 @@ export interface HubOptions {
   rowsBodies?: RowsBodyCache
   /** docketship#2363: the commit the hub was built from, reported by `GET /api/system` as `buildId`. Absent: the field is left out. */
   buildId?: string
-  /** docketship#2363: the story budget `POST /api/budget:turn` counts a turn in (the bridge's `createStoryBudget` over the shared store). Absent: that verb answers 501. */
+  /** docketship#2363: the story budget `POST /api/limits/budget:turn` counts a turn in (the bridge's `createStoryBudget` over the shared store). Absent: that verb answers 501. */
   budget?: Pick<StoryBudget, 'recordTurn' | 'limits'>
   /** docketship#4070: the lessons of the hub store behind `/api/lessons`. Absent: every lessons route answers 501. */
   lessons?: LessonStore
@@ -224,8 +224,6 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   // docketship#3834: `backfill` sends the recommended option of each open question outside the owner-only list.
   asks: ['answer', 'backfill'],
   repos: ['token', 'save'],
-  // docketship#2363: a turn is a write to the shared `story-budget:` log.
-  budget: ['turn'],
   // docketship#4162: the scorecard backfill writes PR rows through the hub's read-back.
   scorecard: ['backfill'],
   // docketship#2980: a re-tier edits an issue's labels on GitHub.
@@ -248,7 +246,8 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   rows: [...ROW_THREAD_VERBS, ...ROW_LEDGER_VERBS, ...ROW_GITHUB_VERBS, ...ROW_LAUNCH_VERBS, ...ROW_WORKTREE_VERBS, 'promote', 'retire-lesson', 'keep-attempt'],
   // docketship#2360: the Settings cards' writes. Each writes a shared pref key, or a file on the hub machine (templates, views).
   // #2364 the autostart pause writes the shared prefs; docketship#2360 the Settings card's save and reset.
-  limits: ['autostart', 'save', 'reset'],
+  // docketship#2363: `limits/budget:turn` is a write to the shared `story-budget:` log.
+  limits: ['autostart', 'save', 'reset', 'turn'],
   // docketship#4082: a pause or resume writes a `merge-pause` or `merge-resume` automation record.
   'merge-lane': ['pause', 'resume'],
   'model-select': ['save', 'reset'],
@@ -334,6 +333,9 @@ class SystemService {
 }
 
 type Next = (error?: unknown) => void
+
+/** The custom verbs a group declares on its own service or on a nested service (`limits/budget` declares `turn` for the `limits` group, docketship#96). */
+const groupVerbs = (group: string): string[] => declaredServices().filter((name) => name === group || name.startsWith(`${group}/`)).flatMap(declaredVerbs)
 
 /** The service path in `/api/<service>[/id][:verb]`, and the verb when there is one. */
 const parseApiPath = (url: string): { service: string; verb: string | undefined } => {
@@ -535,7 +537,7 @@ export const createHubApp = (options: HubOptions) => {
   // feathers-rpc 1.0.6 never enforces allowedRpcVerbs (`!allowedRpcVerbs[0] === 'any'` is always false), so this check does.
   app.use('/api', (req: IncomingMessage, _res: ServerResponse, next: Next) => {
     const { service, verb } = parseApiPath(`/api${req.url ?? ''}`)
-    if (verb !== undefined && declaredServices().includes(service) && !declaredVerbs(service).includes(verb)) {
+    if (verb !== undefined && declaredServices().includes(service) && !groupVerbs(service).includes(verb)) {
       next(new MethodNotAllowed(`/api/${service} declares no method "${verb}"`))
       return
     }
@@ -784,7 +786,7 @@ export const createHubApp = (options: HubOptions) => {
     'replay/stats': new ReplayStatsService(options.journal),
     rows: rowsService,
     asks: new AsksService(options.asks ?? { list: async () => [], answer: async (threadId) => { throw new NotFound(`Thread ${threadId} holds no open ask`) }, onThreadChange: async () => undefined, scan: async () => undefined, backfill: async () => ({ answered: 0, remaining: 0 }) }),
-    budget: new BudgetService(options.budget),
+    'limits/budget': new BudgetService(options.budget),
     scorecard: new ScorecardService({ repos: () => github.repos(), prs: (repo) => github.snapshotRead.prs(repo), readBack: (repo, targets) => github.readBack(repo, targets), ...(options.scorecardDayRows === undefined ? {} : { dayRows: options.scorecardDayRows }), ...(options.scorecardRows === undefined ? {} : { rows: options.scorecardRows }), ...(options.scorecardEvents === undefined ? {} : { events: options.scorecardEvents }), ...(options.scorecardAuditEvents === undefined ? {} : { auditEvents: options.scorecardAuditEvents }), ...(options.now === undefined ? {} : { now: options.now }) }),
     machine: new MachineService(machineFacts),
     machines: new MachinesService(link, options.machineProbeTimeoutMs === undefined ? {} : { probeTimeoutMs: options.machineProbeTimeoutMs }),

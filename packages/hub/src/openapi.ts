@@ -30,7 +30,7 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   me: 'The signed-in caller: who is looking and the role that gives them (me/viewer), and the shared prefs the bridges and the page keep with the write that sets one (me/prefs)',
   touchpoints: 'Open points where an approved story waits on a person, counted by class',
   'hub-resource': 'The hub process\'s own heap and rss, with an optional garbage collection first',
-  limits: 'The thread limits Settings saves, the numbers in force, running threads and the hour\'s autostarts, the autostart pause, and the provider catalog the Start controls offer (limits/providers)',
+  limits: 'The thread limits Settings saves, the numbers in force, running threads and the hour\'s autostarts, the autostart pause, the provider catalog the Start controls offer (limits/providers), and the story turn the Stop hook counts (limits/budget)',
   'model-select': 'The autostart model selector override and the provider catalog its cells choose from',
   'repo-settings': 'The registry repos and the switch that turns each on or off',
   templates: 'The Start, Answer and other message templates, and the personal copy a Settings save writes',

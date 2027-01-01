@@ -14,7 +14,7 @@ Size: 801 source lines in 4 files (`goal-stop-cap.ts` 378, `ask-gate.ts` 325, `s
 | Story issue text and goal state | `gh api` output | `fetchIssue` `goal-stop-cap.ts:186`, `fetchGoalState` `:228` |
 | Fingerprint of the last Stop | file `<stateDir>/goal-stop-fingerprints/<key>` | `fileFingerprintStore` `goal-stop-cap.ts:242` |
 | Denial counts | file `<os.tmpdir()>/docketship-ask-gate/<session>.json` | `readCounts` `ask-gate.ts:254` |
-| Hub verdict | `POST /api/budget:turn` answer, zod `TurnAnswerSchema` `src/budget/story-budget.ts:349` | `hubTurnRecorder` `story-budget.ts:359`; with no hub configured `turnRecorderFor` (`src/hooks/goal-stop-cap.ts`) records nothing |
+| Hub verdict | `POST /api/limits/budget:turn` answer, zod `TurnAnswerSchema` `src/budget/story-budget.ts:349` | `hubTurnRecorder` `story-budget.ts:359`; with no hub configured `turnRecorderFor` (`src/hooks/goal-stop-cap.ts`) records nothing |
 | `docketship hook <name>` | argv | `src/cli/commands.ts:236`, `src/hooks/hook-cli.ts:11` |
 | Slash command text | markdown with frontmatter `description` | `commands/dag.md`, `next.md`, `status.md` (deleted in chore/docketship-audit-cleanup) |
 | Env | `DOCKETSHIP_CLI`, `DOCKETSHIP_NODE` (shims), `DOCKETSHIP_HUB_URL`, `DOCKETSHIP_HUB_TOKEN`, `DOCKETSHIP_GH_BIN` | `hooks/*.sh:8,13`, `goal-stop-cap.ts:187,345` |
@@ -26,7 +26,7 @@ Size: 801 source lines in 4 files (`goal-stop-cap.ts` 378, `ask-gate.ts` 325, `s
 | ask-gate deny | stdout `{ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason } }` | `ask-gate.ts:317` |
 | ask-gate allow after two denials | same shape, `permissionDecision: 'allow'`, `additionalContext` | `ask-gate.ts:319` |
 | goal-stop-cap stop | stdout `{"continue": false}` | `goalStopCapMain` `goal-stop-cap.ts:364-374` |
-| Turn count | `POST <hub>/api/budget:turn` body `{ story: "owner/repo#N" }` | `src/budget/story-budget.ts:359` |
+| Turn count | `POST <hub>/api/limits/budget:turn` body `{ story: "owner/repo#N" }` | `src/budget/story-budget.ts:359` |
 | Denial counts, fingerprint | JSON and text files | `ask-gate.ts:316`, `goal-stop-cap.ts:254` |
 | Exit code | always 0 | `ask-gate.ts:324`, `goal-stop-cap.ts:373`, shims `exit 0` |
 | Slash commands | text the model reads, which run `~/.claude/bin/conductor-dag`, `next`, `conductor-threads` | `commands/*.md` |
@@ -40,7 +40,7 @@ Size: 801 source lines in 4 files (`goal-stop-cap.ts` 378, `ask-gate.ts` 325, `s
 | Transcript line | `TranscriptEntry`, `ContentBlock` `stop-transcript.ts:5,12` | none; cast. The format is Claude Code's, not documented in this repo. |
 | Hook stdout | literal objects | none |
 | `TurnVerdict` | `TurnAnswerSchema` `story-budget.ts:206` | zod; null on any mismatch |
-| `POST /api/budget:turn` body | `BudgetTurnDataSchema` zod `packages/hub/src/schemas.ts:193` (`/^[\w.-]+\/[\w.-]+#[1-9]\d*$/`) | zod |
+| `POST /api/limits/budget:turn` body | `BudgetTurnDataSchema` zod `packages/hub/src/schemas.ts:193` (`/^[\w.-]+\/[\w.-]+#[1-9]\d*$/`) | zod |
 | Question rules | 8 rules `f, a, b, c, d, e, g, h` in `RULES` `ask-gate.ts:94`, spec `reqts/question-tiers.md` | regex over question text |
 
 Types defined twice: none. The two hooks share `stop-transcript.ts`.
@@ -57,7 +57,7 @@ Types defined twice: none. The two hooks share `stop-transcript.ts`.
 | Doc | Match |
 |---|---|
 | `reqts/question-tiers.md` | Spec for ask-gate behaviors 5 and 6; cited at `ask-gate.ts:1`. Not diffed rule by rule. |
-| `reqts/story-budget.md` | Spec for `POST /api/budget/turn`; cited by `provider-guard.ts:2`. |
+| `reqts/story-budget.md` | Spec for `POST /api/limits/budget:turn`; cited by `provider-guard.ts:2`. |
 | `reqts/post-pr-handoff.md`, `reqts/state-table.md` | Mention the hooks; not diffed. |
 | `goal-stop-cap.ts:1-17` header comment | The only description of the stop rules (parked marker, settle banner, wake after push, unchanged state, turn budget). No `reqts/` file covers `goal-stop-cap`; `rg -l "goal-stop-cap" reqts` lists `post-pr-handoff.md`, `question-tiers.md`, `story-budget.md`, `state-table.md` as mentions only. |
 | `commands/*.md` | Self-describing. `tests/integration/claude-commands.test.ts` checks the frontmatter and that no text names a retired tool. (deleted in chore/docketship-audit-cleanup) |
@@ -77,7 +77,7 @@ Grade 3 of 5.
 
 ## Tests
 
-At the boundary: `tests/unit/ask-gate.test.ts` and `tests/unit/goal-stop-cap.test.ts` call `askGateMain` and `goalStopCapMain` with injected `io` (stdin text, transcript, gh reader, state), then assert stdout; neither file uses `toHaveBeenCalled*` (`rg -c` returns 0). `tests/integration/hooks-install.test.ts` runs `hooksMain` against a temp home with a stranger's `settings.json`. `tests/integration/hub/budget-turn.test.ts` posts to the hub's `/api/budget:turn` (`tests/integration/story-budget.test.ts` (deleted in #2368) posted to the bridge's route).
+At the boundary: `tests/unit/ask-gate.test.ts` and `tests/unit/goal-stop-cap.test.ts` call `askGateMain` and `goalStopCapMain` with injected `io` (stdin text, transcript, gh reader, state), then assert stdout; neither file uses `toHaveBeenCalled*` (`rg -c` returns 0). `tests/integration/hooks-install.test.ts` runs `hooksMain` against a temp home with a stranger's `settings.json`. `tests/integration/hub/budget-turn.test.ts` posts to the hub's `/api/limits/budget:turn` (`tests/integration/story-budget.test.ts` (deleted in #2368) posted to the bridge's route).
 
 Against internals: none found by call-count. Gaps: no test runs the shell shim against a built `dist/cli.js` with a real hook stdin; no test feeds a transcript recorded from a real Claude Code session (entries are built by helpers such as `assistantText` at `tests/unit/goal-stop-cap.test.ts:22`, and `tests/fixtures` holds no transcript file), so a change in the transcript format passes.
 

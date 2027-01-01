@@ -40,7 +40,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   system: { find: MACHINE_READ, get: MACHINE_READ, refresh: WRITE, revoke: SHARED_ONLY, presence: WRITE, 'fix-error': WRITE },
   // Review of #5423: `get` serves only `offered`, the private GitHub repos the hub's gh user can see, so it takes the write credential that `add` takes.
   'repo-settings': { find: READ, get: WRITE, switch: WRITE, add: WRITE },
-  budget: { turn: MACHINE_WRITE },
+  'limits/budget': { turn: MACHINE_WRITE },
   // docketship#4162: the scorecard backfill is a CLI write on an API token.
   // docketship#4097: the home's Autonomy card reads the day rows.
   scorecard: { find: READ, backfill: WRITE },

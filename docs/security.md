@@ -30,7 +30,6 @@ A row with no `yes` is open to the shared bearer alone.
 | `asks:answer` | yes |  | yes |  |
 | `asks:backfill` | yes |  | yes |  |
 | `asks:find` | yes | yes | yes |  |
-| `budget:turn` | yes |  | yes | yes |
 | `bugs:find` | yes | yes | yes |  |
 | `bugs:retier` | yes |  | yes |  |
 | `doctor:find` | yes | yes | yes |  |
@@ -51,6 +50,7 @@ A row with no `yes` is open to the shared bearer alone.
 | `lessons:promote` | yes |  | yes |  |
 | `lessons:retire` | yes |  | yes |  |
 | `lifecycle:find` | yes | yes | yes | yes |
+| `limits/budget:turn` | yes |  | yes | yes |
 | `limits/providers:find` | yes | yes | yes |  |
 | `limits:autostart` | yes |  | yes |  |
 | `limits:find` | yes | yes | yes |  |
