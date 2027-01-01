@@ -39,9 +39,9 @@ export function createLiveNightlyEvals(stateDir: string, at: string = fileURLToP
     root: findEvalsRoot(at),
     dir: join(stateDir, 'evals'),
     files: liveEvalFiles,
-    run: async (args, { cwd, timeoutMs }) => {
+    run: async (args, { cwd, timeoutMs, env }) => {
       try {
-        await ports().env.run(process.execPath, args, { cwd, timeoutMs, tailLines: 20 })
+        await ports().env.run(process.execPath, args, { cwd, timeoutMs, tailLines: 20, env: { ...ports().env.all(), ...env } })
         return { exitCode: 0 }
       } catch (error) {
         // A non-zero exit and a stopped child both reject with a RunError; any other failure means the child never started.
