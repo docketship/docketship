@@ -38,8 +38,8 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | GET | `/api/limits/providers?project=` | `src/page/api.ts:90` | ProvidersPayload | `as` cast |
 | page | GET | `/api/prefs` | `src/page/api.ts:91` | Record<string, string> | `as` cast |
 | page | PUT | `/api/prefs/{key}` | `src/page/api.ts:95` | none | body not read |
-| page | GET | hub `/api/seen` | `src/page/hub-writes.ts:71` (called from `src/page/api.ts:97`) | SeenSnapshot | `as` cast |
-| page | PATCH | hub `/api/seen/{login}` | `src/page/hub-writes.ts:138` (called from `src/page/api.ts:98`) | none | body not read |
+| page | GET | hub `/api/rows/seen` | `src/page/hub-writes.ts:71` (called from `src/page/api.ts:97`) | SeenSnapshot | `as` cast |
+| page | PATCH | hub `/api/rows/seen/{login}` | `src/page/hub-writes.ts:138` (called from `src/page/api.ts:98`) | none | body not read |
 | page | GET | `/api/projects` | `src/page/settings-api.ts:24` | { projects: ProjectSummary[] } | `as` cast |
 | page | GET | `/api/templates?project=` | `src/page/settings-api.ts:25` | ReturnType<SettingsApi['templates']> | `as` cast |
 | page | GET | hub `/api/rows?project=` | `src/page/settings-api.ts` | PageRowsPayload | `as` cast |
@@ -153,8 +153,8 @@ The page reads and writes `localStorage` through a `Storage` interface and mirro
 | `src/page/main.tsx:42-45` | `Object.keys(localStorage)` sweeps every key into the initial snapshot | every key | seeds `prefStorage` |
 | `src/page/pref-storage.ts:31-53` | `mirror.setItem` on every write; `put` sends `PUT /api/prefs/{key}` except for `picker:cache` (`:44`) | every key | `/api/prefs` |
 | `src/page/payload-cache.ts:50,69` | read and write of the full row payload | `picker:cache` | none (browser only, by design, `pref-storage.ts:44`) |
-| `src/page/ack-store.ts:20,45,64,69` | acks and per-project baselines | `picker:acks`, `picker:ack-projects` | `/api/seen` (`seen-sender.ts`) |
-| `src/page/new-clicked-store.ts:16,24,33,41` | New markers | `picker:newClicked`, `picker:newCleared` | `/api/seen` |
+| `src/page/ack-store.ts:20,45,64,69` | acks and per-project baselines | `picker:acks`, `picker:ack-projects` | `/api/rows/seen` (`seen-sender.ts`) |
+| `src/page/new-clicked-store.ts:16,24,33,41` | New markers | `picker:newClicked`, `picker:newCleared` | `/api/rows/seen` |
 | `src/page/theme-pref.ts:34-35,44,51,61,68-69` | theme, appearance and last T3 theme | `picker.theme`, `picker.appearance`, `picker.t3Theme` | `/api/prefs` | (deleted in the v2 cutover)
 | `src/page/components/theme-picker.tsx:144,154,158` | writes `THEME_KEY` and `APPEARANCE_KEY` directly, not through `saveThemePref` | `picker.theme`, `picker.appearance` | `/api/prefs` |
 | `src/page/theme-bootstrap.ts:16` | inline script in the HTML head reads `localStorage.getItem('picker.theme')` and `'picker.appearance'` before first paint | same | none |

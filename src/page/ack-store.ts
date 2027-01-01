@@ -7,7 +7,7 @@ export type AckStatus = string
 export interface AckStorage {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
-  /** #896: merges the bridge's seen record (`GET /api/seen`) into the stored acks and New markers without sending anything back. Absent: the storage keeps no seen record. */
+  /** #896: merges the bridge's seen record (`GET /api/rows/seen`) into the stored acks and New markers without sending anything back. Absent: the storage keeps no seen record. */
   applySeen?(snapshot: SeenSnapshot): void
 }
 

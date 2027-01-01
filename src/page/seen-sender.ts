@@ -15,7 +15,7 @@ const isPermanent = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number' && [400, 401, 403, 404].includes(error.status)
 
 /**
- * The page's `PATCH /api/seen/<login>` sender (`prefStorage`'s `seen` callback). Each call queues its keys; one post per kind carries every
+ * The page's `PATCH /api/rows/seen/<login>` sender (`prefStorage`'s `seen` callback). Each call queues its keys; one post per kind carries every
  * queued key, and one post is in flight at a time. A post that fails puts its keys back in the queue, under any newer value a write
  * queued meanwhile, and the next attempt waits twice as long as the last (1s, 2s, 4s, up to `SEEN_RETRY_MAX_MS`) until a post
  * succeeds. Keys live in memory only: a closed tab forgets what it could not send.

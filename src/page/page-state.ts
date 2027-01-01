@@ -144,9 +144,9 @@ export interface PageApi {
   loadPrefs(): Promise<Record<string, string>>
   /** PICKER-54: `PUT /api/prefs/:key`, persisting one preference bridge-side. */
   savePref(key: string, value: string): Promise<void>
-  /** #896: `GET /api/seen`, this viewer's acks and New markers. Absent: the page keeps them in its own storage only. */
+  /** #896: `GET /api/rows/seen`, this viewer's acks and New markers. Absent: the page keeps them in its own storage only. */
   loadSeen?(): Promise<SeenSnapshot>
-  /** #896: `POST /api/seen`, setting the named keys of one kind (a null value deletes the key). Absent: the page keeps them in its own storage only. */
+  /** #896: `POST /api/rows/seen`, setting the named keys of one kind (a null value deletes the key). Absent: the page keeps them in its own storage only. */
   saveSeen?(kind: SeenKind, entries: Record<string, string | null>): Promise<void>
 }
 
@@ -472,7 +472,7 @@ export function applyPrefs(
   prefs: Record<string, string>,
   _deps: PickerStateDeps,
 ): PickerView {
-  // #896: the acks and New markers come from `GET /api/seen` (`applySeen`), not from the preferences.
+  // #896: the acks and New markers come from `GET /api/rows/seen` (`applySeen`), not from the preferences.
   // A Settings card or the autostart list is written through its own route, which the generic PUT refuses; a fresh browser would send each one back and fail.
   for (const [key, value] of Object.entries(prefs)) if (seenKindOfPrefKey(key) === undefined && !isRouteOwnedPrefKey(key)) storage.setItem(key, value)
   const acks = withBaseline(storage, loadAcks(storage), state.serverRows)
@@ -493,7 +493,7 @@ export function applyPrefs(
 }
 
 /**
- * #896: merges the bridge's seen record (`GET /api/seen`) into the stored acks and New markers, then re-derives them. Another tab's acks
+ * #896: merges the bridge's seen record (`GET /api/rows/seen`) into the stored acks and New markers, then re-derives them. Another tab's acks
  * and clicks appear; this tab's own, including ones the bridge has not saved yet, stay.
  */
 export function applySeen(state: PickerState, storage: AckStorage, snapshot: SeenSnapshot): PickerView {

@@ -268,10 +268,10 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   views: ['save', 'delete', 'share'],
 }
 
-/** docketship#2229: a write that is a standard method, not a `:verb`: `PATCH /api/seen/{login}`, `POST /api/rows/bindings`, `POST /api/rows/{id}/log`, (docketship#2359) `POST /api/prefs` and (docketship#2952) `PUT /api/order/{repo}`. */
+/** docketship#2229: a write that is a standard method, not a `:verb`: `PATCH /api/rows/seen/{login}`, `POST /api/rows/bindings`, `POST /api/rows/{id}/log`, (docketship#2359) `POST /api/prefs` and (docketship#2952) `PUT /api/order/{repo}`. */
 const isCommandWrite = (method: string | undefined, service: string, path: string): boolean => {
   if (method === undefined || method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false
-  return service === 'seen' || service === 'prefs' || service === 'order' || service === 'api-tokens' || service === 'lessons' || (service === 'rows' && /\/(?:log|bindings)\/?(?:\?.*)?$/.test(path))
+  return service === 'prefs' || service === 'order' || service === 'api-tokens' || service === 'lessons' || (service === 'rows' && /\/(?:log|bindings|seen\/[^/?]+)\/?(?:\?.*)?$/.test(path))
 }
 
 /** Every row the hub derives, in pages of the most `find` returns, for the services that summarize them (docketship#2359). */
@@ -793,7 +793,7 @@ export const createHubApp = (options: HubOptions) => {
     'api-tokens': new ApiTokensService(apiTokens, (id) => link.revokeApiToken(id)),
     lessons: new LessonsService(options.lessons, pageNow, lessonPolicy, lessonVerbs),
     setup: new SetupService(machineFacts),
-    seen: new SeenService(rowWrites, options.rows?.viewer),
+    'rows/seen': new SeenService(rowWrites, options.rows?.viewer),
     'rows/bindings': new BindingsService(rowsService),
     frame: frameServices.frame,
     'system/activity': frameServices.activity,

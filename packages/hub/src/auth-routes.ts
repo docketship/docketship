@@ -64,7 +64,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   // docketship#4070: a joined machine's `docketship lesson <id>` reads; a session or a write token stores. docketship#4073: `fetch` records the use the command makes; a read token, which reaches no verb, reads with `get`.
   lessons: { find: MACHINE_READ, get: MACHINE_READ, create: WRITE, patch: WRITE, fetch: MACHINE_WRITE, accept: WRITE, promote: WRITE, retire: WRITE },
   setup: { find: READ, ...writes(['apply-repos', 'apply-repo-setup', 'record-choice', 'sign-in', 'apply-first-view']) },
-  seen: { find: READ, get: READ, patch: WRITE },
+  'rows/seen': { find: READ, get: READ, patch: WRITE },
   bugs: { find: READ, retier: WRITE },
   order: { get: READ, update: WRITE },
   prefs: { find: MACHINE_READ, create: WRITE },

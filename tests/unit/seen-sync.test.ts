@@ -5,9 +5,9 @@ import { loadNewCleared, loadNewClicked, saveNewCleared, saveNewClicked } from '
 import { emptySeen, type SeenEntries, type SeenKind, type SeenSnapshot } from '../../src/page/seen-model.js'
 import { memoryStorage } from '../helpers/memory-storage.js'
 
-// #896: acks and new-markers persist per key through POST /api/seen, so two tabs never erase each other's acks.
+// #896: acks and new-markers persist per key through POST /api/rows/seen, so two tabs never erase each other's acks.
 
-/** The bridge's `/api/seen` as the routes behave: a post merges the keys it names, a null removes one. */
+/** The bridge's `/api/rows/seen` as the routes behave: a post merges the keys it names, a null removes one. */
 function fakeServer() {
   const record: SeenSnapshot = emptySeen()
   return {
@@ -33,7 +33,7 @@ function openTab(server: ReturnType<typeof fakeServer>, initial: Record<string, 
   return { storage, sent, put }
 }
 
-/** A page load: fresh storage, then the `GET /api/seen` answer applied. */
+/** A page load: fresh storage, then the `GET /api/rows/seen` answer applied. */
 async function reload(server: ReturnType<typeof fakeServer>): Promise<AckStorage> {
   const tab = openTab(server)
   tab.storage.applySeen?.(await server.load())

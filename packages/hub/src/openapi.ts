@@ -22,12 +22,11 @@ const jsonBody = (schema: Json): Json => ({ content: { 'application/json': { sch
 /** One line per path group (topology.md "Hub API"): what the group's resource is. */
 const TAG_DESCRIPTIONS: Record<string, string> = {
   system: 'The hub itself: its version and policy, the page health strip (get health), why it may be behind develop (system/updater), the running-thread counts per machine from the agents\' samples (system/activity), the Fix thread an error toast starts (system:fix-error), and a refresh verb',
-  rows: 'Picker rows derived from the GitHub mirror and agent threads, the verbs that write the shared ledger and start queue, each row\'s status log and the binding of a thread to its row (rows/bindings)',
+  rows: 'Picker rows derived from the GitHub mirror and agent threads, the verbs that write the shared ledger and start queue, each row\'s status log and the binding of a thread to its row (rows/bindings) and what each viewer acknowledged or saw as new, keyed by GitHub login (rows/seen)',
   frame: 'The wall frame\'s supply block, token outlook and recent closes',
   runway: 'How long each subscription account, the pool and the OpenRouter week last at the current pace, with a 24-hour series',
   order: 'the owner\'s priority order of a repo\'s epics and stories, and the write that stores a new one',
   env: 'The picker home\'s environment state: machine health, thread slots with the reserve, pace chips',
-  seen: 'What each viewer acknowledged or saw as new, keyed by GitHub login',
   prefs: 'The shared prefs the bridges and the page keep, and the write that sets one',
   viewer: 'Who is looking and the role that gives them',
   projects: 'The registry projects with the counts of their rows',

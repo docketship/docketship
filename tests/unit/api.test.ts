@@ -300,23 +300,23 @@ describe('seen record (#896, #2233)', () => {
   }
   const record = { ack: { '/p:S1': 'ready' }, 'new-clicked': {}, 'new-cleared': {} }
 
-  it('loadSeen() GETs the hub /api/seen, which names the hub viewer, and answers the record without its login; the bridge is not asked for a viewer', async () => {
+  it('loadSeen() GETs the hub /api/rows/seen, which names the hub viewer, and answers the record without its login; the bridge is not asked for a viewer', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ login: 'example-owner', ...record }))
     await expect((await freshApi()).loadSeen()).resolves.toEqual(record)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(path).toBe(`${HUB_URL}/api/seen`)
+    expect(path).toBe(`${HUB_URL}/api/rows/seen`)
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer hub-token')
   })
 
-  it('saveSeen() PATCHes the hub /api/seen/<the login the hub named> with a {kind, entries} body, and asks for the login once', async () => {
+  it('saveSeen() PATCHes the hub /api/rows/seen/<the login the hub named> with a {kind, entries} body, and asks for the login once', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ login: 'example-owner', ...record }))
     fetchMock.mockResolvedValue(jsonResponse(record))
     const page = await freshApi()
     await page.saveSeen('new-clicked', { a: '1', b: null })
     await page.saveSeen('ack', { c: '2' })
     const calls = fetchMock.mock.calls as Array<[string, RequestInit]>
-    expect(calls.map(([p, i]) => `${i?.method ?? 'GET'} ${p}`)).toEqual([`GET ${HUB_URL}/api/seen`, `PATCH ${HUB_URL}/api/seen/example-owner`, `PATCH ${HUB_URL}/api/seen/example-owner`])
+    expect(calls.map(([p, i]) => `${i?.method ?? 'GET'} ${p}`)).toEqual([`GET ${HUB_URL}/api/rows/seen`, `PATCH ${HUB_URL}/api/rows/seen/example-owner`, `PATCH ${HUB_URL}/api/rows/seen/example-owner`])
     expect(new Headers(calls[1]?.[1].headers).get('authorization')).toBe('Bearer hub-token')
     expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ kind: 'new-clicked', entries: { a: '1', b: null } })
   })
@@ -325,7 +325,7 @@ describe('seen record (#896, #2233)', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ login: 'local', ...record }))
     fetchMock.mockResolvedValueOnce(jsonResponse(record))
     await (await freshApi()).saveSeen('ack', { a: '1' })
-    expect((fetchMock.mock.calls[1] as [string])[0]).toBe(`${HUB_URL}/api/seen/local`)
+    expect((fetchMock.mock.calls[1] as [string])[0]).toBe(`${HUB_URL}/api/rows/seen/local`)
   })
 
   it('throws an error carrying the hub status when a save is refused, so the sender can tell a 403 from a blip', async () => {

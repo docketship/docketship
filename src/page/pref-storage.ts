@@ -38,7 +38,7 @@ export function currentLocalStorageSnapshot(mirror: AckStorage): Record<string, 
  * cached branch) and fires `put` (a `PUT /api/prefs/:key` call) in the background.
  *
  * #896: with `seen` given, the acks and the two New-marker sets keep the whole value in memory but leave the prefs: `seen` gets only
- * the keys a write changed (`POST /api/seen`), so a tab loaded earlier cannot erase another tab's keys. `applySeen` merges the
+ * the keys a write changed (`POST /api/rows/seen`), so a tab loaded earlier cannot erase another tab's keys. `applySeen` merges the
  * bridge's record into memory (the bridge's value wins on a shared key) without calling `seen`.
  */
 export function prefStorage(
