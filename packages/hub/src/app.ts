@@ -181,7 +181,7 @@ export interface HubOptions {
   /** #2111: where a failed live-event pass is reported. Default: nowhere. */
   log?: (message: string) => void
   /**
-   * #2364: the wall frame's sources (`GET /api/frame/{supply,tokens,closes}`, `GET /api/limits/usage`, `GET /api/activity`, `GET /api/runway` (#3318), `POST /api/limits:autostart`): the agents' samples, the hub machine's limits and the autostart write.
+   * #2364: the wall frame's sources (`GET /api/frame/{supply,tokens,closes}`, `GET /api/limits/usage`, `GET /api/system/activity`, `GET /api/runway` (#3318), `POST /api/limits:autostart`): the agents' samples, the hub machine's limits and the autostart write.
    * Rows, issues, policy and the ledger come from `rows`. The agent link, when `link` is not given, stores the samples through `frame.samples`. Without it each of those routes answers 503.
    */
   frame?: FrameOptions
@@ -796,7 +796,7 @@ export const createHubApp = (options: HubOptions) => {
     seen: new SeenService(rowWrites, options.rows?.viewer),
     'rows/bindings': new BindingsService(rowsService),
     frame: frameServices.frame,
-    activity: frameServices.activity,
+    'system/activity': frameServices.activity,
     runway: frameServices.runway,
     env: new EnvService(options.env === undefined ? undefined : { ...options.env, issues: (at) => readGithubSnapshot(github, options.rows ?? {}, at).then((snapshot) => snapshot.github.issues) }, (data) => rowsService.askWhy(data), options.githubWrites === undefined ? undefined : { rerun: ciRerunWith(options.githubWrites.gh).rerunRelease, refusal: async (op) => { const gate = options.rows?.roleGate; return gate === undefined ? null : gate.refusal !== undefined ? gate.refusal(op) : gate.cachedRefusal(op) } }),
     prefs: new PrefsService(options.settings?.readPrefs ?? (async () => ({})), rowWrites === undefined ? undefined : (key, value) => rowWrites.prefs.set(key, value), pageNow),

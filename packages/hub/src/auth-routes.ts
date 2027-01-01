@@ -55,7 +55,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   },
   frame: { get: READ },
   env: { find: READ, 'ask-why': WRITE, 'rerun-release': WRITE },
-  activity: { find: READ },
+  'system/activity': { find: READ },
   runway: { find: READ },
   machine: { get: READ, 'sync-theme': WRITE },
   machines: { get: READ, probe: WRITE, journey: WRITE, revoke: SESSION },

@@ -1,5 +1,5 @@
 // FRAME-2 (#1468): the wall frame cannot call the bridge (it listens on 127.0.0.1), so `buildFrame()` turns the hub's `/api/rows` and
-// `/api/activity` bodies into the one small payload the frame polls (agent-health-frame-dashboard.md on branch t3/agent-health-frame-dashboard, not on develop, "Payload"). It is a function of
+// `/api/system/activity` bodies into the one small payload the frame polls (agent-health-frame-dashboard.md on branch t3/agent-health-frame-dashboard, not on develop, "Payload"). It is a function of
 // fetched JSON: the listener, the 15 s poll and the fetches belong to FRAME-3 (#1469). The payload carries counts, `owner/repo#N` refs and
 // minutes. #3322: the one copy of a row's title is `home.needs.top` (three titles and their repos), which `src/frame/home.ts` builds; the listener
 // sends the payload only to a request that holds the kiosk credential. The payload copies no question, detail or message field from a row.

@@ -78,7 +78,7 @@ export interface HubRepoSetting {
 export interface HubReads {
   /** docketship#2362: `GET /api/repo-settings`, every repo the hub serves with its switch and read health. */
   repoSettings(): Promise<HubRepoSetting[]>
-  /** docketship#2362: `GET /api/activity`, the per-machine thread counts behind the activity strip. A non-2xx answer throws its status code. */
+  /** docketship#2362: `GET /api/system/activity`, the per-machine thread counts behind the activity strip. A non-2xx answer throws its status code. */
   activity(): Promise<unknown>
   /** Every row (all pages) and the health, as the bridge's `GET /api/rows` answered them. `project` filters both. */
   loadRows(project?: string | null): Promise<PageRowsPayload>
@@ -226,7 +226,7 @@ export function createHubReads(config: HubConfig, deps: HubReadsDeps = {}): HubR
     loadRows,
     connectRows,
     repoSettings: async () => (await (await get('/api/repo-settings')).json()) as HubRepoSetting[],
-    activity: async () => (await get('/api/activity')).json() as Promise<unknown>,
+    activity: async () => (await get('/api/system/activity')).json() as Promise<unknown>,
     fetchRowLog: async (key) => {
       const res = await getRaw(`/api/rows/${encodeURIComponent(key)}/log?format=text`)
       if (!res.ok) throw new Error(String(res.status))

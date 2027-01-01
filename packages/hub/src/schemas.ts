@@ -1099,7 +1099,7 @@ const EnvViewSchema = z.object({
   }),
 })
 
-/** The body of `GET /api/activity`: each machine's once-a-minute running-thread counts and thread events, from the shared `activity` stream the agents append to. */
+/** The body of `GET /api/system/activity`: each machine's once-a-minute running-thread counts and thread events, from the shared `activity` stream the agents append to. */
 const ActivitySchema = z.object({
   machines: z.array(z.object({ host: z.string(), points: z.array(z.object({ t: z.number(), running: z.number() })), events: z.array(z.object({ t: z.number(), kind: z.enum(['opened', 'closed', 'paused']) })) })),
   expected: z.array(z.string()).describe('The machines whose agent is connected'),
@@ -1462,7 +1462,7 @@ export const serviceSchemas = {
     'rerun-release': { data: EnvRerunReleaseDataSchema, result: EnvRerunReleaseResultSchema, summary: 'Rerun the check that holds a repo\'s release: develop\'s failed CI jobs or its smoke run, at develop\'s head. 403 for a viewer below the maintainer role; 409 when the release is not held by that check or develop has no run to rerun' },
     'ask-why': { data: EnvAskWhyDataSchema, result: EnvAskWhyResultSchema, summary: 'Start an Ask-why thread in the docketship checkout on the default machine; its first message is the chip\'s brief' },
   },
-  activity: {
+  'system/activity': {
     find: { query: findQuery({}), result: ActivitySchema, summary: 'Running-thread counts per machine, from the agents\' activity samples' },
   },
   // #3318: the Runway card's and the wall frame's one read of the subscription accounts' windows, projections and 24-hour series.
