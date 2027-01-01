@@ -6,11 +6,11 @@ import { createSeenSender, SEEN_RETRY_MAX_MS } from '../../src/page/seen-sender.
 import { emptySeen, type SeenKind, type SeenSnapshot } from '../../src/page/seen-model.js'
 import { memoryStorage } from '../helpers/memory-storage.js'
 
-// #898: a POST /api/seen that fails is retried with backoff, so an ack survives a bridge blip.
+// #898: a POST /api/rows/seen that fails is retried with backoff, so an ack survives a bridge blip.
 
 type Entries = Record<string, string | null>
 
-/** The bridge's `/api/seen`: `down` makes every post fail, as it does while the bridge restarts or is too slow to answer. */
+/** The bridge's `/api/rows/seen`: `down` makes every post fail, as it does while the bridge restarts or is too slow to answer. */
 function fakeBridge() {
   const record: SeenSnapshot = emptySeen()
   const posts: Array<{ kind: SeenKind; entries: Entries; ok: boolean }> = []
@@ -23,7 +23,7 @@ function fakeBridge() {
     save: async (kind: SeenKind, entries: Entries): Promise<void> => {
       at.push(Date.now())
       posts.push({ kind, entries, ok: !bridge.down })
-      if (bridge.down) throw new Error('POST /api/seen failed: 502')
+      if (bridge.down) throw new Error('POST /api/rows/seen failed: 502')
       for (const [key, value] of Object.entries(entries)) {
         if (value === null) delete record[kind][key]
         else record[kind][key] = value
@@ -150,7 +150,7 @@ describe('a failed seen-record save is retried', () => {
     const save = vi.fn(async (kind: SeenKind, entries: Entries) => {
       if (save.mock.calls.length === 1) {
         await gate
-        throw new Error('POST /api/seen failed: 502')
+        throw new Error('POST /api/rows/seen failed: 502')
       }
       await bridge.save(kind, entries)
     })

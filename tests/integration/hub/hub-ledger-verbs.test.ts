@@ -252,22 +252,22 @@ describe('the ledger and queue verbs behind allowCommands (#2229)', () => {
   })
 })
 
-describe('seen: GET and PATCH /api/seen/{login} (#2229)', () => {
+describe('seen: GET and PATCH /api/rows/seen/{login} (#2229)', () => {
   it('patches a viewer record the bridge seen store reads, and get returns what the bridge reads', async () => {
     const { hub, bridge } = await rig()
-    const patch = await fetch(`${hub.url}/api/seen/Example-Owner`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'fp-1', [KEY8]: 'fp-2' } }) })
+    const patch = await fetch(`${hub.url}/api/rows/seen/Example-Owner`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'fp-1', [KEY8]: 'fp-2' } }) })
     expect(patch.status).toBe(200)
     // The record is keyed by the lowercase login, as the bridge's `seenViewer` keys it.
     await until(() => bridge.seen.read('example-owner').ack, (ack) => Object.keys(ack).length === 2)
     expect(await patch.json()).toEqual(bridge.seen.read('example-owner'))
-    const got = await fetch(`${hub.url}/api/seen/example-owner`, { headers: auth })
+    const got = await fetch(`${hub.url}/api/rows/seen/example-owner`, { headers: auth })
     expect(got.status).toBe(200)
     expect(await got.json()).toEqual(bridge.seen.read('example-owner'))
   })
 
   it('deletes an entry patched to null, and answers 400 for a body with no kind', async () => {
     const { hub, bridge } = await rig()
-    const send = (body: unknown) => fetch(`${hub.url}/api/seen/example-owner`, { method: 'PATCH', headers: auth, body: JSON.stringify(body) })
+    const send = (body: unknown) => fetch(`${hub.url}/api/rows/seen/example-owner`, { method: 'PATCH', headers: auth, body: JSON.stringify(body) })
     await send({ kind: 'new-clicked', entries: { [KEY7]: 'x' } })
     await until(() => bridge.seen.read('example-owner')['new-clicked'], (entries) => KEY7 in entries)
     expect((await send({ kind: 'new-clicked', entries: { [KEY7]: null } })).status).toBe(200)
@@ -277,7 +277,7 @@ describe('seen: GET and PATCH /api/seen/{login} (#2229)', () => {
 
   it('refuses a patch with 403 when the hub is read-only', async () => {
     const { hub } = await rig({ allowCommands: false })
-    const res = await fetch(`${hub.url}/api/seen/example-owner`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'x' } }) })
+    const res = await fetch(`${hub.url}/api/rows/seen/example-owner`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'x' } }) })
     expect(res.status).toBe(403)
   })
 })
@@ -434,9 +434,9 @@ describe('rows/{id}:cancel takes the press claim (#2229 review)', () => {
 describe('seen belongs to the hub viewer (#2229 review)', () => {
   it('answers 403 to a PATCH or GET for any login but the viewer, and writes nothing', async () => {
     const { hub, bridge } = await rig()
-    const patch = await fetch(`${hub.url}/api/seen/someone-else`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'x' } }) })
+    const patch = await fetch(`${hub.url}/api/rows/seen/someone-else`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'x' } }) })
     expect(patch.status).toBe(403)
-    expect((await fetch(`${hub.url}/api/seen/someone-else`, { headers: auth })).status).toBe(403)
+    expect((await fetch(`${hub.url}/api/rows/seen/someone-else`, { headers: auth })).status).toBe(403)
     await new Promise((resolve) => setTimeout(resolve, 60))
     expect(bridge.seen.has('someone-else')).toBe(false)
   })
@@ -449,19 +449,25 @@ describe('seen belongs to the hub viewer (#2229 review)', () => {
     await mirror.saveMeta(REPO, META)
     const hub = await startHubServer({ port: 0, token: TOKEN, version: 'test', store: raw, repos: () => [REPO], log: () => undefined, ledgerPollMs: 20, allowCommands: true })
     cleanups.push(() => hub.stop())
-    expect((await fetch(`${hub.url}/api/seen/example-owner`, { headers: auth })).status).toBe(403)
-    expect(await (await fetch(`${hub.url}/api/seen`, { headers: auth })).json()).toMatchObject({ login: 'local', ack: {} })
-    const patch = await fetch(`${hub.url}/api/seen/local`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'x' } }) })
+    expect((await fetch(`${hub.url}/api/rows/seen/example-owner`, { headers: auth })).status).toBe(403)
+    expect(await (await fetch(`${hub.url}/api/rows/seen`, { headers: auth })).json()).toMatchObject({ login: 'local', ack: {} })
+    const patch = await fetch(`${hub.url}/api/rows/seen/local`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: { [KEY7]: 'x' } }) })
     expect(patch.status).toBe(200)
     expect(((await patch.json()) as { ack: Record<string, string> }).ack).toEqual({ [KEY7]: 'x' })
   })
 
-  it('GET /api/seen names the hub viewer (lowercase login) and answers that viewer\'s record', async () => {
+  it('GET /api/rows/seen names the hub viewer (lowercase login) and answers that viewer\'s record', async () => {
     const { hub, bridge } = await rig()
     await bridge.seen.write('example-owner', 'ack', { [KEY7]: 'ready' })
-    await until(async () => (await (await fetch(`${hub.url}/api/seen`, { headers: auth })).json()) as { ack: Record<string, string> }, (body) => body.ack[KEY7] === 'ready')
-    const body = (await (await fetch(`${hub.url}/api/seen`, { headers: auth })).json()) as Record<string, unknown>
+    await until(async () => (await (await fetch(`${hub.url}/api/rows/seen`, { headers: auth })).json()) as { ack: Record<string, string> }, (body) => body.ack[KEY7] === 'ready')
+    const body = (await (await fetch(`${hub.url}/api/rows/seen`, { headers: auth })).json()) as Record<string, unknown>
     expect(body).toMatchObject({ login: 'example-owner', ack: { [KEY7]: 'ready' }, 'new-clicked': {}, 'new-cleared': {} })
+  })
+
+  it('answers 404 at the old top-level /api/seen paths', async () => {
+    const { hub } = await rig()
+    expect((await fetch(`${hub.url}/api/seen`, { headers: auth })).status).toBe(404)
+    expect((await fetch(`${hub.url}/api/seen/example-owner`, { method: 'PATCH', headers: auth, body: JSON.stringify({ kind: 'ack', entries: {} }) })).status).toBe(404)
   })
 })
 

@@ -1,5 +1,5 @@
 // docketship#2233: the page's row actions and seen record go to the hub, not the bridge. Row actions are `POST <hub>/api/rows/<id>:<verb>` (reqts/hub-row-actions.md);
-// the seen record is `GET`/`PATCH <hub>/api/seen/<login>`. The hub URL and bearer token are the ones the rows reads use (`readHubConfig`).
+// the seen record is `GET`/`PATCH <hub>/api/rows/seen/<login>`. The hub URL and bearer token are the ones the rows reads use (`readHubConfig`).
 import { isLaunchOp } from '../core/action-spec.js'
 import { browserNow } from '../adapters/browser.js'
 import { errorMessage } from '../util/errors.js'
@@ -68,7 +68,7 @@ export function createHubWrites(config: HubConfig): HubWrites {
   const headers: Record<string, string> = { 'content-type': 'application/json', ...bearerHeaders(config) }
   const failed = async (res: Response, request: string): Promise<HttpFailure> => new HttpFailure(res.status, failureText(await res.json().catch(() => null)) ?? failedText(request, res))
   const readSeen = async (): Promise<SeenSnapshot & { login: string }> => {
-    const url = `${base}/api/seen`
+    const url = `${base}/api/rows/seen`
     const res = await fetchThroughRestart(url, { headers: bearerHeaders(config) })
     if (!res.ok) throw await failed(res, `GET ${url}`)
     return (await res.json()) as SeenSnapshot & { login: string }
@@ -135,7 +135,7 @@ export function createHubWrites(config: HubConfig): HubWrites {
       return record
     },
     saveSeen: async (kind, entries) => {
-      const url = `${base}/api/seen/${encodeURIComponent(await viewerLogin())}`
+      const url = `${base}/api/rows/seen/${encodeURIComponent(await viewerLogin())}`
       const res = await fetchThroughRestart(url, { method: 'PATCH', headers, body: JSON.stringify({ kind, entries }) })
       if (!res.ok) throw await failed(res, `PATCH ${url}`)
     },

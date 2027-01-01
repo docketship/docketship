@@ -5,7 +5,7 @@
 // CORS preflights the page's POST and PATCH need. Exit 0 when every call passes, 1 otherwise.
 //
 // One call per class, and what a correctly configured hub (commands on, a shared store, a resolved viewer) answers:
-//   seen (find)       GET   /api/seen                                                  200 with the hub viewer's login (`local` when the hub has no viewer); the probe uses that login below
+//   seen (find)       GET   /api/rows/seen                                                  200 with the hub viewer's login (`local` when the hub has no viewer); the probe uses that login below
 //   thread control    POST  /api/rows/story:docketship-probe/none#2147483647:stop      404 (no such row)
 //   ledger and queue  POST  /api/rows/story:docketship-probe/none#2147483647:snooze    404
 //   GitHub writes     POST  /api/rows/story:docketship-probe/none#2147483647:close     404
@@ -13,9 +13,9 @@
 //   restore, retire   POST  /api/rows/story:docketship-probe/none#2147483647:retire    404
 //   bindings          POST  /api/rows/bindings {}                                        400 (missing threadId and subject)
 //   marker writes     POST  /api/rows/story:docketship-probe/none#2147483647/log {}    400 (missing status and outcome)
-//   seen (patch)      PATCH /api/seen/<the viewer's login> {}                          400 (the viewer owns the record; the empty body is refused). Any other login would answer 403
-//   seen (read)       GET   /api/seen/<the viewer's login>                             200 with the record
-//   CORS (optional)   OPTIONS /api/rows/<id>:snooze for POST, /api/seen/<login> for PATCH, with Origin: <page-origin>  204 naming the method and the origin
+//   seen (patch)      PATCH /api/rows/seen/<the viewer's login> {}                          400 (the viewer owns the record; the empty body is refused). Any other login would answer 403
+//   seen (read)       GET   /api/rows/seen/<the viewer's login>                             200 with the record
+//   CORS (optional)   OPTIONS /api/rows/<id>:snooze for POST, /api/rows/seen/<login> for PATCH, with Origin: <page-origin>  204 naming the method and the origin
 const ROW = encodeURIComponent('story:docketship-probe/none#2147483647')
 
 export interface ProbeCall {
@@ -43,13 +43,13 @@ export const probeCalls = (login: string, origin?: string): ProbeCall[] => [
   { name: 'restore and retire (retire)', method: 'POST', path: `/api/rows/${ROW}:retire`, body: {} },
   { name: 'bindings', method: 'POST', path: '/api/rows/bindings', body: {} },
   { name: 'marker writes (row log)', method: 'POST', path: `/api/rows/${ROW}/log`, body: {} },
-  { name: 'seen (patch)', method: 'PATCH', path: `/api/seen/${encodeURIComponent(login)}`, body: {} },
-  { name: 'seen (read)', method: 'GET', path: `/api/seen/${encodeURIComponent(login)}` },
+  { name: 'seen (patch)', method: 'PATCH', path: `/api/rows/seen/${encodeURIComponent(login)}`, body: {} },
+  { name: 'seen (read)', method: 'GET', path: `/api/rows/seen/${encodeURIComponent(login)}` },
   ...(origin === undefined
     ? []
     : [
         { name: 'CORS preflight for POST', method: 'OPTIONS', path: `/api/rows/${ROW}:snooze`, corsMethod: 'POST', headers: { origin } },
-        { name: 'CORS preflight for PATCH', method: 'OPTIONS', path: `/api/seen/${encodeURIComponent(login)}`, corsMethod: 'PATCH', headers: { origin } },
+        { name: 'CORS preflight for PATCH', method: 'OPTIONS', path: `/api/rows/seen/${encodeURIComponent(login)}`, corsMethod: 'PATCH', headers: { origin } },
       ]),
 ]
 
@@ -59,7 +59,7 @@ export async function probeHub(base: string, token: string, origin?: string, doF
   // The seen record belongs to the hub's viewer, so the probe asks the hub who that is before it patches.
   let login = 'local'
   try {
-    const found = await doFetch(`${root}/api/seen`, { headers: { authorization: `Bearer ${token}` } })
+    const found = await doFetch(`${root}/api/rows/seen`, { headers: { authorization: `Bearer ${token}` } })
     const body: unknown = await found.json().catch(() => null)
     if (found.ok && typeof body === 'object' && body !== null && 'login' in body && typeof body.login === 'string') login = body.login
     results.push({ name: 'seen (find)', status: found.status, ok: found.ok, note: found.ok ? `viewer ${login}` : found.status === 403 || found.status === 401 ? 'the hub refuses the token' : 'the hub has no shared store for the seen record' })

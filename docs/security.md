@@ -97,6 +97,9 @@ A row with no `yes` is open to the shared bearer alone.
 | `rows/:id/log:find` | yes | yes | yes | yes |
 | `rows/:id/path:find` | yes | yes | yes | yes |
 | `rows/bindings:create` | yes |  | yes | yes |
+| `rows/seen:find` | yes | yes | yes |  |
+| `rows/seen:get` | yes | yes | yes |  |
+| `rows/seen:patch` | yes |  | yes |  |
 | `rows:accept-item` | yes |  | yes |  |
 | `rows:activate` | yes |  | yes |  |
 | `rows:answer` | yes |  | yes |  |
@@ -152,9 +155,6 @@ A row with no `yes` is open to the shared bearer alone.
 | `runway:find` | yes | yes | yes |  |
 | `scorecard:backfill` | yes |  | yes |  |
 | `scorecard:find` | yes | yes | yes |  |
-| `seen:find` | yes | yes | yes |  |
-| `seen:get` | yes | yes | yes |  |
-| `seen:patch` | yes |  | yes |  |
 | `server-stop:find` | yes | yes | yes |  |
 | `server-stop:save` | yes |  | yes |  |
 | `sessions:find` | yes |  |  |  |

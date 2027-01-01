@@ -188,7 +188,7 @@ The owner set these on 2026-11-05:
 
 | Group | Takes today's paths |
 |---|---|
-| `/api/rows` | `rows`, `rows/stream`, `rows/{subject}/actions`, `rows/{id}/log`, `rows/{id}/path`, `rows/{subject}/marker-writes`, `seen`, `rows/bindings` |
+| `/api/rows` | `rows`, `rows/stream`, `rows/{subject}/actions`, `rows/{id}/log`, `rows/{id}/path`, `rows/{subject}/marker-writes`, `rows/seen`, `rows/bindings` |
 | `/api/views` | `views`, `views/{name}`, `views/{name}/publish` |
 | `/api/me` | `prefs`, `prefs/{key}`, `viewer`, `presence` |
 | `/api/repos` | `repos`, `repos/{owner}/{name}`, `autostart-repos`, `projects` |

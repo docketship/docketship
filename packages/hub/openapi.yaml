@@ -16,7 +16,7 @@ tags:
   - name: scorecard
     description: The /api/scorecard group
   - name: rows
-    description: Picker rows derived from the GitHub mirror and agent threads, the verbs that write the shared ledger and start queue, each row's status log and the binding of a thread to its row (rows/bindings)
+    description: Picker rows derived from the GitHub mirror and agent threads, the verbs that write the shared ledger and start queue, each row's status log and the binding of a thread to its row (rows/bindings) and what each viewer acknowledged or saw as new, keyed by GitHub login (rows/seen)
   - name: frame
     description: The wall frame's supply block, token outlook and recent closes
   - name: env
@@ -35,8 +35,6 @@ tags:
     description: "Lessons one thread learned, stored in the hub: read one by id, list, add, store a state, and record a use"
   - name: setup
     description: Joining a machine, the T3 theme report and the browser error relay, plus the setup service
-  - name: seen
-    description: What each viewer acknowledged or saw as new, keyed by GitHub login
   - name: bugs
     description: The /api/bugs group
   - name: order
@@ -10295,11 +10293,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/seen:
+  /api/rows/seen:
     get:
       tags:
-        - seen
-      operationId: seen.find
+        - rows
+      operationId: rows.seen.find
       summary: The hub viewer's login and acknowledged and new-marker entries
       security:
         - cookieAuth: []
@@ -10370,11 +10368,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/seen/{login}:
+  /api/rows/seen/{login}:
     get:
       tags:
-        - seen
-      operationId: seen.get
+        - rows
+      operationId: rows.seen.get
       summary: A viewer's acknowledged and new-marker entries
       security:
         - cookieAuth: []
@@ -10451,8 +10449,8 @@ paths:
                 $ref: "#/components/schemas/FeathersError"
     patch:
       tags:
-        - seen
-      operationId: seen.patch
+        - rows
+      operationId: rows.seen.patch
       summary: Set or delete entries of one kind in a viewer's record; answers with the record
       security:
         - cookieAuth: []

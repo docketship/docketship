@@ -688,7 +688,7 @@ const RowKeepAttemptDataSchema = z.strictObject({
 const RowLaunchTextDataSchema = RowLaunchDataSchema.extend({ text: z.string().trim().min(1).describe('The answer to send to the row\'s thread, or to start an Answer thread with') })
 const RowBindDataSchema = z.object({ threadId: z.string().trim().min(1).describe('The id of a thread the agent link holds') })
 
-/** A viewer's seen record, as the bridge's `GET /api/seen` answers: the entries of each kind, by row key. */
+/** A viewer's seen record, as the bridge's `GET /api/rows/seen` answers: the entries of each kind, by row key. */
 const SeenSnapshotSchema = z.object({ ack: z.record(z.string(), z.string()), 'new-clicked': z.record(z.string(), z.string()), 'new-cleared': z.record(z.string(), z.string()) })
 const SeenViewerSchema = SeenSnapshotSchema.extend({ login: z.string().describe('The hub viewer\'s lowercase GitHub login, or `local` when the hub resolves no viewer') })
 const SeenLoginSchema = z.string().min(1).describe('The viewer\'s GitHub login, any case')
@@ -1511,7 +1511,7 @@ export const serviceSchemas = {
     'sign-in': { data: MachineNoDataSchema, result: SetupSignInResultSchema, summary: 'Start the relay device flow and answer its user code; the login finishes in the background' },
     'apply-first-view': { data: MachineNoDataSchema, result: SetupFirstViewResultSchema, summary: 'Make the picker open on Needs me' },
   },
-  seen: {
+  'rows/seen': {
     find: { query: z.strictObject({}), result: SeenViewerSchema, summary: 'The hub viewer\'s login and acknowledged and new-marker entries' },
     get: { result: SeenSnapshotSchema, idSchema: SeenLoginSchema, idName: 'login', summary: 'A viewer\'s acknowledged and new-marker entries' },
     patch: { data: SeenPatchSchema, result: SeenSnapshotSchema, idSchema: SeenLoginSchema, idName: 'login', summary: 'Set or delete entries of one kind in a viewer\'s record; answers with the record' },
