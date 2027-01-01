@@ -69,7 +69,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   order: { get: READ, update: WRITE },
   prefs: { find: MACHINE_READ, create: WRITE },
   'limits/providers': { find: READ },
-  viewer: { find: MACHINE_READ },
+  'me/viewer': { find: MACHINE_READ },
   projects: { find: MACHINE_READ },
   touchpoints: { find: READ },
   'system/updater': { find: READ },

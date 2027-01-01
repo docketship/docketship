@@ -104,7 +104,7 @@ export const settingsApi: SettingsApi = {
   // #2361: the theme sync and the tailnet addresses are machine facts; the hub reads them through the agent when the page has one.
   syncTheme: async () => hubMachine()?.syncTheme() ?? ((await call('/api/theme-setup', 'POST')).json() as Promise<ThreadResult>),
   themeReportedAt: async () => hubMachine()?.themeReportedAt() ?? ((await (await call('/api/theme-setup', 'GET')).json()) as { reportedAt: string | null }).reportedAt,
-  viewer: async () => pageHubSettings()?.loadViewer() ?? ((await call('/api/viewer', 'GET')).json() as ReturnType<SettingsApi['viewer']>),
+  viewer: async () => pageHubSettings()?.loadViewer() ?? ((await call('/api/me/viewer', 'GET')).json() as ReturnType<SettingsApi['viewer']>),
   tailnetAccess: async () => hubMachine()?.tailnetAccess() ?? ((await call('/api/tailnet-access', 'GET')).json() as Promise<TailnetAccess>),
   modelSelect: async () => pageHubSettings()?.modelSelect() ?? ((await call('/api/model-select', 'GET')).json() as ReturnType<SettingsApi['modelSelect']>),
   saveModelSelect: async (config) => pageHubSettings()?.saveModelSelect(config) ?? ((await call('/api/model-select', 'PUT', config)).json() as Promise<{ warnings: string[] }>),

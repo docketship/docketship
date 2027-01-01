@@ -4,7 +4,7 @@
 // The password comes from the environment and is never printed. The output line for each path names its five times; the closing line names the 1-minute load average, which the story wants above 4.
 import { loadavg } from 'node:os'
 
-export const PAGE_READS = ['/api/limits/providers', '/api/system/health', '/api/prefs', '/api/system/activity', '/api/views', '/api/viewer', '/api/system/updater'] as const
+export const PAGE_READS = ['/api/limits/providers', '/api/system/health', '/api/prefs', '/api/system/activity', '/api/views', '/api/me/viewer', '/api/system/updater'] as const
 
 export interface ReadLatency {
   path: string

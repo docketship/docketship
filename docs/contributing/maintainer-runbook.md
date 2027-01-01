@@ -39,7 +39,7 @@ override cannot loosen a floor. A repo with no file costs one 404 probe per 10 m
 A registry entry that sets `write_epic_ids: true` lets the hub store an epic's derived short code as the `id:` line of the epic's body (`src/github-writes/epic-id-sync.ts`). An entry without the key is read only: its epics keep a code derived from the title on every read.
 
 The default config's `members` lists the workspace's people as `{ "login", "role" }`, with `role` either `maintainer` or `member`.
-`GET /api/viewer` matches the login from `gh auth status` against that list, ignoring case, and answers `{ login, role, readOnly }`.
+`GET /api/me/viewer` matches the login from `gh auth status` against that list, ignoring case, and answers `{ login, role, readOnly }`.
 With a default config, `GET /api/rows` moves a Needs-you row that is for someone else to Waiting (`Waiting on dana-dev`). A story waits on its assignees, or a maintainer when it has none.
 A PR in review or merge waits on its requested reviewers, and on a maintainer when its author is a bot or nobody is asked. A PR in fix waits on its author (a maintainer when the author is a bot).
 A red environment and an epic in verify wait on a maintainer. A running thread's own rows stay with the machine's viewer. The rows reread the viewer every 10 seconds.

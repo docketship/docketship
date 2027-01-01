@@ -4,7 +4,7 @@
  */
 
 /** The API calls the Settings page makes for its General section (`ViewerCard` is its first card) plus the project list. */
-const SETTINGS_FIRST_CARD_PATHS: readonly string[] = ['/api/viewer', '/api/projects', '/api/prefs', '/api/theme-setup', '/api/tailnet-access']
+const SETTINGS_FIRST_CARD_PATHS: readonly string[] = ['/api/me/viewer', '/api/projects', '/api/prefs', '/api/theme-setup', '/api/tailnet-access']
 
 interface RequestRecord {
   at: number

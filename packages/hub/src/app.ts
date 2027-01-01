@@ -800,7 +800,7 @@ export const createHubApp = (options: HubOptions) => {
     runway: frameServices.runway,
     env: new EnvService(options.env === undefined ? undefined : { ...options.env, issues: (at) => readGithubSnapshot(github, options.rows ?? {}, at).then((snapshot) => snapshot.github.issues) }, (data) => rowsService.askWhy(data), options.githubWrites === undefined ? undefined : { rerun: ciRerunWith(options.githubWrites.gh).rerunRelease, refusal: async (op) => { const gate = options.rows?.roleGate; return gate === undefined ? null : gate.refusal !== undefined ? gate.refusal(op) : gate.cachedRefusal(op) } }),
     prefs: new PrefsService(options.settings?.readPrefs ?? (async () => ({})), rowWrites === undefined ? undefined : (key, value) => rowWrites.prefs.set(key, value), pageNow),
-    viewer: new ViewerService(viewerAccess, pageNow),
+    'me/viewer': new ViewerService(viewerAccess, pageNow),
     'system/updater': new UpdaterService(options.settings?.updaterProblem ?? (() => null)),
     'system/readiness': readinessService,
     'hub-resource': new HubResourceService(options.heap),

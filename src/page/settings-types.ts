@@ -60,7 +60,7 @@ export interface SettingsApi {
   themeReportedAt?(): Promise<string | null>
   /** #651: `GET /api/tailnet-access`, the addresses another device on the tailnet opens the picker at. */
   tailnetAccess(): Promise<TailnetAccess>
-  /** TEAM-666 (#666): `GET /api/viewer`, the login `gh` is signed in as and the role the default config's members list gives it. */
+  /** TEAM-666 (#666): `GET /api/me/viewer`, the login `gh` is signed in as and the role the default config's members list gives it. */
   viewer(): Promise<Viewer>
   /** `GET /api/model-select`: the autostart selector's effective threshold and tier x lane table. */
   modelSelect(): Promise<ModelSelectView>

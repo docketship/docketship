@@ -1,4 +1,4 @@
-// docketship#2359: the page's settings reads and the pref write go to the hub, not the bridge: `GET /api/prefs`, `POST /api/prefs` (the key rides in the body), `GET /api/limits/providers`, `GET /api/viewer`,
+// docketship#2359: the page's settings reads and the pref write go to the hub, not the bridge: `GET /api/prefs`, `POST /api/prefs` (the key rides in the body), `GET /api/limits/providers`, `GET /api/me/viewer`,
 // `GET /api/projects` and `GET /api/system/updater`. docketship#2360: the Settings cards' reads and writes go there too (`limits`, `model-select`, `repo-settings`, `autostart-repos`, `templates`, `views`;
 // a write is `POST /api/<service>:<verb>`). The hub URL and bearer token are the ones the rows reads use (`readHubConfig`); a page whose shell names no hub keeps the bridge routes (`pageHubSettings` is null).
 import type { PageHealth } from '../core/page-rows-types.js'
@@ -112,7 +112,7 @@ export function createHubSettings(config: HubConfig, deps: HubSettingsDeps = {})
     loadPrefs: async () => (await call('/api/prefs', 'GET')).json() as Promise<Record<string, string>>,
     savePref: async (key, value) => void (await call('/api/prefs', 'POST', { key, value })),
     loadProviders: async (project) => (await call(`/api/limits/providers?project=${encodeURIComponent(project)}`, 'GET')).json() as Promise<ProvidersPayload>,
-    loadViewer: async () => (await call('/api/viewer', 'GET')).json() as Promise<Viewer>,
+    loadViewer: async () => (await call('/api/me/viewer', 'GET')).json() as Promise<Viewer>,
     loadProjects: async () => ((await (await call('/api/projects', 'GET')).json()) as { projects: ProjectSummary[] }).projects,
     loadSystemHealth: () => readJson('/api/system/health'),
     loadUpdaterProblem: async () => ((await (await call('/api/system/updater', 'GET')).json()) as { problem: string | null }).problem,

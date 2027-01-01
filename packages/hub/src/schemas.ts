@@ -1531,7 +1531,7 @@ export const serviceSchemas = {
   'limits/providers': {
     find: { query: ProvidersQuerySchema, result: ProvidersPayloadSchema, summary: 'The provider catalog, runtime modes and launch defaults the page\'s Start controls offer' },
   },
-  viewer: {
+  'me/viewer': {
     find: { query: z.strictObject({}), result: ViewerAccessSchema, summary: 'Who is looking and the role that gives them' },
   },
   projects: {

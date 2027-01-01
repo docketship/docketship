@@ -8,7 +8,7 @@ export interface ListedView extends ViewSnapshot {
   source: 'personal' | 'shared'
 }
 
-/** TEAM-1 (#42): `GET /api/viewer`. The page reads the role; the Settings page also shows the login and whether it is missing from the members list. */
+/** TEAM-1 (#42): `GET /api/me/viewer`. The page reads the role; the Settings page also shows the login and whether it is missing from the members list. */
 export interface Viewer {
   login?: string | null
   role: 'maintainer' | 'member' | 'guest'
@@ -59,5 +59,5 @@ export const viewsApi: ViewsApi = {
     await call(`${named(name)}/publish`, 'POST')
   },
   // docketship#2359: the hub answers who is looking when the page shell names one.
-  viewer: async () => pageHubSettings()?.loadViewer() ?? ((await (await call('/api/viewer', 'GET')).json()) as Viewer),
+  viewer: async () => pageHubSettings()?.loadViewer() ?? ((await (await call('/api/me/viewer', 'GET')).json()) as Viewer),
 }
