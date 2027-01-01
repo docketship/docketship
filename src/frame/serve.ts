@@ -135,7 +135,7 @@ function isEnvBody(value: unknown): value is Pick<EnvView, 'machines' | 'chips' 
   return isRecord(value) && Array.isArray(value.machines) && Array.isArray(value.chips) && Array.isArray(value.ci) && isRecord(value.workLeft) && Array.isArray(value.workLeft.epics)
 }
 
-/** #3322: the repos of `GET /api/autostart-repos`, the list the home reads bugs for; null for a body of any other shape. */
+/** #3322: the repos of `GET /api/repos/autostart`, the list the home reads bugs for; null for a body of any other shape. */
 function reposOf(value: unknown): string[] | null {
   if (!isRecord(value) || !Array.isArray(value.repos)) return null
   return value.repos.flatMap((item) => (isRecord(item) && typeof item.repo === 'string' ? [item.repo] : []))
@@ -247,7 +247,7 @@ export function createFramePoller(opts: FramePollerOptions): FramePoller {
       const runwayBody = hubJson('/api/runway?series=24h').catch(() => null)
       // docketship#5091: the Moving block's quality line reads the scorecard; a failed or misshapen read leaves the line out and fails nothing else.
       const scorecardBody = hubJson('/api/scorecard?days=15').catch(() => null)
-      const bugsBody = hubJson('/api/autostart-repos').then(
+      const bugsBody = hubJson('/api/repos/autostart').then(
         async (body) => {
           const repos = reposOf(body) ?? []
           const lists = await Promise.all(repos.map((repo) => hubJson(`/api/bugs?repo=${encodeURIComponent(repo)}`).then((list) => (isRecord(list) && Array.isArray(list.listed) ? list.listed.length : 0), () => 0)))

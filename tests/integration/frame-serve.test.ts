@@ -86,7 +86,7 @@ function bridgeBodies() {
     '/api/env': ENV_BODY,
     // docketship#5091: the Moving block's quality line reads these rows (today is 2026-11-02 in `NOW`).
     '/api/scorecard': SCORECARD_BODY,
-    '/api/autostart-repos': { repos: [{ repo: 'o/r' }] },
+    '/api/repos/autostart': { repos: [{ repo: 'o/r' }] },
     '/api/bugs': BUGS_BODY,
     // docketship#3398: the open typed asks the home's Needs you card counts; the default fixture holds none.
     '/api/asks': [],
@@ -250,7 +250,7 @@ describe('the poll against the bridge', () => {
     const { base, bridge } = await startListener()
     expect((await kiosk(`${base}/frame.json`)).status).toBe(200)
     const afterStart = [...bridge.hits]
-    expect(afterStart.sort()).toEqual(['GET /api/asks', 'GET /api/autostart-repos', 'GET /api/bugs', 'GET /api/env', 'GET /api/frame/closes', 'GET /api/frame/supply', 'GET /api/frame/tokens', 'GET /api/limits/usage', 'GET /api/limits/usage', 'GET /api/rows', 'GET /api/runway', 'GET /api/scorecard', 'GET /api/system/activity', 'GET /api/system/health'])
+    expect(afterStart.sort()).toEqual(['GET /api/asks', 'GET /api/bugs', 'GET /api/env', 'GET /api/frame/closes', 'GET /api/frame/supply', 'GET /api/frame/tokens', 'GET /api/limits/usage', 'GET /api/limits/usage', 'GET /api/repos/autostart', 'GET /api/rows', 'GET /api/runway', 'GET /api/scorecard', 'GET /api/system/activity', 'GET /api/system/health'])
     for (let i = 0; i < 10; i += 1) {
       await kiosk(`${base}/frame.json`)
       await kiosk(`${base}/frame.json`, { method: 'HEAD' })
@@ -277,7 +277,7 @@ describe('the poll against the bridge', () => {
     })
     poller.start()
     await vi.advanceTimersByTimeAsync(0)
-    expect(calls.sort()).toEqual(['/api/asks', '/api/autostart-repos', '/api/bugs', '/api/env', '/api/frame/closes', '/api/frame/supply', '/api/frame/tokens', '/api/limits/usage', '/api/limits/usage', '/api/rows', '/api/runway', '/api/scorecard', '/api/system/activity', '/api/system/health'])
+    expect(calls.sort()).toEqual(['/api/asks', '/api/bugs', '/api/env', '/api/frame/closes', '/api/frame/supply', '/api/frame/tokens', '/api/limits/usage', '/api/limits/usage', '/api/repos/autostart', '/api/rows', '/api/runway', '/api/scorecard', '/api/system/activity', '/api/system/health'])
     await vi.advanceTimersByTimeAsync(14_000)
     expect(calls).toHaveLength(14)
     await vi.advanceTimersByTimeAsync(1_000)

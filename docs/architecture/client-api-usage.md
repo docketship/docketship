@@ -57,8 +57,8 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | DELETE | `/api/limits` | `src/page/settings-api.ts:42` | none | body not read |
 | page | GET | `/api/repos` | `src/page/settings-api.ts:43` | ReturnType<SettingsApi['repos']> | `as` cast |
 | page | PUT | `/api/repos/{owner}/{name}` | `src/page/settings-api.ts:44` | ReturnType<SettingsApi['setRepoEnabled']> | `as` cast |
-| page | GET | `/api/autostart-repos` | `src/page/settings-api.ts:45` | ReturnType<SettingsApi['autostartRepos']> | `as` cast |
-| page | PUT | `/api/autostart-repos` | `src/page/settings-api.ts:47` | none (then GET at :48) | body not read |
+| page | GET | `/api/repos/autostart` | `src/page/settings-api.ts:45` | ReturnType<SettingsApi['autostartRepos']> | `as` cast |
+| page | PUT | `/api/repos/autostart` | `src/page/settings-api.ts:47` | none (then GET at :48) | body not read |
 | page | GET | `/api/order/{repo}` | `src/page/priority-api.ts:28` | OrderView | `as` cast |
 | page | PUT | `/api/order/{repo}` | `src/page/priority-api.ts:31` | OrderView | `as` cast |
 | page | GET | `/api/sync` | `src/page/settings-api.ts:53` | inline { enabled, stale?, store?, status: null or {...} } | `as` cast |
@@ -79,7 +79,7 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | frame | GET | hub `/api/limits/usage` | `src/frame/serve.ts:168` | pause times of `limits.machine` and `limits.total` (`limitsOf`, `:119-121`) | hand-written guard |
 | frame | GET | hub `/api/rows` and `/api/system/health` | `src/frame/serve.ts:151,156` | FrameSources['rows'] | hand-written guard |
 | frame | GET | hub `/api/system/activity` | `src/frame/serve.ts:169` | FrameSources['activity'] | hand-written guard |
-| frame | GET | hub `/api/env`, `/api/autostart-repos` and `/api/bugs?repo=<repo>` | `src/frame/serve.ts` (`pollOnce`) | EnvView fields, repos, BugList `listed` | hand-written guards `isEnvBody`, `reposOf` (#3322) |
+| frame | GET | hub `/api/env`, `/api/repos/autostart` and `/api/bugs?repo=<repo>` | `src/frame/serve.ts` (`pollOnce`) | EnvView fields, repos, BugList `listed` | hand-written guards `isEnvBody`, `reposOf` (#3322) |
 | frame | GET | hub `/api/frame/closes` | `src/frame/serve.ts:180` | Array<{ closedAt: string }> | hand-written guard |
 | frame | POST | hub `/api/limits:autostart` | `src/frame/serve.ts:267` | none (body forwarded as text to the kiosk) | body not read |
 | frame-own | GET | `/frame.json` (frame server, not the hub) | `src/frame/page/main.ts:40` | Frame | hand-written guard |

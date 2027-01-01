@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const answers: Record<string, unknown> = {
   '/api/limits': { effective: { autostartPausedAt: null, totalAutostartsPerHour: 4 }, usage: { running: 1, autostartsLastHour: 0 } },
   '/api/frame/supply': { queue: 35, closesPerHour: 4, runwayH: 8.7, dryAt: null, autostartFull: false, startsToday: { auto: 12, manual: 1 } },
-  '/api/autostart-repos': { repos: [{ repo: 'o/gated' }, { repo: 'o/open' }] },
+  '/api/repos/autostart': { repos: [{ repo: 'o/gated' }, { repo: 'o/open' }] },
   // Ready rows of repos whose autostart needs a label no story carries: 52 of the 53 rows the old count took for startable.
   '/api/rows': { data: [...Array.from({ length: 52 }, () => ({ repo: 'o/gated', kind: 'story' })), { repo: 'o/open', kind: 'story' }] },
 }

@@ -30,8 +30,6 @@ A row with no `yes` is open to the shared bearer alone.
 | `asks:answer` | yes |  | yes |  |
 | `asks:backfill` | yes |  | yes |  |
 | `asks:find` | yes | yes | yes |  |
-| `autostart-repos:find` | yes | yes | yes |  |
-| `autostart-repos:save` | yes |  | yes |  |
 | `budget:turn` | yes |  | yes | yes |
 | `bugs:find` | yes | yes | yes |  |
 | `bugs:retier` | yes |  | yes |  |
@@ -90,6 +88,8 @@ A row with no `yes` is open to the shared bearer alone.
 | `repos/:owner/:name/pulls:find` | yes | yes | yes | yes |
 | `repos/:owner/:name/pulls:get` | yes | yes | yes | yes |
 | `repos/:owner/:name:token` |  |  | yes | yes |
+| `repos/autostart:find` | yes | yes | yes |  |
+| `repos/autostart:save` | yes |  | yes |  |
 | `row-log:find` | yes | yes | yes | yes |
 | `rows/:id/attempt-room:find` | yes | yes | yes |  |
 | `rows/:id/files:find` | yes | yes | yes |  |

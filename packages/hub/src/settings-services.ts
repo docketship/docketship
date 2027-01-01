@@ -112,7 +112,7 @@ export class PrefsService {
     if (!parsed.success) throw new BadRequest('body needs a key string and a value string', { issues: parsed.error.issues })
     const { key, value } = parsed.data
     // The bridge's own refusals: a malformed autostart list stops every automatic tick, and a Settings card's values are validated by its own route.
-    if (key === AUTOSTART_REPOS_KEY) throw new BadRequest(`${AUTOSTART_REPOS_KEY} is written through PUT /api/autostart-repos`)
+    if (key === AUTOSTART_REPOS_KEY) throw new BadRequest(`${AUTOSTART_REPOS_KEY} is written through PUT /api/repos/autostart`)
     if (isRouteOwnedPrefKey(key)) throw new BadRequest(`${key} is written through its Settings route (${SETTINGS_KEY_PREFIX}* keys)`)
     if (this.write === undefined) throw new NotImplemented('This hub has no shared store to write prefs to')
     // #896: a tab still running an old build sends its row cache; drop it rather than store it.

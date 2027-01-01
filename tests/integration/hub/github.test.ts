@@ -575,11 +575,13 @@ describe('hub GitHub mirror (#2046)', () => {
     const spec = JSON.parse(JSON.stringify(generateOpenApiDocument())) as { tags: Array<{ name: string }>; paths: Record<string, Record<string, { tags: string[]; operationId: string }>> }
     const repos = Object.entries(spec.paths).filter(([path]) => path.startsWith('/api/repos/'))
     expect(repos.map(([path, item]) => `${Object.keys(item).join(',').toUpperCase()} ${path}`).sort()).toEqual([
+      'GET /api/repos/autostart',
       'GET /api/repos/{owner}/{name}/issues',
       'GET /api/repos/{owner}/{name}/issues/{number}',
       'GET /api/repos/{owner}/{name}/pulls',
       'GET /api/repos/{owner}/{name}/pulls/{number}',
       'GET /api/repos/{owner}/{name}/pulls/{number}/checks',
+      'POST /api/repos/autostart:save',
       'POST /api/repos/{owner}/{name}:token',
     ])
     for (const [, item] of repos) expect((item.get ?? item.post)?.tags).toEqual(['repos'])

@@ -46,7 +46,7 @@ describe('the page settings client against the hub', () => {
 
   it('throws the hub message when a pref write is refused', async () => {
     const { settings } = await settingsHub()
-    await expect(settings.savePref('autostart:repos', '[]')).rejects.toThrow(/autostart-repos/)
+    await expect(settings.savePref('autostart:repos', '[]')).rejects.toThrow(/repos\/autostart/)
   })
 
   it('reads the provider catalog for a project', async () => {

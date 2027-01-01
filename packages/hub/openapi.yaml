@@ -69,8 +69,8 @@ tags:
     description: The /api/policy-ceiling group
   - name: recurring
     description: The /api/recurring group
-  - name: autostart-repos
-    description: The ordered repos autostart may start in
+  - name: repos
+    description: Mirrored issues and pull requests of allowlisted repos, App installation tokens, and the ordered repos autostart may start in (repos/autostart)
   - name: templates
     description: The Start, Answer and other message templates, and the personal copy a Settings save writes
   - name: views
@@ -89,8 +89,6 @@ tags:
     description: The /api/asks group
   - name: journal
     description: The /api/journal group
-  - name: repos
-    description: Mirrored issues and pull requests of allowlisted repos, and App installation tokens
   - name: auth
     description: "Sign-in, passkeys and the owner password: the routes that mint the session cookie"
 paths:
@@ -16694,11 +16692,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/autostart-repos:
+  /api/repos/autostart:
     get:
       tags:
-        - autostart-repos
-      operationId: autostart-repos.find
+        - repos
+      operationId: repos.autostart.find
       summary: The ordered repos autostart may start in, with each repo's autostart policy and running threads
       security:
         - cookieAuth: []
@@ -16794,11 +16792,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/autostart-repos:save:
+  /api/repos/autostart:save:
     post:
       tags:
-        - autostart-repos
-      operationId: autostart-repos.save
+        - repos
+      operationId: repos.autostart.save
       summary: Write the ordered repo list into `autostart:repos`; a repo the registry does not list answers 400
       security:
         - cookieAuth: []

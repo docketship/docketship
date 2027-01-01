@@ -287,7 +287,7 @@ export class PolicyCeilingService {
 export class AutostartReposService {
   constructor(private readonly deps: CardDeps) {}
 
-  async find(_params: Params): Promise<z.infer<typeof serviceSchemas['autostart-repos']['find']['result']>> {
+  async find(_params: Params): Promise<z.infer<typeof serviceSchemas['repos/autostart']['find']['result']>> {
     const list = parseAutostartRepos((await this.deps.read())[AUTOSTART_REPOS_KEY])
     const policyOf = gatedPolicy(this.deps.policy(), list)
     const rows = await this.deps.rows()
@@ -309,9 +309,9 @@ export class AutostartReposService {
     }
   }
 
-  /** The bridge's `PUT /api/autostart-repos`. */
+  /** The bridge's `PUT /api/repos/autostart`. */
   async save(data: unknown, _params: Params): Promise<typeof OK> {
-    const parsed = serviceSchemas['autostart-repos'].save.data.safeParse(data)
+    const parsed = serviceSchemas['repos/autostart'].save.data.safeParse(data)
     if (!parsed.success) throw new BadRequest('body needs a repos array of owner/repo strings', { issues: parsed.error.issues })
     const known = new Set(this.deps.repos().map((repo) => repo.toLowerCase()))
     const repos = [...new Set(parsed.data.repos.map((repo) => repo.toLowerCase()))]

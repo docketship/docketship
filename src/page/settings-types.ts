@@ -98,9 +98,9 @@ export interface SettingsApi {
   offeredRepos(): Promise<OfferedRepos>
   /** The hub's `POST /api/repo-settings:add`: adds each repo to the registry and switches it on; resolves with the list as it stands, rejects with the hub's message. */
   addRepos(repos: string[]): Promise<RepoSwitch[]>
-  /** docketship autostart-allowlist: `GET /api/autostart-repos`, the ordered list autostart may start in (`set` false: unset, policy alone decides). */
+  /** docketship autostart-allowlist: `GET /api/repos/autostart`, the ordered list autostart may start in (`set` false: unset, policy alone decides). */
   autostartRepos(): Promise<AutostartRepos>
-  /** docketship autostart-allowlist: `PUT /api/autostart-repos` then the list as it stands; rejects with the bridge's message (a repo the registry does not list). */
+  /** docketship autostart-allowlist: `PUT /api/repos/autostart` then the list as it stands; rejects with the bridge's message (a repo the registry does not list). */
   saveAutostartRepos(repos: string[]): Promise<AutostartRepos>
   /** #1122, #1172, docketship#2362: one health row per repo the hub serves, from the hub's `GET /api/repo-settings`; the hub holds no sync lease, so it is never stale. */
   syncHealth(): Promise<SyncHealth>

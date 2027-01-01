@@ -55,7 +55,7 @@ beforeAll(async () => {
         if (path === '/layout.css') return asset(route, layoutCss(), 'text/css; charset=utf-8')
         if (path === '/theme.css') return asset(route, themeCss(), 'text/css; charset=utf-8')
         if (path === '/api/rows') return json(route, { data: [row] })
-        if (path === '/api/autostart-repos') return json(route, { repos: [] })
+        if (path === '/api/repos/autostart') return json(route, { repos: [] })
         return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"needs visual test stub: no route"}' })
       })
       await page.goto(`${ORIGIN}/needs`, { waitUntil: 'domcontentloaded' })

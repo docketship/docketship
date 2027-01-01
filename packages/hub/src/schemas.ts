@@ -1607,7 +1607,7 @@ export const serviceSchemas = {
   recurring: {
     find: { query: RecurringQuerySchema, result: RecurringViewSchema, summary: 'The `recurring:` entries of one repo\'s file, each with its next due instant and last result' },
   },
-  'autostart-repos': {
+  'repos/autostart': {
     find: { query: z.strictObject({}), result: AutostartReposViewSchema, summary: 'The ordered repos autostart may start in, with each repo\'s autostart policy and running threads' },
     save: { data: AutostartReposSaveSchema, result: OkSchema, summary: 'Write the ordered repo list into `autostart:repos`; a repo the registry does not list answers 400' },
   },

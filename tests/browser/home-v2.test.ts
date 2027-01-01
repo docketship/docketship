@@ -49,7 +49,7 @@ async function open(width: number, height: number, { stalled = true }: { stalled
     if (path === '/api/merge-lane') return json(route, { workspace: null, repos: [], lanes: [] })
     if (path === '/api/limits') return json(route, { effective: { autostartPausedAt: null, totalAutostartsPerHour: 5 }, usage: { startsThisHour: 1, running: 3 } })
     if (path === '/api/frame/supply') return json(route, { queue: 12 })
-    if (path === '/api/autostart-repos') return json(route, { repos: [{ repo: data.repo }] })
+    if (path === '/api/repos/autostart') return json(route, { repos: [{ repo: data.repo }] })
     if (path === `/api/order/${encodeURIComponent(data.repo)}`) return json(route, data.order)
     if (path === '/api/rows') return json(route, { data: url.searchParams.get('section') === 'needs-you' ? data.attention : data.rows })
     if (path === '/api/bugs') return json(route, { listed: [], hidden: 0, found: 0, fixed: 0 })
