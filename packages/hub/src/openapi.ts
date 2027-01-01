@@ -27,6 +27,7 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   runway: 'How long each subscription account, the pool and the OpenRouter week last at the current pace, with a 24-hour series',
   order: 'the owner\'s priority order of a repo\'s epics and stories, and the write that stores a new one',
   env: 'The picker home\'s environment state: machine health, thread slots with the reserve, pace chips',
+  theme: 'The T3 Code theme report the setup frame posts (theme/report), authorised by its one-time token',
   me: 'The signed-in caller: who is looking and the role that gives them (me/viewer), and the shared prefs the bridges and the page keep with the write that sets one (me/prefs)',
   touchpoints: 'Open points where an approved story waits on a person, counted by class',
   'hub-resource': 'The hub process\'s own heap and rss, with an optional garbage collection first',

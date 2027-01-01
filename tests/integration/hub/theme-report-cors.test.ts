@@ -1,4 +1,4 @@
-// docketship#3301: `/api/t3-theme-report` answers CORS only for the T3 origins the config lists (`t3Origins`), and echoes that origin, never `*`.
+// docketship#3301: `/api/theme/report` answers CORS only for the T3 origins the config lists (`t3Origins`), and echoes that origin, never `*`.
 // The one-time token in the body is the route's credential; the origin check keeps other pages from reading the answer.
 import type { Server } from 'node:http'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -16,12 +16,20 @@ const start = async (t3Origins?: readonly string[]) => {
   const app = createHubApp({ token: 'test-token', version: '1', ...(t3Origins === undefined ? {} : { t3Origins }) })
   const { server, base } = await listenHub(app)
   servers.push(server)
-  return `${base}/api/t3-theme-report`
+  return `${base}/api/theme/report`
 }
 const preflight = (url: string, origin: string) => fetch(url, { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'POST' } })
 const post = (url: string, origin: string) => fetch(url, { method: 'POST', headers: { origin, 'content-type': 'text/plain' }, body: JSON.stringify({ token: 'x', vars: {} }) })
 
 describe('theme-report CORS (#3301)', () => {
+  // #96: the route is a sub-path of the theme group; the top-level `t3-theme-report` segment is gone from the spec and the router.
+  it('answers 404 at the old path /api/t3-theme-report for a preflight and a post', async () => {
+    const url = (await start([LISTED])).replace('/api/theme/report', '/api/t3-theme-report')
+    const headers = { authorization: 'Bearer test-token', origin: LISTED }
+    expect((await fetch(url, { method: 'OPTIONS', headers })).status).toBe(404)
+    expect((await fetch(url, { method: 'POST', headers, body: '{}' })).status).toBe(404)
+  })
+
   it('gives a preflight from an unlisted origin no allow-origin header', async () => {
     const res = await preflight(await start([LISTED]), EVIL)
     expect(res.headers.get('access-control-allow-origin')).toBeNull()

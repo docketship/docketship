@@ -184,7 +184,7 @@ The owner set these on 2026-11-05:
 - **Resources, not verbs.** Each resource is one service (rows, views, prefs, repos, templates, limits, seen, setup, theme) with `find`, `get`, `create`, `patch` and `remove`. Custom verbs use `feathers-rpc` (see below). The `apply` routes become writes on the resource they change; the four theme routes become one `theme` service.
 - **Static files leave the API.** `/`, `/settings`, `/setup`, `page.js`, `page.css`, `layout.css` and `theme.css` are served by a static handler and drop out of the spec.
 - **Schemas generate the spec.** Each service declares its request and response schemas; the OpenAPI file and the page's typed client come from them, replacing the hand-written `docs/architecture/openapi/bridge.yaml` (deleted in #2368) and the page's 32 `as` casts.
-- **Paths group by layer.** The first segment after `/api` names one resource group, one Feathers service family and one OpenAPI tag; deeper segments are only sub-resources of it. The spec lists groups in this order, and each group's paths together. Today's 46 API paths map like this (the owner approved the rule on 2026-11-05; the exact moves are checked in the spec step). On 2026-11-24 the owner added the 25 groups below the first ten to the plan (#4011); none folds into the ten. The table lists 35 groups, and `/api/me` and `/api/theme` have no path in the spec yet. A path whose first segment is not its group's name (`seen` under `rows`) is a pending move: the guard in `tests/integration/hub/hub-openapi.test.ts` allows it until the move's PR deletes it from the table, and the spec then serves exactly the 35 first segments.
+- **Paths group by layer.** The first segment after `/api` names one resource group, one Feathers service family and one OpenAPI tag; deeper segments are only sub-resources of it. The spec lists groups in this order, and each group's paths together. Today's 46 API paths map like this (the owner approved the rule on 2026-11-05; the exact moves are checked in the spec step). On 2026-11-24 the owner added the 25 groups below the first ten to the plan (#4011); none folds into the ten. The table lists 35 groups, and `/api/theme` serves one path in the spec (`theme/report`); its other three cells still name paths the hub serves under `machine`. A path whose first segment is not its group's name (`seen` under `rows`) is a pending move: the guard in `tests/integration/hub/hub-openapi.test.ts` allows it until the move's PR deletes it from the table, and the spec then serves exactly the 35 first segments.
 
 | Group | Takes today's paths |
 |---|---|
@@ -195,7 +195,7 @@ The owner set these on 2026-11-05:
 | `/api/templates` | `templates`, `templates/{action}`, `templates/{action}/preview` |
 | `/api/limits` | `limits`, `limits/autostart`, `limits/budget`, `limits/model-select`, `limits/providers`; `limits/usage` goes with the peer bridge |
 | `/api/setup` | `setup`, `setup/repos/apply`, `setup/repo-setup/apply`, `setup/choices`, `setup/events/sign-in`, `setup/first-view/apply`, `tailnet-access` |
-| `/api/theme` | `host-appearance`, `t3-theme`, `theme-setup`, `t3-theme-report` |
+| `/api/theme` | `host-appearance`, `t3-theme`, `theme-setup`, `theme/report` |
 | `/api/frame` | `frame/closes`, `frame/supply`, `frame/tokens` |
 | `/api/system` | `health`, `system/updater`, `system/readiness`, `sync`, `system/activity`, `system:fix-error`, `refresh` |
 | `/api/api-tokens` | `api-tokens`, `api-tokens/{id}` |

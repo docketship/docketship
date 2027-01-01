@@ -118,7 +118,7 @@ export const ConfigSchema = z.object({
   t3Connect: T3ConnectSchema.optional(),
   /** #1026: the name this bridge's own machine shows on thread buttons when remote `environments` exist. Unset reads `This machine`. */
   localLabel: z.string().min(1).optional(),
-  /** docketship#3301: the origins the hub's `/api/t3-theme-report` answers CORS for. Unset reads the T3 frame origins (`null` and `t3code://app`). */
+  /** docketship#3301: the origins the hub's `/api/theme/report` answers CORS for. Unset reads the T3 frame origins (`null` and `t3code://app`). */
   t3Origins: z.array(z.string().min(1)).optional(),
   /**
    * docketship#3299: the hub's own address. `origin` is what a browser shows in its address bar, for example `https://hub.example.com:8977` (https, no path); its host name is the passkey relying-party ID,

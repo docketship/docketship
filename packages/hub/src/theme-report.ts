@@ -1,9 +1,9 @@
 // docketship#2361: the T3 theme report. The setup thread's `html_render` frame POSTs T3's resolved theme variables to the URL in its brief, from a sandboxed origin that holds no bearer token; the one-time token in the
-// body is the credential, as it is on the bridge's `/api/t3-theme-report`. The hub forwards the body to the agent whose theme setup issued the token, which checks, saves and answers it.
+// body is the credential, as it is on the bridge's `/api/theme/report`. The hub forwards the body to the agent whose theme setup issued the token, which checks, saves and answers it.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { MachineFacts } from './machine-service.ts'
 
-export const THEME_REPORT_PATH = '/api/t3-theme-report'
+export const THEME_REPORT_PATH = '/api/theme/report'
 const REPORT_BODY_MAX_BYTES = 32 * 1024
 const REPORT_BODY_TIMEOUT_MS = 5000
 

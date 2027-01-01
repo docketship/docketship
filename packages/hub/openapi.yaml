@@ -85,6 +85,8 @@ tags:
     description: The /api/journal group
   - name: auth
     description: "Sign-in, passkeys and the owner password: the routes that mint the session cookie"
+  - name: theme
+    description: The T3 Code theme report the setup frame posts (theme/report), authorised by its one-time token
 paths:
   /api/system:
     get:
@@ -8145,7 +8147,7 @@ paths:
       tags:
         - machine
       operationId: machine.sync-theme
-      summary: Launch the T3 theme setup thread on the machine; its report arrives at `POST /api/t3-theme-report` and `GET /api/machine/theme-setup` then answers its time
+      summary: Launch the T3 theme setup thread on the machine; its report arrives at `POST /api/theme/report` and `GET /api/machine/theme-setup` then answers its time
       security:
         - cookieAuth: []
         - apiToken: []
@@ -22159,11 +22161,11 @@ paths:
           description: Only POST is served here
         "410":
           description: The code was used or has expired
-  /api/t3-theme-report:
+  /api/theme/report:
     post:
       tags:
-        - setup
-      operationId: postApiT3ThemeReport
+        - theme
+      operationId: postApiThemeReport
       summary: A T3 Code theme report from the setup frame, authorised by its one-time token
       security: []
       requestBody:
@@ -22183,8 +22185,8 @@ paths:
           description: No agent could take the report
     options:
       tags:
-        - setup
-      operationId: optionsApiT3ThemeReport
+        - theme
+      operationId: optionsApiThemeReport
       summary: The CORS preflight for the theme report; answers only T3 origins
       security: []
       responses:
