@@ -68,8 +68,18 @@ afterEach(() => {
 })
 
 /** `METHOD /path` for every Feathers service operation in the spec (the custom routes have their own test). */
-/** The first segment after `/api` of every path in the committed spec, sorted and unique. */
-const specSegments = (): string[] => [...new Set(Object.keys(spec().paths).flatMap((path) => /^\/api\/([a-z0-9-]+)/.exec(path)?.[1] ?? []))].sort()
+/** The first segment after `/api` of every path in the committed spec, in the order the spec lists them, each group once. */
+const specSegments = (): string[] => [...new Set(Object.keys(spec().paths).flatMap((path) => /^\/api\/([a-z0-9-]+)/.exec(path)?.[1] ?? []))]
+
+/** Each place the spec's groups and the table's groups disagree (#4011): an unlisted group, an unserved group, a path a cell still folds elsewhere, a different order. */
+const topologyProblems = (served: string[], groups: string[], folds: string[]): string[] => [
+  ...served.filter((segment) => !groups.includes(segment)).map((segment) => `the spec serves /api/${segment} and the table has no such group`),
+  ...groups.filter((group) => !served.includes(group)).map((group) => `the table lists /api/${group} and the spec does not serve it`),
+  ...folds.filter((segment) => served.includes(segment)).map((segment) => `the spec serves /api/${segment} and a "Takes today's paths" cell still folds it into another group`),
+  ...(served.length === groups.length && served.every((segment) => groups.includes(segment)) && served.join(' ') !== groups.join(' ')
+    ? [`the spec lists its groups as ${served.join(', ')} and the table as ${groups.join(', ')}`]
+    : []),
+]
 
 /** The "Hub API" table of docs/architecture/topology.md: each row's group, and the first segments its "Takes today's paths" cell folds in. */
 const topologyGroups = (): { groups: string[]; folds: string[] } => {
@@ -371,18 +381,24 @@ describe('hub openapi.yaml', () => {
     }
   })
 
-  // #4011: the path groups are the ones docs/architecture/topology.md, "Hub API" lists. A segment the table
-  // still folds into another group (`prefs` into `me`) stays allowed until its move PR deletes it from the table.
-  it('serves only first path segments that the topology.md "Hub API" table lists as a group or as a pending fold', () => {
+  // #4011: the path groups are the ones docs/architecture/topology.md, "Hub API" lists, in its order. The guard reads both ways:
+  // a spec group the table lacks fails, a table group the spec lacks fails, and so does a path a cell still folds into another group.
+  it('serves the path groups of the topology.md "Hub API" table, all of them and only them, in the table order', () => {
     const { groups, folds } = topologyGroups()
-    const unlisted = specSegments().filter((segment) => !groups.includes(segment) && !folds.includes(segment))
-    expect(unlisted, 'first segments in packages/hub/openapi.yaml that topology.md does not list').toEqual([])
+    expect(topologyProblems(specSegments(), groups, folds)).toEqual([])
   })
 
-  it('reads the group list from topology.md: a segment outside the table is reported', () => {
+  it('reads the group list from topology.md and reports each way the spec and the table disagree', () => {
     const { groups, folds } = topologyGroups()
     expect(groups).toEqual(expect.arrayContaining(['rows', 'views', 'me', 'repos', 'templates', 'limits', 'setup', 'theme', 'frame', 'system', 'threads', 'asks', 'machines', 'docs']))
-    expect(['no-such-group'].filter((segment) => !groups.includes(segment) && !folds.includes(segment))).toEqual(['no-such-group'])
+    expect(folds).toEqual(expect.arrayContaining(['presence', 'health', 'sync', 'refresh']))
+    expect(topologyProblems([...groups, 'no-such-group'], groups, folds)).toEqual(['the spec serves /api/no-such-group and the table has no such group'])
+    expect(topologyProblems(groups.slice(1), groups, folds)).toEqual([`the table lists /api/${groups[0]} and the spec does not serve it`])
+    expect(topologyProblems([...groups, 'health'], groups, folds)).toEqual([
+      'the spec serves /api/health and the table has no such group',
+      `the spec serves /api/health and a "Takes today's paths" cell still folds it into another group`,
+    ])
+    expect(topologyProblems([groups[1] ?? '', groups[0] ?? '', ...groups.slice(2)], groups, folds)).toHaveLength(1)
   })
 
   it('declares a query schema for every service that has find', () => {

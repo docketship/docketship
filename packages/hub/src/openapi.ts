@@ -231,6 +231,29 @@ const customOperation = (route: CustomRoute): Json => ({
   ),
 })
 
+/**
+ * The path groups in the order of the "Hub API" table of docs/architecture/topology.md ("The spec lists groups in this order, and each group's paths together").
+ * `hub-openapi.test.ts` fails when this list and the table differ, or when the spec serves a group that is not in it.
+ */
+const GROUP_ORDER = [
+  'rows', 'views', 'me', 'repos', 'templates', 'limits', 'setup', 'theme', 'frame', 'system', 'api-tokens', 'lessons', 'asks', 'bugs', 'build', 'docs', 'doctor', 'env', 'flow',
+  'hub-resource', 'journal', 'lifecycle', 'merge-lane', 'machine', 'machines', 'openapi', 'order', 'policy-ceiling', 'recurring', 'replay', 'repo-settings', 'row-log', 'runway',
+  'sessions', 'setup-page', 'scorecard', 'server-stop', 'status-review', 'story-budget', 'threads', 'touchpoints', 'walkthrough',
+]
+
+/** A group's place in `GROUP_ORDER`; a group the list lacks sorts last, where the topology test reports it. */
+const groupRank = (group: string): number => {
+  const index = GROUP_ORDER.indexOf(group)
+  return index === -1 ? GROUP_ORDER.length : index
+}
+
+/** The group of a spec path: its first segment after `/api`, up to a `/`, a `:` or a `.` (`/api/openapi.json`). */
+const groupOfPath = (path: string): string => /^\/api\/([a-z0-9-]+)/.exec(path)?.[1] ?? path
+
+/** `paths` with the groups in table order; inside a group the paths keep the order they were added in. */
+const inGroupOrder = (paths: Record<string, Json>): Record<string, Json> =>
+  Object.fromEntries(Object.entries(paths).sort(([a], [b]) => groupRank(groupOfPath(a)) - groupRank(groupOfPath(b))))
+
 /** The OpenAPI 3.1 document as an object, built from `serviceSchemas`, the credential table and the custom routes; `version` is the hub's package version. */
 export const buildOpenApiDocument = (version: string): Json => {
   const paths: Record<string, Json> = {}
@@ -243,14 +266,14 @@ export const buildOpenApiDocument = (version: string): Json => {
   const schemas: Record<string, Json> = { FeathersError: outputSchema(FeathersErrorSchema) }
   hoist(paths, schemas)
   for (const route of CUSTOM_ROUTES) paths[route.path] = { ...paths[route.path], [route.method]: customOperation(route) }
-  const tags = [...new Set([...Object.keys(serviceSchemas).map(tagOf), ...CUSTOM_ROUTES.map((route) => route.tag)])]
+  const tags = [...new Set([...Object.keys(serviceSchemas).map(tagOf), ...CUSTOM_ROUTES.map((route) => route.tag)])].sort((a, b) => groupRank(a) - groupRank(b))
   return {
     openapi: '3.1.0',
     info: { title: 'Docketship hub', version, description: 'REST API of the hub. Generated from packages/hub/src/schemas.ts by packages/hub/scripts/gen-openapi.ts.' },
     // A relative server: the page is read from the hub, so each call goes back to the host that served it.
     servers: [{ url: '/', description: 'The hub this document was read from' }],
     tags: tags.map((name) => ({ name, description: TAG_DESCRIPTIONS[name] ?? `The /api/${name} group` })),
-    paths,
+    paths: inGroupOrder(paths),
     components: {
       securitySchemes: SCHEME_DEFINITIONS,
       schemas,
