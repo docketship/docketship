@@ -1,4 +1,4 @@
-// docketship#2762: the page's seven slow reads (`/api/limits/providers`, `/api/system/health`, `/api/prefs`, `/api/activity`, `/api/views`, `/api/viewer`, `/api/system/updater`) answer from state the hub holds.
+// docketship#2762: the page's seven slow reads (`/api/limits/providers`, `/api/system/health`, `/api/prefs`, `/api/system/activity`, `/api/views`, `/api/viewer`, `/api/system/updater`) answer from state the hub holds.
 // Every store call and every source behind them takes SLOW_MS here, the way Redis on Alpha does while the hub is busy. After one cold read each, a read returns in well under that, and a source
 // that changed shows on a later read once the background refresh has finished. A browser reads on its session cookie, so each request here carries one.
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ const REPO = 'acme/app'
 const START = Date.parse('2026-11-07T12:00:00.000Z')
 const SLOW_MS = 400
 const FAST_MS = 300
-const READS = ['/api/limits/providers?project=%2Fwork%2Fapp', '/api/system/health', '/api/prefs', '/api/activity', '/api/views', '/api/viewer', '/api/system/updater'] as const
+const READS = ['/api/limits/providers?project=%2Fwork%2Fapp', '/api/system/health', '/api/prefs', '/api/system/activity', '/api/views', '/api/viewer', '/api/system/updater'] as const
 
 const hubs: RunningHub[] = []
 afterEach(async () => {

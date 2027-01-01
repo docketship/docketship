@@ -177,7 +177,7 @@ export function createFrameServices(options: FrameOptions | undefined, sources: 
   const activity = options === undefined ? undefined : createHeldRead(() => options.samples.activity(), { ttlMs: PAGE_READ_TTL_MS, now: () => options.now().getTime() })
 
   class ActivityService {
-    /** `GET /api/activity`. */
+    /** `GET /api/system/activity`. */
     async find(_params: Params): Promise<{ machines: Awaited<ReturnType<FrameSamples['activity']>>; expected: string[] }> {
       if (activity === undefined) throw unavailable()
       return { machines: await activity.read(), expected: sources.connected() }

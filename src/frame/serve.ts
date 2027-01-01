@@ -257,7 +257,7 @@ export function createFramePoller(opts: FramePollerOptions): FramePoller {
       )
       // #3398: the home's Needs you card counts the open ask cards; a failed or misshapen read counts none and fails nothing else.
       const asksBody = hubJson('/api/asks').then((body) => (Array.isArray(body) ? body.length : 0), () => 0)
-      const [rows, activity] = await Promise.all([hubRows(), hubJson('/api/activity')])
+      const [rows, activity] = await Promise.all([hubRows(), hubJson('/api/system/activity')])
       const supplyRaw = await supplyBody
       const supply = isSupplyBody(supplyRaw) ? supplyRaw : null
       const tokensRaw = await tokensBody
@@ -265,7 +265,7 @@ export function createFramePoller(opts: FramePollerOptions): FramePoller {
       const limitsRaw = await limitsBody
       const limits = isRecord(limitsRaw) && isRecord(limitsRaw.limits) ? limitsOf(limitsRaw.limits) : null
       if (!isRowsBody(rows)) throw new Error('the hub rows and health have no rows array, health.asOf string, health.unreachable array and health.environmentLabels object')
-      if (!isActivityBody(activity)) throw new Error('hub /api/activity body has no machines array')
+      if (!isActivityBody(activity)) throw new Error('hub /api/system/activity body has no machines array')
       const env = await envBody
       const runwayRaw = await runwayBody
       const runway = isRunwayBody(runwayRaw) ? runwayRaw : null

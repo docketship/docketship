@@ -150,7 +150,6 @@ describe('hub openapi.yaml', () => {
     expect(spec().openapi).toBe('3.1.0')
     expect(specOperations()).toEqual(appOperations())
     expect(specOperations()).toEqual([
-      'GET /api/activity',
       'GET /api/api-tokens',
       'GET /api/asks',
       'GET /api/autostart-repos',
@@ -203,6 +202,7 @@ describe('hub openapi.yaml', () => {
       'GET /api/status-review',
       'GET /api/story-budget',
       'GET /api/system',
+      'GET /api/system/activity',
       'GET /api/system/readiness',
       'GET /api/system/updater',
       'GET /api/system/{id}',

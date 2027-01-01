@@ -24,7 +24,6 @@ A row with no `yes` is open to the shared bearer alone.
 
 | Route | Session | API read | API write | Machine |
 | --- | :---: | :---: | :---: | :---: |
-| `activity:find` | yes | yes | yes |  |
 | `api-tokens:create` | yes |  |  |  |
 | `api-tokens:find` | yes |  |  |  |
 | `api-tokens:revoke` | yes |  |  |  |
@@ -174,6 +173,7 @@ A row with no `yes` is open to the shared bearer alone.
 | `story-budget:find` | yes | yes | yes |  |
 | `story-budget:reset` | yes |  | yes |  |
 | `story-budget:save` | yes |  | yes |  |
+| `system/activity:find` | yes | yes | yes |  |
 | `system/readiness:find` | yes | yes | yes |  |
 | `system/updater:find` | yes | yes | yes |  |
 | `system:find` | yes | yes | yes | yes |

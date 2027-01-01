@@ -18,7 +18,7 @@ describe('the frame reads only the hub (#2113, #2364)', () => {
       const path = new URL(url).pathname
       if (url.startsWith(HUB) && path === '/api/rows') return { total: 1, limit: 5000, skip: 0, data: rows }
       if (url.startsWith(HUB) && path === '/api/system/health') return health
-      if (url.startsWith(HUB) && path === '/api/activity') return { machines: [{ host: 'Alpha.local', points: [{ t: NOW.getTime(), running: 1 }] }], expected: [] }
+      if (url.startsWith(HUB) && path === '/api/system/activity') return { machines: [{ host: 'Alpha.local', points: [{ t: NOW.getTime(), running: 1 }] }], expected: [] }
       if (url.startsWith(HUB) && path === '/api/frame/supply') return { queue: 3, closesPerHour: 1, runwayH: 3, dryAt: '2026-11-06T15:00:00.000Z', autostartFull: false, startsToday: { auto: 1, manual: 0 } }
       if (url.startsWith(HUB) && path === '/api/frame/tokens') return { accounts: [{ label: 'Account 1', leftPct: 80, resetAt: null, lastSeenMin: null }], burnPctPerH: 5, tokensLastTo: 'after reset', sevenDayWarning: false }
       if (url.startsWith(HUB) && path === '/api/frame/closes') return { closes: [{ closedAt: NOW.toISOString() }] }
@@ -35,7 +35,7 @@ describe('the frame reads only the hub (#2113, #2364)', () => {
     const frame = poller.latest()
     expect(frame).not.toBeNull()
     expect(frame?.environments.flatMap((e) => e.threads.map((t) => t.state))).toEqual(['working'])
-    expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual(['/api/activity', '/api/asks', '/api/autostart-repos', '/api/bugs', '/api/env', '/api/frame/closes', '/api/frame/supply', '/api/frame/tokens', '/api/limits/usage', '/api/rows', '/api/runway', '/api/scorecard', '/api/system/health'])
+    expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual(['/api/asks', '/api/autostart-repos', '/api/bugs', '/api/env', '/api/frame/closes', '/api/frame/supply', '/api/frame/tokens', '/api/limits/usage', '/api/rows', '/api/runway', '/api/scorecard', '/api/system/activity', '/api/system/health'])
     expect(calls.every((c) => c.url.startsWith(HUB))).toBe(true)
     for (const call of calls) expect(call.headers).toEqual({ authorization: `Bearer ${TOKEN}` })
     expect(frame?.supply).toMatchObject({ queue: 3, accounts: [{ label: 'Account 1' }], burnPctPerH: 5 })
@@ -44,7 +44,7 @@ describe('the frame reads only the hub (#2113, #2364)', () => {
   })
 
   it('keeps the last frame and fails the poll when the hub answers a rows body with no data array', async () => {
-    const fetchJson = async (url: string): Promise<unknown> => (url.includes('/api/activity') ? { machines: [] } : { nope: true })
+    const fetchJson = async (url: string): Promise<unknown> => (url.includes('/api/system/activity') ? { machines: [] } : { nope: true })
     const poller = createFramePoller({ hub: { url: HUB, token: TOKEN }, localLabel: 'Alpha', pollMs: 15_000, now: () => NOW, tzOffsetMin: 0, fetchJson })
     await poller.pollOnce()
     expect(poller.latest()).toBeNull()

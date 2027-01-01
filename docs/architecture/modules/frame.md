@@ -10,7 +10,7 @@ Code in this directory runs in three places. `supply.ts` runs inside the hub (`p
 | Input | Format | Entry point |
 |---|---|---|
 | `GET /api/rows` and `GET /api/system/health` from the hub every 15 s (#2113; `--hub`, `--hub-token-file`, or `DOCKETSHIP_HUB_URL` and `DOCKETSHIP_HUB_TOKEN`) | `FrameSources['rows']`, a `Pick<PageRow, ...>` list plus `health`; guard `isRowsBody` checks 4 top-level fields | `src/frame/serve.ts:127,56` |
-| `GET /api/activity` | `FrameSources['activity']`; guard `isActivityBody` checks `machines` is an array | `src/frame/serve.ts:127,60` |
+| `GET /api/system/activity` | `FrameSources['activity']`; guard `isActivityBody` checks `machines` is an array | `src/frame/serve.ts:127,60` |
 | `GET /api/limits/usage` and, for each other machine of `/api/env`, `GET /api/limits/usage?machine=<name>` (#3517) | `FrameSources['limits']` and `['machineLimits']`; `Frame.autostart.machines` holds each machine's pause by environment id, and a failed read leaves that machine out | `src/frame/serve.ts:219` (`machineLimitsOf`) |
 | `GET /api/frame/supply`, `/api/frame/tokens`, `/api/frame/closes` on the hub | `FrameSupply`, `FrameTokens`, `Array<{ closedAt }>`; hand guards `isSupplyBody`, `isTokensBody`, `closesOf`; a failure leaves the field null | `src/frame/serve.ts:164,165,179` |
 | `GET /api/runway?series=24h` on the hub (#3326) | `RunwayBody` (accounts and per-key 24 h series); hand guard `isRunwayBody`; `runwayOf` keeps each Claude account's newest 288 points as percent of the 7-day window left; a failure leaves `runway` null | `src/frame/serve.ts:95` (`isRunwayBody`) |

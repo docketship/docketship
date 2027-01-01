@@ -68,11 +68,11 @@ describe('hub reads', () => {
   const setting = { repo: 'acme/app', enabled: true, tracker: 'github acme/app', readAt: '2026-11-07T10:00:00.000Z', error: null, failingSince: null, rateLimited: false, rateLimitedResetAt: null }
 
   it('reads the repo list from repo-settings and the activity feed from activity', async () => {
-    const fetchImpl = recording((call) => json(call.url.endsWith('/api/activity') ? { machines: [], expected: ['beta'] } : [setting]))
+    const fetchImpl = recording((call) => json(call.url.endsWith('/api/system/activity') ? { machines: [], expected: ['beta'] } : [setting]))
     const reads = createHubReads(config, { fetch: fetchImpl })
     expect(await reads.repoSettings()).toEqual([setting])
     expect(await reads.activity()).toEqual({ machines: [], expected: ['beta'] })
-    expect(calls.map((c) => [c.url, c.headers])).toEqual([['https://hub.example/api/repo-settings', { authorization: 'Bearer tok' }], ['https://hub.example/api/activity', { authorization: 'Bearer tok' }]])
+    expect(calls.map((c) => [c.url, c.headers])).toEqual([['https://hub.example/api/repo-settings', { authorization: 'Bearer tok' }], ['https://hub.example/api/system/activity', { authorization: 'Bearer tok' }]])
   })
 
   it('throws the status of a refused read', async () => {

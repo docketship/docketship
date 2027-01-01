@@ -1,5 +1,5 @@
 // #2364: the hub stores the samples its agents send (the shared `activity` stream as the bridge writes it, and #3314's per-account `usage-readings` store) and serves the wall frame's
-// reads (`/api/frame/supply`, `/api/frame/tokens`, `/api/frame/closes`, `/api/limits/usage`, `/api/activity`) and its one write (`POST /api/limits:autostart`) in the bridge's shapes.
+// reads (`/api/frame/supply`, `/api/frame/tokens`, `/api/frame/closes`, `/api/limits/usage`, `/api/system/activity`) and its one write (`POST /api/limits:autostart`) in the bridge's shapes.
 import { readFileSync } from 'node:fs'
 import { WebSocket } from 'ws'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -238,14 +238,14 @@ describe('the hub accepts samples and serves the frame endpoints (#2364)', () =>
     expect(await (await get(hub, '/api/frame/tokens')).text()).not.toMatch(/@/)
   })
 
-  it('GET /api/activity groups the appended entries by machine in the bridge\'s shape and names the connected machines as expected', async () => {
+  it('GET /api/system/activity groups the appended entries by machine in the bridge\'s shape and names the connected machines as expected', async () => {
     const { hub, raw } = await startHub()
     const agent = await connectAgent(hub)
     const t = Date.parse(NOW)
     agent.send({ kind: 'samples', activity: { host: 'alpha', t, running: 3, opened: 1, closed: 0, paused: 0 } })
     agent.send({ kind: 'samples', activity: { host: 'alpha', t: t + 60_000, running: 2, opened: 0, closed: 1, paused: 1 } })
     await until(async () => (await raw.readAfter('activity', LOG_FROM_START)).length === 2)
-    const body = (await (await get(hub, '/api/activity')).json()) as { machines: unknown[]; expected: string[] }
+    const body = (await (await get(hub, '/api/system/activity')).json()) as { machines: unknown[]; expected: string[] }
     expect(body).toEqual({
       machines: [{ host: 'alpha', points: [{ t, running: 3 }, { t: t + 60_000, running: 2 }], events: [{ t, kind: 'opened' }, { t: t + 60_000, kind: 'closed' }, { t: t + 60_000, kind: 'paused' }] }],
       expected: ['alpha'],
@@ -268,7 +268,7 @@ describe('the hub accepts samples and serves the frame endpoints (#2364)', () =>
     expect(tokens.accounts).toHaveLength(3)
     // The shared key holds one sample, so no burn rate yet; the agent's report supplies the accounts alone.
     expect(tokens.burnPctPerH).toBeNull()
-    const activity = (await (await get(hub, '/api/activity')).json()) as { machines: Array<{ host: string }> }
+    const activity = (await (await get(hub, '/api/system/activity')).json()) as { machines: Array<{ host: string }> }
     expect(activity.machines.map((m) => m.host)).toEqual(['beta'])
   })
 
@@ -376,9 +376,15 @@ describe('the hub accepts samples and serves the frame endpoints (#2364)', () =>
     expect((await post(readOnly.hub, '/api/limits:autostart', { scope: 'machine', paused: true })).status).toBe(403)
   })
 
+  it('GET /api/activity answers 404 now that the read lives at /api/system/activity (docketship#96)', async () => {
+    const { hub } = await startHub()
+    expect((await get(hub, '/api/activity')).status).toBe(404)
+    expect((await get(hub, '/api/system/activity')).status).toBe(200)
+  })
+
   it('answers every frame endpoint 401 without the bearer token', async () => {
     const { hub } = await startHub()
-    for (const path of ['/api/frame/supply', '/api/frame/tokens', '/api/frame/closes', '/api/limits/usage', '/api/activity']) {
+    for (const path of ['/api/frame/supply', '/api/frame/tokens', '/api/frame/closes', '/api/limits/usage', '/api/system/activity']) {
       expect((await fetch(`${hub.url}${path}`)).status, path).toBe(401)
     }
   })

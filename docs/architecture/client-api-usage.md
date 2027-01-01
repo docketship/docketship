@@ -70,7 +70,7 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | GET | `/api/viewer` | `src/page/views-api.ts:47` | Viewer | `as` cast |
 | page | GET | `/api/host-appearance` | `src/page/host-dark-query.ts:15` | 'light' or 'dark' or null | hand-written guard | (deleted in the v2 cutover)
 | page | GET | `/api/t3-theme` | `src/page/t3-theme.ts:10` | theme id string or null | hand-written guard | (deleted in the v2 cutover)
-| page | GET | `/api/activity` | `src/page/components/activity-strip.tsx:130` | { machines: MachineActivity[]; expected?: string[] } | `as` cast | (deleted in the v2 cutover)
+| page | GET | `/api/system/activity` | `src/page/components/activity-strip.tsx:130` | { machines: MachineActivity[]; expected?: string[] } | `as` cast | (deleted in the v2 cutover)
 | page | POST | `/api/presence` | `src/page/presence.ts:54` | none | body not read |
 | page | GET | hub `/api/rows/{id}/lifecycle` | `src/page/story-lifecycle-api.ts:82` (`loadStoryLifecycle`, called from `src/page/components/story-path.tsx`) | StoryLifecycleResponse | hand-written guard (`isStoryLifecycle`) |
 | page | GET | hub `/api/lifecycle` | `src/page/story-lifecycle-api.ts:91` (`loadLifecycleSummary`, called from `src/page/components/flow-view.tsx`) | LifecycleSummary | hand-written guard (`isLifecycleSummary`) |
@@ -78,7 +78,7 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | frame | GET | hub `/api/frame/tokens` | `src/frame/serve.ts:166` | FrameTokens | hand-written guard |
 | frame | GET | hub `/api/limits/usage` | `src/frame/serve.ts:168` | pause times of `limits.machine` and `limits.total` (`limitsOf`, `:119-121`) | hand-written guard |
 | frame | GET | hub `/api/rows` and `/api/system/health` | `src/frame/serve.ts:151,156` | FrameSources['rows'] | hand-written guard |
-| frame | GET | hub `/api/activity` | `src/frame/serve.ts:169` | FrameSources['activity'] | hand-written guard |
+| frame | GET | hub `/api/system/activity` | `src/frame/serve.ts:169` | FrameSources['activity'] | hand-written guard |
 | frame | GET | hub `/api/env`, `/api/autostart-repos` and `/api/bugs?repo=<repo>` | `src/frame/serve.ts` (`pollOnce`) | EnvView fields, repos, BugList `listed` | hand-written guards `isEnvBody`, `reposOf` (#3322) |
 | frame | GET | hub `/api/frame/closes` | `src/frame/serve.ts:180` | Array<{ closedAt: string }> | hand-written guard |
 | frame | POST | hub `/api/limits:autostart` | `src/frame/serve.ts:267` | none (body forwarded as text to the kiosk) | body not read |

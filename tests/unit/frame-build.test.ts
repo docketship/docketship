@@ -1,4 +1,4 @@
-// FRAME-2 (#1468): `buildFrame()` turns the bridge's `/api/rows` and `/api/activity` bodies into the payload the wall frame polls.
+// FRAME-2 (#1468): `buildFrame()` turns the bridge's `/api/rows` and `/api/system/activity` bodies into the payload the wall frame polls.
 import { describe, expect, it } from 'vitest'
 import type { BusyWork, IssueRef } from '../../src/core/model.js'
 import { buildFrame, type FrameSources } from '../../src/frame/build-frame.js'
@@ -17,7 +17,7 @@ function rowOn(n: number, machine: string | null, work: BusyWork, over: Partial<
   return makeRow({ n, kind: 'pr', state: busy(work), over: { threadMachine: machine, ...over } })
 }
 
-/** The two bodies a bridge answers: `rows` from `/api/rows`, `activity` from `/api/activity`. */
+/** The two bodies a bridge answers: `rows` from `/api/rows`, `activity` from `/api/system/activity`. */
 function fakeBridge(rows: PageRow[], over: { unreachable?: { id: string; label: string; reason: string }[]; machines?: FrameSources['activity']['machines']; environmentLabels?: Record<string, string> } = {}): FrameSources {
   return {
     now: NOW,
@@ -109,7 +109,7 @@ describe('buildFrame', () => {
     expect(frame.environments.find((e) => e.id === 'beta')?.counts).toMatchObject({ blocked: 1, idle: 0 })
   })
 
-  it('builds the series from /api/activity in 288 five-minute buckets ending at the current one', () => {
+  it('builds the series from /api/system/activity in 288 five-minute buckets ending at the current one', () => {
     const bucket = Math.floor(T / (5 * MIN)) * 5 * MIN
     const frame = buildFrame(
       fakeBridge([], {

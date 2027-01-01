@@ -26,7 +26,7 @@ How the set was found: `src/` holds 81 root `.ts` files. A shell loop kept a roo
 | Git worktree create, remove, clean | `git` argv through `ports().git` | `src/cli/commands/worktree-cleanup-cli.ts` |
 | Post-merge proof (done-check at the merge sha, verify-live) | commit status, comment | `src/github-writes/post-merge.ts`, `src/cli/commands/verify-live.ts:231` |
 | Stdout text from CLI handlers | text | the 10 handler files |
-| HTTP routes `/api/views`, `/api/activity` | JSON | `createViewOps` `src/templates/view-ops.ts`, served by the hub's views service (`packages/hub/src/settings-card-services.ts:334`, `packages/hub/openapi.yaml:16240`); `readActivity` `src/activity/sample.ts:57`, served by the hub's `activity` service (`packages/hub/src/frame-samples.ts:99`, `packages/hub/openapi.yaml:7152`) |
+| HTTP routes `/api/views`, `/api/system/activity` | JSON | `createViewOps` `src/templates/view-ops.ts`, served by the hub's views service (`packages/hub/src/settings-card-services.ts:334`, `packages/hub/openapi.yaml:16240`); `readActivity` `src/activity/sample.ts:57`, served by the hub's `activity` service (`packages/hub/src/frame-samples.ts:99`, `packages/hub/openapi.yaml:7152`) |
 | Thread records and activity entries in the state store | JSON | `src/state/thread-record.ts`, `src/activity/sample.ts` |
 
 ## Formats
@@ -125,7 +125,7 @@ Importers: `src` = distinct files under `src/` and `packages/*/src/` that name t
 | `src/templates/view-ops.ts` | 102 | Saved views: list, save, remove and publish over the two config layers, without a web framework | 5 / 2 | keep |
 | `src/cli/commands/worktree-cleanup-cli.ts` | 341 | `docketship worktree-cleanup` and the agent's sweep | 4 / 3 | keep; split the sweep from the CLI |
 | `src/launch/worktree.ts` | 530 | Worktree names, base ref choice, create, remove, cleanup | 9 / 31 | keep; move into `src/launch/` |
-| `src/activity/sample.ts` | 71 | Once-a-minute activity stream samples (pure parts) and the stream reader behind `/api/activity` | 2 / 1 | keep |
+| `src/activity/sample.ts` | 71 | Once-a-minute activity stream samples (pure parts) and the stream reader behind `/api/system/activity` | 2 / 1 | keep |
 | `src/util/errors.ts` | 28 | `errorMessage` (also shipped into worker source) | 125 / 2 | keep |
 
 Root files with zero `src` importers: `src/build-id.ts` (imported by `tsup.config.ts:4`), a build entry that is not dead code.
