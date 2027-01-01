@@ -8,7 +8,7 @@ import { failedText, fetchThroughRestart } from './retry-after.js'
 import type { TailnetAccess } from '../host/tailnet-access.js'
 import type { RepoHealth, SettingsApi, SyncHealth } from './settings-types.js'
 
-/** BRIEF-3 (#105): the real `SettingsApi`, thin `fetch` wrappers over `/api/templates` and `/api/projects`; the preview rows come from the hub (#2113). */
+/** BRIEF-3 (#105): the real `SettingsApi`, thin `fetch` wrappers over `/api/templates` and `/api/repos/projects`; the preview rows come from the hub (#2113). */
 async function call(path: string, method: string, body?: unknown): Promise<Response> {
   const res = await fetchThroughRestart(path, {
     method,
@@ -77,7 +77,7 @@ function requireHubApiTokens(): HubSettings {
 
 export const settingsApi: SettingsApi = {
   // docketship#2359: projects, prefs and the viewer come from the hub when the page shell names one, and from the bridge otherwise.
-  projects: async () => pageHubSettings()?.loadProjects() ?? ((await (await call('/api/projects', 'GET')).json()) as { projects: ProjectSummary[] }).projects,
+  projects: async () => pageHubSettings()?.loadProjects() ?? ((await (await call('/api/repos/projects', 'GET')).json()) as { projects: ProjectSummary[] }).projects,
   // docketship#2360: the cards below read and write on the hub when the page shell names one, and on the bridge otherwise. A template preview stays on the bridge.
   templates: async (root) => pageHubSettings()?.templates(root) ?? ((await call(`/api/templates?${project(root)}`, 'GET')).json() as ReturnType<SettingsApi['templates']>),
   rows: async (root) => {

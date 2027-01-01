@@ -211,4 +211,4 @@ Other deletion candidates:
 2. Should the page read preferences only through `/api/me/prefs` and drop `localStorage` (13 key families), accepting a flash of default theme on first paint?
 3. Should one zod-free or valibot schema module validate `GET /api/rows`, the stream events and the action response, replacing the 32 casts?
 4. Is the row cache `picker:cache` (megabytes in `localStorage`) worth keeping, given the hub answers `GET /api/rows` on load?
-5. Should `GET /api/projects` and `src/page/project-summaries.ts` become one server-computed list the page reads, removing the page copy at `page-state.ts:291`?
+5. Should `GET /api/repos/projects` and `src/page/project-summaries.ts` become one server-computed list the page reads, removing the page copy at `page-state.ts:291`?

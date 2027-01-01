@@ -192,10 +192,14 @@ describe('GET /api/system/updater', () => {
   })
 })
 
-describe('GET /api/projects', () => {
+describe('GET /api/repos/projects', () => {
+  it('answers 404 at the old top-level path', async () => {
+    expect((await get(await rig(), '/api/projects')).status).toBe(404)
+  })
+
   it('lists the registry project with the counts of its rows', async () => {
     const r = await rig()
-    const body = (await (await get(r, '/api/projects')).json()) as { projects: Array<{ project: string; label: string; ready: number; total: number }> }
+    const body = (await (await get(r, '/api/repos/projects')).json()) as { projects: Array<{ project: string; label: string; ready: number; total: number }> }
     expect(body.projects).toEqual([{ project: '/work/app', label: 'app', ready: expect.any(Number), total: expect.any(Number) }])
     expect(body.projects[0]?.total).toBeGreaterThanOrEqual(1)
   })

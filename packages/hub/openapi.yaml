@@ -43,8 +43,8 @@ tags:
     description: "The signed-in caller: who is looking and the role that gives them (me/viewer), and the shared prefs the bridges and the page keep with the write that sets one (me/prefs)"
   - name: limits
     description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, and the provider catalog the Start controls offer (limits/providers)
-  - name: projects
-    description: The registry projects with the counts of their rows
+  - name: repos
+    description: Mirrored issues and pull requests of allowlisted repos, App installation tokens, and the ordered repos autostart may start in (repos/autostart), and the registry projects with the counts of their rows (repos/projects)
   - name: touchpoints
     description: Open points where an approved story waits on a person, counted by class
   - name: doctor
@@ -69,8 +69,6 @@ tags:
     description: The /api/policy-ceiling group
   - name: recurring
     description: The /api/recurring group
-  - name: repos
-    description: Mirrored issues and pull requests of allowlisted repos, App installation tokens, and the ordered repos autostart may start in (repos/autostart)
   - name: templates
     description: The Start, Answer and other message templates, and the personal copy a Settings save writes
   - name: views
@@ -11809,11 +11807,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/projects:
+  /api/repos/projects:
     get:
       tags:
-        - projects
-      operationId: projects.find
+        - repos
+      operationId: repos.projects.find
       summary: The registry projects with the counts of their rows, for the page header
       security:
         - cookieAuth: []

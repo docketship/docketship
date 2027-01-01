@@ -576,6 +576,7 @@ describe('hub GitHub mirror (#2046)', () => {
     const repos = Object.entries(spec.paths).filter(([path]) => path.startsWith('/api/repos/'))
     expect(repos.map(([path, item]) => `${Object.keys(item).join(',').toUpperCase()} ${path}`).sort()).toEqual([
       'GET /api/repos/autostart',
+      'GET /api/repos/projects',
       'GET /api/repos/{owner}/{name}/issues',
       'GET /api/repos/{owner}/{name}/issues/{number}',
       'GET /api/repos/{owner}/{name}/pulls',

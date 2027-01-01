@@ -40,7 +40,7 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | PUT | `/api/me/prefs/{key}` | `src/page/api.ts:95` | none | body not read |
 | page | GET | hub `/api/rows/seen` | `src/page/hub-writes.ts:71` (called from `src/page/api.ts:97`) | SeenSnapshot | `as` cast |
 | page | PATCH | hub `/api/rows/seen/{login}` | `src/page/hub-writes.ts:138` (called from `src/page/api.ts:98`) | none | body not read |
-| page | GET | `/api/projects` | `src/page/settings-api.ts:24` | { projects: ProjectSummary[] } | `as` cast |
+| page | GET | `/api/repos/projects` | `src/page/settings-api.ts:24` | { projects: ProjectSummary[] } | `as` cast |
 | page | GET | `/api/templates?project=` | `src/page/settings-api.ts:25` | ReturnType<SettingsApi['templates']> | `as` cast |
 | page | GET | hub `/api/rows?project=` | `src/page/settings-api.ts` | PageRowsPayload | `as` cast |
 | page | PUT | `/api/templates/{action}` | `src/page/settings-api.ts:31` | none | body not read |
@@ -123,7 +123,7 @@ Each row names a place where the client computes state, actor, urgency or allowe
 | P18 | `src/page/use-picker-page.ts:445-446` | A James-approve press runs in the foreground, others in the background | same expression, fourth copy, plus `ACTION_SPEC[op].pending` | `action.pending` |
 | P19 | `src/page/use-picker-page.ts:451-455` | Which PR's head SHA a story Merge sends: finds PRs whose `closes` names the story, then matches the thread's `WAITING ON` text with `matchesJamesPr` (imported from `src/core/present.ts`) | `closes`, `state.work.ending.text`, `headSha` | `action.args.headSha` on the story's merge action |
 | P20 | `src/page/row-grammar.ts:27-29` | Row is queued | `presentation.actions.some(a => a.op === 'move-to-top')` | `annotations.queued` | (deleted in the v2 cutover)
-| P21 | `src/page/rows-model.ts:351-365`, `src/page/project-summaries.ts:24-37` | "Needs you" count, "N ready, N running" line, per-project ready and total counts | `presentation.section`, P4 | `health.counts` per project (the hub already computes `projectSummaries` for `GET /api/projects`, `packages/hub/src/settings-services.ts:154`) |
+| P21 | `src/page/rows-model.ts:351-365`, `src/page/project-summaries.ts:24-37` | "Needs you" count, "N ready, N running" line, per-project ready and total counts | `presentation.section`, P4 | `health.counts` per project (the hub already computes `projectSummaries` for `GET /api/repos/projects`, `packages/hub/src/settings-services.ts:154`) |
 | P22 | `src/page/dag.ts:183,377` | A story is startable; per-epic ready count | `plainAction(row, 'start')` | `row.startable` | (deleted in the v2 cutover)
 | P23 | `src/page/page-state.ts:401-409` | A press has "landed" when the section changed; a repeat press is held for 10 s | `presentation.section` before and after, a local clock | `row.launch` (server-held pending marker) |
 | P24 | `src/page/settings-api.ts:51-90` | Per-repo GitHub read health, joined from four scattered `/api/sync` fields | `status.repos`, `failing`, `rateLimited` | `GET /api/sync` `repos[]` as one row per repo |

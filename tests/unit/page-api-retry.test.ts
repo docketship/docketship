@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 const cases: Array<{ name: string; path: string; call: () => Promise<unknown>; answer: unknown; expected: unknown; failure: string }> = [
-  { name: 'settingsApi.projects', path: '/api/projects', call: () => settingsApi.projects(), answer: { projects: [{ root: '/a' }] }, expected: [{ root: '/a' }], failure: 'GET /api/projects failed: 503' },
+  { name: 'settingsApi.projects', path: '/api/repos/projects', call: () => settingsApi.projects(), answer: { projects: [{ root: '/a' }] }, expected: [{ root: '/a' }], failure: 'GET /api/repos/projects failed: 503' },
   { name: 'viewsApi.list', path: '/api/views', call: () => viewsApi.list(), answer: { views: [{ name: 'v' }] }, expected: [{ name: 'v' }], failure: 'GET /api/views failed: 503' },
 ]
 

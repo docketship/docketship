@@ -863,7 +863,7 @@ export const createHubApp = (options: HubOptions) => {
     order: new OrderService({ read: card.read, write: card.write, issues: (repo) => github.snapshotRead.issues(repo), prs: (repo) => github.snapshotRead.prs(repo), repos: () => github.repos(), rows: () => rowsService.servedCoreRows(), facts: async () => (await readGithubSnapshot(github, options.rows ?? {}, card.now())).github.issues, launch: { policy: card.policy, autostartRepos: () => options.rows?.autostartRepos?.() ?? null, host: card.host, configMaxThreads: card.configMaxThreads, load: card.load, usage: card.usage, autostartLaunches: card.autostartLaunches, now: card.now, storyPrs: card.storyPrs } }),
     templates: new TemplatesService(card),
     views: new ViewsService(card),
-    projects: new ProjectsService(() => pageRowsOf(rowsService)),
+    'repos/projects': new ProjectsService(() => pageRowsOf(rowsService)),
     'limits/providers': new ProvidersService({
       launch: options.launch,
       projects: () => options.rows?.projects?.() ?? [],
