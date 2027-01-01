@@ -1,4 +1,4 @@
-// docketship#2952: the /priority page reads and writes the hub's `order` service (`GET`/`PUT <hub>/api/order/<repo>`) and reads `GET /api/autostart-repos` for the repos to order,
+// docketship#2952: the /priority page reads and writes the hub's `order` service (`GET`/`PUT <hub>/api/order/<repo>`) and reads `GET /api/repos/autostart` for the repos to order,
 // with the hub URL and bearer token the rows reads use.
 import type { RepoOrder } from '../core/story-order.js'
 import { bearerHeaders, readHubConfig } from './hub-reads.js'
@@ -21,7 +21,7 @@ async function call(method: 'GET' | 'PUT', path: string, body?: unknown): Promis
 
 export const priorityApi: PriorityApi = {
   async repos() {
-    const view = (await call('GET', '/api/autostart-repos')) as { repos: Array<{ repo: string }> }
+    const view = (await call('GET', '/api/repos/autostart')) as { repos: Array<{ repo: string }> }
     return view.repos.map((r) => r.repo)
   },
   async load(repo) {

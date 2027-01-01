@@ -126,9 +126,9 @@ export function createHubSettings(config: HubConfig, deps: HubSettingsDeps = {})
     setRepoEnabled: (repo, enabled, remind) => writeJson('/api/repo-settings:switch', { repo, enabled, ...(remind === true ? { remind } : {}) }),
     offeredRepos: () => readJson('/api/repo-settings/offered'),
     addRepos: (repos) => writeJson('/api/repo-settings:add', { repos }),
-    autostartRepos: () => readJson('/api/autostart-repos'),
+    autostartRepos: () => readJson('/api/repos/autostart'),
     saveAutostartRepos: async (repos) => {
-      await writeJson('/api/autostart-repos:save', { repos })
+      await writeJson('/api/repos/autostart:save', { repos })
       return hub.autostartRepos()
     },
     templates: (root) => readJson(`/api/templates?project=${encodeURIComponent(root)}`),

@@ -49,7 +49,7 @@ describe.skipIf(!runnable)('docketship card-audit snapshot', () => {
       if (path === '/layout.css') return asset(route, layoutCss(), 'text/css; charset=utf-8')
       if (path === '/theme.css') return asset(route, themeCss(), 'text/css; charset=utf-8')
       if (path === '/api/rows') return json(route, { data: rows })
-      if (path === '/api/autostart-repos') return json(route, { repos: [] })
+      if (path === '/api/repos/autostart') return json(route, { repos: [] })
       return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"no route"}' })
     }
     const fetchRows = (async () => new Response(JSON.stringify({ data: rows }), { status: 200 })) as unknown as typeof fetch
@@ -105,7 +105,7 @@ describe.skipIf(!runnable)('docketship card-audit snapshot', () => {
         if (path === '/theme.css') return send(200, 'text/css', themeCss())
         if (path.startsWith('/api/') && req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, 'application/json', '{"message":"sign in"}')
         if (path === '/api/rows') return send(rowsStatus, 'application/json', JSON.stringify({ data: rows }))
-        if (path === '/api/autostart-repos') return send(200, 'application/json', '{"repos":[]}')
+        if (path === '/api/repos/autostart') return send(200, 'application/json', '{"repos":[]}')
         return send(404, 'application/json', '{"message":"no route"}')
       })
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))

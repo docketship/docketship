@@ -434,16 +434,16 @@ describe('repo-settings', () => {
 describe('autostart-repos', () => {
   it('answers set false with no repos while autostart:repos is unset', async () => {
     const r = await rig()
-    expect(await (await get(r, '/api/autostart-repos')).json()).toEqual({ set: false, repos: [] })
+    expect(await (await get(r, '/api/repos/autostart')).json()).toEqual({ set: false, repos: [] })
   })
 
   it('saves the lowercase, de-duplicated list into autostart:repos and reads it back with the repo policy', async () => {
     const r = await rig()
-    const res = await post(r, '/api/autostart-repos:save', { repos: ['ACME/lib', 'Acme/App', 'acme/lib'] })
+    const res = await post(r, '/api/repos/autostart:save', { repos: ['ACME/lib', 'Acme/App', 'acme/lib'] })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true })
     expect(await records(r)).toEqual({ 'autostart:repos': '["acme/lib","acme/app"]' })
-    const view = (await (await get(r, '/api/autostart-repos')).json()) as { set: boolean; repos: Array<{ repo: string; position: number; max: number; labels: string[]; running: number }> }
+    const view = (await (await get(r, '/api/repos/autostart')).json()) as { set: boolean; repos: Array<{ repo: string; position: number; max: number; labels: string[]; running: number }> }
     expect(view.set).toBe(true)
     expect(view.repos.map((e) => [e.repo, e.position, e.max, e.labels, e.running])).toEqual([
       ['acme/lib', 0, expect.any(Number), expect.any(Array), 0],
@@ -453,14 +453,20 @@ describe('autostart-repos', () => {
 
   it('answers 400 naming a repo the registry does not list, and stores nothing', async () => {
     const r = await rig()
-    const res = await post(r, '/api/autostart-repos:save', { repos: ['acme/lib', 'x/y'] })
+    const res = await post(r, '/api/repos/autostart:save', { repos: ['acme/lib', 'x/y'] })
     expect(res.status).toBe(400)
     expect(((await res.json()) as { message: string }).message).toContain('x/y')
     expect(await records(r)).toEqual({})
   })
 
   it('answers 400 for a body with no repos array', async () => {
-    expect((await post(await rig(), '/api/autostart-repos:save', { repos: 'acme/lib' })).status).toBe(400)
+    expect((await post(await rig(), '/api/repos/autostart:save', { repos: 'acme/lib' })).status).toBe(400)
+  })
+
+  it('answers 404 at the old top-level path for the read and the save', async () => {
+    const r = await rig()
+    expect((await get(r, '/api/autostart-repos')).status).toBe(404)
+    expect((await post(r, '/api/autostart-repos:save', { repos: ['acme/lib'] })).status).toBe(404)
   })
 })
 
@@ -559,7 +565,7 @@ describe('a read-only hub', () => {
     ['/api/model-select:save', { threshold: 55 }],
     ['/api/model-select:reset', {}],
     ['/api/repo-settings:switch', { repo: 'acme/lib', enabled: false }],
-    ['/api/autostart-repos:save', { repos: ['acme/lib'] }],
+    ['/api/repos/autostart:save', { repos: ['acme/lib'] }],
     ['/api/templates:save', { action: 'start', text: 'x' }],
     ['/api/templates:reset', { action: 'start' }],
     ['/api/views:save', { name: 'mine', view: null, viewEpic: null, groupBy: 'state', sort: null, filter: '' }],
@@ -575,7 +581,7 @@ describe('a read-only hub', () => {
 
   it('still answers the reads', async () => {
     const r = await rig({ allowCommands: false })
-    for (const path of ['/api/limits', '/api/model-select', '/api/repo-settings', '/api/autostart-repos', '/api/templates', '/api/views']) expect((await get(r, path)).status).toBe(200)
+    for (const path of ['/api/limits', '/api/model-select', '/api/repo-settings', '/api/repos/autostart', '/api/templates', '/api/views']) expect((await get(r, path)).status).toBe(200)
   })
 })
 

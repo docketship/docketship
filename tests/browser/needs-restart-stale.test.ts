@@ -48,7 +48,7 @@ async function openNeeds(width: number, presses: Array<{ path: string; body: str
     if (path === '/layout.css') return asset(route, layoutCss(), 'text/css; charset=utf-8')
     if (path === '/theme.css') return asset(route, themeCss(), 'text/css; charset=utf-8')
     if (path === '/api/rows') return json(route, { data: [1, 2, 3].map(staleRow) })
-    if (path === '/api/autostart-repos') return json(route, { repos: [] })
+    if (path === '/api/repos/autostart') return json(route, { repos: [] })
     if (path.startsWith('/api/rows/') && route.request().method() === 'POST') { presses.push({ path, body: route.request().postData() ?? '' }); return json(route, { ok: true }) }
     return route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"needs test stub: no route"}' })
   })

@@ -89,7 +89,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   'status-review': { find: READ, ...writes(['save']) },
   'policy-ceiling': { find: READ },
   recurring: { find: READ },
-  'autostart-repos': { find: READ, save: WRITE },
+  'repos/autostart': { find: READ, save: WRITE },
   templates: { find: READ, ...writes(['save', 'reset']) },
   views: { find: READ, ...writes(['save', 'delete', 'share']) },
   'rows/bindings': { create: MACHINE_WRITE },

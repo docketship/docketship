@@ -223,7 +223,7 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   // docketship#2958: a tap on a card sends the `answer` command to the thread's machine.
   // docketship#3834: `backfill` sends the recommended option of each open question outside the owner-only list.
   asks: ['answer', 'backfill'],
-  repos: ['token'],
+  repos: ['token', 'save'],
   // docketship#2363: a turn is a write to the shared `story-budget:` log.
   budget: ['turn'],
   // docketship#4162: the scorecard backfill writes PR rows through the hub's read-back.
@@ -253,7 +253,6 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   'merge-lane': ['pause', 'resume'],
   'model-select': ['save', 'reset'],
   'repo-settings': ['switch', 'add'],
-  'autostart-repos': ['save'],
   // docketship#2347: Go writes the watched repos and the completion time; the story budget's save and reset write `settings:story-budget`.
   // docketship#2346: pair issues a pairing code.
   'setup-page': ['go', 'pair'],
@@ -816,7 +815,7 @@ export const createHubApp = (options: HubOptions) => {
       newId: randomUUID,
     }),
     'model-select': new ModelSelectService(card),
-    'autostart-repos': new AutostartReposService(card),
+    'repos/autostart': new AutostartReposService(card),
     'policy-ceiling': new PolicyCeilingService(card),
     recurring: new RecurringListService(options.recurring, options.rows?.now ?? (() => new Date())),
     'setup-page': new SetupPageService({

@@ -137,11 +137,11 @@ export const settingsApi: SettingsApi = {
   // Adding a repo writes the hub's registry; a page that names no hub has no registry to add to.
   offeredRepos: async () => requireHubRegistry().offeredRepos(),
   addRepos: async (repos) => requireHubRegistry().addRepos(repos),
-  autostartRepos: async () => pageHubSettings()?.autostartRepos() ?? ((await call('/api/autostart-repos', 'GET')).json() as ReturnType<SettingsApi['autostartRepos']>),
+  autostartRepos: async () => pageHubSettings()?.autostartRepos() ?? ((await call('/api/repos/autostart', 'GET')).json() as ReturnType<SettingsApi['autostartRepos']>),
   saveAutostartRepos: async (repos) => {
     const hub = pageHubSettings()
     if (hub !== null) return hub.saveAutostartRepos(repos)
-    await call('/api/autostart-repos', 'PUT', { repos })
+    await call('/api/repos/autostart', 'PUT', { repos })
     return settingsApi.autostartRepos()
   },
   // #3298: browser sessions are the hub's; a page that names no hub has none to list.

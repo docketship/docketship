@@ -24,7 +24,7 @@ describe('the frame reads only the hub (#2113, #2364)', () => {
       if (url.startsWith(HUB) && path === '/api/frame/closes') return { closes: [{ closedAt: NOW.toISOString() }] }
       if (url.startsWith(HUB) && path === '/api/limits/usage') return { running: 1, autostartsLastHour: 0, limits: { total: { autostartPausedAt: '2026-11-06T10:00:00.000Z' } }, host: 'alpha' }
       if (url.startsWith(HUB) && path === '/api/env') return { machines: [], chips: [], ci: [], workLeft: { days: 4, estimate: false, addEpicBy: null, epics: [{ epic: 'o/r#1', title: 'E', days: 4 }] } }
-      if (url.startsWith(HUB) && path === '/api/autostart-repos') return { repos: [{ repo: 'o/r' }] }
+      if (url.startsWith(HUB) && path === '/api/repos/autostart') return { repos: [{ repo: 'o/r' }] }
       if (url.startsWith(HUB) && path === '/api/bugs') return { listed: [{ key: 'story:o/r#2' }], hidden: 0, found: 0, fixed: 0 }
       if (url.startsWith(HUB) && path === '/api/asks') return []
       throw new Error(`unexpected ${url}`)
@@ -35,7 +35,7 @@ describe('the frame reads only the hub (#2113, #2364)', () => {
     const frame = poller.latest()
     expect(frame).not.toBeNull()
     expect(frame?.environments.flatMap((e) => e.threads.map((t) => t.state))).toEqual(['working'])
-    expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual(['/api/asks', '/api/autostart-repos', '/api/bugs', '/api/env', '/api/frame/closes', '/api/frame/supply', '/api/frame/tokens', '/api/limits/usage', '/api/rows', '/api/runway', '/api/scorecard', '/api/system/activity', '/api/system/health'])
+    expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual(['/api/asks', '/api/bugs', '/api/env', '/api/frame/closes', '/api/frame/supply', '/api/frame/tokens', '/api/limits/usage', '/api/repos/autostart', '/api/rows', '/api/runway', '/api/scorecard', '/api/system/activity', '/api/system/health'])
     expect(calls.every((c) => c.url.startsWith(HUB))).toBe(true)
     for (const call of calls) expect(call.headers).toEqual({ authorization: `Bearer ${TOKEN}` })
     expect(frame?.supply).toMatchObject({ queue: 3, accounts: [{ label: 'Account 1' }], burnPctPerH: 5 })

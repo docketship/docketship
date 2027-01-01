@@ -25,7 +25,7 @@ One bundle (`vite.config.ts:31`, entry `src/page/main.tsx`) holds the page apps.
 | Preference writes `PUT /api/me/prefs/{key}` (retried, latest value only) | `{ value: string }` | `src/page/pref-sender.ts`, `src/page/api.ts:95` |
 | Ack and New writes `POST /api/rows/seen` | `{ kind, entries }` | `src/page/seen-sender.ts`, `src/page/hub-writes.ts:138` |
 | Visibility heartbeat `POST /api/presence` every 20 s | `{ clientId, visible }` | `src/page/presence.ts:54` |
-| Settings writes (templates, model-select, limits, repos, autostart-repos) and Setup writes | JSON bodies, no schema | `src/page/settings-api.ts`, `src/page/setup-api.ts` |
+| Settings writes (templates, model-select, limits, repos, repos/autostart) and Setup writes | JSON bodies, no schema | `src/page/settings-api.ts`, `src/page/setup-api.ts` |
 | Saved-view writes (`PUT`, `DELETE`, `POST publish`) | `ViewSnapshot` (`page-state.ts:589`) | `src/page/views-api.ts:44-46` |
 | Rendered DOM and 8 CSS files | React tree | `src/page/main.tsx:62-149` | (deleted in the v2 cutover)
 | Sentry events when `SENTRY_DSN` was set at build time | `@sentry/browser` | `src/page/sentry.ts` |
