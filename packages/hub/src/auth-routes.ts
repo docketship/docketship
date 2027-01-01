@@ -81,7 +81,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   limits: { find: READ, get: READ, ...writes(['save', 'reset', 'autostart']) },
   // docketship#4082: the merge lane's pause switch is the owner's: a browser session or an API write token, never a joined machine.
   'merge-lane': { find: READ, ...writes(['pause', 'resume']) },
-  'model-select': { find: READ, ...writes(['save', 'reset']) },
+  'limits/model-select': { find: READ, ...writes(['save', 'reset']) },
   'setup-page': { find: READ, go: WRITE, pair: SESSION },
   walkthrough: { find: READ, ...writes(['file', 'dismiss']) },
   'story-budget': { find: READ, ...writes(['save', 'reset']) },

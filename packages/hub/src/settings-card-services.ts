@@ -210,7 +210,7 @@ export class LimitsService {
 export class ModelSelectService {
   constructor(private readonly deps: CardDeps) {}
 
-  private async view(): Promise<z.infer<typeof serviceSchemas['model-select']['find']['result']>> {
+  private async view(): Promise<z.infer<typeof serviceSchemas['limits/model-select']['find']['result']>> {
     const override = parsedModelSelect((await this.deps.read())[MODEL_SELECT_KEY])
     // docketship#5110: the view layers the saved override over `config.json` as the selector's pick does (`layerModelSelect`, #3779). A reset drops the override, so the config alone is what `defaults` shows.
     const config = this.deps.configModelSelect()
@@ -228,12 +228,12 @@ export class ModelSelectService {
     }
   }
 
-  async find(_params: Params): Promise<z.infer<typeof serviceSchemas['model-select']['find']['result']>> {
+  async find(_params: Params): Promise<z.infer<typeof serviceSchemas['limits/model-select']['find']['result']>> {
     return this.view()
   }
 
-  /** The bridge's `PUT /api/model-select`. */
-  async save(data: unknown, _params: Params): Promise<z.infer<typeof serviceSchemas['model-select']['save']['result']>> {
+  /** The bridge's `PUT /api/limits/model-select`. */
+  async save(data: unknown, _params: Params): Promise<z.infer<typeof serviceSchemas['limits/model-select']['save']['result']>> {
     const parsed = ModelSelectSchema.safeParse(data)
     if (!parsed.success) throw new BadRequest(issuesText(parsed.error.issues), { issues: parsed.error.issues })
     const writer = requireWriter(this.deps, 'the model select override')

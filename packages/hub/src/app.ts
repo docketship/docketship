@@ -250,7 +250,6 @@ const COMMAND_VERBS: Readonly<Record<string, readonly string[]>> = {
   limits: ['autostart', 'save', 'reset', 'turn'],
   // docketship#4082: a pause or resume writes a `merge-pause` or `merge-resume` automation record.
   'merge-lane': ['pause', 'resume'],
-  'model-select': ['save', 'reset'],
   'repo-settings': ['switch', 'add'],
   // docketship#2347: Go writes the watched repos and the completion time; the story budget's save and reset write `settings:story-budget`.
   // docketship#2346: pair issues a pairing code.
@@ -732,7 +731,7 @@ export const createHubApp = (options: HubOptions) => {
     rows: () => rowsService.coreRows(),
     autostartLaunches: options.settings?.autostartLaunches,
     now: options.rows?.now ?? (() => new Date()),
-    // docketship#2474: the card's dropdowns list "Any Claude subscription" as the bridge's `/api/model-select` does.
+    // docketship#2474: the card's dropdowns list "Any Claude subscription" as the bridge's `/api/limits/model-select` does.
     catalog: async () => withAnyAccount(options.launch?.config.providers ?? [], (await options.launch?.anyAccount?.instances()) ?? []),
     configModelSelect: options.settings?.modelSelect ?? (() => undefined),
     onModelSelectChange: options.settings?.onModelSelectChange,
@@ -816,7 +815,7 @@ export const createHubApp = (options: HubOptions) => {
       now: () => new Date(pageNow()),
       newId: randomUUID,
     }),
-    'model-select': new ModelSelectService(card),
+    'limits/model-select': new ModelSelectService(card),
     'repos/autostart': new AutostartReposService(card),
     'policy-ceiling': new PolicyCeilingService(card),
     recurring: new RecurringListService(options.recurring, options.rows?.now ?? (() => new Date())),

@@ -38,7 +38,7 @@ async function live(runSwap: () => Promise<string> = async () => SWAP_LIST): Pro
   return rig({ store, launch: launchOptionsOf(config, registryProjects(config, () => undefined), 'beta', { store, runSwap }).launch })
 }
 
-const save = (r: Rig, body: unknown): Promise<Response> => fetch(`${r.hub.url}/api/model-select:save`, { method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const save = (r: Rig, body: unknown): Promise<Response> => fetch(`${r.hub.url}/api/limits/model-select:save`, { method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 describe('the live hub selector reads the saved model-select override (#3779)', () => {
   it('an autostart launches the cell of an override saved through the hub', async () => {

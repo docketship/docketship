@@ -49,9 +49,9 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | PUT | `/api/me/prefs/{key}` | `src/page/settings-api.ts:34` | none | body not read |
 | page | GET | `/api/me/viewer` | `src/page/settings-api.ts:35` | ReturnType<SettingsApi['viewer']> | `as` cast |
 | page | GET | `/api/tailnet-access` | `src/page/settings-api.ts:36` | TailnetAccess | `as` cast |
-| page | GET | `/api/model-select` | `src/page/settings-api.ts:37` | ReturnType<SettingsApi['modelSelect']> | `as` cast |
-| page | PUT | `/api/model-select` | `src/page/settings-api.ts:38` | { warnings: string[] } | `as` cast |
-| page | DELETE | `/api/model-select` | `src/page/settings-api.ts:39` | none | body not read |
+| page | GET | `/api/limits/model-select` | `src/page/settings-api.ts:37` | ReturnType<SettingsApi['modelSelect']> | `as` cast |
+| page | PUT | `/api/limits/model-select` | `src/page/settings-api.ts:38` | { warnings: string[] } | `as` cast |
+| page | DELETE | `/api/limits/model-select` | `src/page/settings-api.ts:39` | none | body not read |
 | page | GET | `/api/limits` | `src/page/settings-api.ts:40` | ReturnType<SettingsApi['limits']> | `as` cast |
 | page | PUT | `/api/limits` | `src/page/settings-api.ts:41` | ReturnType<SettingsApi['saveLimits']> | `as` cast |
 | page | DELETE | `/api/limits` | `src/page/settings-api.ts:42` | none | body not read |

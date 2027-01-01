@@ -62,11 +62,11 @@ export interface SettingsApi {
   tailnetAccess(): Promise<TailnetAccess>
   /** TEAM-666 (#666): `GET /api/me/viewer`, the login `gh` is signed in as and the role the default config's members list gives it. */
   viewer(): Promise<Viewer>
-  /** `GET /api/model-select`: the autostart selector's effective threshold and tier x lane table. */
+  /** `GET /api/limits/model-select`: the autostart selector's effective threshold and tier x lane table. */
   modelSelect(): Promise<ModelSelectView>
-  /** `PUT /api/model-select`: resolves with the bridge's warnings (a model this machine's T3 catalog does not list); the card shows the same text under each cell. */
+  /** `PUT /api/limits/model-select`: resolves with the bridge's warnings (a model this machine's T3 catalog does not list); the card shows the same text under each cell. */
   saveModelSelect(config: ModelSelectConfig): Promise<{ warnings: string[] }>
-  /** `DELETE /api/model-select`: drops the override. */
+  /** `DELETE /api/limits/model-select`: drops the override. */
   resetModelSelect(): Promise<void>
   /** `GET /api/limits`: the saved thread limits, the numbers in force, this machine's usage and the peer's state. */
   limits(machine?: string): Promise<LimitsView>
