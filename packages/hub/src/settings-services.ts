@@ -38,7 +38,7 @@ export async function readSharedPrefs(store: StateStore): Promise<Record<string,
   return prefs
 }
 
-/** Who is looking, as the bridge's `GET /api/viewer` answers: the login, the role and whether the buttons are read-only. */
+/** Who is looking, as the bridge's `GET /api/me/viewer` answers: the login, the role and whether the buttons are read-only. */
 export interface ViewerAccessBody {
   login: string | null
   role: 'maintainer' | 'member' | 'guest'
@@ -49,7 +49,7 @@ export interface ViewerAccessBody {
 export interface SettingsOptions {
   /** The shared prefs as a key to value map. Absent: `GET /api/prefs` answers an empty map. */
   readPrefs?: () => Promise<Record<string, string>>
-  /** Who is looking, with the role the default config's member list gives. Absent: the role of `rows.viewer`; with neither, `GET /api/viewer` answers 501. */
+  /** Who is looking, with the role the default config's member list gives. Absent: the role of `rows.viewer`; with neither, `GET /api/me/viewer` answers 501. */
   access?: () => Promise<ViewerAccessBody>
   /** Why this hub may be behind develop, or null. Absent: null. */
   updaterProblem?: () => string | null

@@ -153,15 +153,20 @@ describe('POST /api/prefs', () => {
   })
 })
 
-describe('GET /api/viewer', () => {
+describe('GET /api/me/viewer', () => {
   it('answers the signed-in login, role and read-only flag', async () => {
     const r = await rig()
-    expect(await (await get(r, '/api/viewer')).json()).toEqual({ login: 'example-owner', role: 'maintainer', readOnly: false })
+    expect(await (await get(r, '/api/me/viewer')).json()).toEqual({ login: 'example-owner', role: 'maintainer', readOnly: false })
   })
 
   it('answers 501 when the hub resolves no viewer', async () => {
     const r = await rig({ access: false })
-    expect((await get(r, '/api/viewer')).status).toBe(501)
+    expect((await get(r, '/api/me/viewer')).status).toBe(501)
+  })
+
+  it('no longer serves the top-level /api/viewer path (#96)', async () => {
+    const r = await rig()
+    expect((await get(r, '/api/viewer')).status).toBe(404)
   })
 })
 

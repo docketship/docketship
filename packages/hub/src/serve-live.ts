@@ -277,7 +277,7 @@ function policyOf(projects: () => RegistryProject[], log: (message: string) => v
 
 /**
  * #2103: the viewer the rows' rewrite reads, resolved by the bridge's own `createViewerReader` (default config members plus the `gh` login) through the hub's `gh`, and held ten minutes.
- * A hub whose `gh` has no login (an App token) resolves none, so rows stay as derived. docketship#2359: `access` is the same read as `GET /api/viewer` answers it (login, role, read-only flag), so
+ * A hub whose `gh` has no login (an App token) resolves none, so rows stay as derived. docketship#2359: `access` is the same read as `GET /api/me/viewer` answers it (login, role, read-only flag), so
  * the page's role and the rows' rewrite come from one `gh` read; it throws when the read failed and is not yet due again.
  */
 function viewerOf(config: ReturnType<typeof loadConfig>, gh: Parameters<typeof createViewerReader>[0]['gh']): { viewer: () => Promise<Viewer | null>; access: () => Promise<ViewerAccess> } {
@@ -627,7 +627,7 @@ export async function serveLive(options: HubServeCliOptions, untilStopped: () =>
       await refreshGate()
       return viewers.viewer()
     },
-    // docketship#2359: the page's `GET /api/viewer` and `GET /api/limits/providers` read the same viewer and the config's model-select override. The hub has no updater, so it names no problem.
+    // docketship#2359: the page's `GET /api/me/viewer` and `GET /api/limits/providers` read the same viewer and the config's model-select override. The hub has no updater, so it names no problem.
     // docketship#2360: the Settings cards. The `machine` limits block lives under the hub machine's name; templates and views are files on this machine, as they are on a bridge.
     settings: {
       access: viewers.access,

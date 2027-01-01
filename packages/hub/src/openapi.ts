@@ -28,7 +28,7 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   order: 'the owner\'s priority order of a repo\'s epics and stories, and the write that stores a new one',
   env: 'The picker home\'s environment state: machine health, thread slots with the reserve, pace chips',
   prefs: 'The shared prefs the bridges and the page keep, and the write that sets one',
-  viewer: 'Who is looking and the role that gives them',
+  me: 'The signed-in caller: who is looking and the role that gives them (me/viewer)',
   projects: 'The registry projects with the counts of their rows',
   touchpoints: 'Open points where an approved story waits on a person, counted by class',
   'hub-resource': 'The hub process\'s own heap and rss, with an optional garbage collection first',

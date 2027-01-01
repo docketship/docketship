@@ -19,7 +19,7 @@ Scope: `src/page/` (78 TypeScript files, 10,891 lines) and `src/frame/` (12 Type
 | Calls validated by a schema library (zod or similar) | 0 (`rg "from 'zod'" src/page src/frame` finds nothing) |
 | Client paths missing from `bridge.yaml` (deleted in #2368) | 0; `GET /frame.json` and `POST /autostart` belong to the frame server |
 
-The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8` and `src/page/views-api.ts:27` are copies: each builds the JSON request through `fetchThroughRestart`, throws `new Error(message)` on a non-2xx answer, and returns the `Response`. `GET /api/prefs`, `PUT /api/prefs/{key}` and `GET /api/viewer` each have two call sites in different files (`api.ts:150-151` and `settings-api.ts:33-34`; `settings-api.ts:35` and `views-api.ts:47`).
+The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8` and `src/page/views-api.ts:27` are copies: each builds the JSON request through `fetchThroughRestart`, throws `new Error(message)` on a non-2xx answer, and returns the `Response`. `GET /api/prefs`, `PUT /api/prefs/{key}` and `GET /api/me/viewer` each have two call sites in different files (`api.ts:150-151` and `settings-api.ts:33-34`; `settings-api.ts:35` and `views-api.ts:47`).
 
 ## Calls
 
@@ -47,7 +47,7 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | DELETE | `/api/templates/{action}` | `src/page/settings-api.ts:32` | none | body not read |
 | page | GET | `/api/prefs` | `src/page/settings-api.ts:33` | Record<string, string> | `as` cast |
 | page | PUT | `/api/prefs/{key}` | `src/page/settings-api.ts:34` | none | body not read |
-| page | GET | `/api/viewer` | `src/page/settings-api.ts:35` | ReturnType<SettingsApi['viewer']> | `as` cast |
+| page | GET | `/api/me/viewer` | `src/page/settings-api.ts:35` | ReturnType<SettingsApi['viewer']> | `as` cast |
 | page | GET | `/api/tailnet-access` | `src/page/settings-api.ts:36` | TailnetAccess | `as` cast |
 | page | GET | `/api/model-select` | `src/page/settings-api.ts:37` | ReturnType<SettingsApi['modelSelect']> | `as` cast |
 | page | PUT | `/api/model-select` | `src/page/settings-api.ts:38` | { warnings: string[] } | `as` cast |
@@ -67,7 +67,7 @@ The three `call()` helpers at `src/page/api.ts:16`, `src/page/settings-api.ts:8`
 | page | PUT | `/api/views/{name}` | `src/page/views-api.ts:44` | none | body not read |
 | page | DELETE | `/api/views/{name}[?source=shared]` | `src/page/views-api.ts:45` | none | body not read |
 | page | POST | `/api/views/{name}/publish` | `src/page/views-api.ts:46` | none | body not read |
-| page | GET | `/api/viewer` | `src/page/views-api.ts:47` | Viewer | `as` cast |
+| page | GET | `/api/me/viewer` | `src/page/views-api.ts:47` | Viewer | `as` cast |
 | page | GET | `/api/host-appearance` | `src/page/host-dark-query.ts:15` | 'light' or 'dark' or null | hand-written guard | (deleted in the v2 cutover)
 | page | GET | `/api/t3-theme` | `src/page/t3-theme.ts:10` | theme id string or null | hand-written guard | (deleted in the v2 cutover)
 | page | GET | `/api/system/activity` | `src/page/components/activity-strip.tsx:130` | { machines: MachineActivity[]; expected?: string[] } | `as` cast | (deleted in the v2 cutover)

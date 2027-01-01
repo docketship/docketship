@@ -43,8 +43,8 @@ tags:
     description: The shared prefs the bridges and the page keep, and the write that sets one
   - name: limits
     description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, and the provider catalog the Start controls offer (limits/providers)
-  - name: viewer
-    description: Who is looking and the role that gives them
+  - name: me
+    description: "The signed-in caller: who is looking and the role that gives them (me/viewer)"
   - name: projects
     description: The registry projects with the counts of their rows
   - name: touchpoints
@@ -11741,11 +11741,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/viewer:
+  /api/me/viewer:
     get:
       tags:
-        - viewer
-      operationId: viewer.find
+        - me
+      operationId: me.viewer.find
       summary: Who is looking and the role that gives them
       security:
         - cookieAuth: []

@@ -34,11 +34,11 @@ function run(args: string[]): { code: number; out: string[]; err: string[] } {
 describe('docketship request-times', () => {
   it('prints the longest first-card time in the hour, ignoring other paths and older lines', () => {
     const log = logWith([
-      line(5 * MINUTE, '/api/viewer', 40),
+      line(5 * MINUTE, '/api/me/viewer', 40),
       line(10 * MINUTE, '/api/projects', 2100),
       line(20 * MINUTE, '/api/prefs', 15),
       line(30 * MINUTE, '/api/rows', 9000),
-      line(90 * MINUTE, '/api/viewer', 8000),
+      line(90 * MINUTE, '/api/me/viewer', 8000),
       'loop-delay: ms=1500',
       'derive: end at=1 ms=5',
     ])
@@ -47,12 +47,12 @@ describe('docketship request-times', () => {
   })
 
   it('counts a query string on the path as the same path', () => {
-    const log = logWith([line(MINUTE, '/api/viewer?x=1', 70)])
-    expect(run(['--log', log, '--now', String(NOW)]).out).toEqual(['longest Settings first-card API time in the last hour: 70 ms (/api/viewer), 1 call'])
+    const log = logWith([line(MINUTE, '/api/me/viewer?x=1', 70)])
+    expect(run(['--log', log, '--now', String(NOW)]).out).toEqual(['longest Settings first-card API time in the last hour: 70 ms (/api/me/viewer), 1 call'])
   })
 
   it('exits 1 and says so when the window holds no Settings line', () => {
-    const log = logWith([line(MINUTE, '/api/rows', 50), line(120 * MINUTE, '/api/viewer', 50)])
+    const log = logWith([line(MINUTE, '/api/rows', 50), line(120 * MINUTE, '/api/me/viewer', 50)])
     const result = run(['--log', log, '--now', String(NOW)])
     expect(result.code).toBe(1)
     expect(result.out).toEqual([])
