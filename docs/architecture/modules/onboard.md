@@ -13,7 +13,7 @@ Size: 1146 source lines in 10 files (onboard 816, theme-setup 274, host-appearan
 | GitHub viewer, repo list and repo state through the `gh` port | `Viewer` `src/onboard/github.ts:9`, `RepoCandidate` `src/onboard/types.ts:43`, `RepoState` `src/onboard/github.ts:77` | `readViewer` `:16`, `repoCandidates` `:67`, `readRepoState` `:96` |
 | Declined apps and untracked repos | `onboarding.json` `{ declinedApp[], untracked[] }`, zod `ChoicesSchema` `src/onboard/choices.ts:6` | `readChoices` `src/onboard/choices.ts:12` |
 | macOS appearance (`defaults read -g AppleInterfaceStyle`) | stdout `Dark` or exit 1 "does not exist" | `readHostAppearance` `src/host/host-appearance.ts:38` |
-| Theme report POSTed by a T3 `html_render` frame (`POST /api/t3-theme-report` on the hub, one-time token; the hub forwards it to the machine's agent) | zod body of 8 CSS variables | `ThemeSetup.report` `src/host/theme-setup.ts:120` (implementation `:202`), `createThemeSetup` `:164`; route `THEME_REPORT_PATH` `packages/hub/src/theme-report.ts:6` |
+| Theme report POSTed by a T3 `html_render` frame (`POST /api/theme/report` on the hub, one-time token; the hub forwards it to the machine's agent) | zod body of 8 CSS variables | `ThemeSetup.report` `src/host/theme-setup.ts:120` (implementation `:202`), `createThemeSetup` `:164`; route `THEME_REPORT_PATH` `packages/hub/src/theme-report.ts:6` |
 
 ## Outputs
 

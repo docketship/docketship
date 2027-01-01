@@ -1472,7 +1472,7 @@ export const serviceSchemas = {
   // docketship#2361: the machine-local facts (read through the agent) and the writes that go with them. The writes are command verbs.
   machine: {
     get: { result: MachineRecordResultSchema, idSchema: MachineRecordSchema, summary: 'A machine-local fact, read through the agent: the T3 theme (`{ theme }`), the Mac appearance (`{ appearance }`), the tailnet addresses, or when the saved T3 theme report arrived (`{ reportedAt }`)' },
-    'sync-theme': { data: MachineNoDataSchema, result: ThemeSyncResultSchema, summary: 'Launch the T3 theme setup thread on the machine; its report arrives at `POST /api/t3-theme-report` and `GET /api/machine/theme-setup` then answers its time' },
+    'sync-theme': { data: MachineNoDataSchema, result: ThemeSyncResultSchema, summary: 'Launch the T3 theme setup thread on the machine; its report arrives at `POST /api/theme/report` and `GET /api/machine/theme-setup` then answers its time' },
   },
   // docketship#3154: revoking one machine's agent token. A command verb.
   machines: {

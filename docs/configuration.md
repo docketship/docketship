@@ -62,7 +62,7 @@ A minimal file, adapted from `config.example.json`:
 | `environments` | array | none | Other Macs running T3 Code. See "environments". |
 | `t3Connect` | object | none | A T3 Connect account whose linked machines are read too. See "t3Connect". |
 | `localLabel` | string | `This machine` | The name this Mac shows on thread buttons when `environments` exist; also the machine a Run step names when its comment names none. |
-| `t3Origins` | array of strings | the T3 frame origins `null` and `t3code://app` | Origins that the hub's `/api/t3-theme-report` route answers CORS for. |
+| `t3Origins` | array of strings | the T3 frame origins `null` and `t3code://app` | Origins that the hub's `/api/theme/report` route answers CORS for. |
 | `hub` | object (strict) | none | The hub's own address. See "hub". |
 | `hubOnly` | boolean | false | `true` on a machine that runs the hub and no agent. `docketship setup --hub-only` sets it; the hub's setup page then shows this machine as HUB ONLY · NO AGENT and puts the pairing step first. A plain `docketship setup` sets it back to `false` once T3 Code and Claude Code are on PATH and it installs the agent. |
 | `port` | integer 0 to 65535 | `8977` | The hub's default port. The tailnet access check reads it. |

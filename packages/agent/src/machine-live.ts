@@ -21,8 +21,8 @@ import { createMachineOps, type MachineOps } from './machine-ops.js'
 const DEFAULT_DEVTOOLS_PORT = 9333
 const TAILSCALE_TIMEOUT_MS = 5000
 
-/** The URL the theme setup frame posts its report to: the hub the agent reports to, whose `/api/t3-theme-report` forwards it back to this machine. */
-const themeReportUrl = (hub: string): string => `${hub.replace(/\/+$/, '')}/api/t3-theme-report`
+/** The URL the theme setup frame posts its report to: the hub the agent reports to, whose `/api/theme/report` forwards it back to this machine. */
+const themeReportUrl = (hub: string): string => `${hub.replace(/\/+$/, '')}/api/theme/report`
 
 /** docketship#5577: the theme setup of an agent with no T3. It launches a T3 thread, so each call fails `invalid`; the saved report is empty. */
 const noT3ThemeSetup: Pick<ThemeSetup, 'start' | 'report' | 'css' | 'reportedAt'> = {

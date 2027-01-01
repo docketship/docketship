@@ -10,7 +10,7 @@ export type SchemeName = 'cookieAuth' | 'apiToken' | 'machineToken' | 'bearerAut
 export interface CustomRoute {
   path: string
   method: 'get' | 'post' | 'options'
-  tag: 'auth' | 'setup' | 'system'
+  tag: 'auth' | 'setup' | 'system' | 'theme'
   summary: string
   /** Schemes that reach the route; empty means the route needs no credential of its own. */
   security: readonly SchemeName[]
@@ -110,18 +110,18 @@ export const CUSTOM_ROUTES: readonly CustomRoute[] = [
     responses: { '200': 'The machine token: {"hubToken": "..."}', '400': 'The body holds no code', '403': 'This hub is read-only', '404': 'No such code', '410': 'The code was used or has expired', '405': 'Only POST is served here' },
   },
   {
-    path: '/api/t3-theme-report',
+    path: '/api/theme/report',
     method: 'post',
-    tag: 'setup',
+    tag: 'theme',
     summary: 'A T3 Code theme report from the setup frame, authorised by its one-time token',
     security: [],
     body: text,
     responses: { '200': 'The report was taken: {"ok": true}', '400': 'The report was refused', '403': 'This hub is read-only, or the one-time token was wrong', '503': 'No agent could take the report' },
   },
   {
-    path: '/api/t3-theme-report',
+    path: '/api/theme/report',
     method: 'options',
-    tag: 'setup',
+    tag: 'theme',
     summary: 'The CORS preflight for the theme report; answers only T3 origins',
     security: [],
     responses: { '204': 'The preflight answer' },

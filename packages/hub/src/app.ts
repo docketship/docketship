@@ -203,7 +203,7 @@ export interface HubOptions {
   pairing?: PairingOptions
   /** #2113: origins whose browser pages may read `/api` (the tailnet addresses the bridge serves the page from). Default: none, so no CORS header is sent. */
   corsOrigins?: readonly string[]
-  /** #3301: origins `/api/t3-theme-report` answers CORS for (the T3 frame and desktop app). Default `DEFAULT_T3_ORIGINS`. */
+  /** #3301: origins `/api/theme/report` answers CORS for (the T3 frame and desktop app). Default `DEFAULT_T3_ORIGINS`. */
   t3Origins?: readonly string[]
   /**
    * #2358: the built picker page. Given, the hub serves the shell, its assets, `/login` and `/api/build` on the same origin as `/api`; a browser authenticates with the session cookie `/login` sets,

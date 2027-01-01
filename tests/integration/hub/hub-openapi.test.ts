@@ -439,7 +439,7 @@ describe('query parameter styles (OpenAPI 3.1 validators)', () => {
   })
 })
 
-/** The path a mounted Express layer answers, from its regexp (`/^\\/api\\/t3-theme-report\\/?(?=\\/|$)/i` is `/api/t3-theme-report`); undefined for a layer mounted at the root. */
+/** The path a mounted Express layer answers, from its regexp (`/^\\/api\\/theme\\/report\\/?(?=\\/|$)/i` is `/api/theme/report`); undefined for a layer mounted at the root. */
 const mountedPath = (layer: { regexp: RegExp }): string | undefined => {
   const match = /^\^((?:\\\/(?:[A-Za-z0-9_:-]|\\\.)+)+)\\\/\?\(\?=\\\/\|\$\)$/.exec(layer.regexp.source)
   return match?.[1]?.replaceAll('\\/', '/').replaceAll('\\.', '.')
@@ -460,7 +460,7 @@ describe('the routes outside the Feathers services (#3302)', () => {
     const documented = documentedIn(spec())
     const app = createHubApp({ token: 't', version: '1' }) as unknown as { _router: { stack: Array<{ regexp: RegExp }> } }
     const mounted = [...new Set(app._router.stack.flatMap((layer) => mountedPath(layer) ?? []))].sort()
-    expect(mounted).toContain('/api/t3-theme-report')
+    expect(mounted).toContain('/api/theme/report')
     expect(mounted).toContain('/pair/redeem')
     expect(mounted).toContain('/api/openapi.json')
     expect(mounted).toContain('/api/docs')

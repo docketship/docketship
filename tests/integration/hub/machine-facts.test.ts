@@ -71,7 +71,7 @@ async function rig(options: RigOptions = {}) {
     newId: () => `id-${++ids}`,
     now: () => NOW.toISOString(),
     configPath,
-    reportUrl: `${base}/api/t3-theme-report`,
+    reportUrl: `${base}/api/theme/report`,
     log: () => {},
     settleRetry: { attempts: 1, delayMs: 1, sleep: async () => {} },
   })
@@ -273,7 +273,7 @@ describe('GET /api/machine/{id}', () => {
 
 describe('theme sync', () => {
   const tokenIn = (text: string): string => /token: (\S+)/.exec(text)?.[1] ?? ''
-  const report = (r: Awaited<ReturnType<typeof rig>>, body: unknown) => fetch(`${r.base}/api/t3-theme-report`, { method: 'POST', headers: { origin: 'null', 'content-type': 'text/plain' }, body: JSON.stringify(body) })
+  const report = (r: Awaited<ReturnType<typeof rig>>, body: unknown) => fetch(`${r.base}/api/theme/report`, { method: 'POST', headers: { origin: 'null', 'content-type': 'text/plain' }, body: JSON.stringify(body) })
 
   it('launches one setup thread on the machine and answers its id, with the hub report URL and a token in the brief', async () => {
     const r = await rig()
@@ -281,7 +281,7 @@ describe('theme sync', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ threadId: 'id-1' })
     expect(r.launched).toHaveLength(1)
-    expect(r.launched[0]?.text).toContain(`${r.base}/api/t3-theme-report`)
+    expect(r.launched[0]?.text).toContain(`${r.base}/api/theme/report`)
     expect(tokenIn(r.launched[0]?.text ?? '')).not.toBe('')
   })
 
@@ -306,7 +306,7 @@ describe('theme sync', () => {
 
   it('answers the frame preflight, 403 for an unknown token and 400 for a body with no vars', async () => {
     const r = await rig()
-    const preflight = await fetch(`${r.base}/api/t3-theme-report`, { method: 'OPTIONS', headers: { origin: 'null' } })
+    const preflight = await fetch(`${r.base}/api/theme/report`, { method: 'OPTIONS', headers: { origin: 'null' } })
     expect(preflight.status).toBe(204)
     expect(preflight.headers.get('access-control-allow-private-network')).toBe('true')
     expect((await report(r, { token: 'unknown', vars: VARS })).status).toBe(403)
@@ -349,7 +349,7 @@ describe('the shell the hub serves', () => {
     const r = await rig({ page: true })
     expect(await shell(r, '127.0.0.1')).not.toContain('data-t3-synced')
     await post(r, '/api/machine:sync-theme')
-    await fetch(`${r.base}/api/t3-theme-report`, { method: 'POST', headers: { origin: 'null', 'content-type': 'text/plain' }, body: JSON.stringify({ token: /token: (\S+)/.exec(r.launched[0]?.text ?? '')?.[1], vars: VARS }) })
+    await fetch(`${r.base}/api/theme/report`, { method: 'POST', headers: { origin: 'null', 'content-type': 'text/plain' }, body: JSON.stringify({ token: /token: (\S+)/.exec(r.launched[0]?.text ?? '')?.[1], vars: VARS }) })
     expect(await shell(r, '127.0.0.1')).toContain('data-t3-synced')
   })
 
