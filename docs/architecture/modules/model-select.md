@@ -26,7 +26,7 @@ Size: 958 source lines in 12 files (736 in `src/model-select/`, 222 in `src/laun
 | Follow-up pick with `sent()` callback, plus fallback picks | `FollowUpPick` `src/launch/follow-up-model.ts:24` | `FollowUpModel` `src/launch/follow-up-model.ts:15` |
 | Dispatch with retry on a disabled instance | `dispatchMessage` call, `DispatchMessageInput` `src/t3/rpc.ts` | `dispatchWithFollowUp` `src/launch/follow-up-model.ts:42` |
 | Table-cell problem string for the Settings page | `string \| null` | `cellProblem` `src/model-select/cell-problem.ts:10` |
-| HTTP: `GET /api/model-select`, `POST /api/model-select:save`, `POST /api/model-select:reset` | JSON | `ModelSelectService` `packages/hub/src/settings-card-services.ts:208` (methods find, save, reset), routes in `packages/hub/openapi.yaml:7919,7903,8131` |
+| HTTP: `GET /api/limits/model-select`, `POST /api/limits/model-select:save`, `POST /api/limits/model-select:reset` | JSON | `ModelSelectService` `packages/hub/src/settings-card-services.ts:208` (methods find, save, reset), routes in `packages/hub/openapi.yaml:7919,7903,8131` |
 
 ## Formats
 

@@ -51,6 +51,9 @@ A row with no `yes` is open to the shared bearer alone.
 | `lessons:retire` | yes |  | yes |  |
 | `lifecycle:find` | yes | yes | yes | yes |
 | `limits/budget:turn` | yes |  | yes | yes |
+| `limits/model-select:find` | yes | yes | yes |  |
+| `limits/model-select:reset` | yes |  | yes |  |
+| `limits/model-select:save` | yes |  | yes |  |
 | `limits/providers:find` | yes | yes | yes |  |
 | `limits:autostart` | yes |  | yes |  |
 | `limits:find` | yes | yes | yes |  |
@@ -69,9 +72,6 @@ A row with no `yes` is open to the shared bearer alone.
 | `merge-lane:find` | yes | yes | yes |  |
 | `merge-lane:pause` | yes |  | yes |  |
 | `merge-lane:resume` | yes |  | yes |  |
-| `model-select:find` | yes | yes | yes |  |
-| `model-select:reset` | yes |  | yes |  |
-| `model-select:save` | yes |  | yes |  |
 | `order:get` | yes | yes | yes |  |
 | `order:update` | yes |  | yes |  |
 | `policy-ceiling:find` | yes | yes | yes |  |

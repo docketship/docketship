@@ -189,7 +189,7 @@ describe('GET /api/runway', () => {
       expect(beforeLimits.effective.usageHold).toBeDefined()
 
       // Save threshold: 90 via Settings API.
-      const saveRes = await fetch(`${hub.url}/api/model-select:save`, {
+      const saveRes = await fetch(`${hub.url}/api/limits/model-select:save`, {
         method: 'POST',
         headers: { ...auth, 'content-type': 'application/json' },
         body: JSON.stringify({ threshold: 90 }),

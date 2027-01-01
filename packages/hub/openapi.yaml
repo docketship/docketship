@@ -12,7 +12,7 @@ tags:
   - name: repo-settings
     description: The registry repos and the switch that turns each on or off
   - name: limits
-    description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, the provider catalog the Start controls offer (limits/providers), and the story turn the Stop hook counts (limits/budget)
+    description: The thread limits Settings saves, the numbers in force, running threads and the hour's autostarts, the autostart pause, the provider catalog the Start controls offer (limits/providers), the story turn the Stop hook counts (limits/budget), and the autostart model selector override with the provider catalog its cells choose from (limits/model-select)
   - name: scorecard
     description: The /api/scorecard group
   - name: rows
@@ -51,8 +51,6 @@ tags:
     description: The hub process's own heap and rss, with an optional garbage collection first
   - name: merge-lane
     description: The /api/merge-lane group
-  - name: model-select
-    description: The autostart model selector override and the provider catalog its cells choose from
   - name: setup-page
     description: The /api/setup-page group
   - name: walkthrough
@@ -14293,11 +14291,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/model-select:
+  /api/limits/model-select:
     get:
       tags:
-        - model-select
-      operationId: model-select.find
+        - limits
+      operationId: limits.model-select.find
       summary: The autostart model selector in force, its defaults and the provider catalog the cells choose from
       security:
         - cookieAuth: []
@@ -14480,11 +14478,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/model-select:save:
+  /api/limits/model-select:save:
     post:
       tags:
-        - model-select
-      operationId: model-select.save
+        - limits
+      operationId: limits.model-select.save
       summary: Save the model-select override into `settings:model-select`; a save keeps the `accounts` already in force
       security:
         - cookieAuth: []
@@ -14735,11 +14733,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeathersError"
-  /api/model-select:reset:
+  /api/limits/model-select:reset:
     post:
       tags:
-        - model-select
-      operationId: model-select.reset
+        - limits
+      operationId: limits.model-select.reset
       summary: Drop the model-select override
       security:
         - cookieAuth: []

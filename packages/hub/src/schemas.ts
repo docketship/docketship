@@ -1569,7 +1569,7 @@ export const serviceSchemas = {
     pause: { data: z.strictObject({ repo: z.string().min(1).optional().describe('`<owner>/<name>` of the repo to pause; absent pauses every repo'), reason: z.string().min(1).describe('The text the PR rows show after `paused:`') }), result: MergeLaneViewSchema, summary: 'Stop the merge lane landing PRs in one repo, or in every repo with no `repo`, until a resume; Fix threads, PR opening and checks go on. Writes a `merge-pause` record' },
     resume: { data: z.strictObject({ repo: z.string().min(1).optional().describe('`<owner>/<name>` of the repo to resume; absent resumes the workspace switch') }), result: MergeLaneViewSchema, summary: 'Lift the pause the same scope set. Writes a `merge-resume` record; a repo pause stays after a workspace resume, and the reverse' },
   },
-  'model-select': {
+  'limits/model-select': {
     find: { query: z.strictObject({}), result: ModelSelectViewSchema, summary: 'The autostart model selector in force, its defaults and the provider catalog the cells choose from' },
     save: { data: ModelSelectSaveSchema, result: ModelSelectSavedSchema, summary: 'Save the model-select override into `settings:model-select`; a save keeps the `accounts` already in force' },
     reset: { data: z.strictObject({}), result: OkSchema, summary: 'Drop the model-select override' },

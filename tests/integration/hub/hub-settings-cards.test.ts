@@ -305,7 +305,7 @@ describe('limits', () => {
 describe('model-select', () => {
   it('answers the bridge view with the built-in table, the catalog and no override', async () => {
     const r = await rig()
-    const res = await get(r, '/api/model-select')
+    const res = await get(r, '/api/limits/model-select')
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       threshold: DEFAULT_THRESHOLD,
@@ -320,7 +320,7 @@ describe('model-select', () => {
   it('answers the config\'s kinds entry when the saved override names no kinds (#5110)', async () => {
     const r = await rig({ modelSelect: { kinds: { 'o/r': 'general' }, accounts: { 'a@b.c': 'claude-2' } } })
     await r.shared.putRecords('prefs', { 'settings:model-select': { value: JSON.stringify({ threshold: 40 }) } })
-    const body = (await (await get(r, '/api/model-select')).json()) as { kinds?: unknown; accounts?: unknown; overridden: boolean }
+    const body = (await (await get(r, '/api/limits/model-select')).json()) as { kinds?: unknown; accounts?: unknown; overridden: boolean }
     expect(body.overridden).toBe(true)
     expect(body.kinds).toEqual({ 'o/r': 'general' })
     expect(body.accounts).toEqual({ 'a@b.c': 'claude-2' })
@@ -330,7 +330,7 @@ describe('model-select', () => {
     const cell = { instanceId: 'claude', model: 'haiku' }
     const r = await rig({ modelSelect: { threshold: 30, table: { menial: { claude: cell } } } })
     await r.shared.putRecords('prefs', { 'settings:model-select': { value: JSON.stringify({ table: { deep: { claude: { instanceId: 'claude', model: 'opus' } } } }) } })
-    const body = (await (await get(r, '/api/model-select')).json()) as { threshold: number; table: Record<string, { claude: unknown }>; defaults: { threshold: number; table: Record<string, { claude: unknown }> } }
+    const body = (await (await get(r, '/api/limits/model-select')).json()) as { threshold: number; table: Record<string, { claude: unknown }>; defaults: { threshold: number; table: Record<string, { claude: unknown }> } }
     expect(body.threshold).toBe(30)
     expect(body.table.menial?.claude).toEqual(cell)
     expect(body.table.deep?.claude).toEqual({ instanceId: 'claude', model: 'opus' })
@@ -344,7 +344,7 @@ describe('model-select', () => {
     const prefs = await bridgePrefs(r.shared)
     await r.shared.putRecords('prefs', { 'settings:model-select': { value: JSON.stringify({ accounts: { 'a@b.c': 'claude-2' } }) } })
     const config = { threshold: 55, table: { daily: { claude: { instanceId: 'claude', model: 'sonnet' } } } }
-    const res = await post(r, '/api/model-select:save', config)
+    const res = await post(r, '/api/limits/model-select:save', config)
     expect(res.status).toBe(200)
     const body = (await res.json()) as { threshold: number; overridden: boolean; warnings: string[]; table: Record<string, { claude: unknown }> }
     expect(body.threshold).toBe(55)
@@ -369,31 +369,38 @@ describe('model-select', () => {
         'daily-general': { claude: { instanceId: 'claude', model: 'opus' } },
       },
     }
-    const res = await post(r, '/api/model-select:save', config)
+    const res = await post(r, '/api/limits/model-select:save', config)
     expect(res.status).toBe(200)
     const body = (await res.json()) as { table: Record<string, { claude: { model: string } }> }
     expect(body.table['daily-coding']?.claude.model).toBe('sonnet')
     expect(body.table['daily-general']?.claude.model).toBe('opus')
     expect(JSON.parse((await records(r))['settings:model-select'] ?? '{}')).toEqual(config)
 
-    await post(r, '/api/model-select:save', { threshold: 60, table: { deep: { claude: { instanceId: 'claude', model: 'opus' } } } })
+    await post(r, '/api/limits/model-select:save', { threshold: 60, table: { deep: { claude: { instanceId: 'claude', model: 'opus' } } } })
     const saved = JSON.parse((await records(r))['settings:model-select'] ?? '{}') as { kinds?: Record<string, string> }
     expect(saved.kinds).toEqual({ 'o/r': 'general' })
   })
 
   it('answers 400 and stores nothing for a threshold outside 0 to 100', async () => {
     const r = await rig()
-    const res = await post(r, '/api/model-select:save', { threshold: 101 })
+    const res = await post(r, '/api/limits/model-select:save', { threshold: 101 })
     expect(res.status).toBe(400)
     expect(await records(r)).toEqual({})
   })
 
   it('resets the override', async () => {
     const r = await rig()
-    await post(r, '/api/model-select:save', { threshold: 55 })
-    expect(await (await post(r, '/api/model-select:reset')).json()).toEqual({ ok: true })
+    await post(r, '/api/limits/model-select:save', { threshold: 55 })
+    expect(await (await post(r, '/api/limits/model-select:reset')).json()).toEqual({ ok: true })
     expect(await records(r)).toEqual({})
-    expect(((await (await get(r, '/api/model-select')).json()) as { overridden: boolean }).overridden).toBe(false)
+    expect(((await (await get(r, '/api/limits/model-select')).json()) as { overridden: boolean }).overridden).toBe(false)
+  })
+
+  it('answers 404 at the path before the move', async () => {
+    const r = await rig()
+    expect((await get(r, '/api/model-select')).status).toBe(404)
+    expect((await post(r, '/api/model-select:save', { threshold: 55 })).status).toBe(404)
+    expect((await post(r, '/api/model-select:reset')).status).toBe(404)
   })
 })
 
@@ -562,8 +569,8 @@ describe('a read-only hub', () => {
   it.each([
     ['/api/limits:save', { machine: { maxThreads: 6 } }],
     ['/api/limits:reset', {}],
-    ['/api/model-select:save', { threshold: 55 }],
-    ['/api/model-select:reset', {}],
+    ['/api/limits/model-select:save', { threshold: 55 }],
+    ['/api/limits/model-select:reset', {}],
     ['/api/repo-settings:switch', { repo: 'acme/lib', enabled: false }],
     ['/api/repos/autostart:save', { repos: ['acme/lib'] }],
     ['/api/templates:save', { action: 'start', text: 'x' }],
@@ -581,7 +588,7 @@ describe('a read-only hub', () => {
 
   it('still answers the reads', async () => {
     const r = await rig({ allowCommands: false })
-    for (const path of ['/api/limits', '/api/model-select', '/api/repo-settings', '/api/repos/autostart', '/api/templates', '/api/views']) expect((await get(r, path)).status).toBe(200)
+    for (const path of ['/api/limits', '/api/limits/model-select', '/api/repo-settings', '/api/repos/autostart', '/api/templates', '/api/views']) expect((await get(r, path)).status).toBe(200)
   })
 })
 

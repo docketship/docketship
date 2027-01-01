@@ -106,12 +106,12 @@ export const settingsApi: SettingsApi = {
   themeReportedAt: async () => hubMachine()?.themeReportedAt() ?? ((await (await call('/api/theme-setup', 'GET')).json()) as { reportedAt: string | null }).reportedAt,
   viewer: async () => pageHubSettings()?.loadViewer() ?? ((await call('/api/me/viewer', 'GET')).json() as ReturnType<SettingsApi['viewer']>),
   tailnetAccess: async () => hubMachine()?.tailnetAccess() ?? ((await call('/api/tailnet-access', 'GET')).json() as Promise<TailnetAccess>),
-  modelSelect: async () => pageHubSettings()?.modelSelect() ?? ((await call('/api/model-select', 'GET')).json() as ReturnType<SettingsApi['modelSelect']>),
-  saveModelSelect: async (config) => pageHubSettings()?.saveModelSelect(config) ?? ((await call('/api/model-select', 'PUT', config)).json() as Promise<{ warnings: string[] }>),
+  modelSelect: async () => pageHubSettings()?.modelSelect() ?? ((await call('/api/limits/model-select', 'GET')).json() as ReturnType<SettingsApi['modelSelect']>),
+  saveModelSelect: async (config) => pageHubSettings()?.saveModelSelect(config) ?? ((await call('/api/limits/model-select', 'PUT', config)).json() as Promise<{ warnings: string[] }>),
   resetModelSelect: async () => {
     const hub = pageHubSettings()
     if (hub !== null) return hub.resetModelSelect()
-    await call('/api/model-select', 'DELETE')
+    await call('/api/limits/model-select', 'DELETE')
   },
   limits: async (machine) => pageHubSettings()?.limits(machine) ?? ((await call('/api/limits', 'GET')).json() as ReturnType<SettingsApi['limits']>),
   saveLimits: async (limits, machine) => pageHubSettings()?.saveLimits(limits, machine) ?? ((await call('/api/limits', 'PUT', limits)).json() as ReturnType<SettingsApi['saveLimits']>),
