@@ -160,7 +160,7 @@ export class DoctorService {
   }
 }
 
-/** The registry projects with the counts of their rows, as the bridge's `GET /api/projects` counts them (a row no project tracks is not listed). */
+/** The registry projects with the counts of their rows, as the bridge's `GET /api/repos/projects` counts them (a row no project tracks is not listed). */
 export class ProjectsService {
   constructor(private readonly rows: () => Promise<ReadonlyArray<Pick<PageRow, 'project' | 'filedAt' | 'presentation'>>>) {}
 

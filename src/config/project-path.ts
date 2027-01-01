@@ -1,6 +1,6 @@
 // Project path helpers shared by the bridge's routes, config readers and page: they used to live in the options schema.
 
-/** One project's row counts for the page header and `GET /api/projects`. */
+/** One project's row counts for the page header and `GET /api/repos/projects`. */
 export interface ProjectSummary {
   project: string
   label: string

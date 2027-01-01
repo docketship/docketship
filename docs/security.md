@@ -75,7 +75,6 @@ A row with no `yes` is open to the shared bearer alone.
 | `order:get` | yes | yes | yes |  |
 | `order:update` | yes |  | yes |  |
 | `policy-ceiling:find` | yes | yes | yes |  |
-| `projects:find` | yes | yes | yes | yes |
 | `recurring:find` | yes | yes | yes |  |
 | `replay/stats:find` | yes | yes | yes |  |
 | `repo-settings:add` | yes |  | yes |  |
@@ -90,6 +89,7 @@ A row with no `yes` is open to the shared bearer alone.
 | `repos/:owner/:name:token` |  |  | yes | yes |
 | `repos/autostart:find` | yes | yes | yes |  |
 | `repos/autostart:save` | yes |  | yes |  |
+| `repos/projects:find` | yes | yes | yes | yes |
 | `row-log:find` | yes | yes | yes | yes |
 | `rows/:id/attempt-room:find` | yes | yes | yes |  |
 | `rows/:id/files:find` | yes | yes | yes |  |

@@ -70,7 +70,7 @@ const TABLE: Record<ServiceName, Record<string, Kinds>> = {
   'me/prefs': { find: MACHINE_READ, create: WRITE },
   'limits/providers': { find: READ },
   'me/viewer': { find: MACHINE_READ },
-  projects: { find: MACHINE_READ },
+  'repos/projects': { find: MACHINE_READ },
   touchpoints: { find: READ },
   'system/updater': { find: READ },
   // docketship#133: `docketship doctor` on a machine reads it with its API token.

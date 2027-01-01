@@ -35,7 +35,7 @@ describe('docketship request-times', () => {
   it('prints the longest first-card time in the hour, ignoring other paths and older lines', () => {
     const log = logWith([
       line(5 * MINUTE, '/api/me/viewer', 40),
-      line(10 * MINUTE, '/api/projects', 2100),
+      line(10 * MINUTE, '/api/repos/projects', 2100),
       line(20 * MINUTE, '/api/me/prefs', 15),
       line(30 * MINUTE, '/api/rows', 9000),
       line(90 * MINUTE, '/api/me/viewer', 8000),
@@ -43,7 +43,7 @@ describe('docketship request-times', () => {
       'derive: end at=1 ms=5',
     ])
     const result = run(['--log', log, '--now', String(NOW)])
-    expect(result).toEqual({ code: 0, out: ['longest Settings first-card API time in the last hour: 2100 ms (/api/projects), 3 calls'], err: [] })
+    expect(result).toEqual({ code: 0, out: ['longest Settings first-card API time in the last hour: 2100 ms (/api/repos/projects), 3 calls'], err: [] })
   })
 
   it('counts a query string on the path as the same path', () => {

@@ -1534,7 +1534,7 @@ export const serviceSchemas = {
   'me/viewer': {
     find: { query: z.strictObject({}), result: ViewerAccessSchema, summary: 'Who is looking and the role that gives them' },
   },
-  projects: {
+  'repos/projects': {
     find: { query: z.strictObject({}), result: ProjectsSchema, summary: 'The registry projects with the counts of their rows, for the page header' },
   },
   touchpoints: {
